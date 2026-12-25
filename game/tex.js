@@ -13,6 +13,7 @@ export const LG = layers('g'),
 const f = v => (+v).toFixed(4),
   arr = (t, n, L) => `const ${t} ${n}[${L.length}]=${t}[${L.length}](${L.join()});`,
   lum = m => m[0] * 0.2126 + m[1] * 0.7152 + m[2] * 0.0722;
+export const HAVE = { bc: false }; // умеет ли видеокарта сжатые картинки: узнаём при первом наборе
 const holder = () => {
   const t = new T.Texture();
   t.isDataArrayTexture = true;
@@ -53,7 +54,7 @@ export class Surfaces {
     this.sent = this.all = 0;
     const b7 = gl.getExtension('EXT_texture_compression_bptc'),
       b5 = gl.getExtension('EXT_texture_compression_rgtc');
-    this.bc = !!(b7 && b5) && !window.__nobc;
+    this.bc = HAVE.bc = !!(b7 && b5) && !window.__nobc;
     const an = gl.getExtension('EXT_texture_filter_anisotropic'),
       mx = an ? gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
     const mk = (N, n, fmt, a) => {

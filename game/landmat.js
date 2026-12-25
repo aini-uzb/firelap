@@ -1,7 +1,7 @@
 // Краски открытых карт: земля холмов, обочина, дорога, вода, трава. Рельеф лежит в картинке uF (высота, трава, кроны), наклон в uM, участки в uK.
 // Землю рисуют плитки по 160 метров: сетка одна, высоту берёт шейдер, поэтому памяти почти не надо, а дальние плитки реже (land.js)
 import * as T from 'three';
-import { U, fx, LOW, RICH, RAINU, rainU, CSH, cshU } from './gfx.js';
+import { U, fx, LOW, RICH, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL } from './surf.js';
 import { groundU, groundWords, layers } from './tex.js';
 import { AXES, ASPHR } from './pave.js';
@@ -46,6 +46,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
   #endif
   float dry,h=.5,near=1.-smoothstep(35.,75.,ds);vec2 m=vec2(0.);vec3 c;
   // луг: трава в двух крупностях, пятна короче и суше
+  if(smoothstep(.10,.62,cn+(n2.r-.5)*.45-.125)>.985)c=vec3(.062,.076,.024);else // под сплошными кронами луга не видно, считать его незачем
   {vec4 a=grC(${mead},p,x,y),b=grC(${lawn},R37*p*.31+1.7,R37*x*.31,R37*y*.31);h=a.a;vec3 g=a.rgb*GM[${mead}];g=mix(vec3(lu(g)),g,.75);c=meadC(p,n1,n2,dry)*mix(g,vec3(lu(b.rgb)*GI[${lawn}]),.45);if(near>0.)m=grN(${mead},p,x,y)*near;}
   // поля: пшеница и лаванда рядами
   if(K.g>.02){float r=.5+.5*sin(p.y*3.4+n2.r*2.);c=mix(c,mix(vec3(.26,.175,.055),vec3(.34,.245,.085),n2.g)*(.72+.30*r*near+.3*n1.b),smoothstep(.2,.7,K.g));}
@@ -235,6 +236,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
       f: [
         ['#include <color_fragment>', 'diffuseColor.rgb=vCo*(1.-.25*uRn.y);'],
         ['#include <normal_fragment_begin>', 'vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;float faceDirection=1.;'],
+        thriftShadow(!wide),
         ['#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float bk=pow(max(dot(-geometryViewDir,directLight.direction),0.),4.);reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(.26,.30,.08)*vH*(.5+1.6*bk);reflectedLight.indirectDiffuse*=mix(.55,1.1,vH);}'],
       ],
     });

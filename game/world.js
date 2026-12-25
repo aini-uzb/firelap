@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, fx, SHD, LITE, LOW, RAINU, rainU, CSH, cshU } from './gfx.js';
+import { U, fx, SHD, LITE, LOW, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat } from './surf.js';
 import { wild, rise, zoneAt } from './wild.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, rampH, outside } from './sim.js';
@@ -1204,6 +1204,14 @@ vDirectionalShadowCoord[0].z-=(${r})/${(SHD.near.far - 1).toFixed(1)};vDirection
   reflectedLight.directDiffuse=reflectedLight.directDiffuse*(.30+.80*Lt)+directLight.color*diffuseColor.rgb*vec3(.12,.155,.028)*Lt*(.6+2.2*bk*dp);
   float ao=1.8*mix(.55,1.,smoothstep(.1,1.,dp))*mix(.72,1.,smoothstep(-.9,.5,vCn.y));reflectedLight.indirectDiffuse*=ao;}`;
 // деревья: вдали картинки с четырёх сторон, рядом настоящая геометрия
+// ветки качаются от ветра и от взрыва. Скобка остаётся открытой: дальше каждый шейдер дописывает своё
+const SWAY = `{vec3 o=instanceMatrix[3].xyz;float w=sin(uTime*1.7+o.x+position.y*.3)*.5+sin(uTime*3.9+position.x*1.3+o.z)*.25;transformed.xz+=w*.05*smoothstep(1.,12.,position.y);vec2 gd=o.xz-uGust.xy;float gl=length(gd)+.1,gk=uGust.z*smoothstep(uGust.w,uGust.w*.25,gl)*smoothstep(.5,7.,position.y);transformed.xz+=gd/gl*gk*(.55+.45*sin(uTime*23.+position.x*2.+position.y*1.7));`;
+// только глубина: цвет не пишется, место чуть дальше настоящего, чтобы сам предмет потом прошёл проверку
+const depthOnly = (key, o, alphaTest, map = null) => {
+  const m = fx(new T.MeshBasicMaterial({ map, alphaTest, side: 2, colorWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 6 }), { key, ...o });
+  m.alphaToCoverage = true;
+  return m;
+};
 export function forest(trees, { A, Q, add, S }) {
   const sp = A.trees,
     M4 = new T.Matrix4(),
@@ -1212,7 +1220,8 @@ export function forest(trees, { A, Q, add, S }) {
     V = (x, y, z) => new T.Vector3(x, y, z);
   const near = Q.lo ? 0 : 36;
   U.nearR = { value: near };
-  let iaA;
+  let iaA,
+    sift = null; // большой лес: каждые несколько кадров в списке только то, что впереди, ближние первыми
   {
     const g = new T.InstancedBufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 2, 0, -1, 2, 0], 3));
@@ -1230,13 +1239,144 @@ export function forest(trees, { A, Q, add, S }) {
     g.instanceCount = trees.length;
     iaA = g.getAttribute('iA');
     trees.forEach((t, i) => (t.ix = i));
+    let gs = g; // список для теней
+    if (trees.length > 12000) {
+      // деревья лежат квадратами по 48 м подряд, поэтому квадрат переписывается в список одним куском
+      const CS = 48,
+        by = new Map(),
+        A1 = new Float32Array(a.length),
+        B1 = new Float32Array(b.length),
+        C = [];
+      trees.forEach((t, i) => {
+        const k = Math.floor(t.x / CS) * 4096 + Math.floor(t.z / CS);
+        (by.get(k) || by.set(k, []).get(k)).push(i);
+      });
+      let n = 0;
+      for (const L of by.values()) {
+        const t0 = trees[L[0]],
+          c = { x: (Math.floor(t0.x / CS) + 0.5) * CS, z: (Math.floor(t0.z / CS) + 0.5) * CS, s: n, e: 0, nx: null };
+        for (const i of L) {
+          A1.set(a.subarray(i * 4, i * 4 + 4), n * 4);
+          B1.set(b.subarray(i * 4, i * 4 + 4), n * 4);
+          trees[i].ix = n++;
+        }
+        c.e = n;
+        C.push(c);
+      }
+      a.set(A1);
+      b.set(B1);
+      const dyn = (g, cap) => {
+        for (const k of ['iA', 'iB']) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(T.DynamicDrawUsage));
+        g.instanceCount = 0;
+        return g;
+      };
+      const all = g.clone(); // полный список для дальней карты теней
+      all.setAttribute('iA', iaA);
+      all.setAttribute('iB', g.getAttribute('iB'));
+      all.instanceCount = trees.length;
+      dyn(g, trees.length);
+      gs = dyn(all.clone(), 14000);
+      const RB = Array(256),
+        send = (g, n) => {
+          g.instanceCount = n;
+          for (const k of ['iA', 'iB']) {
+            const q = g.attributes[k];
+            q.clearUpdateRanges();
+            q.addUpdateRange(0, n * 4);
+            q.needsUpdate = true;
+          }
+        };
+      let lx = 1e9,
+        lz = 0,
+        ox = 0,
+        oz = 0;
+      sift = (cam, dx, dz) => {
+        const l = Math.hypot(dx, dz) || 1;
+        dx /= l;
+        dz /= l;
+        if (sift.on && Math.abs(cam.x - lx) + Math.abs(cam.z - lz) < 7 && dx * ox + dz * oz > 0.996) return;
+        sift.on = 1;
+        lx = cam.x;
+        lz = cam.z;
+        ox = dx;
+        oz = dz;
+        RB.fill(null);
+        const T1 = [],
+          T2 = [];
+        let m = 0;
+        const P = gs.attributes.iA.array,
+          Q1 = gs.attributes.iB.array;
+        for (const c of C) {
+          const x = c.x - lx,
+            z = c.z - lz,
+            d = Math.hypot(x, z);
+          if (d < 330) (d < 170 ? T1 : T2).push(c);
+          // клин взгляда с запасом; вокруг машины берём всё: лес отражается на кузове
+          if (d > 170 && Math.abs(x * dz - z * dx) * 0.47 - (x * dx + z * dz) * 0.883 > 46) continue;
+          const q = Math.min(255, (d / 24) | 0);
+          c.nx = RB[q];
+          RB[q] = c;
+        }
+        let n = 0;
+        const P0 = g.attributes.iA.array,
+          Q0 = g.attributes.iB.array;
+        // у самой камеры дерево закрывает пол-экрана: там по порядку стоит каждое, а не только квадраты
+        const N1 = [];
+        for (let q = 0; q < 6; q++) {
+          for (let c = RB[q]; c; c = c.nx) for (let i = c.s; i < c.e; i++) N1.push([i, (a[i * 4] - lx) ** 2 + (a[i * 4 + 2] - lz) ** 2]);
+          RB[q] = null;
+        }
+        N1.sort((p, q) => p[1] - q[1]);
+        for (const [i] of N1) {
+          for (let k = 0; k < 4; k++) ((P0[n * 4 + k] = a[i * 4 + k]), (Q0[n * 4 + k] = b[i * 4 + k]));
+          n++;
+        }
+        for (let c of RB)
+          for (; c; c = c.nx) {
+            P0.set(a.subarray(c.s * 4, c.e * 4), n * 4);
+            Q0.set(b.subarray(c.s * 4, c.e * 4), n * 4);
+            n += c.e - c.s;
+          }
+        {
+          // от солнца вглубь и только полоса, которая попадает в ближнюю карту: закрытое другими деревьями не считается
+          const s = U.sun.value,
+            h = Math.hypot(s.x, s.z) || 1,
+            N2 = [];
+          for (const c of T1)
+            for (let i = c.s; i < c.e; i++) {
+              const x = a[i * 4] - lx,
+                z = a[i * 4 + 2] - lz,
+                u = (x * s.x + z * s.z) / h;
+              if (Math.abs(x * s.z - z * s.x) / h < 82 && u > -85) N2.push([i, u]);
+            }
+          N2.sort((p, q) => q[1] - p[1]);
+          for (const [i] of N2) {
+            for (let k = 0; k < 4; k++) ((P[m * 4 + k] = a[i * 4 + k]), (Q1[m * 4 + k] = b[i * 4 + k]));
+            m++;
+          }
+          sift.m = m;
+        }
+        for (const L of [T1, T2]) {
+          for (const c of L) {
+            if (m + c.e - c.s > 14000) break;
+            P.set(a.subarray(c.s * 4, c.e * 4), m * 4);
+            Q1.set(b.subarray(c.s * 4, c.e * 4), m * 4);
+            m += c.e - c.s;
+          }
+        }
+        send(g, n);
+        send(gs, m);
+        sift.n = m;
+      };
+      sift.all = all;
+    }
     const vp = 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT;varying vec2 vI;';
     const pos = dir => `vec3 to=${dir};to.y=0.;to=normalize(to);vec3 rt=normalize(cross(vec3(0.,1.,0.),to));vRt=rt;vFw=to;vT=iB.z;
      float az=atan(to.x,to.z)-iB.y;float col=mod(floor(az/1.5707963+.5),4.);vI=vec2((col+uv.x)/4.,1.-(iB.x+1.-uv.y)/8.);
      {vec2 q=vec2(position.x*1.15,(position.y-1.15)/.88);vCn=rt*q.x+vec3(0.,1.,0.)*q.y+to*.45;}
      vec3 transformed=iA.xyz+(rt*position.x+vec3(0.,1.,0.)*position.y)*iA.w;`;
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95, alphaTest: 0.42, side: 2 }), {
-      key: 'imp',
+      key: sift ? 'impS' : 'imp',
       u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN } },
       vp,
       v: [
@@ -1260,12 +1400,29 @@ export function forest(trees, { A, Q, add, S }) {
           '#include <lights_fragment_end>',
           '#include <lights_fragment_end>\n' + CROWN_L,
         ],
+        ...(sift ? [thriftShadow(0)] : []),
       ],
     });
     m.alphaToCoverage = !Q.lo;
     const o = new T.Mesh(g, m);
     o.frustumCulled = false;
     add(o, 0, 1);
+    if (sift && near) {
+      // густой лес лежит слоями: сперва дешёвым шейдером размечаем глубину, и тяжёлый цвет считается один раз на точку
+      const z = new T.Mesh(
+        g,
+        depthOnly('zimp', {
+          u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA } },
+          vp: 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT;varying vec2 vI;',
+          v: [['#include <begin_vertex>', pos('cameraPosition-iA.xyz') + 'if(distance(uCam.xz,iA.xz)<uNear&&iB.x<5.5)transformed=vec3(0.,-999.,0.);']],
+          fp: 'uniform sampler2D tI;varying vec2 vI;',
+          f: [['#include <map_fragment>', '{vec4 c=texture2D(tI,vI);float mip=max(0.,.5*log2(max(dot(dFdx(vI*vec2(2048.,4096.)),dFdx(vI*vec2(2048.,4096.))),dot(dFdy(vI*vec2(2048.,4096.)),dFdy(vI*vec2(2048.,4096.))))));diffuseColor.a=c.a*(1.+mip*.28);}']],
+        }, 0.42),
+      );
+      z.frustumCulled = false;
+      add(z, 0, 0);
+      z.layers.set(2);
+    }
     // теневые щиты, повёрнутые к солнцу
     const dm = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: 2 });
     dm.onBeforeCompile = s => {
@@ -1279,7 +1436,7 @@ export function forest(trees, { A, Q, add, S }) {
         s.fragmentShader.replace('#include <map_fragment>', 'if(texture2D(tI,vI).a<.4)discard;');
     };
     const sh = new T.Mesh(
-      g,
+      gs,
       new T.ShaderMaterial({
         side: 2, // иначе в карту теней идёт только изнанка, а щит повёрнут к солнцу лицом: деревья остаются без теней
         vertexShader: 'void main(){gl_Position=vec4(2.,2.,2.,1.);}',
@@ -1289,6 +1446,16 @@ export function forest(trees, { A, Q, add, S }) {
     sh.customDepthMaterial = dm;
     sh.frustumCulled = false;
     add(sh, 1, 0);
+    if (sift) {
+      // дальняя карта теней накрывает больше километра и считается редко: ей весь лес, а ближним только деревья рядом
+      const o = new T.Mesh(sift.all, sh.material),
+        wide = c => c.right - c.left > 1000;
+      o.customDepthMaterial = dm;
+      o.frustumCulled = false;
+      add(o, 1, 0);
+      o.onBeforeShadow = (r, q, c, sc) => (sift.all.instanceCount = wide(sc) ? trees.length : 0);
+      sh.onBeforeShadow = (r, q, c, sc) => (gs.instanceCount = wide(sc) ? 0 : sc.right - sc.left < 100 ? sift.m : sift.n); // ближней карте хватает деревьев до 170 м
+    }
   }
   // ближние деревья настоящей геометрией
   const near3 = [];
@@ -1313,11 +1480,11 @@ export function forest(trees, { A, Q, add, S }) {
       const lm = fx(
         new T.MeshStandardMaterial({ map: A['leaf_' + t.lt], color: new T.Color(...t.tint), alphaTest: 0.45, side: 2, roughness: 0.75 }),
         {
-          key: 'leaf',
+          key: sift ? 'leafS' : 'leaf',
           v: [
             [
               '#include <begin_vertex>',
-              '#include <begin_vertex>\n{vec3 o=instanceMatrix[3].xyz;float w=sin(uTime*1.7+o.x+position.y*.3)*.5+sin(uTime*3.9+position.x*1.3+o.z)*.25;transformed.xz+=w*.05*smoothstep(1.,12.,position.y);vec2 gd=o.xz-uGust.xy;float gl=length(gd)+.1,gk=uGust.z*smoothstep(uGust.w,uGust.w*.25,gl)*smoothstep(.5,7.,position.y);transformed.xz+=gd/gl*gk*(.55+.45*sin(uTime*23.+position.x*2.+position.y*1.7));vCn=mat3(instanceMatrix)*((position-vec3(0.,uR*1.15,0.))/(uR*.88))/length(instanceMatrix[0].xyz);}',
+              '#include <begin_vertex>\n' + SWAY + 'vCn=mat3(instanceMatrix)*((position-vec3(0.,uR*1.15,0.))/(uR*.88))/length(instanceMatrix[0].xyz);}',
             ],
             ['#include <shadowmap_vertex>', CROWN_V('uR*.95*length(instanceMatrix[0].xyz)')],
           ],
@@ -1335,6 +1502,7 @@ export function forest(trees, { A, Q, add, S }) {
               '#include <lights_fragment_end>',
               '#include <lights_fragment_end>\n' + CROWN_L,
             ],
+            ...(sift ? [thriftShadow(1)] : []),
           ],
         },
       );
@@ -1342,7 +1510,24 @@ export function forest(trees, { A, Q, add, S }) {
       const cap = 40,
         B = new T.InstancedMesh(t.B, bm, cap),
         L = new T.InstancedMesh(t.L, lm, cap);
-      for (const o of [B, L]) {
+      if (sift) {
+        L.pre = new T.InstancedMesh(
+          t.L,
+          depthOnly('zleaf', {
+            u: { uTime: U.time, uGust: U.gust },
+            vp: 'uniform float uTime;uniform vec4 uGust;varying float vNd;',
+            v: [
+              ['#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY + '}'],
+              ['#include <project_vertex>', '#include <project_vertex>\nvNd=length(mvPosition.xyz);'],
+            ],
+            fp: 'varying float vNd;',
+            f: [['#include <map_fragment>', '#include <map_fragment>\nif(vNd<3.6&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(1.6,3.6,vNd))discard;']],
+          }, 0.45, A['leaf_' + t.lt]),
+          cap,
+        );
+        L.pre.instanceMatrix = L.instanceMatrix;
+      }
+      for (const o of L.pre ? [B, L, L.pre] : [B, L]) {
         o.frustumCulled = false;
         o.receiveShadow = true;
         o.count = 0;
@@ -1361,6 +1546,7 @@ export function forest(trees, { A, Q, add, S }) {
   const CL = new T.Color();
   let tick = 0;
   const upd = (cam, dirx, dirz) => {
+    sift?.(cam, dirx, dirz);
     if (!near || tick++ % 4) return;
     const n = [0, 0, 0, 0, 0, 0];
     const cx = (cam.x / 40) | 0,
@@ -1390,6 +1576,7 @@ export function forest(trees, { A, Q, add, S }) {
     near3.forEach(([B, L], k) => {
       B.count = L.count = n[k];
       B.visible = L.visible = n[k] > 0;
+      if (L.pre) ((L.pre.count = n[k]), (L.pre.visible = n[k] > 0));
       if (L.instanceColor) L.instanceColor.needsUpdate = true;
       B.instanceMatrix.needsUpdate = L.instanceMatrix.needsUpdate = true;
     });
@@ -1402,6 +1589,7 @@ export function forest(trees, { A, Q, add, S }) {
     iaA.setW(t.ix, t.s * sp[t.k].R);
     iaA.addUpdateRange(t.ix * 4, 4);
     iaA.needsUpdate = true;
+    if (sift) sift.on = 0;
     tick = 0; // ближние деревья пересчитать сразу, а не через четыре кадра
   };
   // чем нарисовано дерево: ствол и листва. Без t весь набор, чтобы показать видеокарте на загрузке

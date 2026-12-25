@@ -128,6 +128,13 @@ export const [LITE, LOW] = (() => {
 export const RICH = !LITE;
 // глубина карт теней в метрах: её знают шейдеры, поэтому менять только здесь
 export const SHD = { near: { half: LOW ? 34 : 46, far: 420 }, mid: { half: 130, far: 620 }, far: { far: 3600 } };
+// Листве и траве мягкий край тени не виден: им тень из одной выборки (soft: из девяти вблизи), а не как машине
+export const thriftShadow = soft => [
+  '#include <lights_fragment_begin>',
+  `${soft ? '#define nearShadow(r,m,s,c,b) pcf3(m,s,c,b)' : '#define nearShadow(r,m,s,c,b) textureLod(m,vec3((c).xy,(c).z-(b)),0.)\n#define pcf3(m,s,c,b) textureLod(m,vec3((c).xy,(c).z-(b)),0.)'}
+#include <lights_fragment_begin>
+#undef nearShadow${soft ? '' : '\n#undef pcf3'}`,
+];
 const C = T.ShaderChunk;
 // Солнце одно, а карт теней три: рядом с машиной каждый кадр, до 230 м только дома и деревья (раз в несколько кадров), вдали на всю трассу
 {

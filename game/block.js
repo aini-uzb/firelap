@@ -389,6 +389,8 @@ function many() {
 // настоящие поверхности накладных деталей: q метры по грани, sb дробная часть вида
 const RICHB = `int sb=int(vColor.a*255.+.5)&15;if(k==0||k==1||k==2||k==7||k==10){vec2 t2=normalize(vec2(-vBn.z,vBn.x)+1e-4);bool fl=an.y>.6;vec2 p=k==7?vec2(dot(vB.xz,t2),vB.y/max(length(vBn.xz),.25)):q;vec2 x=dFdx(p),y=dFdy(p);int L=k==7?(sb==9?${LW.slat}:${LW.rtil}):k==10?${LW.btmn}:k>0?${LW.rust}:sb==9?${LW.wood}:sb==10?${LW.brkd}:sb==11?${LW.clay}:sb==12?${LW.ashl}:${LW.stuc};
          vec4 t=waC(L,p,x,y);if(k==0||k==7||k==10)c=tint(L,c,t.rgb,.8);else c=mix(c,tint(L,c,t.rgb,.8),k==1?.8:.45);if(D<60.){wNm=waN(L,p,x,y)*(k==7?1.3:k==1||k==2?.5:1.)*(1.-smoothstep(40.,60.,D));bT=fl&&k!=7?vec3(1.,0.,0.):vec3(t2.x,0.,t2.y);bB=fl&&k!=7?vec3(0.,0.,1.):normalize(cross(vBn,bT)*sign(cross(vBn,bT).y+1e-5));}
+         if(k==0&&sb==12){// тёсаная кладка: ряды по 0,6 м, у каждого камня свой тон, швы тают вдали
+          vec2 g=vec2(p.x/1.22,p.y/.6);g.x+=.5*mod(floor(g.y),2.)+.17*sin(floor(g.y)*2.7);vec2 f=fract(g),e=min(f,1.-f)*vec2(1.22,.6),w2=fwidth(p)+.012;float h=fract(sin(dot(floor(g),vec2(12.7,78.2)))*437.5),jn=min(smoothstep(.0,w2.x+.012,e.x),smoothstep(.0,w2.y+.012,e.y)),fa=1.-smoothstep(.12,.45,max(w2.x,w2.y));if(an.y<.6)c*=mix(1.,(.80+.36*h)*mix(.42,1.,jn),fa);c=mix(c,c.grb*vec3(.8,.92,.8),.28*smoothstep(.5,.7,n.b));bH=.02*jn*fa*step(an.y,.6);s.g=min(s.g,.56);}
          if(k==0){bR=sb==9?.72:.86;c*=.80+.26*n.g+.10*n.r;c*=1.-.26*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}else if(k==1){bR=.36+.25*n.r;bM=.7;}else if(k==2){bR=.45;bM=.15;c*=.9+.16*n.g;}else{bR=.80;c*=.80+.35*n.g;}}
         else `;
 // lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу

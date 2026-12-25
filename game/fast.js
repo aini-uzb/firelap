@@ -111,10 +111,11 @@ export function windows() {
   if (t) new MutationObserver(() => $('hud').classList.toggle('ts', t.classList.contains('on'))).observe(t, { attributes: true, attributeFilter: ['class'] });
 }
 // Порядок рисования: сначала по программе, потом по материалу. Смена программы самая дорогая, движок же сортирует по номеру материала
-// Машины и дома закрывают собой дорогу, а у неё самый тяжёлый шейдер: рисуем её последней, и закрытые точки не считаются совсем
+// Машины и дома закрывают собой дорогу, а у неё самый тяжёлый шейдер: рисуем её последней, и закрытые точки не считаются совсем.
+// Зелень от ближней к дальней: настоящие деревья, потом щиты, потом трава
 export function order(r) {
   const P = r.properties,
-    rank = c => (/^(croad|cwalk|cground|ground|road3|sea|rd\d)/.test(c) ? 3e4 : /^(leaf|hleaf|hedge|tuft|imp|bark)/.test(c) ? 2e4 : /ao3|^(uber|farcar|civ)/.test(c) ? 0 : 1e4),
+    rank = c => (/^(croad|cwalk|cground|ground|road3|sea|rd\d)/.test(c) ? 3e4 : /^bark/.test(c) ? 1.9e4 : /^z(leaf|imp)/.test(c) ? 1.95e4 : /^(leaf|hleaf|hedge|scatP)/.test(c) ? 2e4 : /^imp/.test(c) ? 2.2e4 : /^tuft/.test(c) ? 2.5e4 : /ao3|^(uber|farcar|civ)/.test(c) ? 0 : 1e4),
     k = m => {
       if (m._pk) return m._pk;
       const p = P.get(m).currentProgram;

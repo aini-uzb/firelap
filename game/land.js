@@ -7,6 +7,7 @@ import { landMats } from './landmat.js';
 import { rails, OFF, SOUND, LEN } from './rails.js';
 import { stage } from './stage.js';
 import { hamlet } from './hamlet.js';
+import { scatter, scatLoad } from './scat.js';
 import { forest } from './world.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, outside } from './sim.js';
 const pause = () => new Promise(q => setTimeout(q, 0)),
@@ -50,6 +51,7 @@ export async function buildLand(trk, A, Q) {
     S.add(m);
     return m;
   };
+  scatLoad(); // камни читаются, пока считается рельеф
   // ---------- рельеф
   const G = field(trk),
     { W: FW, Hh: FH, H, Dd, NI, CX, CZ, hAt, dAt } = G,
@@ -189,13 +191,13 @@ export async function buildLand(trk, A, Q) {
             lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0,
             w = lf ? trk.wl[n] : trk.wr[n];
           if (d < w + 5.2 || (straight(n) && d < 58)) continue;
-          den = zn.den * (0.62 + 0.9 * clamp(fo + 0.35, 0, 1)) * (d < w + 9 ? 0.7 : 1);
+          den = zn.den * (0.62 + 0.9 * clamp(fo + 0.35, 0, 1)) * (d < w + 9 ? 0.7 : 1) * (zn.den > 0.9 && d > w + 24 ? 0.55 : 1); // глубину чащи с дороги не видно
           k = zn.t[(R() * zn.t.length) | 0];
           s = 0.62 + R() * 0.62 + (zn.den > 1 ? 0.1 : 0);
         }
         const m = d < 130 ? sstep(85, 130, d) : 1;
         if (R() < m) {
-          den = sstep(-0.12, 0.3, fo) * (d < 420 ? 0.8 : d < 900 ? 0.42 : 0.24);
+          den = sstep(-0.12, 0.3, fo) * (d < 420 ? 0.62 : d < 900 ? 0.4 : 0.24);
           const con = K[c * 4] > 127,
             q = R();
           k = con ? (q < 0.7 ? 4 + ((R() * 2) | 0) : q < 0.88 ? 3 : (R() * 3) | 0) : q < 0.72 ? (R() * 3) | 0 : q < 0.9 ? 3 : 4;
@@ -545,7 +547,7 @@ export async function buildLand(trk, A, Q) {
         const x = f.x + f.tz * (Wd(i) + e) * sd,
           z = f.z - f.tx * (Wd(i) + e) * sd,
           h = hAt(x, z);
-        if (Math.abs(h - groundY(f, Wd(i) * sd)) > 0.5 + e * 0.26 || h < SEA + 0.3) r = Math.max(0, e - 1.5);
+        if (Math.abs(h - groundY(f, Wd(i) * sd)) > 0.5 + e * 0.26 || h < SEA + 0.3 || plan?.hit(x, z)) r = Math.max(0, e - 1.5);
       }
       room[q][i] = r;
     }
@@ -609,6 +611,8 @@ export async function buildLand(trk, A, Q) {
   await pause();
   const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });
   await pause();
+  const sc = await scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF, FW, FH, FS, CX, CZ, solid, L, straight });
+  await pause();
   // ---------- трава
   const gu = [];
   if (Q.grass) {
@@ -671,6 +675,7 @@ export async function buildLand(trk, A, Q) {
     upd(cam, dx, dz);
     if (tk++ % 10 == 0) for (const c of cells) c[0].visible = Math.hypot(c[1] - cam.x, c[2] - cam.z) < c[3] * W.k + 100;
     hm?.(cam);
+    sc?.(cam, dx, dz);
   };
   tileUp({ x: trk.x[0], z: trk.z[0] });
   const W = {
@@ -690,7 +695,7 @@ export async function buildLand(trk, A, Q) {
     spare: [],
     treeHide: upd.hide,
     treeRefs: upd.refs,
-    land: { G, cells, tiles, grass: gu },
+    land: { G, cells, tiles, grass: gu, sc },
   };
   return W;
 }

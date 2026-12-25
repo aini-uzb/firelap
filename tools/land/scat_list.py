@@ -1,0 +1,22 @@
+# Что берём из моделей Poly Haven для открытых карт. id: имя в игре, m: модель, v: варианты (имя: части модели, пусто значит вся),
+# k: r камень, c скала, w дерево, p растение с вырезом, b постройка; t: треугольников на трёх ступенях, s: во сколько раз крупнее
+ITEMS = [
+    dict(id='boul', m='boulder_01', k='r', v={'a': []}, t=[1300, 280, 60]),
+    dict(id='slab', m='namaqualand_boulder_02', k='r', v={'a': []}, t=[1200, 260, 60]),
+    dict(id='nub', m='namaqualand_boulder_05', k='r', v={'a': []}, t=[900, 200, 50]),
+    dict(id='moss', m='rock_moss_set_01', k='r', v={f'{i}': [f'rock_moss_set_01_rock0{i}'] for i in range(1, 7)}, t=[1000, 220, 50]),
+    dict(id='mosb', m='rock_moss_set_02', k='r', v={'7': ['rock_moss_set_02_rock07'], '11': ['rock_moss_set_02_rock11'], '13': ['rock_moss_set_02_rock13']}, t=[900, 200, 50]),
+    dict(id='shor', m='coast_rocks_05', k='r', v={'a': []}, t=[1800, 400, 90]),
+    dict(id='clfa', m='namaqualand_cliff_01', k='c', v={'a': []}, t=[2600, 650, 140]),
+    dict(id='clfb', m='namaqualand_cliff_02', k='c', v={'a': []}, t=[4200, 1000, 200]),
+    dict(id='clfc', m='coastal_cliff_02', k='c', v={'a': []}, t=[7000, 1600, 300]),
+    dict(id='face', m='rock_face_01', k='c', v={'a': []}, t=[2200, 500, 110]),
+    dict(id='mnts', m='mountainside', k='c', v={'a': []}, t=[3600, 850, 170]),
+    dict(id='stmp', m='tree_stump_01', k='w', v={'a': []}, t=[1200, 260, 60]),
+    dict(id='trnk', m='dead_tree_trunk_02', k='w', v={'a': []}, t=[1200, 260, 60]),
+    dict(id='fern', m='fern_02', k='p', v={q: [f'fern_02_{q}'] for q in 'abcd'}, t=[1100, 260, 90]),
+    dict(id='shrb', m='shrub_02', k='p', v={q: [f'shrub_02_{q}'] for q in 'abcd'}, t=[2200, 600, 200]),
+    dict(id='netl', m='nettle_plant', k='p', v={'a': ['nettle_plant_tall_a_LOD0'], 'b': ['nettle_plant_tall_b_LOD0'], 'c': ['nettle_plant_medium_a_LOD0']}, t=[1000, 260, 90]),
+    dict(id='pier', m='modular_wooden_pier', k='b', v={f'{i}': [f'modular_wooden_pier_section_0{i}'] for i in range(1, 6)}, t=[2600, 600, 140]),
+    dict(id='fire', m='stone_fire_pit', k='r', v={'a': []}, t=[1200, 260, 60]),
+]
