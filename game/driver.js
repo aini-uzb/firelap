@@ -61,9 +61,11 @@ export function makeDriver(o) {
 
   // ---------- рекорды. Больше лучше у очков и ворот, меньше у времени и места
   const less = id => /^(race|duel|elim|lap)/.test(id);
+  // у новой лесной трассы круг 23 км, старые времена с ней не сравнить: у неё своя запись
+  const book = m => (m == 1 ? 'les' : m);
   A.rec = (id, v, extra) => {
     const R = S.get('rec', {}),
-      m = (R[o.map()] ||= {}),
+      m = (R[book(o.map())] ||= {}),
       q = m[id];
     if (!(v > 0) || (q && (less(id) ? q.v <= v : q.v >= v))) return false;
     m[id] = { v, c: o.car(), ...extra };
@@ -71,13 +73,13 @@ export function makeDriver(o) {
     return true;
   };
   A.recs = map => {
-    const m = { ...(S.get('rec', {})[map] || {}) };
+    const m = { ...(S.get('rec', {})[book(map)] || {}) };
     // рекорды очков раньше писались без карты: их ставили в городе
     if (!map) for (const id of ['smash', 'stunt', 'gates']) {
       const v = S.get('rec_' + id, 0);
       if (v && !(m[id]?.v >= v)) m[id] = { v };
     }
-    const lap = S.get(map ? 'best2' : 'bestG', null);
+    const lap = S.get(map ? 'best3' : 'bestG', null);
     if (lap && !(m.lap?.v <= lap)) m.lap = { v: lap };
     return m;
   };

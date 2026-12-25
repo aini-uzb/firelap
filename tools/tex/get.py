@@ -2,7 +2,7 @@
 #   python -P tools/tex/get.py        папка из TEX_SRC, по умолчанию D:/GameTools/texsrc
 import os, io, json, hashlib, zipfile, urllib.request, concurrent.futures as cf, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build import G, W, SRC, BASE
+from build import KINDS, SRC, BASE
 
 UA = {'User-Agent': 'asset-fetch/1.0'}
 rd = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=300).read()
@@ -38,5 +38,5 @@ def one(n):
 
 if __name__ == '__main__':
     with cf.ThreadPoolExecutor(4) as e:
-        for n, t in e.map(one, dict.fromkeys(q[1] for q in G + W)):
+        for n, t in e.map(one, dict.fromkeys(q[1] for T in KINDS.values() for q in T)):
             print(n, f'{t / 1e6:.0f} МБ' if t else 'уже есть', flush=True)

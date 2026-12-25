@@ -3,7 +3,7 @@
 import { GROUND, LG } from './tex.js';
 const { asph, asp2, slab, gran, pave, cobl, lawn, soil, conc } = LG;
 // оси картинки в мире: где на дороге растёт первая и вторая координата. Нужны, чтобы наклон камня смотрел в верную сторону
-const AXES = `vec3 pT=vec3(1.,0.,0.),pB=vec3(0.,0.,1.);vec2 pN=vec2(0.);
+export const AXES = `vec3 pT=vec3(1.,0.,0.),pB=vec3(0.,0.,1.);vec2 pN=vec2(0.);
 void axes(vec3 a,vec3 b,vec2 x,vec2 y){float d=x.x*y.y-x.y*y.x;if(abs(d)>1e-12){pT=normalize((a*y.y-b*x.y)*sign(d)+1e-6);pB=normalize((b*x.x-a*y.x)*sign(d)+1e-6);}}
 float lu(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
 float lq(float x,float c,float w,float p){return 1.-smoothstep(w,w+max(p*1.1,.012),abs(x-c));}

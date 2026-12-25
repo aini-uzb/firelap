@@ -6,8 +6,10 @@ import * as T from 'three';
 import { TEXMAP as M } from './texmap.js';
 const DIR = 'assets/tex/',
   STRIP = 1 << 20; // сколько байт уходит в видеокарту за один вызов
-export const LG = Object.fromEntries(M.g.L.map((q, i) => [q.k, i])), // номера слоёв земли
-  LW = Object.fromEntries(M.w.L.map((q, i) => [q.k, i])); // и стен
+// номера слоёв в наборе: g земля города, w стены, les и другие: земля открытых карт
+export const layers = k => Object.fromEntries((M[k] || M.g).L.map((q, i) => [q.k, i]));
+export const LG = layers('g'),
+  LW = layers('w');
 const f = v => (+v).toFixed(4),
   arr = (t, n, L) => `const ${t} ${n}[${L.length}]=${t}[${L.length}](${L.join()});`,
   lum = m => m[0] * 0.2126 + m[1] * 0.7152 + m[2] * 0.0722;
@@ -20,10 +22,14 @@ export const TX = { gc: { value: holder() }, gn: { value: holder() }, wc: { valu
 export const groundU = u => ((u.tGc = TX.gc), (u.tGn = TX.gn), u),
   wallU = u => ((u.tWc = TX.wc), (u.tWn = TX.wn), u);
 // слово шейдера: цвет слоя относительно его среднего (умножается на краску дома), наклон в метрах вдоль и поперёк
-export const GROUND = `uniform sampler2DArray tGc,tGn;${arr('vec3', 'GM', M.g.L.map(q => `vec3(${q.m.map(v => f(1 / v)).join()})`))}${arr('float', 'GI', M.g.L.map(q => f(1 / lum(q.m))))}${arr('float', 'GZ', M.g.L.map(q => f(1 / q.s)))}
+export const groundWords = k => {
+  const L = (M[k] || M.g).L;
+  return `uniform sampler2DArray tGc,tGn;${arr('vec3', 'GM', L.map(q => `vec3(${q.m.map(v => f(1 / v)).join()})`))}${arr('float', 'GI', L.map(q => f(1 / lum(q.m))))}${arr('float', 'GZ', L.map(q => f(1 / q.s)))}
 vec4 grC(int l,vec2 p,vec2 dx,vec2 dy){float s=GZ[l];return textureGrad(tGc,vec3(p*s,float(l)),dx*s,dy*s);}
 vec2 grN(int l,vec2 p,vec2 dx,vec2 dy){float s=GZ[l];return textureGrad(tGn,vec3(p*s,float(l)),dx*s,dy*s).rg*2.-1.;}
 `;
+};
+export const GROUND = groundWords('g');
 export const WALL = `uniform sampler2DArray tWc,tWn;${arr('vec3', 'WM', M.w.L.map(q => `vec3(${q.m.map(v => f(1 / v)).join()})`))}${arr('float', 'WI', M.w.L.map(q => f(1 / lum(q.m))))}${arr('float', 'WZ', M.w.L.map(q => f(1 / q.s)))}
 vec4 waC(int l,vec2 p,vec2 dx,vec2 dy){float s=WZ[l];return textureGrad(tWc,vec3(p*s,float(l)),dx*s,dy*s);}
 vec2 waN(int l,vec2 p,vec2 dx,vec2 dy){float s=WZ[l];return textureGrad(tWn,vec3(p*s,float(l)),dx*s,dy*s).rg*2.-1.;}
@@ -37,7 +43,8 @@ const read = async p => {
 const WORK = `onmessage=async({data:{id,u}})=>{try{const q=await fetch(u);if(!q.ok)throw Error(q.status);const b=await q.arrayBuffer();postMessage({id,b},[b]);}catch(e){postMessage({id,e:String(e)});}}`;
 
 export class Surfaces {
-  constructor(r) {
+  // sets: набор земли и набор стен, у каждой карты свои
+  constructor(r, sets = ['g', 'w']) {
     const gl = (this.gl = r.getContext());
     this.r = r;
     this.Q = []; // полосы, которые ждут отправки
@@ -61,14 +68,15 @@ export class Surfaces {
       if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(a, mx));
       return t;
     };
-    this.K = ['g', 'w'].map(k => {
+    this.K = sets.map((k, j) => {
       const m = M[k],
+        at = j ? 'w' : 'g', // место в шейдере
         N = this.bc ? m.size : 1024,
         n = m.L.length,
-        an = k == 'g' ? 12 : 8,
+        an = j ? 8 : 12,
         F = this.bc ? [b7.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT, b5.COMPRESSED_RED_GREEN_RGTC2_EXT] : [gl.SRGB8_ALPHA8, gl.RGBA8],
         e = { k, m, N, n, F, t: F.map(q => mk(N, n, q, an)), top: 0, need: {} };
-      ['c', 'n'].forEach((q, i) => (r.properties.get(TX[k + q].value).__webglTexture = e.t[i]));
+      ['c', 'n'].forEach((q, i) => (r.properties.get(TX[at + q].value).__webglTexture = e.t[i]));
       return e;
     });
     r.state.unbindTexture();

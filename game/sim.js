@@ -1,4 +1,6 @@
 import { buildCityMap, base as gridBase, ROUTE, HW } from './grid.js';
+import { LANDS, pathOf, profile, within, zones } from './lands.js';
+import { noise, rng } from './noise.js';
 // Трасса, физика и соперники. Без зависимостей от графики.
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   lerp = (a, b, t) => a + (b - a) * t,
@@ -9,85 +11,7 @@ export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
 export let HALF = 6,
   CITY = 0;
 export const STEP = 2;
-const PTS = [
-  [0, -120],
-  [0, 40],
-  [0, 200],
-  [0, 380],
-  [-10, 505],
-  [-62, 575],
-  [-138, 560],
-  [-176, 480],
-  [-195, 390],
-  [-245, 325],
-  [-330, 315],
-  [-430, 350],
-  [-580, 405],
-  [-730, 460],
-  [-860, 502],
-  [-950, 485],
-  [-1000, 405],
-  [-1035, 310],
-  [-1115, 245],
-  [-1230, 226],
-  [-1360, 232],
-  [-1490, 238],
-  [-1582, 185],
-  [-1600, 90],
-  [-1532, 12],
-  [-1410, -12],
-  [-1290, -4],
-  [-1150, 8],
-  [-1010, 22],
-  [-880, 32],
-  [-775, 5],
-  [-732, -88],
-  [-790, -182],
-  [-900, -218],
-  [-1030, -232],
-  [-1170, -246],
-  [-1310, -262],
-  [-1430, -312],
-  [-1482, -420],
-  [-1432, -532],
-  [-1310, -590],
-  [-1160, -602],
-  [-1000, -602],
-  [-840, -602],
-  [-690, -594],
-  [-582, -545],
-  [-520, -450],
-  [-435, -385],
-  [-330, -392],
-  [-240, -460],
-  [-150, -532],
-  [-62, -522],
-  [-10, -435],
-  [0, -300],
-];
-function rng(s) {
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-export { rng };
-const G2 = (() => {
-  const r = rng(77),
-    a = new Float32Array(65536);
-  for (let i = 0; i < 65536; i++) a[i] = r() * 2 - 1;
-  return a;
-})();
-export function noise(x, y) {
-  const X = Math.floor(x),
-    Y = Math.floor(y);
-  let u = x - X,
-    v = y - Y;
-  u = u * u * (3 - 2 * u);
-  v = v * v * (3 - 2 * v);
-  const g = (i, j) => G2[(i & 255) + ((j & 255) << 8)];
-  return lerp(lerp(g(X, Y), g(X + 1, Y), u), lerp(g(X, Y + 1), g(X + 1, Y + 1), u), v);
-}
+export { rng, noise };
 const CV = ROUTE;
 let GR = null;
 export const lump = (x, z) => gridBase(x, z);
@@ -156,20 +80,13 @@ export const BRS = [
   [40, 200, 430, 0],
   [43, 170, 190, 0],
 ];
-export function buildTrack(map = 0) {
+// map: 1 город, иначе имя открытой карты из lands.js
+export function buildTrack(map = 'les') {
+  const D = LANDS[map] || null;
+  if (D) map = 0;
   CITY = map;
-  HALF = map ? HW : 6;
-  const n = PTS.length,
-    fine = map ? cityFine() : [];
-  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-  if (!map)
-    for (let i = 0; i < n; i++) {
-      const p = [-1, 0, 1, 2].map(k => PTS[(i + k + n) % n]);
-      for (let k = 0; k < 100; k++) {
-        const t = k / 100;
-        fine.push([cr(p[0][0], p[1][0], p[2][0], p[3][0], t), cr(p[0][1], p[1][1], p[2][1], p[3][1], t)]);
-      }
-    }
+  HALF = D ? D.half : HW;
+  const fine = D ? pathOf(D) : cityFine();
   let L = 0;
   const cum = [0];
   for (let i = 0; i < fine.length; i++) {
@@ -212,9 +129,29 @@ export function buildTrack(map = 0) {
     k = A(),
     ty = A(),
     hd = A();
-  for (let i = 0; i < N; i++) {
-    const u = (i / N) * Math.PI * 2;
-    y[i] = map ? 0 : 11 * Math.sin(u + 2.2) + 5.5 * Math.sin(2 * u + 0.4) + 3.2 * Math.sin(5 * u + 1) + 1.1 * Math.sin(11 * u);
+  const vs = [];
+  for (const [px, pz] of D ? D.pts : CV) {
+    let b = 0,
+      bd = 1e9;
+    for (let i = 0; i < N; i++) {
+      const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
+      if (d < bd) {
+        bd = d;
+        b = i;
+      }
+    }
+    vs.push(b * ds);
+  }
+  const E = { x, z, ds, vs };
+  if (D) {
+    y.set(profile(D, E));
+    const Z = zones(D, { L: N * ds, vs });
+    E.zones = Z;
+    E.zone = s => {
+      s = ((s % (N * ds)) + N * ds) % (N * ds);
+      for (let i = Z.length - 1; i >= 0; i--) if (s >= Z[i].s0) return Z[i];
+      return Z[Z.length - 1];
+    };
   }
   const lift = A();
   for (let i = 0; i < N; i++) {
@@ -235,20 +172,7 @@ export function buildTrack(map = 0) {
   } // + = влево (к +x)
   const ks = blur(k, 6, 2),
     kb = blur(k, 14, 2);
-  const vs = [];
   if (map) {
-    for (const [px, pz] of CV) {
-      let b = 0,
-        bd = 1e9;
-      for (let i = 0; i < N; i++) {
-        const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
-        if (d < bd) {
-          bd = d;
-          b = i;
-        }
-      }
-      vs.push(b * ds);
-    }
     GR = buildCityMap({ x, z, tx, tz, k: ks, N, ds, vs, br: BRS });
     y.set(GR.y);
     for (let i = 0; i < N; i++) {
@@ -267,11 +191,23 @@ export function buildTrack(map = 0) {
       bank[i] = 0;
       wl[i] = wr[i] = GR.wl[i];
     } else {
-      wl[i] = 10.5 + 15 * sstep(0.004, 0.013, -kb[i]);
-      wr[i] = 10.5 + 15 * sstep(0.004, 0.013, kb[i]);
+      // в поворотах снаружи просторно, на мосту, в тоннеле и в ущелье стены рядом
+      const q = (E.zone(i * ds).k ?? 1) * sstep(-10, -70, within(N * ds, [...E.bridges, ...E.tunnels], i * ds)),
+        o = HALF + (D.side ?? 4.5);
+      wl[i] = o + 14 * sstep(0.004, 0.013, -kb[i]) * q;
+      wr[i] = o + 14 * sstep(0.004, 0.013, kb[i]) * q;
     }
   }
   const T = { city: map, lift, N, ds, L: N * ds, x, y, z, tx, ty, tz, k: ks, hd, bank, wl: blur(wl, 12, 2), wr: blur(wr, 12, 2) };
+  if (D) {
+    T.land = D;
+    T.vs = vs;
+    T.bridges = E.bridges;
+    T.tunnels = E.tunnels;
+    T.zones = E.zones;
+    T.zone = E.zone;
+    T.solidAt = s => within(T.L, T.bridges, s) < 0 && within(T.L, T.tunnels, s) < 0; // дорога лежит на земле
+  }
   if (map) {
     T.gr = GR;
     T.free = 1;
@@ -301,7 +237,7 @@ export function buildTrack(map = 0) {
     T.cps.push({ x: x[0], z: z[0], s: N * ds, fin: 1 });
   }
   T.inTun = s => {
-    if (!map) return false;
+    if (!map) return T.tunnels.length > 0 && within(T.L, T.tunnels, s) > 0;
     const q = ((s % T.L) + T.L) % T.L;
     return (q > GR.TA && q < GR.TB) || !!GR.inGal(q);
   };
@@ -403,7 +339,10 @@ export function buildTrack(map = 0) {
   }
   // трамплины: длинные прямые участки, где есть куда лететь
   const zone = i => {
-    if (!map) return true;
+    if (!map) {
+      for (let q = -10; q < 90; q += 5) if (!T.solidAt(((i + q + N) % N) * ds)) return false;
+      return i * ds > 90 && i * ds < N * ds - 260;
+    }
     const s = i * ds;
     if (s > N * ds - 200 || s < 70 || T.inB(s, 30) || T.inB(s + 90, 20) || (/bridge/.test(T.zAt(i)) && 0)) return false;
     for (let q = -4; q < 80; q += 4) if (T.inTun(s + q * ds)) return false;
@@ -438,7 +377,7 @@ export function buildTrack(map = 0) {
         return Math.min(q, N - q) > m;
       });
   for (let i = 130; i < N - 160; i++)
-    if (ok(i) && v[i] > 30 && gap(i, 110) && T.ramps.length < (map ? 12 : 9)) {
+    if (ok(i) && v[i] > 30 && gap(i, map ? 110 : 260) && T.ramps.length < (map ? 12 : 18)) {
       const n = T.ramps.length,
         a = (n % 2 ? 1 : -1) * (map ? 3.4 : 1.5),
         d = safe(i, a, 9.5) ? a : safe(i, -a, 9.5) ? -a : null;
@@ -447,7 +386,7 @@ export function buildTrack(map = 0) {
   {
     let n = 0;
     for (let i = 70; i < N - 90; i++)
-      if (zone(i) && v[i] > 27 && gap(i, 84)) {
+      if (zone(i) && v[i] > 27 && gap(i, map ? 84 : 210)) {
         const flip = n % 3 == 2,
           D = flip ? (map ? 5 : 3.0) : HALF - (map ? 2.7 : 1.75),
           Lr = flip ? 8.5 : 10,
@@ -522,9 +461,10 @@ export function frame(T, s, out = {}) {
 }
 export function locate(T, x, z, hint) {
   let b = -1,
-    bd = 1e9;
-  const r = hint == null ? T.N : 30,
-    h = hint == null ? 0 : Math.floor(hint / T.ds);
+    bd = 1e9,
+    g = hint == null && T.near ? T.near(x, z) : -1; // открытая карта знает ближайшую точку дороги сама
+  const r = g >= 0 ? 8 : hint == null ? T.N : 30,
+    h = g >= 0 ? g : hint == null ? 0 : Math.floor(hint / T.ds);
   for (let q = -r; q <= r; q++) {
     const i = (((h + q) % T.N) + T.N) % T.N,
       dx = x - T.x[i],

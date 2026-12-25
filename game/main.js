@@ -26,7 +26,7 @@ import { glowLine } from './glow.js';
 import { initShop } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
-import { buildWorld } from './world.js';
+import { buildLand } from './land.js';
 import { buildCity } from './city.js';
 import * as FAST from './fast.js';
 import { Brew, Later } from './brew.js';
@@ -134,8 +134,8 @@ if (!store.get('v10', 0)) {
   store.set('v10', 1);
 }
 const CITY = OPT.map == 0,
-  KB = CITY ? 'bestG' : 'best2',
-  KG = CITY ? 'ghostG' : 'ghost2';
+  KB = CITY ? 'bestG' : 'best3', // best2 и ghost2 остались от прежней короткой лесной трассы
+  KG = CITY ? 'ghostG' : 'ghost3';
 if (!store.get('v12', 0)) {
   OPT.tod = 3;
   store.set('v12', 1);
@@ -287,7 +287,7 @@ r.debug.checkShaderErrors = /check/.test(location.search) && !/lazy/.test(locati
         v.sp.visible = false;
         if (v.skin?.sh) v.skin.sh.visible = false;
       }
-    if (RN?.due) RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK); // что закрыто сверху от дождя: один раз за загрузку
+    if (RN?.due) (W.bare?.(1), RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK), W.bare?.(0)); // что закрыто сверху от дождя: один раз за загрузку
     if (sM && a[0].includes(sA)) midShadow(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)));
   };
 }
@@ -507,13 +507,13 @@ async function boot() {
     metaF = file('trees.json', 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (CITY && REAL) TXR = new Surfaces(r);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : 'les', 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
   rest.catch(() => {}); // ошибку покажет ожидание ниже
   await tick();
-  trk = buildTrack(CITY ? 1 : 0);
+  trk = buildTrack(CITY ? 1 : 'les');
   bt('трасса');
   const [[, treeB], meta] = await Promise.all([treeF, metaF, ...['900 40px Sofia', 'italic 900 40px Sofia', '700 40px Sofia'].map(f => document.fonts?.load(f, 'Кругfg95').catch(() => {}))]);
   U.noiseT.value = A.noise;
@@ -528,7 +528,8 @@ async function boot() {
   sky = SK.mesh;
   scene.add(sky);
   const t1 = performance.now();
-  W = await (CITY ? buildCity : buildWorld)(trk, A, Q);
+  W = await (CITY ? buildCity : buildLand)(trk, A, Q);
+  if (!CITY) ((cam.far = 9000), cam.updateProjectionMatrix()); // горы на горизонте далеко
   window.__tw = performance.now() - t1;
   scene.add(W.group);
   FAST.split(W.group);
@@ -638,7 +639,7 @@ async function boot() {
     calm,
     noise: A.noise,
     water: A.fxWater,
-    area: CITY ? [...W.c, W.ex || 900] : [-800, -15, 1180],
+    area: CITY ? [...W.c, W.ex || 900] : [...trk.land.mid, Math.max(...trk.land.size) / 2],
     snd,
     vOf,
     yOf,
@@ -2214,7 +2215,7 @@ function vPlayer() {
     }
   return (vPlayer.v = v);
 }
-const HF = CITY ? 12 : 6;
+const HF = CITY ? 12 : 7.5;
 function guide() {
   const on =
     OPT.line && (st == 'race' || st == 'grid') && !P.wr && M.id != 'free' && !P.br && P.alt < 1.2 && P.off != null
@@ -3776,7 +3777,7 @@ function hurt(h, k = 0.022, min = 4) {
   return (was >= 0.97 && h > 9) || P.dmg >= 1;
 }
 // кто виноват, решает скорость сближения каждого: таранишь ты или тебя
-const conc = () => CITY || (W.F && (P.s < 330 || P.s > trk.L - 150));
+const conc = () => CITY || (W.F && (P.s < 190 || P.s > trk.L - 150));
 // соперники бьются между собой: искры, звук и вмятины, если это рядом
 function clash({ a, b, rv, x, z }) {
   const D = Math.hypot(x - cam.position.x, z - cam.position.z);
@@ -6352,6 +6353,7 @@ function draw() {
   sky.position.copy(cam.position);
   sky.updateMatrixWorld();
   U.cam.value.copy(cam.position);
+  if (!CITY && Math.hypot(cam.position.x - sB.target.position.x, cam.position.z - sB.target.position.z) > 330) farSun(cam.position.x + cam.matrixWorld.elements[8] * -200, cam.position.z + cam.matrixWorld.elements[10] * -200);
   if (sB.shadow.needsUpdate) {
     const vis = views.map(v => v.root.visible);
     for (const v of views) v.root.visible = false;
@@ -6435,6 +6437,14 @@ function setPost() {
   f.mb.value = calm || LOW ? 0 : (OPT.mbl ?? 1);
   f.bk.value = (setPost.b || 0.16) * (OPT.blm ?? 1);
 }
+// дальняя карта теней: город накрыт одной, на открытой карте она переезжает за камерой
+function farSun(x, z) {
+  sB.target.position.set(x, 0, z);
+  sB.position.copy(sB.target.position).addScaledVector(U.sun.value, 1700);
+  sB.target.updateMatrixWorld();
+  sB.updateMatrixWorld();
+  sB.shadow.needsUpdate = true;
+}
 // 0 день, 1 закат, 2 ночь, 3 сумерки. Сумерки и ночь: мокрый блеск, огни улицы, зарево над крышами
 function todSet() {
   const n = CF('tod'),
@@ -6450,11 +6460,7 @@ function todSet() {
   const Z = todOf(n, w);
   if (SK.set(n, 0, w)) {
     // солнце переехало: тени на всю трассу и свет неба считаем заново
-    sB.target.position.set(...(CITY ? [W.c[0], 0, W.c[1]] : [-800, 0, -15]));
-    sB.position.copy(sB.target.position).addScaledVector(U.sun.value, 1700);
-    sB.target.updateMatrixWorld();
-    sB.updateMatrixWorld();
-    sB.shadow.needsUpdate = true;
+    farSun(...(CITY ? W.c : [cam.position.x, cam.position.z]));
     scene.environment = SK.env.texture;
   }
   for (const l of [sA, sB]) {

@@ -46,6 +46,7 @@ export const KIND = {
   steel: { a: 0.16, b: 2, h: 1.2, v: 1e9, w: 0, d: 1, m: 0.4, mt: 'iron', c: 0xb9bfc4, how: 'hard' },
   par: { a: 0.26, b: 2, h: 1.14, v: 1e9, w: 0, d: 1.2, m: 1.6, mt: 'conc', c: 0xd9cdb8, how: 'slab', mv: 0.3 },
   block: { a: 0.27, b: 2, h: 1.07, v: 1e9, w: 0, d: 1.2, m: 1.4, mt: 'conc', c: 0xa9a59c, how: 'slab', mv: 1.2 },
+  stone: { a: 0.28, b: 2, h: 1.08, v: 17, w: 0.3, d: 2, m: 1.1, mt: 'conc', c: 0x8f887a, brk: 9 }, // сухая кладка из камня
   conc: { a: 0.2, b: 2, h: 1.02, v: 1e9, w: 0, d: 1.2, m: 9, mt: 'conc', c: 0x8f8c86, how: 'hard' },
   blk: { a: 0.28, b: 2, h: 1.1, v: 1e9, w: 0, d: 1.2, m: 1.4, mt: 'conc', c: 0xb9b6ae, s: 4, how: 'slab', mv: 0.45 },
 };
@@ -220,11 +221,14 @@ export class Solids {
       d = dx * f.tz - dz * f.tx;
     } else {
       let b = 1e18;
-      i = 0;
-      for (let p = 0; p < T_.N; p += 12) {
-        const q = (x - T_.x[p]) ** 2 + (z - T_.z[p]) ** 2;
-        if (q < b) ((b = q), (i = p));
-      }
+      i = T_.near ? T_.near(x, z) : 0;
+      if (i < 0) return null;
+      if (T_.near) b = (x - T_.x[i]) ** 2 + (z - T_.z[i]) ** 2;
+      else
+        for (let p = 0; p < T_.N; p += 12) {
+          const q = (x - T_.x[p]) ** 2 + (z - T_.z[p]) ** 2;
+          if (q < b) ((b = q), (i = p));
+        }
       if (b > 6400) return null;
       const c = i;
       for (let p = c - 12; p <= c + 12; p++) {

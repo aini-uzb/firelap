@@ -30,6 +30,15 @@ G = [  # земля, 4096 точек: четвёртый канал высота
     ('soil', 'forest_ground_04', 3.15, 3.15, dict(k=0, flat=.7, sat=.8, ao=1)),
     ('conc', 'concrete_floor_worn_001', 3.0, 6.0, dict(k=4, flat=.5, sat=.5, ao=1)),
 ]
+N = [  # земля открытых карт, 4096 точек: четвёртый канал высота
+    ('mead', 'forrest_ground_01', 2.0, 4.0, dict(k=4, flat=.6, sat=1, ao=1)),
+    ('need', 'forest_leaves_04', 1.5, 3.0, dict(k=4, flat=.6, sat=1, ao=1)),
+    ('leaf', 'leaves_forest_ground', 1.3, 3.9, dict(k=5, flat=.6, sat=1, ao=1)),
+    ('mrok', 'mossy_rock', 3.0, 6.0, dict(k=4, flat=.4, sat=.9, ao=1)),
+    ('grav', 'gravel_floor', 2.2, 4.4, dict(k=5, flat=.8, sat=.6, ao=1)),
+    ('pebb', 'ganges_river_pebbles', 2.2, 4.4, dict(k=4, flat=.7, sat=.8, ao=1)),
+    ('farr', 'aerial_grass_rock', 15.0, 15.0, dict(k=0, flat=.35, sat=.8, ao=1)),
+]
 W = [  # стены и крыши, 2048 точек: четвёртый канал шероховатость
     ('stuc', 'plastered_wall', 2.0, 4.0, dict(k=5, flat=.9, sat=.6, ao=1, n=1.4)),
     ('plas', 'painted_plaster_wall', 2.0, 4.0, dict(k=4, flat=.35, sat=.7, ao=1)),
@@ -48,7 +57,14 @@ W = [  # стены и крыши, 2048 точек: четвёртый кана�
     ('slat', 'roof_slates_03', 3.0, 3.0, dict(k=0, flat=.4, sat=1, ao=1)),
     ('btmn', 'bitumen', 20.0, 20.0, dict(k=0, flat=.3, sat=.6, ao=1)),
 ]
-SIZE = {'g': 4096, 'w': 2048}
+SIZE = {'g': 4096, 'n': 4096, 'w': 2048}
+KINDS = dict(g=G, n=N, w=W)
+# что лежит в каждом наборе игры: город берёт землю и стены, открытая карта свой список слоёв из земли города и природы
+SETS = dict(
+    g=[('g', q[0]) for q in G],
+    w=[('w', q[0]) for q in W],
+    les=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q[0]) for q in N],
+)
 LO = 512  # с этой ступени и мельче всё лежит в общем файле и грузится сразу
 
 
@@ -106,7 +122,7 @@ def prep(name, mt, dens, o, kind):
     n[..., :2] *= o.get('n', 1)
     lo, hi = np.percentile(h[::7, ::7], [1, 99])
     h = np.clip((h - lo) / (hi - lo + 1e-6), 0, 1)
-    a = h if kind == 'g' else ro
+    a = ro if kind == 'w' else h
     X = np.dstack([np.sqrt(np.clip(c, 0, 1)), n[..., :2] * .5 + .5, a, h]).astype(np.float32)
     if 'box' in o:
         q = o['box']
@@ -215,7 +231,7 @@ def mips(X):
 
 
 def layer(kind, idx):
-    T = G if kind == 'g' else W
+    T = KINDS[kind]
     nm, src, mt, cov, o = T[idx]
     t0 = time.time()
     N = SIZE[kind]
@@ -259,18 +275,21 @@ def layer(kind, idx):
 
 def pack():
     M = {}
-    for kind, T in (('g', G), ('w', W)):
+    for kind, S in SETS.items():
+        if not all(os.path.exists(f'{TMP}{k}_{nm}.json') for k, nm in S):
+            print('набор', kind, 'ждёт слоёв')
+            continue
         C, Nn = [], []
-        for nm, *_ in T:
-            z = np.load(f'{TMP}{kind}_{nm}.npz')
+        for k, nm in S:
+            z = np.load(f'{TMP}{k}_{nm}.npz')
             C.append(z['c'].tobytes())
             Nn.append(z['n'].tobytes())
         open(f'{OUT}/{kind}_lo.bc', 'wb').write(b''.join(C) + b''.join(Nn))
-        M[kind] = dict(size=SIZE[kind], lo=LO, L=[dict(k=nm, **json.load(open(f'{TMP}{kind}_{nm}.json'))) for nm, *_ in T])
+        M[kind] = dict(size=SIZE[S[0][0]], lo=LO, L=[dict(json.load(open(f'{TMP}{k}_{nm}.json')), k=nm, i=i) for i, (k, nm) in enumerate(S)])
         # запасной путь для видеокарт без сжатия: листы по четыре картинки 1024 в ряд
         from PIL import Image
         for q in 'cn':
-            I = [cv2.imread(f'{TMP}{kind}_{nm}_{q}.png', cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3] if q == 'c' else [2, 1, 0]] for nm, *_ in T]
+            I = [cv2.imread(f'{TMP}{k}_{nm}_{q}.png', cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3] if q == 'c' else [2, 1, 0]] for k, nm in S]
             I += [np.zeros_like(I[0])] * (-len(I) % 4)
             Image.fromarray(np.vstack([np.hstack(I[k:k + 4]) for k in range(0, len(I), 4)])).save(f'{OUT}/{kind}_{q}.webp', quality=86 if q == 'c' else 90, method=5, exact=True)
     open(f'{ROOT}/game/texmap.js', 'w', encoding='utf8', newline='\n').write(
@@ -284,12 +303,11 @@ if __name__ == '__main__':
         layer(A[1], int(A[2]))
     else:
         want = A[0].split(',') if A and not A[0].startswith('-') else None
-        J = [(k, i) for k, T in (('g', G), ('w', W)) for i, q in enumerate(T) if not want or q[0] in want]
+        J = [(k, i) for k, T in KINDS.items() for i, q in enumerate(T) if not want or q[0] in want]
         run, mx = [], int(os.environ.get('MAXP', 3))
         for k, i in J:
             while sum(p.poll() is None for p in run) >= mx:
                 time.sleep(.3)
             run.append(subprocess.Popen([sys.executable, '-P', os.path.abspath(__file__), '--one', k, str(i)]))
         assert not any(p.wait() for p in run), 'слой не собрался'
-        if all(os.path.exists(f'{TMP}{k}_{q[0]}.json') for k, T in (('g', G), ('w', W)) for q in T):
-            pack()
+        pack()
