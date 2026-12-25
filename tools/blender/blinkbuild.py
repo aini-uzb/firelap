@@ -643,6 +643,50 @@ def tuck_more(s, cfg):
         for h in (a, a + 1): cfg['hubs'][h][0] = round(cfg['hubs'][h][0] - math.copysign(v, cfg['hubs'][h][0]), 3)
 
 
+def untyre(res, cfg):
+    """последняя уборка у колёс: тёмная мелочь, которая при повороте руля или сжатой подвеске оказалась бы в шине (мерка та же, что в blink_fit.py).
+    Длинную грань сперва режет на короткие: убирается только место у колеса, а не лист во всю машину"""
+    PR = np.array([(.262, .100), (.286, .1375), (.300, .1395), (.318, .1415), (.334, .1400), (.346, .1335), (.3555, .1215), (.3600, .0920), (.3620, .0400), (.3621, 0)])
+    uv = np.array([(a / 12, b / 12) for a in range(13) for b in range(13 - a)])
+    def hit(F):
+        t = np.zeros(len(F), bool)
+        for j, (x, z) in enumerate(cfg['hubs']):
+            R, W, sg = cfg['RA'][j > 1], cfg['W'][j > 1], np.sign(x)
+            k = np.nonzero(((F[:, :, 0] * sg).max(1) > abs(x) - .30) & (F[:, :, 2].min(1) < z + R + .1) & (F[:, :, 2].max(1) > z - R - .1) & (F[:, :, 1].min(1) < R * 2 + .06))[0]
+            if not len(k): continue
+            A = F[k]
+            Q = A[:, None, 0] + uv[None, :, :1] * (A[:, None, 1] - A[:, None, 0]) + uv[None, :, 1:] * (A[:, None, 2] - A[:, None, 0])
+            for a in np.linspace(-cfg['st'], cfg['st'], 9) if j < 2 else (0,):
+                for up in (0, cfg['tr']):
+                    d = Q - [x, R + up, z]
+                    c, s_ = math.cos(a), math.sin(a)
+                    X = np.abs(d[..., 0] * c - d[..., 2] * s_)
+                    r = np.hypot(d[..., 1], d[..., 0] * s_ + d[..., 2] * c) / (R / .362)
+                    v = np.minimum(np.interp(r, PR[:, 0], PR[:, 1] * W, left=PR[0, 1] * W, right=-1) - X, (.362 - r) * R / .362)
+                    t[k[v.max(1) > .002]] = True
+        return t
+    n = 0
+    for key, q in list(res.items()):
+        p = key.split('_')
+        if p[0] not in ('L0', 'L1') or len(p) != 3 or p[1][1:3] in ('sp', 'ty', 'dc', 'cl') or p[1][1:2] in ('k', 'y') or p[1] == 'Zst' or p[2] not in ('trim', 'gloss', 'chrome', 'carbon', 'accent', 'metal'): continue
+        t = hit(q['P'][q['I']].astype('f8'))
+        if not t.any(): continue
+        F = q['P'][q['I'][t]]
+        e = np.linalg.norm(F - np.roll(F, 1, 1), axis=2).max(1)
+        n += int(t.sum())
+        o = [sub_(q, ~t)] if not t.all() else []
+        for T in q['I'][t][e > .12]:
+            f = real.refine(dict(P=q['P'][T], N=q['N'][T], I=np.array([[0, 1, 2]])), .06)
+            k = np.linalg.norm(f['P'][:, None] - q['P'][T][None], axis=2).argmin(1)
+            for a in q:
+                if a not in ('P', 'N', 'I'): f[a] = q[a][T][k]
+            g = ~hit(f['P'][f['I']].astype('f8'))
+            if g.any(): o.append(sub_(f, g))
+        if o: res[key] = merge(o)
+        else: del res[key]
+    return n
+
+
 def travel(res, H4, cfg):
     """насколько можно сжать подвеску, пока шина не коснулась краски (как fit_check.py)"""
     from numpy import interp
@@ -1270,6 +1314,7 @@ def build(i):
     if not r.get('nokit') is True:
         import blinkparts
         res.update(blinkparts.kit(s, res, H4, cfg))
+    s.say('из шины убрано граней', untyre(res, cfg))
     far(s, res, H4)
     lamps(res, cfg, r)
     f = (s.cat == 'plate') & (s.ce[:, 2] < -1) & s.live
