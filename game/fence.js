@@ -41,7 +41,7 @@ const GRIME = `c=mix(c,vec3(.085,.075,.062)*(.6+.8*nq.g),.55*smoothstep(.55,0.,v
 const CODE = {
   // решётка: красный меньше нуля говорит, какая, зелёный и синий от какой до какой высоты. -9 прозрачная панель
   grid: `if(vColor.r<-.5){int gk=int(.5-vColor.r);if(gk>8){c=vec3(.16,.23,.24);fA=.42;fRo=-.5;}else{float vv=(vOb.y-vColor.g)/(vColor.b-vColor.g);vec2 gq=vec2(vOb.z,vOb.y);fA=grille(8+gk,gq,vec2(0.,vv),max(fwidth(gq),1e-4));if(fA<.06)discard;c=gk==5?vec3(.42,.44,.45):vec3(.018,.020,.022);c*=.8+.4*nq.g;}}else `,
-  zinc: `{float sp=hz2(floor(fu*34.))*.5+hz2(floor(fu*13.+.5))*.5;c*=.90+.16*sp*(1.-smoothstep(12.,40.,ds_));float st=smoothstep(.60,.74,texture2D(tNs,fu*.37).g*.7+nq.b*.35);c=mix(c,vec3(.19,.085,.036)*(.6+.7*nq.g),st*.35);${GRIME}fRo=.12*nq.r+.3*st;}`,
+  zinc: `{float sp=hz2(floor(fu*34.))*.5+hz2(floor(fu*13.+.5))*.5;c*=.90+.16*sp*(1.-smoothstep(12.,40.,ds_));float st=smoothstep(.62,.86,texture2D(tNs,fu*.37).g*.7+nq.b*.35);c=mix(c,c*vec3(.80,.62,.48),st*.55);${GRIME}fRo=.12*nq.r+.12*st;}`,
   iron: `{${LUM('LW_rust', 0.5)}${GRIME}}`,
   conc: `{${TEX('LW_cpan', 0.7)}`,
   jers: `{${TEX('LW_cpan', 0.6)}vec3 n3=texture2D(tNs,fu*.83).rgb;float nn=nq.r*.35+n3.g*.45+n3.b*.2;
