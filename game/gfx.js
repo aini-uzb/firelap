@@ -124,8 +124,14 @@ export const [LITE, LOW] = (() => {
     return [false, false];
   }
 })();
-// настоящие поверхности города из сжатых картинок (tex.js, pave.js): только полный режим
-export const RICH = !LITE;
+// настоящие поверхности города из сжатых картинок (tex.js, pave.js): только полный режим. Самих картинок в git нет, их собирает tools/tex/build.py;
+// нет хотя бы одного из общих файлов: игра идёт на прежних материалах и ничего не ждёт. Для проверок (setmap.js): dbg_tex = none картинок будто нет, nobc без сжатия
+const DBG = localStorage.getItem('dbg_tex');
+if (DBG == 'nobc') window.__nobc = 1;
+export const RICH =
+  !LITE &&
+  DBG != 'none' &&
+  (await Promise.all(['g_lo.bc', 'w_lo.bc'].map(p => fetch('assets/tex/' + p, { method: 'HEAD' }).then(q => q.ok, () => false)))).every(Boolean);
 // глубина карт теней в метрах: её знают шейдеры, поэтому менять только здесь
 export const SHD = { near: { half: LOW ? 34 : 46, far: 420 }, mid: { half: 130, far: 620 }, far: { far: 3600 } };
 const C = T.ShaderChunk;

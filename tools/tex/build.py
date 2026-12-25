@@ -11,9 +11,10 @@ import bc
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OUT = os.path.join(ROOT, 'game', 'assets', 'tex')
-# где лежат исходники 4К (их качает get.py) и куда складывать промежуточное: можно задать своё через TEX_SRC и TEX_TMP
-BASE = os.environ.get('TEX_SRC', 'D:/GameTools/texsrc').rstrip('/') + '/'
-SRC = [BASE, 'D:/GameTools/polyhaven/tex/']
+# где лежат исходники 4К (их качает get.py) и куда складывать промежуточное: общую папку задаёт GT_ROOT, отдельные TEX_SRC и TEX_TMP
+GT = os.environ.get('GT_ROOT', 'D:/GameTools').replace('\\', '/').rstrip('/') + '/'
+BASE = os.environ.get('TEX_SRC', GT + 'texsrc').replace('\\', '/').rstrip('/') + '/'
+SRC = [BASE, GT + 'polyhaven/tex/']
 TMP = os.environ.get('TEX_TMP', BASE + '_tmp').rstrip('/') + '/'
 LOOK = TMP + 'look/'
 # имя: папка набора, сколько метров на картинке, сколько метров в готовом куске, что с ней сделать.
