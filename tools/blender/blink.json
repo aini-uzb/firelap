@@ -161,5 +161,879 @@
     "to": "plate"
    }
   ]
+ },
+ "b1m": {
+  "file": "BMW 1M",
+  "wb": 2.66,
+  "name": "BMW 1M",
+  "brand": "BMW",
+  "kind": "Спорткар",
+  "sub": "Короткая и широкая, две турбины. В повороте вертлявая, хвост держит на газу",
+  "st": [
+   74,
+   78,
+   84,
+   80,
+   52
+  ],
+  "ph": {
+   "power": 1.12,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 1.05,
+   "off": 1.0,
+   "turnK": 0.78,
+   "driftK": 1.14,
+   "driftA": 1.08,
+   "tough": 0.95
+  },
+  "snd": "i6t",
+  "pr": 13000,
+  "pl": "М 135 ТТ",
+  "cols": [
+   13784074,
+   15921904,
+   1316120,
+   2771596
+  ],
+  "col": 15658732,
+  "by": [
+   "BMW 1M (BMW benchmark)",
+   "Mike Pan",
+   "CC0",
+   "https://www.blender.org/download/demo-files/"
+  ],
+  "stw": 0,
+  "drv": [
+   0.42,
+   0.55,
+   -0.05
+  ],
+  "pipes": [
+   [
+    -0.39,
+    0.36,
+    -2.21
+   ],
+   [
+    0.39,
+    0.36,
+    -2.21
+   ],
+   [
+    -0.49,
+    0.36,
+    -2.18
+   ],
+   [
+    0.49,
+    0.36,
+    -2.18
+   ]
+  ],
+  "lipr": 0.04,
+  "fix": [
+   {
+    "o": "Platform",
+    "to": "trim"
+   }
+  ],
+  "lamps": [
+   [
+    0.522,
+    0.735,
+    2.0,
+    0.034
+   ],
+   [
+    0.651,
+    0.729,
+    1.945,
+    0.045
+   ]
+  ]
+ },
+ "m4": {
+  "file": "BMW M4",
+  "wb": 2.857,
+  "name": "BMW M4",
+  "brand": "BMW",
+  "kind": "Спорткар",
+  "sub": "Большие ноздри и злой турбомотор. Быстрая везде, просит твёрдой руки",
+  "st": [
+   85,
+   86,
+   76,
+   74,
+   56
+  ],
+  "ph": {
+   "power": 1.24,
+   "aero": 1.4,
+   "drag": 0.88,
+   "gripK": 1.05,
+   "off": 0.95,
+   "turnK": 0.7,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 0.95
+  },
+  "snd": "i6t",
+  "pr": 19000,
+  "pl": "М 482 АК",
+  "cols": [
+   13227541,
+   1728436,
+   15790318,
+   1052948,
+   11538968
+  ],
+  "mat": {
+   "*GrilleAlpha1D*": "trim",
+   "*InteriorA_Material1*": "accent",
+   "*BadgeD_Material1*": "trim",
+   "phong1": "brake"
+  },
+  "col": 14077968,
+  "by": [
+   "BMW G82 M4",
+   "vecarz",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7"
+  ],
+  "lift": 0.045,
+  "tuck": [
+   0.02,
+   0
+  ],
+  "fix": [
+   {
+    "m": "*M4CompetitionG82*",
+    "face": [
+     0.95,
+     1.055,
+     0.595,
+     0.625,
+     1.27,
+     1.4
+    ],
+    "to": "x"
+   }
+  ]
+ },
+ "m6": {
+  "file": "BMW M6",
+  "wb": 2.781,
+  "name": "BMW M6",
+  "brand": "BMW",
+  "kind": "Люкс",
+  "sub": "Тяжёлое купе с большим мотором. По прямой летит, в повороте помнит о весе",
+  "st": [
+   86,
+   82,
+   60,
+   64,
+   66
+  ],
+  "ph": {
+   "power": 1.24,
+   "aero": 1.25,
+   "drag": 0.86,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.62,
+   "driftK": 1.02,
+   "driftA": 0.98,
+   "tough": 0.88
+  },
+  "snd": "v10",
+  "pr": 17000,
+  "pl": "М 600 КУ",
+  "cols": [
+   1053206,
+   7999254,
+   12106946,
+   1454187
+  ],
+  "mat": {
+   "WindowSeal": "trim"
+  },
+  "col": 9048088,
+  "by": [
+   "BMW M6",
+   "tyrant monkey",
+   "CC0",
+   "https://www.blendswap.com/blend/3557"
+  ],
+  "plate": 0.465,
+  "ps": 0.9,
+  "fix": [
+   {
+    "m": "CarPaint",
+    "o": "mesh_00081",
+    "pan": "b"
+   }
+  ]
+ },
+ "m8": {
+  "file": "BMW M8",
+  "wb": 2.827,
+  "name": "BMW M8",
+  "brand": "BMW",
+  "kind": "Люкс",
+  "sub": "Шестьсот сил и полный привод. Тянет ровно и не боится удара",
+  "st": [
+   90,
+   90,
+   66,
+   60,
+   68
+  ],
+  "ph": {
+   "power": 1.32,
+   "aero": 1.4,
+   "drag": 0.82,
+   "gripK": 1.03,
+   "off": 1.0,
+   "turnK": 0.64,
+   "driftK": 0.98,
+   "driftA": 0.94,
+   "tough": 0.86
+  },
+  "snd": "v8t",
+  "pr": 22000,
+  "pl": "М 850 ВВ",
+  "cols": [
+   998702,
+   1776929,
+   9376024,
+   13159634,
+   2053568
+  ],
+  "mat": {
+   "vm_T3_024_backlight#0": "brake",
+   "vm_T3_024_backlight#1": "brake",
+   "vm_T3_024_backlight#8": "brake",
+   "vm_T3_024_backlight#9": "brake"
+  },
+  "wheel": {
+   "vm_T3_024_sidewall": "tyre"
+  },
+  "col": 1002037,
+  "by": [
+   "Bmw 8 3D model",
+   "RADEONGAMER",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/b22f72e755ec4f3b8327c81c1fa24f05"
+  ],
+  "pipes": [
+   [
+    -0.5,
+    0.36,
+    -2.5
+   ],
+   [
+    0.5,
+    0.36,
+    -2.5
+   ]
+  ],
+  "lipr": 0.05,
+  "lamps": [
+   [
+    0.663,
+    0.699,
+    2.205,
+    0.028
+   ],
+   [
+    0.816,
+    0.725,
+    2.07,
+    0.028
+   ]
+  ]
+ },
+ "rs5": {
+  "file": "Audi RS5",
+  "wb": 2.766,
+  "name": "Audi RS5",
+  "brand": "Audi",
+  "kind": "Спорткар",
+  "sub": "Полный привод держит дорогу в любую погоду. Едет спокойно и быстро",
+  "st": [
+   83,
+   87,
+   74,
+   52,
+   64
+  ],
+  "ph": {
+   "power": 1.2,
+   "aero": 1.3,
+   "drag": 0.88,
+   "gripK": 1.07,
+   "off": 1.08,
+   "turnK": 0.68,
+   "driftK": 0.92,
+   "driftA": 0.9,
+   "tough": 0.9
+  },
+  "snd": "v6t",
+  "pr": 17000,
+  "pl": "А 505 РС",
+  "cols": [
+   11538454,
+   2964034,
+   15790320,
+   945724,
+   1184534
+  ],
+  "col": 879158,
+  "mat": {
+   "Car_Body#0": "trim",
+   "Car_Body#1": "gloss",
+   "Car_Body#2": "trim",
+   "Car_Body#3": "chrome",
+   "Car_Body#4": "trim",
+   "Car_Body#5": "gloss"
+  },
+  "fix": [
+   {
+    "m": "Car_Body#1",
+    "box": [
+     0,
+     0.1,
+     1.1,
+     1.3,
+     -0.5,
+     -0.2
+    ],
+    "face": [
+     0,
+     1,
+     0.9,
+     1.5,
+     0.305,
+     1.3
+    ],
+    "to": "glass"
+   },
+   {
+    "m": "Car_Body#1",
+    "box": [
+     0,
+     0.1,
+     1.1,
+     1.3,
+     -0.5,
+     -0.2
+    ],
+    "face": [
+     0,
+     1,
+     0.9,
+     1.5,
+     -2.1,
+     -1.19
+    ],
+    "to": "glass"
+   },
+   {
+    "m": "Car_Body#1",
+    "box": [
+     0.6,
+     0.8,
+     1.1,
+     1.25,
+     -0.3,
+     -0.1
+    ],
+    "to": "glass"
+   },
+   {
+    "m": "Car_Body*",
+    "box": [
+     0.3,
+     0.9,
+     0.8,
+     0.97,
+     -2.5,
+     -2.0
+    ],
+    "to": "brake"
+   }
+  ],
+  "by": [
+   "Audi RS5",
+   "WillisChiejina",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/75d636ab26b1423ca61ffd0fd758fd0a"
+  ],
+  "nokit": [
+   "hd"
+  ],
+  "plate": 0.765,
+  "ps": 0.95,
+  "pipes": [
+   [
+    -0.62,
+    0.355,
+    -2.39
+   ],
+   [
+    0.62,
+    0.355,
+    -2.39
+   ]
+  ],
+  "lipr": 0.055
+ },
+ "r8": {
+  "file": "Audi R8",
+  "wb": 2.65,
+  "name": "Audi R8",
+  "brand": "Audi",
+  "kind": "Суперкар",
+  "sub": "Мотор за спиной и четыре ведущих. Острая в повороте, поёт на верхах",
+  "st": [
+   91,
+   90,
+   82,
+   56,
+   46
+  ],
+  "ph": {
+   "power": 1.36,
+   "aero": 1.6,
+   "drag": 0.8,
+   "gripK": 1.08,
+   "off": 0.95,
+   "turnK": 0.76,
+   "driftK": 0.94,
+   "driftA": 0.92,
+   "tough": 1.1
+  },
+  "snd": "v10",
+  "pr": 25000,
+  "pl": "А 080 РР",
+  "cols": [
+   11888682,
+   12588056,
+   1513499,
+   1394344,
+   14854410
+  ],
+  "col": 11888682,
+  "wheel": {
+   "material": "rim",
+   "wheel*": "disc"
+  },
+  "rim": 3356219,
+  "eng": "нет",
+  "by": [
+   "Audi R8",
+   "wallon",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed"
+  ],
+  "pipes": [
+   [
+    -0.62,
+    0.39,
+    -2.32
+   ],
+   [
+    0.62,
+    0.39,
+    -2.32
+   ],
+   [
+    -0.78,
+    0.39,
+    -2.28
+   ],
+   [
+    0.78,
+    0.39,
+    -2.28
+   ]
+  ],
+  "lipr": 0.045,
+  "mat": {
+   "secondary#[1-8]": "inner"
+  },
+  "lift": 0.02
+ },
+ "chal": {
+  "file": "Dodge Challenger",
+  "wb": 2.946,
+  "name": "Dodge Challenger",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Море силы на задних колёсах. Рвёт с места и любит боком, крепкая",
+  "st": [
+   84,
+   89,
+   46,
+   82,
+   76
+  ],
+  "ph": {
+   "power": 1.3,
+   "aero": 0.95,
+   "drag": 1.0,
+   "gripK": 0.95,
+   "off": 0.95,
+   "turnK": 0.54,
+   "driftK": 1.14,
+   "driftA": 1.16,
+   "tough": 0.8
+  },
+  "snd": "v8s",
+  "pr": 15000,
+  "pl": "Д 392 ХО",
+  "cols": [
+   14702090,
+   7020456,
+   1052948,
+   12849690,
+   4168734
+  ],
+  "col": 5906336,
+  "by": [
+   "Dodge Challenger SRT",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa"
+  ],
+  "nokit": [
+   "hd"
+  ],
+  "plate": 0.553,
+  "ps": 0.85
+ },
+ "f348": {
+  "file": "Ferrari 348 TB",
+  "wb": 2.45,
+  "name": "Ferrari 348 TB",
+  "brand": "Ferrari",
+  "kind": "Классика",
+  "sub": "Жабры по бокам и восьмёрка сзади. Лёгкая, нервная, в повороте точная",
+  "st": [
+   78,
+   76,
+   80,
+   66,
+   40
+  ],
+  "ph": {
+   "power": 1.16,
+   "aero": 1.25,
+   "drag": 0.9,
+   "gripK": 1.04,
+   "off": 0.85,
+   "turnK": 0.76,
+   "driftK": 1.06,
+   "driftA": 1.02,
+   "tough": 1.18
+  },
+  "snd": "v8t",
+  "pr": 16000,
+  "pl": "Ф 348 ТБ",
+  "cols": [
+   12061198,
+   14726144,
+   1052948,
+   15263974
+  ],
+  "eng": "нет",
+  "mat": {
+   "grid*": "trim",
+   "Window_black": "gloss",
+   "glass_light_yellow_inner_1": "lenso"
+  },
+  "by": [
+   "Ferrari 348TB",
+   "Artem P",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/6dacb03f644d49dcb86735b8a080ea6c"
+  ],
+  "pipes": [
+   [
+    -0.38,
+    0.36,
+    -2.22
+   ],
+   [
+    0.38,
+    0.36,
+    -2.22
+   ],
+   [
+    -0.46,
+    0.36,
+    -2.22
+   ],
+   [
+    0.46,
+    0.36,
+    -2.22
+   ]
+  ],
+  "lipr": 0.032,
+  "lamps": [
+   [
+    0.52,
+    0.437,
+    2.122,
+    0.042,
+    "b"
+   ],
+   [
+    0.66,
+    0.437,
+    2.098,
+    0.042,
+    "b"
+   ]
+  ]
+ },
+ "stang": {
+  "file": "Ford Mustang",
+  "wb": 2.72,
+  "name": "Ford Mustang Roush",
+  "brand": "Ford",
+  "kind": "Маслкар",
+  "sub": "Наддув воет, корма гуляет. Поворачивает лучше других маслкаров",
+  "st": [
+   86,
+   88,
+   58,
+   80,
+   66
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 0.98,
+   "off": 0.95,
+   "turnK": 0.6,
+   "driftK": 1.14,
+   "driftA": 1.12,
+   "tough": 0.86
+  },
+  "snd": "v8s",
+  "pr": 16000,
+  "pl": "Ф 750 РС",
+  "cols": [
+   1263784,
+   12981274,
+   15790318,
+   14711304,
+   1513499
+  ],
+  "col": 1004222,
+  "tint": {
+   "engine*": "26272a",
+   "Grille2A": "0c0c0d",
+   "Grille5A": "0c0c0d",
+   "Grille1A": "0c0c0d",
+   "InteriorTillingColourZoneA": "2c2d30"
+  },
+  "mat": {
+   "Grille1A": "trim",
+   "GlassDarkMtl": "glass"
+  },
+  "fix": [
+   {
+    "w": 1,
+    "m": "Wheel2A",
+    "to": "gloss"
+   },
+   {
+    "w": 1,
+    "m": "Wheel2A",
+    "r": [
+     0.95,
+     1.2
+    ],
+    "to": "x"
+   },
+   {
+    "w": 1,
+    "m": "Wheel1A",
+    "r": [
+     0.95,
+     1.2
+    ],
+    "to": "tyre"
+   }
+  ],
+  "rim": 9409174,
+  "cal": 11538456,
+  "by": [
+   "Ford Mustang ROUSH 2019",
+   "_the.render.box_",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80"
+  ],
+  "plate": 0.6,
+  "ps": 0.95,
+  "cut": {
+   "hy": 0.84
+  }
+ },
+ "ek9": {
+  "file": "Honda Civic Type R 1998",
+  "wb": 2.62,
+  "name": "Honda Civic Type R",
+  "brand": "Honda",
+  "kind": "Спорткар",
+  "sub": "Самая лёгкая в гараже. Мотор визжит, в повороты ныряет сама",
+  "st": [
+   58,
+   62,
+   92,
+   62,
+   48
+  ],
+  "ph": {
+   "power": 0.98,
+   "aero": 1.05,
+   "drag": 1.0,
+   "gripK": 1.08,
+   "off": 0.98,
+   "turnK": 0.84,
+   "driftK": 1.0,
+   "driftA": 0.96,
+   "tough": 1.05
+  },
+  "snd": "i4",
+  "pr": 8000,
+  "pl": "Х 098 ТР",
+  "cols": [
+   15527657,
+   12718618,
+   987154,
+   14201868,
+   1851279
+  ],
+  "col": 15526104,
+  "fix": [
+   {
+    "m": "Mirror_MAT",
+    "box": [
+     0,
+     0.86,
+     0,
+     2,
+     1.2,
+     3
+    ],
+    "to": "chrome",
+    "pan": "-"
+   },
+   {
+    "m": "Mirror_MAT",
+    "box": [
+     0,
+     1,
+     0,
+     2,
+     -3,
+     -1.2
+    ],
+    "to": "chrome",
+    "pan": "-"
+   }
+  ],
+  "by": [
+   "Honda Civic Type R -98 (Free Asset)",
+   "tiedtke",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a"
+  ],
+  "plate": 0.8,
+  "ps": 0.75
+ },
+ "nsx": {
+  "file": "Honda NSX 1990",
+  "wb": 2.53,
+  "name": "Honda NSX",
+  "brand": "Honda",
+  "kind": "Суперкар",
+  "sub": "Мотор посередине, вес ровно пополам. Слушается с полуслова",
+  "st": [
+   80,
+   78,
+   88,
+   60,
+   46
+  ],
+  "ph": {
+   "power": 1.18,
+   "aero": 1.35,
+   "drag": 0.88,
+   "gripK": 1.08,
+   "off": 0.9,
+   "turnK": 0.8,
+   "driftK": 0.98,
+   "driftA": 0.96,
+   "tough": 1.1
+  },
+  "snd": "f6",
+  "pr": 18000,
+  "pl": "Х 090 НС",
+  "cols": [
+   11800082,
+   1118741,
+   13619926,
+   14922250
+  ],
+  "col": 13028046,
+  "rim": 10132898,
+  "eng": "нет",
+  "mat": {
+   "Material.009*": "brake",
+   "Material.017": "trim"
+  },
+  "by": [
+   "Honda NSX 1990",
+   "Lexyc16",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d"
+  ],
+  "tint": {
+   "Material.017": "4a4c50"
+  },
+  "pipes": [
+   [
+    -0.57,
+    0.25,
+    -2.19
+   ],
+   [
+    0.57,
+    0.25,
+    -2.19
+   ]
+  ],
+  "lipr": 0.05,
+  "fix": [
+   {
+    "c": "chrome",
+    "box": [
+     0.46,
+     0.8,
+     0.38,
+     0.47,
+     1.9,
+     2.25
+    ],
+    "to": "head"
+   }
+  ]
  }
 }

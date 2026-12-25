@@ -1,5 +1,7 @@
 """Готовая модель машины (GLB из архива владельца) -> один файл игры game/assets/cars/<код>.glb. Описание: docs/cars-howto.md
 bash run.sh blink.py -- look  e30 f40    что внутри: таблица материалов, найденные колёса, направление, снимки по материалам
+bash run.sh blink.py -- lumps rs5 "Car_Body#1"   куски материала списком: где лежит каждый
+bash run.sh blink.py -- zoom  rs5 f,0,.6,2,.8    снимок по материалам крупно: вид, точка, размер
 bash run.sh blink.py -- build e30 f40    собрать файл машины и размеры, снимки готовой
 Всё, что угадано неверно, поправляется записью в blink.json, код при этом не меняется."""
 import sys, os, re, json, time, fnmatch, collections
@@ -103,6 +105,9 @@ class Src:
             s.tx[f] = t | ta
             for j, b in enumerate(big):
                 s.S.append(dict(name=f"{m['name']}#{j}", c=lin(C[j, :3]), a=C[j, 3] if m['alpha'] == 'BLEND' else (1. if C[j, 3] > .4 else .2), metal=C[j, 5], rough=C[j, 4], em=m['em'], emc=m['emc'], two=m['two'], img=ref[0], emt=m['emt'][0] if m['emt'] else None))
+        for p, c in s.r.get('tint', {}).items(): # цвет, которого в модели нет: белая заглушка вместо картинки
+            for x in s.S:
+                if like(x['name'], p): x['c'] = lin(np.array([int(c[j:j + 2], 16) / 255 for j in (0, 2, 4)]))
         s.say(f'{n} треугольников, материалов {len(g.mats)}, с оттенками {len(s.S)}, предметов {len(g.obj)}')
 
     # ---------- куски и колёса
@@ -218,6 +223,9 @@ class Src:
             s.P[s.wh < 0, :, 0] -= dx
             s.lo, s.hi, s.cnt = s.boxes(c)
             s.say(f'кузов сдвинут на середину: {dx * 100:.1f} см')
+        if s.r.get('lift'): # машина в модели «на пузе», шина стоит в крыле: приподнимаем кузов над колёсами
+            s.P[s.wh < 0, :, 1] += s.r['lift']
+            s.lo, s.hi, s.cnt = s.boxes(c)
 
     def nose(s, f, mid, wb):
         """куда смотрит нос: по именам деталей, цвету фонарей и прозрачным фарам, а не по оси файла"""
@@ -264,7 +272,7 @@ class Src:
             m = (q.min(0) + q.max(0)) / 2
             w, v = np.linalg.eigh(np.cov((q - m).T))
             ax = v[:, 0] * np.sign(v[0, 0])
-            if abs(ax[0]) < .85: ax = np.array([1., 0, 0])
+            if abs(ax[0]) < .75: ax = np.array([1., 0, 0]) # до 40 градусов это вывернутое колесо, дальше ось найдена неверно
             t = (q - m) @ np.cross(ax, [0, 1., 0]) # шина бывает сплющена у земли: радиус берём вдоль машины
             r = max(np.ptp(q[:, 1]), np.ptp(t)) / 2
             m[1] = q[:, 1].max() - r
@@ -433,7 +441,7 @@ def sort(s):
         wr.append((len(f), x, t, own, st))
     # точечные правила: предмет, материал, место
     for q in s.r.get('fix', []):
-        f = s.live.copy()
+        f = s.wh >= 0 if q.get('w') else s.live.copy()
         if 'm' in q: f &= np.array([like(x['name'], q['m']) for x in s.S])[s.sub]
         if 'o' in q: f &= np.array([like(o.split('/')[-1], q['o']) for o in s.g.obj])[s.O]
         if 'box' in q: # центр куска внутри: x по модулю
@@ -443,10 +451,18 @@ def sort(s):
         if 'face' in q: # то же по каждой грани
             b = q['face']
             f &= (np.abs(ce[:, 0]) >= b[0]) & (np.abs(ce[:, 0]) <= b[1]) & (ce[:, 1] >= b[2]) & (ce[:, 1] <= b[3]) & (ce[:, 2] >= b[4]) & (ce[:, 2] <= b[5])
+        if 'r' in q: # у колеса: докуда от оси достаёт кусок, в долях радиуса
+            d = np.zeros(len(s.cnt))
+            for k_, h in enumerate(s.H):
+                g = np.nonzero(s.wh == k_)[0]
+                v = P[g].astype('f8') - h['m']
+                np.maximum.at(d, s.c[g], np.linalg.norm(v - (v @ h['ax'])[..., None] * h['ax'], axis=2).max(1) / h['R'])
+            f &= ((d >= q['r'][0]) & (d <= q['r'][1]))[s.c]
         if 'c' in q: f &= cat == q['c']
         if q.get('to'): cat[f] = q['to']
         if 'pan' in q: s.pin.append((f, q['pan']))
     s.live &= cat != 'x'
+    s.wh[(s.wh >= 0) & (cat == 'x')] = -1
     s.cat = cat
     s.rows, s.wrows = rows, wr
     return cat
@@ -464,13 +480,16 @@ def size(s):
 Src.size = size
 
 
+def short(n, w=34): return n if len(n) <= w else n[:7] + '…' + n[8 - w:] # у длинных имён важен конец
+
+
 def table(s):
     print(f"{'материал':34s} {'в игре':16s} {'м2':>6s} {'граней':>7s} {'цвет':14s} проз мет шер  рис  место z, y")
     for a, x, part, t, own, st, n, tx in sorted(s.rows, key=lambda r: -r[0]):
-        print(f"{(x['name'] + part)[:34]:34s} {('=' if own else ' ') + t:16s} {a:6.2f} {n:7d} {' '.join('%.2f' % v for v in x['c']):14s} {x['a']:.2f} {x['metal']:.1f} {x['rough']:.2f} {tx:4.0%} {st['z']:+.2f} {st['y']:.2f}{' светит' if x['em'] else ''}")
+        print(f"{short(x['name'] + part):34s} {('=' if own else ' ') + t:16s} {a:6.2f} {n:7d} {' '.join('%.2f' % v for v in x['c']):14s} {x['a']:.2f} {x['metal']:.1f} {x['rough']:.2f} {tx:4.0%} {st['z']:+.2f} {st['y']:.2f}{' светит' if x['em'] else ''}")
     print('колёса:')
     for n, x, t, own, w in sorted(s.wrows, key=lambda r: -r[0]):
-        print(f"{x['name'][:34]:34s} {('=' if own else ' ') + t:16s} {n:14d} {' '.join('%.2f' % v for v in x['c']):14s} {x['metal']:.1f} {x['rough']:.2f} радиус {w['r0']:.2f}…{w['r1']:.2f} сбит {w['off']:.2f} толщина {w['w']:.2f} наружу {w['xo']:.2f}")
+        print(f"{short(x['name']):34s} {('=' if own else ' ') + t:16s} {n:14d} {' '.join('%.2f' % v for v in x['c']):14s} {x['metal']:.1f} {x['rough']:.2f} радиус {w['r0']:.2f}…{w['r1']:.2f} сбит {w['off']:.2f} толщина {w['w']:.2f} наружу {w['xo']:.2f}")
 
 
 # ---------- снимок без видеокарты: лучи по сетке
@@ -542,6 +561,36 @@ def look(i, views='abfr'):
     s.say('снимок', f'{WORK}/look_{i}.jpg')
 
 
+def lumps(i, pat, *more):
+    """куски одного материала или предмета списком: где лежит каждый. Отсюда берут пределы box для записи fix"""
+    s = Src(i)
+    s.pin = []
+    sort(s)
+    for p in (pat, *more):
+        f = np.nonzero((s.live | (s.wh >= 0)) & (np.array([like(x['name'], p) for x in s.S])[s.sub] | np.array([like(o.split('/')[-1], p) for o in s.g.obj])[s.O]))[0]
+        L = []
+        for j in np.unique(s.c[f]):
+            g = f[s.c[f] == j]
+            q = s.P[g].reshape(-1, 3)
+            L.append((float(s.ar[g].sum()), len(g), (s.lo[j] + s.hi[j]) / 2, q.min(0), q.max(0), s.cat[g[0]], s.S[s.sub[g[0]]]['name'], s.g.obj[s.O[g[0]]].split('/')[-1]))
+        print(f'{p}: кусков {len(L)}')
+        for a, n, c, l, h, t, m, o in sorted(L, key=lambda q: -q[0])[:45]:
+            print(f"  {a:6.3f} м2 {n:6d} граней {t:7s} середина {' '.join('%+.2f' % v for v in c)}  x {l[0]:+.2f}…{h[0]:+.2f} y {l[1]:.2f}…{h[1]:.2f} z {l[2]:+.2f}…{h[2]:+.2f}  {short(m, 26)} | {short(o, 30)}")
+
+
+def zoom(i, *v):
+    """снимок по материалам крупно: zoom код вид,x,y,z,размер … виды в VIEW"""
+    s = Src(i)
+    s.pin = []
+    sort(s)
+    f = np.nonzero((s.live | (s.wh >= 0)) & (s.cat != 'x'))[0]
+    C = np.array([SHOW.get(t, (0, 1, 0)) for t in s.cat[f]])
+    for k, q in enumerate(v):
+        w, *z = q.split(',')
+        peek(s.P[f].reshape(-1, 3), np.arange(len(f) * 3).reshape(-1, 3), C, f'{WORK}/zoom_{i}_{k}.jpg', w, w=900, zoom=[float(e) for e in z], clear=np.isin(s.cat[f], CLEAR))
+        s.say('снимок', f'{WORK}/zoom_{i}_{k}.jpg')
+
+
 def scan(pat='*'):
     """беглый смотр архива: найдутся ли колёса, уверен ли нос, где раскраска картинкой. Строка на модель"""
     import glob
@@ -571,6 +620,8 @@ if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     if a[0] == 'look':
         for i in a[1:]: look(i)
+    if a[0] == 'lumps': lumps(*a[1:])
+    if a[0] == 'zoom': zoom(*a[1:])
     if a[0] == 'scan': scan(*a[1:])
     if a[0] == 'build':
         sys.modules["blink"] = sys.modules["__main__"]

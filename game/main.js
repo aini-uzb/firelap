@@ -867,6 +867,7 @@ async function boot() {
   for (const v of views) v?.prep?.(); // дальние модели и тени: у них тоже своя программа
   bt('тени машин');
   pv.merge(); // общая сетка своей машины: её программы собираются вместе со всеми
+  if (LIVE.some(c => c.ext)) scene.add(CarView.seeds()); // и виды поверхностей новых машин
   BR.world(scene, cam, scene, post.rt);
   BR.add(FXL.scene, cam, null, post.rt);
   BR.add(FXL.ls, cam, null, post.rt);
@@ -1935,6 +1936,13 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   c.tough = R.tough;
+  // настоящие размеры кузова: столкновения считаются по ним
+  const g = views[c.vi + 1]?.g || k?.g;
+  if (g?.L) {
+    c.fL = g.L[0];
+    c.rL = g.L[1];
+    if (g.hubs) c.hw = Math.max(...g.hubs.map(h => Math.abs(h[0]))) + 0.15 * Math.max(...g.W);
+  }
 }
 // вид под прокачку: у профи большое крыло и обвес, у гонщика небольшой спойлер, у новичка заводской кузов
 function rivalLook(c, lv) {
@@ -3769,6 +3777,23 @@ function hurt(h, k = 0.022, min = 4) {
 }
 // кто виноват, решает скорость сближения каждого: таранишь ты или тебя
 const conc = () => CITY || (W.F && (P.s < 330 || P.s > trk.L - 150));
+// соперники бьются между собой: искры, звук и вмятины, если это рядом
+function clash({ a, b, rv, x, z }) {
+  const D = Math.hypot(x - cam.position.x, z - cam.position.z);
+  if (D > 90 || a.hid || b.hid || a.cz > U.time.value) return;
+  a.cz = U.time.value + 0.25;
+  const y = yOf(a);
+  sparks(x, y + 0.5, z, a.vx, a.vz, Math.min(24, (rv * 3) | 0), 3 + rv * 0.2);
+  snd.car(rv, a);
+  if (rv > 4 && D < 45) {
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1,
+      nx = (a.x - b.x) / l,
+      nz = (a.z - b.z) / l,
+      d = clamp(rv * 0.01, 0.02, 0.12);
+    dentAt(vOf(a), x, y + 0.5, z, nx, nz, d);
+    dentAt(vOf(b), x, y + 0.5, z, -nx, -nz, d);
+  }
+}
 function impact(e) {
   if (e.c.out || P.fan > 0) return;
   const { c, rv, x, z, nx, nz } = e,
@@ -4882,7 +4907,7 @@ function step(dt) {
   }
   const ev = [];
   collide(P, riv, ev);
-  for (const e of ev) impact(e);
+  for (const e of ev) e.rr ? clash(e) : impact(e);
   if (P.hit > 1.5 && !P.wr) {
     const h = P.hit,
       y = yOf(P),
@@ -5371,6 +5396,7 @@ function finish() {
     else DRV.rec(M.id, { elim: RUN.place, smash: smk(), stunt: Math.round(RUN.score || 0), gates: RUN.gate, hunt: fin.s }[M.id]);
   }
   const up = DRV.grew();
+  fin.lv = up?.pay || 0; // за новый уровень платят отдельно, строкой в наградах
   RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(up ? [{ k: 'lvl', t: up.name + ', уровень ' + up.l, s: 'Награда ' + up.pay.toLocaleString('ru') + ' ₽', n: up.l }] : []), ...(RUN.got || [])];
   $('msg').style.opacity = 0;
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);

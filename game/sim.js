@@ -569,7 +569,7 @@ const GEAR = [0, 3.1, 2.18, 1.64, 1.29, 1.05, 0.88, 0.75],
   LR = 1.415,
   WB = LF + LR,
   IZ = 1950,
-  HCG = 0.43,
+  HCG = 0.5,
   G = 9.81;
 export const REDLINE = 8300;
 const TQ = r => {
@@ -1595,13 +1595,16 @@ export class Rival {
       band: 0,
       hunt: false,
       cool: 0,
+      sl: 0,
+      hq: 0,
+      hp_: 0,
     });
   }
   place(s, d) {
     this.dist = s;
     this.d = d;
     this.side = 0;
-    this.v = this.dv = this.bv = this.by = this.ys = 0;
+    this.v = this.dv = this.bv = this.by = this.ys = this.hq = this.hp_ = this.sl = 0;
     frame(this.T, s, this.f);
     this.s = this.f.s;
     this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
@@ -1857,13 +1860,15 @@ export class Rival {
       }
       // кто впереди и где свободно: примеряет девять полос, считает время до каждой помехи и едет по лучшей
       let block = null,
-        gap = 1e9;
+        gap = 1e9,
+        tow = 0;
       const lim = HALF - 1.25,
         wr = g => (g > T.L / 2 ? g - T.L : g < -T.L / 2 ? g + T.L : g),
         solo = ramming || this.hunt;
       for (const c of cars) {
         if (c === this || c.ghost > 0 || (c.me && solo)) continue;
         const g = wr(c.s - this.s);
+        if (g > 5 && g < 30 && Math.abs(c.d - this.d) < 1.7 && !c.onc && !c.still && c.speed > 9) tow = 1;
         if (!c.tr && g > 0 && g < 10 + this.v * 0.75 && Math.abs(c.d - this.d) < 2.3 && g < gap) {
           gap = g;
           block = c;
@@ -1871,6 +1876,8 @@ export class Rival {
         if (!c.tr && Math.abs(g) < 5.2 && Math.abs(c.d - this.d) < 3.2)
           want += (this.d >= c.d ? 1 : -1) * (3.0 - Math.abs(c.d - this.d)) * 0.9;
       }
+      // воздушный мешок: за чужой кормой тянет вперёд так же, как игрока
+      this.sl = tow && this.v > 28 && this.air < 0.05 ? Math.min(1.5, this.sl + dt) : Math.max(0, this.sl - dt * 2);
       if ((this.pT = (this.pT || 0) - dt) <= 0) {
         this.pT = 0.09 + this.R() * 0.05;
         const ob = this.ob || (this.ob = []);
@@ -1951,7 +1958,7 @@ export class Rival {
           f.ty * 9.81 +
           (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, this.v)) : 9.4 * (1 - sstep(102, 124, this.v))) : 0);
       const e = cap - this.v;
-      const a = clamp(e * 3.2, -17 * (this.brkQ || 1), amax);
+      const a = clamp(e * 3.2, -17 * (this.brkQ || 1), amax + (this.sl > 0 ? 2.6 * Math.min(1, this.sl) : 0));
       this.v = Math.max(0, this.v + a * dt);
       this.ax += (a - this.ax) * Math.min(1, dt * 10);
       this.brk = a < -3 ? 1 : 0;
@@ -1961,16 +1968,21 @@ export class Rival {
       this.dv += clamp(dd - this.dv, (ramming || this.dodge > 0 ? -24 : -9) * dt, (ramming || this.dodge > 0 ? 24 : 9) * dt);
     } else this.v *= 1 - dt;
     this.bv *= Math.exp(-dt * 2.2);
-    this.by += (-this.by * 14 - this.ys * 4.5) * dt;
-    this.ys += this.by * dt;
+    // корма от удара уходит и возвращается сама за секунду, пока машина боком, она теряет ход
+    this.by += (-this.by * 7 - this.ys * 24) * dt;
+    this.ys = clamp(this.ys + this.by * dt, -0.7, 0.7);
+    this.v *= 1 - Math.min(0.5, Math.max(0, Math.abs(this.ys) - 0.1)) * 1.4 * dt;
     this.d += (this.dv + this.bv) * dt;
     const w = (this.d > 0 ? f.wl : f.wr) - 1.24;
     if (Math.abs(this.d) > w) {
-      T.rimR?.(this, Math.abs(this.dv + this.bv));
-      this.d = Math.sign(this.d) * w;
+      const q = this.dv + this.bv,
+        g = Math.sign(this.d);
+      T.rimR?.(this, Math.abs(q));
+      this.d = g * w;
+      if (q * g > 2.5) this.by -= g * Math.min(1.6, q * g * 0.2); // нос отбрасывает от стены
       this.bv *= -0.3;
       this.dv = 0;
-      this.v *= 0.97;
+      this.v *= Math.exp(-1.83 * dt);
     }
     if (this.air > 0.05) this.dv *= 1 - dt;
     const kq = 1 / (1 - clamp(f.k * this.d, -0.5, 0.5) * 1);
@@ -1980,6 +1992,13 @@ export class Rival {
     this.s = f.s;
     this.fwd = 1;
     this.fly(dt);
+    // пружины: после прыжка приседает и поднимается
+    if (this.land > 0) {
+      this.hq -= Math.min(1.7, this.land * 0.2);
+      this.land = 0;
+    }
+    this.hq -= (this.hp_ * 210 + this.hq * 17) * Math.min(dt, 0.04);
+    this.hp_ = clamp(this.hp_ + this.hq * Math.min(dt, 0.04), -0.085, 0.05);
     const i = f.i,
       lk = T.lk[i];
     this.ay += (this.v * this.v * lk - this.ay) * Math.min(1, dt * 7);
@@ -2023,7 +2042,7 @@ export class Rival {
           q = relief(T, f, d, this.s + (i < 2 ? 1.57 : -1.4), surface(T, f, d));
         this.wy[i] += (q - this.wy[i]) * Math.min(1, dt * 30);
       }
-      this.heave = (this.wy[0] + this.wy[1] + this.wy[2] + this.wy[3]) * 0.18;
+      this.heave = (this.wy[0] + this.wy[1] + this.wy[2] + this.wy[3]) * 0.18 + this.hp_;
     }
     this.slipR = Math.abs(this.ys) + (this.bv ? Math.abs(this.bv) * 0.03 : 0);
   }
@@ -2035,15 +2054,30 @@ export class Rival {
 }
 Rival.prototype.fly = Car.prototype.fly;
 Rival.prototype.under = Car.prototype.under;
-// столкновения машин: три круга на машину
+// столкновения машин: три круга на машину, по её настоящей длине и ширине
+const PAD = c => {
+    if (c.pd_ && c.pd_.f === c.fL && c.pd_.h === c.hw) return c.pd_;
+    const r = (c.hw || 1.02) + 0.06,
+      F = c.fL || 2.36,
+      B = c.rL || -2.26,
+      L = [F - r, (F + B) / 2, B + r];
+    L.r = r;
+    L.f = c.fL;
+    L.h = c.hw;
+    L.F = F;
+    L.B = B;
+    return (c.pd_ = L);
+  },
+  // тяжёлую машину сдвинуть труднее, лёгкая отлетает дальше
+  HEFT = c => Math.sqrt((c.rd ? c.rd.ram : c.me ? c.ram : 1) || 1),
+  BOUNCE = 1.18, // сколько скорости сближения уходит в толчок: немного упруго
+  SPIN = 0.4;
 export function collide(P, rivals, ev = []) {
-  const o = [1.3, 0, -1.2],
-    R = 2.16;
   let hit = 0;
   const cs = c => {
     const s = Math.sin(c.yaw),
       k = Math.cos(c.yaw);
-    return o.map(q => [c.x + s * q, c.z + k * q, q]);
+    return PAD(c).map(q => [c.x + s * q, c.z + k * q, q]);
   };
   const A = cs(P);
   for (const c of rivals) {
@@ -2074,7 +2108,8 @@ export function collide(P, rivals, ev = []) {
       continue;
     }
     if (Math.abs((P.alt || 0) - (c.alt || 0)) > 1.25) continue;
-    const B = cs(c);
+    const B = cs(c),
+      R = PAD(P).r + PAD(c).r;
     let bp = 0,
       n = null;
     for (const a of A)
@@ -2103,13 +2138,17 @@ export function collide(P, rivals, ev = []) {
         his = c.vx * n[0] + c.vz * n[1],
         top = (P.alt || 0) > 0.45 && P.va < -1.5;
       if (rv < 0) {
-        const J = -rv * 0.62;
+        const mp = HEFT(P),
+          mc = HEFT(c),
+          J = (-rv * BOUNCE * mc) / (mp + mc),
+          K = (-rv * BOUNCE * mp) / (mp + mc);
         P.vx += n[0] * J;
         P.vz += n[1] * J;
-        c.push(-nl * J * 0.9, -nd * J * 0.9, clamp(n[3] * nd * J * -0.25, -1.2, 1.2));
+        // толчок не в середину разворачивает: в угол кормы сильнее всего
+        c.push(-nl * K, -nd * K, clamp(n[3] * nd * K * -SPIN, -3.2, 3.2));
         const cy = Math.cos(P.yaw),
           sy = Math.sin(P.yaw);
-        P.r += clamp((n[0] * cy - n[1] * sy) * n[2] * J * 0.12, -0.7, 0.7);
+        P.r += clamp((n[0] * cy - n[1] * sy) * n[2] * J * 0.2, -1.2, 1.2);
         hit = Math.max(hit, -rv);
         ev.push({
           c,
@@ -2136,19 +2175,48 @@ export function collide(P, rivals, ev = []) {
       const L = a.T.L;
       if (g > L / 2) g -= L;
       if (g < -L / 2) g += L;
-      const e = a.d - b.d;
-      if (Math.abs(g) < 4.7 && Math.abs(e) < 2.25) {
-        const px = 4.7 - Math.abs(g),
-          pd = 2.25 - Math.abs(e);
+      const e = a.d - b.d,
+        pa = PAD(a),
+        pb = PAD(b),
+        px = (g > 0 ? pb.F - pa.B : pa.F - pb.B) - Math.abs(g),
+        pd = pa.r + pb.r + 0.08 - Math.abs(e);
+      if (px > 0 && pd > 0 && Math.abs((a.alt || 0) - (b.alt || 0)) < 1.25) {
+        const ma = HEFT(a),
+          mb = HEFT(b),
+          M = ma + mb;
+        let rv = 0;
         if (pd < px * 1.4) {
-          const q = (e >= 0 ? 1 : -1) * pd * 0.25;
+          // бортами: расходятся и обмениваются толчком
+          const sg = e >= 0 ? 1 : -1,
+            q = sg * pd * 0.25;
           a.d += q;
           b.d -= q;
+          rv = -((a.dv || 0) + a.bv - (b.dv || 0) - b.bv) * sg;
+          if (rv > 0.6) {
+            const J = rv * BOUNCE;
+            a.push(0, (sg * J * mb) / M, clamp(-g * 0.5 * sg * J * (mb / M) * SPIN, -2.4, 2.4));
+            b.push(0, (-sg * J * ma) / M, clamp(-g * 0.5 * sg * J * (ma / M) * SPIN, -2.4, 2.4));
+            a.dv *= 0.5;
+            b.dv *= 0.5;
+          }
         } else {
+          // в корму: задний отдаёт ход переднему, удар в угол закручивает
           const r = g > 0 ? b : a,
-            fr = g > 0 ? a : b;
-          r.v = Math.min(r.v, fr.v - 0.4);
+            fr = g > 0 ? a : b,
+            mr = g > 0 ? mb : ma,
+            mf = M - mr,
+            q = Math.min(px * 0.2, 0.12);
+          rv = r.v - fr.v;
+          r.dist -= q;
+          r.s = (r.s - q + L) % L;
+          if (rv > 0) {
+            const J = rv * BOUNCE,
+              o = (r.d - fr.d) * 0.5;
+            fr.push((J * mr) / M, 0, clamp(-o * J * (mr / M) * SPIN, -2.4, 2.4));
+            r.push((-J * mf) / M, 0, clamp(-o * J * (mf / M) * SPIN * 0.6, -1.6, 1.6));
+          }
         }
+        if (rv > 1.6) ev.push({ rr: 1, a, b, rv, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
       }
     }
   return hit;

@@ -25,3 +25,7 @@ for t, n, l in old:
 for i, e in enumerate(E): b = ico[e[7]:e[7] + e[6]]; assert K.UpdateResourceW(h, 3, i + 1, lang, b, len(b)), ctypes.get_last_error()
 g = struct.pack('<HHH', 0, 1, cnt) + b''.join(struct.pack('<BBBBHHIH', *e[:7], i + 1) for i, e in enumerate(E)); assert K.UpdateResourceW(h, 14, ptr(name), lang, g, len(g)), ctypes.get_last_error()
 assert K.EndUpdateResourceW(h, False), ctypes.get_last_error(); print('стало:', [q for q in have(dst) if q[0] == 14], 'картинок', cnt, os.path.getsize(dst) // 1024 // 1024, 'МБ')
+# имя программы в свойствах файла и в диспетчере задач: длина строки та же, хвост занят нулями
+b = open(dst, 'rb').read(); a = 'Полный круг'.encode('utf-16le'); n = b.count(a)
+if n: b = b.replace(a, 'FIRELAP'.encode('utf-16le').ljust(len(a), b'\0')); open(dst, 'wb').write(b)
+print('имя исправлено, мест:', n)
