@@ -354,6 +354,7 @@ export class Block {
         if (P.length == 1) g.boundingSphere = R[0].b;
         else g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5);
         add(o, l == 0 || l == 3, 1);
+        o.userData.lod = l; // какой это слой: для замеров check/envab.js
         o.layers.set(2);
         return [o, R];
       };

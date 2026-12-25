@@ -727,28 +727,42 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
     return l;
   }
   // ---------- сборка
-  function finish() {
-    const n = fac.length,
-      g = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
-      o = new T.InstancedMesh(g, facadeMat(A), n),
-      C = new T.Color();
-    for (const [k, f] of [
-      ['iA', 'a'],
-      ['iB', 'b'],
-      ['iC', 'c'],
-      ['iD', 'd'],
-    ]) {
-      const q = new Float32Array(n * 4);
-      fac.forEach((e, i) => q.set(e[f], i * 4));
-      g.setAttribute(k, new T.InstancedBufferAttribute(q, 4));
+  // полный режим: стены лежат участками по 900 метров, рисуются только те, что попали в кадр или в карту теней, ближние первыми
+  const parts = (L, m) => {
+    if (!RICH) return [L];
+    const Q = new Map();
+    for (const e of L) {
+      const q = m(e).elements,
+        k = Math.floor((q[12] + 2250) / 900) * 64 + Math.floor((q[14] + 2250) / 900);
+      (Q.get(k) || Q.set(k, []).get(k)).push(e);
     }
-    fac.forEach((e, i) => {
-      o.setMatrixAt(i, e.m);
-      o.setColorAt(i, C.set(e.col));
-    });
-    o.computeBoundingSphere();
-    o.frustumCulled = false;
-    add(o, 1, 1);
+    return [...Q.values()];
+  };
+  function finish() {
+    const C = new T.Color(),
+      fm = facadeMat(A);
+    for (const L of parts(fac, e => e.m)) {
+      const n = L.length,
+        g = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+        o = new T.InstancedMesh(g, fm, n);
+      for (const [k, f] of [
+        ['iA', 'a'],
+        ['iB', 'b'],
+        ['iC', 'c'],
+        ['iD', 'd'],
+      ]) {
+        const q = new Float32Array(n * 4);
+        L.forEach((e, i) => q.set(e[f], i * 4));
+        g.setAttribute(k, new T.InstancedBufferAttribute(q, 4));
+      }
+      L.forEach((e, i) => {
+        o.setMatrixAt(i, e.m);
+        o.setColorAt(i, C.set(e.col));
+      });
+      o.computeBoundingSphere();
+      o.frustumCulled = RICH;
+      add(o, 1, 1);
+    }
     const plain = fx(new T.MeshStandardMaterial({ roughness: 0.85 }), {
         key: RICH ? 'trimR' : 'trim3',
         u: { ...(RICH ? wallU({}) : {}), tN: U.noiseT },
@@ -770,13 +784,17 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
           ...(RICH ? [['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(dot(wNm,wNm)>1e-6)normal=normalize(normal+(viewMatrix*vec4(tT*wNm.x+tB*wNm.y,0.)).xyz);']] : []),
         ],
       }),
-      t = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain, trim.length);
-    trim.forEach((f, i) => {
-      t.setMatrixAt(i, f[0]);
-      t.setColorAt(i, C.set(f[1]));
-    });
-    t.frustumCulled = false;
-    add(t, 1, 1);
+      tg = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    for (const L of parts(trim, f => f[0])) {
+      const t = new T.InstancedMesh(tg, plain, L.length);
+      L.forEach((f, i) => {
+        t.setMatrixAt(i, f[0]);
+        t.setColorAt(i, C.set(f[1]));
+      });
+      if (RICH) t.computeBoundingSphere();
+      t.frustumCulled = RICH;
+      add(t, 1, 1);
+    }
     B.finish(add, cells, blockMat(A, 1, RICH));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
