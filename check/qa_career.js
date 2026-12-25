@@ -35,7 +35,7 @@
       if (i % 5 == 0) { await win(0); is(`${i + 1}: без звёзд дальше не пускает`, [g.fin?.s, (get('career', {}))[i] ?? 0, g.UX.wayOpen(i + 1)], [0, 0, false]); yes(`${i + 1}: сказано, что нужна звезда`, $('over').textContent.includes('Нужна хотя бы одна звезда')); $('again').click(); await w(30); is(`${i + 1}: «Ещё раз» снова тот же заезд`, [g.st, g.M.id], ['grid', m.id]); }
       const c1 = g.CASH, stars = 1 + (i % 3); await win(stars);
       is(`${i + 1}: звёзды`, g.fin?.s, stars); if (!g.fin) { dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); $('tomenu')?.click(); break; } is(`${i + 1}: сохранено`, get('career', {})[i], stars);
-      const way = g.fin.pay.find(q => q[0] == 'Карьера'); yes(`${i + 1}: награда ${s.pay}`, way && Math.abs(way[1] - s.pay) <= 10, g.fin.pay); is(`${i + 1}: деньги`, g.CASH - c1, g.fin.c);
+      const way = g.fin.pay.find(q => q[0] == 'Карьера'); yes(`${i + 1}: награда ${s.pay}`, way && Math.abs(way[1] - s.pay) <= 10, g.fin.pay); is(`${i + 1}: деньги`, g.CASH - c1, g.fin.c + g.fin.lv);
       cut('итоги карьеры ' + (i + 1), $('over'));
       const nx = [...document.querySelectorAll('#over button')].find(b => b.textContent.includes('Дальше'));
       if (i + 1 < C.length) { yes(`${i + 1}: есть «Дальше»`, !!nx); if (nx && i % 2) { nx.click(); await w(30); is(`${i + 1}: «Дальше» запускает следующую`, [g.st, g.M.id, g.OPT.stage], ['grid', g.MODES[C[i + 1].mode].id, i + 1]); } g.UX.SC.cover(() => {}); }

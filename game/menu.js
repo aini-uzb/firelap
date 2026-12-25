@@ -134,6 +134,7 @@ export function initMenu(g) {
   const cashFx = d => {
     if (calm || root.hidden) return;
     const e = el('i', 'x-diff ' + (d > 0 ? 'y' : 'n'), (d > 0 ? '+' : '−') + rub(Math.abs(d)));
+    for (const o of $('xcash').querySelectorAll('.x-diff')) o.remove(); // прошлую разницу новая сменяет, а не ложится сверху
     $('xcash').append(e);
     e.animate([{ opacity: 0, translate: '0 -1rem' }, { opacity: 1, translate: '0 0', offset: 0.14 }, { opacity: 1, translate: '0 0', offset: 0.75 }, { opacity: 0, translate: d > 0 ? '0 -1.6rem' : '0 1.6rem' }], { duration: 1300, easing: 'ease-out' }).onfinish = () => e.remove();
   };

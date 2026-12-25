@@ -26,7 +26,7 @@
     const f = g.fin, R = g.RUN;
     say(`${N(m)}: ${t.toFixed(0)} с, «${f?.t}», звёзд ${f?.s}, сумма ${f?.c}, строки ${JSON.stringify(f?.pay)}, очки ${Math.round(R.score)}, сбито ${R.kill}/${R.tram}, ворот ${R.gate}, жизней ${R.lives}, аварий ${R.wrecks}, выбыли ${T}`);
     yes(N(m) + ': заезд закончился', g.st == 'finish'); if (g.st != 'finish') continue;
-    is(N(m) + ': деньги прибавились один раз', g.CASH - c0, f.c); sums(m);
+    is(N(m) + ': деньги прибавились один раз', g.CASH - c0, f.c + f.lv); sums(m);
     yes(N(m) + ': итоги на экране', vis('over')); cut(N(m) + ' итоги', $('over'));
     if (m == 0) {
       const P = g.P, before = g.riv.filter(c => c.fin != null && c.fin < P.fin).length + 1;
