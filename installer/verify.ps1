@@ -22,6 +22,9 @@ foreach ($x in (git ls-tree -r HEAD game desktop)) {
   if ((git hash-object --path $f -- $q) -ne $h) { $bad += $f }
 }
 "сверено файлов $n, не совпало $($bad.Count) $($bad | Select-Object -First 5)"
+# поверхности карт в git не лежат: сверяем с папкой проекта
+$tx = @(Get-ChildItem "$P\game\assets\tex" -File); $tb = @($tx | Where-Object { $z = "$d\game\assets\tex\$($_.Name)"; -not (Test-Path -LiteralPath $z) -or (Get-FileHash -LiteralPath $z).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash })
+"поверхности карт: $($tx.Count), не совпало $($tb.Count) $($tb | Select-Object -First 5 -ExpandProperty Name)"
 New-Item -ItemType Directory -Force "$d\check" | Out-Null; 'type.js', 'check.js', 'qa_lib.js' | ForEach-Object { Copy-Item "$P\check\$_" "$d\check\" -Force }
 $g = "$d\windows\PolnyyKrug.exe"
 $r = @((Start-Process $g -ArgumentList '--js=check/check.js', '--out=u1', '--args=m0-1', '--shot=check/u1.png' -PassThru), (Start-Process $g -ArgumentList '--js=check/type.js', '--out=u2', '--args=x', '--shot=check/u2.png' -PassThru))
