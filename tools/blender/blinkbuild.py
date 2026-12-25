@@ -703,6 +703,35 @@ def floor(P, H4, zmin, zmax):
     return merge(fl), pr, yb
 
 
+def indoor(G, eye):
+    """краска, которую водитель видит изнутри мимо стёкол (стойки, рамка окна), становится чёрной обивкой: иначе в салоне торчат цветные осколки"""
+    L = [(k, v) for k, v in G.items() if k[0] not in ('y', 'st') and len(v['I'])]
+    if not L: return 0
+    own = np.concatenate([np.full(len(v['I']), a) for a, (k, v) in enumerate(L)])
+    base = np.cumsum([0] + [len(v['I']) for _, v in L])
+    bv, n = cast_bvh([v for _, v in L]), 0
+    E = [np.array(eye) + d for d in ([0, 0, 0], [0, .06, -.10], [-.5 * np.sign(eye[0]), 0, 0])]
+    for a, (k, v) in enumerate(L):
+        if not k[1].startswith('paint'): continue
+        F = v['P'][v['I']]
+        c = F.mean(1)
+        nn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
+        t = np.zeros(len(c), bool)
+        for e in E:
+            d = e - c
+            for j in np.nonzero(~t & ((nn * d).sum(1) > 0) & (np.abs(d) < [1.6, .7, 1.7]).all(1) & (c[:, 1] > .75))[0]:
+                w = V3(*(c[j] - e))
+                h = bv.ray_cast(V3(*e), w.normalized(), w.length + .01)
+                t[j] = h[0] is not None and h[2] == base[a] + j
+        if not t.any(): continue
+        n += int(t.sum())
+        G[k] = sub_(v, ~t)
+        o = (k[0], 'inner', 0)
+        G[o] = merge([G.get(o), sub_(v, t)])
+    for k in [k for k, v in G.items() if not len(v['I'])]: del G[k]
+    return n
+
+
 def engine(lid, foot, front, accent, motor=True):
     """простой мотор под крышкой, если в модели его нет: блок, крышки клапанов, впуск, шланги, тёмное корыто. Садится под саму крышку"""
     b = cast_bvh(lid)
@@ -1076,6 +1105,7 @@ def build(i):
             if h_[0] is not None and p_[1] > h_[0][1] - .025: p_[1] = h_[0][1] - .025
         extra[('in', 'trim')]['col'] = np.tile([.022, .023, .025], (len(extra[('in', 'trim')]['P']), 1)).astype('f4')
     s.say('ниши готовы, руль до', round(math.degrees(cfg['st'])), 'градусов, пол', round(yb, 3), 'свой салон' if own else 'салон простой')
+    s.say('краски, видной из салона, граней', indoor(G, cfg['eye']))
     # три ступени
     body = {k: v for k, v in G.items() if k[0] != 'y'}
     motor = {k: v for k, v in G.items() if k[0] == 'y'}

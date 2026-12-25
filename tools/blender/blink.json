@@ -100,7 +100,8 @@
    "Material.019": "chrome"
   },
   "plate": 0.415,
-  "ps": 0.82
+  "ps": 0.82,
+  "lift": 0.015
  },
  "r34": {
   "file": "Nissan Skyline GT-R R34",
@@ -301,9 +302,9 @@
    "CC BY 4.0",
    "https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7"
   ],
-  "lift": 0.045,
+  "lift": 0.06,
   "tuck": [
-   0.02,
+   0.065,
    0
   ],
   "fix": [
@@ -663,7 +664,11 @@
   "mat": {
    "secondary#[1-8]": "inner"
   },
-  "lift": 0.02
+  "lift": 0.035,
+  "tuck": [
+   0.015,
+   0
+  ]
  },
  "chal": {
   "file": "Dodge Challenger",
@@ -1033,8 +1038,34 @@
      2.25
     ],
     "to": "head"
+   },
+   {
+    "m": "Material.016*",
+    "box": [
+     0,
+     0.3,
+     0.3,
+     0.6,
+     -2.6,
+     -1.9
+    ],
+    "to": "plate"
+   },
+   {
+    "m": "Material.009*",
+    "box": [
+     0,
+     0.3,
+     0.3,
+     0.6,
+     -2.6,
+     -1.9
+    ],
+    "to": "plate"
    }
-  ]
+  ],
+  "plate": 0.435,
+  "ps": 0.62
  },
  "rx7": {
   "file": "Mazda RX-7",
