@@ -2744,5 +2744,84 @@
   "lift": 0.03,
   "plate": 0.685,
   "ps": 0.6
+ },
+ "s14": {
+  "file": "Nissan Silvia S14 Tokyo",
+  "wb": 2.525,
+  "mat": {
+   "Carbone*": "paint2",
+   "Carosserie": "paint1",
+   "Capot*": "paint1",
+   "Material.015": "trim",
+   "Material.016": "lensr"
+  },
+  "wheel": {
+   "Material.028": "caliper"
+  },
+  "name": "Nissan Silvia S14",
+  "brand": "Nissan",
+  "kind": "Дрифт-кар",
+  "sub": "Токийская уличная сборка: широкие арки и острый нос. Живёт боком",
+  "st": [
+   72,
+   77,
+   73,
+   92,
+   48
+  ],
+  "ph": {
+   "power": 1.12,
+   "aero": 1.15,
+   "drag": 0.97,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.8,
+   "driftK": 1.2,
+   "driftA": 1.14,
+   "tough": 1.05,
+   "ram": 0.95
+  },
+  "snd": "i4t",
+  "pr": 13000,
+  "pl": "С 014 ТК",
+  "cols": [
+   9310228,
+   1513499,
+   14869218,
+   2050614,
+   15909376
+  ],
+  "col": 9310228,
+  "by": [
+   "Silvia TOKYO™️",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/dfd2d5191b444f8789df3df18c6134c5"
+  ],
+  "lift": 0.035,
+  "plate": 0.465,
+  "ps": 0.9,
+  "pipes": [
+   [
+    0.45,
+    0.355,
+    -2.29
+   ],
+   [
+    -0.45,
+    0.355,
+    -2.29
+   ]
+  ],
+  "eye": [
+   0.36,
+   1.11,
+   -0.06
+  ],
+  "tuck": [
+   0.045,
+   0.035
+  ],
+  "col2": 2566957
  }
 }

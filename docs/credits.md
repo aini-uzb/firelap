@@ -79,6 +79,7 @@
 | Mercedes A45 AMG | [Mercedes-Benz A45 AMG 2018](https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc) | Lexyc16 | CC BY 4.0 |
 | Chevrolet Camaro 1970 | [1970 Chevrolet Camaro Pro Touring](https://sketchfab.com/3d-models/dfad2dbf7db0401bb4cad60f657ff765) | everhard | CC BY 4.0 |
 | Lamborghini Centenario | [Lamborghini Centenario LP-770](https://sketchfab.com/3d-models/free-lamborghini-centenario-lp-770-f70732dbd53c4c9daef0b9904d51dd5a) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Nissan Silvia S14 | [Silvia TOKYO™️](https://sketchfab.com/3d-models/dfd2d5191b444f8789df3df18c6134c5) | SDC PERFORMANCE™️ | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
