@@ -13,7 +13,7 @@ tools/blender/out/
 tools/blender/wheels.npz
 tools/blender/rout/
 check/*.trace.json
-# сжатые поверхности: собирает tools/tex/build.py
-game/assets/tex/
-# сжатые поверхности города: собирает tools/tex/build.py
+# сжатые поверхности: собирает tools/tex/build.py (камни и мелочь scat.bc лежат в git)
 runtime/windows.zip
+game/assets/tex/*
+!game/assets/tex/scat.bc

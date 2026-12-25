@@ -24,7 +24,8 @@ if ($Only -ne 'models') {
   'Качаю исходники для города...'; python -P "$repo\tools\tex\get.py"; if ($LASTEXITCODE) { $bad++ }
   # готовые поверхности города: какие нужны, сказано в game/texmap.js
   $tex = "$repo\game\assets\tex"; $m = (Get-Content "$repo\game\texmap.js" -Encoding UTF8 | Where-Object { $_ -match '^export' }) -replace '^.*?=\s*' -replace ';\s*$' | ConvertFrom-Json
-  $need = @($m.g.L.k + $m.w.L.k | ForEach-Object { "${_}_2k.bc" }) + @($m.g.L.k | ForEach-Object { "${_}_4k.bc" }) + 'g_lo.bc', 'w_lo.bc', 'g_c.webp', 'g_n.webp', 'w_c.webp', 'w_n.webp'
+  $sets = $m.PSObject.Properties.Name # g земля города, w стены, les sea red земля открытых карт
+  $need = @(foreach ($q in $sets) { $m.$q.L.k | ForEach-Object { "${_}_2k.bc"; if ($m.$q.size -ge 4096) { "${_}_4k.bc" } }; "${q}_lo.bc", "${q}_c.webp", "${q}_n.webp" }) | Select-Object -Unique
   $no = @($need | Where-Object { -not (Test-Path "$tex\$_") })
   if (-not $no) { "Поверхности города уже собраны: $tex" } elseif ($bad) { 'Поверхности города не собираю: не все исходники скачались' } else {
     "Собираю поверхности города, не хватает файлов: $($no.Count). Всё целиком около 15 минут..."
