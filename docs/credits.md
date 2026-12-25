@@ -54,6 +54,9 @@
 | Audi R8 | [Audi R8](https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed) | wallon | CC BY 4.0 |
 | Dodge Challenger | [Dodge Challenger SRT](https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Ferrari 348 TB | [Ferrari 348TB](https://sketchfab.com/3d-models/6dacb03f644d49dcb86735b8a080ea6c) | Artem P | CC BY 4.0 |
+| Ford Mustang Roush | [Ford Mustang ROUSH 2019](https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80) | _the.render.box_ | CC BY 4.0 |
+| Honda Civic Type R | [Honda Civic Type R -98 (Free Asset)](https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a) | tiedtke | CC BY 4.0 |
+| Honda NSX | [Honda NSX 1990](https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d) | Lexyc16 | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

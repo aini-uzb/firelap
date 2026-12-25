@@ -754,5 +754,228 @@
    ]
   ],
   "lipr": 0.032
+ },
+ "stang": {
+  "file": "Ford Mustang",
+  "wb": 2.72,
+  "name": "Ford Mustang Roush",
+  "brand": "Ford",
+  "kind": "Маслкар",
+  "sub": "Наддув воет, корма гуляет. Поворачивает лучше других маслкаров",
+  "st": [
+   86,
+   88,
+   58,
+   80,
+   66
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 0.98,
+   "off": 0.95,
+   "turnK": 0.6,
+   "driftK": 1.14,
+   "driftA": 1.12,
+   "tough": 0.86
+  },
+  "snd": "v8s",
+  "pr": 16000,
+  "pl": "Ф 750 РС",
+  "cols": [
+   1263784,
+   12981274,
+   15790318,
+   14711304,
+   1513499
+  ],
+  "col": 1004222,
+  "tint": {
+   "engine*": "26272a",
+   "Grille2A": "0c0c0d",
+   "Grille5A": "0c0c0d",
+   "Grille1A": "0c0c0d",
+   "InteriorTillingColourZoneA": "2c2d30"
+  },
+  "mat": {
+   "Grille1A": "trim",
+   "GlassDarkMtl": "glass"
+  },
+  "fix": [
+   {
+    "w": 1,
+    "m": "Wheel2A",
+    "to": "gloss"
+   },
+   {
+    "w": 1,
+    "m": "Wheel2A",
+    "r": [
+     0.95,
+     1.2
+    ],
+    "to": "x"
+   },
+   {
+    "w": 1,
+    "m": "Wheel1A",
+    "r": [
+     0.95,
+     1.2
+    ],
+    "to": "tyre"
+   }
+  ],
+  "rim": 9409174,
+  "cal": 11538456,
+  "by": [
+   "Ford Mustang ROUSH 2019",
+   "_the.render.box_",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80"
+  ],
+  "plate": 0.6,
+  "ps": 0.95,
+  "cut": {
+   "hy": 0.84
+  }
+ },
+ "ek9": {
+  "file": "Honda Civic Type R 1998",
+  "wb": 2.62,
+  "name": "Honda Civic Type R",
+  "brand": "Honda",
+  "kind": "Спорткар",
+  "sub": "Самая лёгкая в гараже. Мотор визжит, в повороты ныряет сама",
+  "st": [
+   58,
+   62,
+   92,
+   62,
+   48
+  ],
+  "ph": {
+   "power": 0.98,
+   "aero": 1.05,
+   "drag": 1.0,
+   "gripK": 1.08,
+   "off": 0.98,
+   "turnK": 0.84,
+   "driftK": 1.0,
+   "driftA": 0.96,
+   "tough": 1.05
+  },
+  "snd": "i4",
+  "pr": 8000,
+  "pl": "Х 098 ТР",
+  "cols": [
+   15527657,
+   12718618,
+   987154,
+   14201868,
+   1851279
+  ],
+  "col": 15526104,
+  "fix": [
+   {
+    "m": "Mirror_MAT",
+    "box": [
+     0,
+     0.86,
+     0,
+     2,
+     1.2,
+     3
+    ],
+    "to": "chrome",
+    "pan": "-"
+   },
+   {
+    "m": "Mirror_MAT",
+    "box": [
+     0,
+     1,
+     0,
+     2,
+     -3,
+     -1.2
+    ],
+    "to": "chrome",
+    "pan": "-"
+   }
+  ],
+  "by": [
+   "Honda Civic Type R -98 (Free Asset)",
+   "tiedtke",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a"
+  ],
+  "plate": 0.8,
+  "ps": 0.75
+ },
+ "nsx": {
+  "file": "Honda NSX 1990",
+  "wb": 2.53,
+  "name": "Honda NSX",
+  "brand": "Honda",
+  "kind": "Суперкар",
+  "sub": "Мотор посередине, вес ровно пополам. Слушается с полуслова",
+  "st": [
+   80,
+   78,
+   88,
+   60,
+   46
+  ],
+  "ph": {
+   "power": 1.18,
+   "aero": 1.35,
+   "drag": 0.88,
+   "gripK": 1.08,
+   "off": 0.9,
+   "turnK": 0.8,
+   "driftK": 0.98,
+   "driftA": 0.96,
+   "tough": 1.1
+  },
+  "snd": "f6",
+  "pr": 18000,
+  "pl": "Х 090 НС",
+  "cols": [
+   11800082,
+   1118741,
+   13619926,
+   14922250
+  ],
+  "col": 13028046,
+  "rim": 10132898,
+  "eng": "нет",
+  "mat": {
+   "Material.009*": "brake",
+   "Material.017": "trim"
+  },
+  "by": [
+   "Honda NSX 1990",
+   "Lexyc16",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d"
+  ],
+  "tint": {
+   "Material.017": "4a4c50"
+  },
+  "pipes": [
+   [
+    -0.57,
+    0.25,
+    -2.19
+   ],
+   [
+    0.57,
+    0.25,
+    -2.19
+   ]
+  ],
+  "lipr": 0.05
  }
 }
