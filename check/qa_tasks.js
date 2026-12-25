@@ -70,10 +70,11 @@
   }
   if (args[0] == 'old1') { // старое сохранение: ездил на снятых машинах, число машин уже было больше шести, а задание не выполнено
     localStorage.clear(); put('tut1', 1); put('tutd', 1); put('v9', 1); put('v10', 1); put('v11', 1); put('v12', 1); put('stat', { cs: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 7: 1, 0: 1 }, cars: 7, kill: 3, drift: 210.5, top: 301.2 }); put('done', [0, 3]); put('cash', 4321); put('opt2', { map: 0, mode: 0, tod: 3, car: 5, main: 'K', q: 2, cols: { K: 3, C: 2 }, sty: { K: { sp: 9, rim: 'spW' }, C: { sp: 6, sl: 4 }, P: { hd: 4 }, T: { rf: 2 } } }); put('ups', { K: { e: 3 }, C: { e: 2, g: 1 }, P: { a: 4 } }); return end(); }
+  const still = async () => { for (let i = 0; i < 60; i++) { if (!document.getAnimations().some(a => a.playState == 'running' && isFinite(a.effect?.getComputedTiming().endTime))) return; await w(100); } }; // окно считаем, когда оно уже долетело до места
   if (args[0] == 'old2') {
     is('снятая машина не выбрана', [g.CARS[g.OPT.car].off, g.OPT.main], [false, null]); is('деньги на месте', g.CASH, 4321); is('задания на месте', g.UX.done(), [0, 3]);
     is('деталь и улучшение Corvette на месте', [g.UX.sty(1).sp, g.UX.sty(1).sl, g.UX.upOf('e'), g.UX.neonOwned('C')], [6, 4, 2, true]); is('краска Corvette на месте', g.OPT.cols.C, 2);
-    for (const t of ['home', 'car', 'shop', 'way', 'mode', 'task', 'net']) { g.tabTo(t); await w(900); cut('старое сохранение, ' + t, $('menu')); }
+    for (const t of ['home', 'car', 'shop', 'way', 'mode', 'task', 'net']) { g.tabTo(t); await w(500); await still(); cut('старое сохранение, ' + t, $('menu')); }
     const mem = [...document.querySelectorAll('.x-task')].find(d => d.textContent.includes('Коллекционер'))?.textContent; say('Коллекционер в списке: ' + mem);
     window.__auto = 0.9; for (const c of g.UX.LIVE) { g.UX.pick(g.CARS.indexOf(c)); go(7); run(0.5); } yes('Коллекционер выполняется и на старом сохранении', done('Коллекционер'), st('cars'));
     // снятые машины не помогают: на свежем счёте шесть старых ключей не должны закрыть задание
