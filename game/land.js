@@ -191,7 +191,7 @@ export async function buildLand(trk, A, Q) {
             lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0,
             w = lf ? trk.wl[n] : trk.wr[n];
           if (d < w + 5.2 || (straight(n) && d < 58)) continue;
-          den = zn.den * (0.62 + 0.9 * clamp(fo + 0.35, 0, 1)) * (d < w + 9 ? 0.7 : 1) * (zn.den > 0.9 && d > w + 24 ? 0.55 : 1); // глубину чащи с дороги не видно
+          den = zn.den * (0.62 + 0.9 * clamp(fo + 0.35, 0, 1)) * (d < w + 9 ? 0.7 : 1) * (zn.den > 0.9 && d > w + 22 ? 0.5 : 1); // глубину чащи с дороги не видно
           k = zn.t[(R() * zn.t.length) | 0];
           s = 0.62 + R() * 0.62 + (zn.den > 1 ? 0.1 : 0);
         }
