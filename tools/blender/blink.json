@@ -2157,5 +2157,170 @@
    0.745,
    0.73
   ]
+ },
+ "r32": {
+  "file": "Nissan Skyline GT-R R32",
+  "wb": 2.615,
+  "wheel": {
+   "wheel_metal": "rim"
+  },
+  "name": "Nissan Skyline R32",
+  "brand": "Nissan",
+  "kind": "Спорткар",
+  "sub": "Прозвали «Годзиллой»: на трассе съедала всех подряд. Цепкая и собранная",
+  "st": [
+   76,
+   80,
+   82,
+   74,
+   58
+  ],
+  "ph": {
+   "power": 1.14,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 1.06,
+   "off": 1.05,
+   "turnK": 0.76,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 0.95,
+   "ram": 1.0
+  },
+  "snd": "i6t",
+  "pr": 14000,
+  "pl": "Р 032 СК",
+  "cols": [
+   3819081,
+   14869218,
+   8261142,
+   1512251,
+   2373202
+  ],
+  "col": 3819081,
+  "nokit": [
+   "hd"
+  ],
+  "by": [
+   "Nissan Skyline R32 GT-R",
+   "Lexyc16",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4"
+  ]
+ },
+ "rwb": {
+  "file": "Porsche 911 RWB",
+  "wb": 2.272,
+  "wheel": {
+   "material_39": "rim",
+   "Kit_color": "trim"
+  },
+  "eng": "нет",
+  "name": "Porsche 911 RWB",
+  "brand": "Porsche",
+  "kind": "Спорткар",
+  "sub": "Крылья приклёпаны вручную в токийской мастерской. Низкая, широкая и упрямая",
+  "st": [
+   80,
+   82,
+   88,
+   72,
+   46
+  ],
+  "ph": {
+   "power": 1.2,
+   "aero": 1.6,
+   "drag": 0.92,
+   "gripK": 1.1,
+   "off": 0.75,
+   "turnK": 0.8,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 1.08,
+   "ram": 0.95
+  },
+  "snd": "f6",
+  "pr": 21000,
+  "pl": "П 993 РВ",
+  "cols": [
+   31948,
+   15790320,
+   1316379,
+   9310228,
+   5921370
+  ],
+  "col": 31948,
+  "mat": {
+   "Bumper_mesh*": "trim",
+   "Taillights_glass_N": "lensr",
+   "Car_logo*": "gloss",
+   "Visor*": "inner"
+  },
+  "eye": [
+   0.263,
+   1.13,
+   -0.09
+  ],
+  "by": [
+   "[FREE] Porsche 911 RWB (993)",
+   "GORDEYKOMARK",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-porsche-911-rwb-993-523206619f5f4234aea72dc9305bb11a"
+  ],
+  "plate": 0.385,
+  "ps": 0.75
+ },
+ "gall": {
+  "file": "Lamborghini Gallardo",
+  "wb": 2.56,
+  "mat": {
+   "grid#*": "trim",
+   "grid_back*": "inner",
+   "exhaust_grid*": "inner",
+   "light_glow_back*": "brake"
+  },
+  "name": "Lamborghini Gallardo",
+  "brand": "Lamborghini",
+  "kind": "Суперкар",
+  "sub": "Десять цилиндров за спиной орут на весь город. Цепкая, резкая, нервная",
+  "st": [
+   89,
+   90,
+   84,
+   58,
+   42
+  ],
+  "ph": {
+   "power": 1.34,
+   "aero": 1.5,
+   "drag": 0.82,
+   "gripK": 1.09,
+   "off": 0.8,
+   "turnK": 0.76,
+   "driftK": 0.95,
+   "driftA": 0.93,
+   "tough": 1.15,
+   "ram": 1.0
+  },
+  "snd": "v10",
+  "eng": "нет",
+  "pr": 25500,
+  "pl": "Г 520 ЛП",
+  "cols": [
+   15909376,
+   13421772,
+   1184274,
+   14176000,
+   3120144
+  ],
+  "col": 15909376,
+  "by": [
+   "Lamborghini Gallardo 2010",
+   "Artem P",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56"
+  ],
+  "plate": 0.355,
+  "ps": 0.8
  }
 }
