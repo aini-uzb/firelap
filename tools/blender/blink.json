@@ -2157,5 +2157,55 @@
    0.745,
    0.73
   ]
+ },
+ "r32": {
+  "file": "Nissan Skyline GT-R R32",
+  "wb": 2.615,
+  "wheel": {
+   "wheel_metal": "rim"
+  },
+  "name": "Nissan Skyline R32",
+  "brand": "Nissan",
+  "kind": "Спорткар",
+  "sub": "Прозвали «Годзиллой»: на трассе съедала всех подряд. Цепкая и собранная",
+  "st": [
+   76,
+   80,
+   82,
+   74,
+   58
+  ],
+  "ph": {
+   "power": 1.14,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 1.06,
+   "off": 1.05,
+   "turnK": 0.76,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 0.95,
+   "ram": 1.0
+  },
+  "snd": "i6t",
+  "pr": 14000,
+  "pl": "Р 032 СК",
+  "cols": [
+   3819081,
+   14869218,
+   8261142,
+   1512251,
+   2373202
+  ],
+  "col": 3819081,
+  "nokit": [
+   "hd"
+  ],
+  "by": [
+   "Nissan Skyline R32 GT-R",
+   "Lexyc16",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4"
+  ]
  }
 }
