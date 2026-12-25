@@ -3,7 +3,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { man } from './man.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { U, fx, LOW } from './gfx.js';
+import { U, fx, LOW, RICH } from './gfx.js';
+import { props, bitMat } from './bits.js';
 import { RH, walk } from './grid.js';
 import { HALF, frame, groundY, clamp, rng, Tumble, locate } from './sim.js';
 const V3 = (x, y, z) => new T.Vector3(x, y, z),
@@ -423,7 +424,8 @@ export class Play {
         [1, 1],
         [-1, 1],
       ].map(([a, b]) => col(B(0.04, h, 0.04, a * w, h / 2, b * d), c));
-    const G = [
+    const real = RICH && this.T.free; // настоящие поверхности есть только в городе
+    const G = real ? props() : [
       mm([
         col(cy(0.3, 0.26, 0.95, 16, 0, 0.48, 0), 0x2c5a3a),
         col(cy(0.32, 0.32, 0.07, 16, 0, 0.98, 0), 0x1d2023),
@@ -522,7 +524,7 @@ export class Play {
         L[1].push({ s: l.s, d: l.d, x: p.x, y: p.y, z: p.z, a: 0 });
       }
     }
-    const mat = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), { key: 'std' });
+    const mat = real ? bitMat() : fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), { key: 'std' });
     this.bk = new Map();
     this.pm = [];
     L.forEach((l, t) => {

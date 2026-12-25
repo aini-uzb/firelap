@@ -9,7 +9,10 @@ import { HW, SW, RH, SEA, SEAX } from './grid.js';
 import { forest } from './world.js';
 import { fan } from './man.js';
 import { houses } from './houses.js';
-import { around } from './around.js';
+import { around, domeAt } from './around.js';
+import { quarters, landMask } from './quarter.js';
+import { fences, vary, LUMP } from './fence.js';
+import { planter, board, bitMat } from './bits.js';
 import { RM } from './facade.js';
 import { SK } from './street_map.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat, FCOL, hedgeMat, leafMat, tuftMat, tuftGeo } from './surf.js';
@@ -260,6 +263,15 @@ export async function buildCity(trk, A, Q) {
         const e = G.loc(x, z);
         return e.a > G.wl[e.i] && G.locB(x, z).a > 8;
       },
+      // нет ли у точки другого дома: у голого угла может стоять башенка
+      lone: (x, z, l) =>
+        !G.lots.some(q => {
+          const X = x - q.x,
+            Z = z - q.z,
+            s = Math.sin(q.ry),
+            c = Math.cos(q.ry);
+          return !(Math.abs(q.x - l.x) + Math.abs(q.z - l.z) < 0.01) && Math.abs(X * c - Z * s) < q.w / 2 + 2.2 && Math.abs(X * s + Z * c) < q.d / 2 + 2.2;
+        }) && G.loc(x, z).a > 14.5 && G.locB(x, z).a > 9,
     }),
     building = HS.building;
   for (const l of G.lots) l.seg = building(l.x, l.z, l.ry, l.w, l.d, l.h, l.st, { shop: l.shop, zn: l.zn, inner: l.inner, wall: 1 }).seg;
@@ -275,10 +287,8 @@ export async function buildCity(trk, A, Q) {
           break;
         }
       if (near) continue;
-      building(x, z, RQ() * 3, 24 + RQ() * 22, 24 + RQ() * 22, 16 + RQ() * 34 + (RQ() < 0.14 ? 64 * RQ() : 0), (RQ() * 4) | 0, {
-        far: 1,
-        base: 3,
-      });
+      const e = [RQ() * 3, 24 + RQ() * 22, 24 + RQ() * 22, 16 + RQ() * 34 + (RQ() < 0.14 ? 64 * RQ() : 0), (RQ() * 4) | 0];
+      if (!RICH) building(x, z, ...e, { far: 1, base: 3 }); // в полном режиме за трассой настоящие кварталы: quarter.js
     }
   await pause();
   // ---------- дорога: лента вдоль маршрута, разметка считается по длине и ширине
@@ -514,7 +524,7 @@ export async function buildCity(trk, A, Q) {
       I = [],
       grn = new Set(['park', 'forest', 'tunnel', 'vill', 'hwy', 'air', 'uni', 'stad']),
       sm = [];
-    for (let i = 0; i < N; i += 30) sm.push(i);
+    for (let i = 0; i < N; i += RICH ? 10 : 30) sm.push(i);
     for (let b = 0; b <= nz; b++)
       for (let a = 0; a <= nx; a++) {
         const x = X0 + a * H,
@@ -530,7 +540,8 @@ export async function buildCity(trk, A, Q) {
           }
         }
         P.push(x, Tt[k] + hill[k], z);
-        K.push(grn.has(zn(bi)) ? 1 : zn(bi) == 'sea' && G.water(x, z) > -110 ? -2 : 0, hill[k] / 40, Math.sqrt(bd) / 400);
+        const lm = RICH ? landMask(zn(bi), Math.sqrt(bd), G.water(x, z)) : null;
+        K.push(grn.has(zn(bi)) ? 1 : zn(bi) == 'sea' && G.water(x, z) > -110 ? -2 : 0, lm ? lm[1] : hill[k] / 40, lm ? lm[0] : Math.sqrt(bd) / 400);
       }
     for (let b = 0; b < nz; b++)
       for (let a = 0; a < nx; a++) {
@@ -551,6 +562,36 @@ export async function buildCity(trk, A, Q) {
           if (!skip) I.push(...t);
         }
       }
+    // полный режим: насыпь за порталами тоннеля. Клетки земли у свода вырезаны, без неё над стеной дыра и край горы висит в воздухе
+    if (RICH)
+      for (const [s0, e] of [
+        [G.TA, 1],
+        [G.TB, -1],
+      ]) {
+        const nr = 13,
+          nc = 21,
+          o = P.length / 3;
+        for (let j = 0; j < nr; j++)
+          for (let c = 0; c < nc; c++) {
+            const i = WI(Math.round((s0 + e * (0.2 + j * 5)) / ds)),
+              d = (c / (nc - 1) - 0.5) * 116,
+              [x, z] = pt(i, d),
+              h = G.terr(x, z),
+              q = Math.min(1, Math.max(0, (Math.abs(d) - 49) / 8)),
+              u = Math.max(q, Math.max(0, (j - nr + 3) / 2)),
+              lm = landMask(zn(i), Math.abs(d), G.water(x, z));
+            P.push(x, lerp(Math.max(h + 0.15, G.y[i] + 17.2 - j * 0.25), h - 0.5, u), z);
+            K.push(1, lm[1], lm[0]);
+          }
+        for (let j = 0; j < nr - 1; j++)
+          for (let c = 0; c < nc - 1; c++) {
+            const k = o + j * nc + c,
+              A_ = [k, k + 1, k + nc],
+              C_ = [k + 1, k + nc + 1, k + nc],
+              up = (P[A_[1] * 3 + 2] - P[A_[0] * 3 + 2]) * (P[A_[2] * 3] - P[A_[0] * 3]) - (P[A_[1] * 3] - P[A_[0] * 3]) * (P[A_[2] * 3 + 2] - P[A_[0] * 3 + 2]) > 0;
+            I.push(...(up ? A_ : A_.reverse()), ...(up ? C_ : C_.reverse()));
+          }
+      }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
     g.setAttribute('aK', new T.Float32BufferAttribute(K, 3));
@@ -558,7 +599,7 @@ export async function buildCity(trk, A, Q) {
     g.computeVertexNormals();
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95 }), {
       key: RICH ? 'cgroundR' : 'cground6',
-      u: { tA: { value: A.asphalt }, tN: U.noiseT, ...(RICH ? groundU({}) : { tG: { value: A.grass } }) },
+      u: { tA: { value: A.asphalt }, tN: U.noiseT, ...(RICH ? groundU({ uNight: U.night }) : { tG: { value: A.grass } }) },
       vp: 'attribute vec3 aK;varying vec3 vW,vK,vNn;',
       v: [['#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vK=aK;vNn=normal;']],
       fp: RICH ? 'uniform sampler2D tA,tN;varying vec3 vW,vK,vNn;' + LANDG : 'uniform sampler2D tA,tN,tG;varying vec3 vW,vK,vNn;vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}',
@@ -567,7 +608,7 @@ export async function buildCity(trk, A, Q) {
           '#include <color_fragment>',
           RICH ? LANDF : `{vec2 p=vW.xz;vec3 n=texture2D(tN,p*.02).rgb,n2=texture2D(tN,p*.004).rgb;vec3 yd=mix(vec3(.15,.15,.155),vec3(.27,.255,.225),n.g)*(.6+.8*texture2D(tA,p*.2).r);vec3 g=lawn(p,texture2D(tN,p*.05).rgb,texture2D(tN,p*.011).rgb);vec3 rk=mix(vec3(.34,.31,.28),vec3(.46,.42,.36),n.r)*(.5+.9*texture2D(tA,vec2(p.x+p.y,vW.y*1.7)*.11).g);float gr=clamp(vK.x+smoothstep(.45,.6,n2.b)*.5,0.,1.);vec3 c=mix(yd,g,gr);c=mix(c,vec3(.62,.52,.37)*(.74+.34*n.g+.16*texture2D(tN,p*.31).r),smoothstep(-.35,-1.1,vK.x+(n2.r-.5)*.5));c=mix(c,rk,smoothstep(.86,.70,vNn.y+(n.b-.5)*.2));c=mix(c,vec3(.42,.38,.30)*(.6+.6*n.g),smoothstep(-1.6,-2.8,vW.y));diffuseColor.rgb=c;}`,
         ],
-        ...(RICH ? [['#include <normal_fragment_maps>', LANDN]] : []),
+        ...(RICH ? [['#include <normal_fragment_maps>', LANDN], ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=qE*uNight;']] : []),
       ],
     });
     add(new T.Mesh(g, m), 0, 1);
@@ -1280,7 +1321,7 @@ export async function buildCity(trk, A, Q) {
       for (let k = -1; k <= n; k++) cov[l.sd > 0 ? 0 : 1][WI(a + k)] = 1;
     }
     const L = 4.06,
-      U = { pan: [], par: [], steel: [], hedge: [], guard: [], wood: [], wall: [], block: [], noise: [], hoard: [] },
+      U = { pan: [], par: [], steel: [], hedge: [], guard: [], wood: [], wall: [], block: [], noise: [], hoard: [], noiseT: [], hoardG: [], hoardB: [], hoardR: [], net: [], forge: [], pil: [], po2: [] },
       // насколько дальше края отодвинута середина секции, чтобы её лицо было вплотную к борту машины, но не заходило в проезд
       OF = { par: 0.24, steel: 0.13, hedge: 0.42, guard: 0.17, wood: 0.13, wall: 0.17, block: 0.27, noise: 0.23, hoard: 0.03 },
       KT = {
@@ -1314,10 +1355,13 @@ export async function buildCity(trk, A, Q) {
         if ((k == 'tunnel' && s > G.TA - 3 && s < G.TB + 3) || G.inGal(s, 1)) continue;
         if (cov[sd > 0 ? 0 : 1][i] && cov[sd > 0 ? 0 : 1][WI(i + 1)]) continue;
         const j = WI(i + 1),
-          t = k == 'sea' && sd > 0 ? 'par' : KT[k],
+          t0 = k == 'sea' && sd > 0 ? 'par' : KT[k],
+          [t, view] = RICH ? vary(t0, k, s, sd) : [t0, t0], // вид для физики и то, как он выглядит
           d = sd * (G.wl[j] + (OF[t] || 0.3)),
-          a = pt(i, d),
-          b = pt(i + 2, d),
+          // концы соседних секций сходятся в одной точке, даже где улица сужается; внутрь проезда хорда не заходит
+          nd = e => (RICH ? sd * (Math.max(G.wl[WI(e - 1)], G.wl[WI(e)], G.wl[WI(e + 1)]) + (OF[t] || 0.3)) : d),
+          a = pt(i, nd(i)),
+          b = pt(i + 2, nd(i + 2)),
           m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
           q = G.locB(m[0], m[1]);
         if (q.b && q.a < q.b.w + 1.6) continue;
@@ -1329,8 +1373,8 @@ export async function buildCity(trk, A, Q) {
           u = new T.Vector3().crossVectors(f, x),
           M = new T.Matrix4().makeBasis(x.multiplyScalar(sd), u, f.multiplyScalar((sd * l) / L)); // лицом к дороге с обеих сторон
         M.setPosition(m[0], (y0 + y1) / 2, m[1]);
-        M.at = SEC[sd > 0 ? 0 : 1][i >> 1] = { k: t, i, m: M };
-        U[t].push(M);
+        M.at = SEC[sd > 0 ? 0 : 1][i >> 1] = { k: t, i, m: M, cl: LUMP[view] };
+        U[view].push(M);
         FK[sd > 0 ? 0 : 1][i] = FK[sd > 0 ? 0 : 1][j] = FN_.indexOf(t) + 1;
       }
     for (const b of G.BR)
@@ -1494,7 +1538,11 @@ export async function buildCity(trk, A, Q) {
       };
     FM.guard = FM.steel;
     FM.par = FM.block;
-    for (const k in SH) if (U[k].length) tie(U[k], split(mergeGeometries(SH[k]), FM[k], U[k], /noise|wall|hoard/.test(k) ? 620 : 460));
+    if (RICH) {
+      const F = fences({ L, col, ext, tube, B, B2, cy });
+      for (const k in F.SH) ((SH[k] = F.SH[k]), (FM[k] = F.FM[k]));
+    }
+    for (const k in SH) if (U[k].length) tie(U[k], split(mergeGeometries(SH[k]), FM[k], U[k], /noise|wall|hoard|po2|forge|pil|net/.test(k) ? 620 : 460));
     // живая изгородь: плотная середина и ветки, торчащие во все стороны
     if (U.hedge.length) {
       tie(U.hedge, split(new T.BoxGeometry(0.5, 1.04, L + 0.3, 2, 4, 12).translate(0, 0.52, 0), hedgeMat(A), U.hedge, 460));
@@ -1731,11 +1779,12 @@ export async function buildCity(trk, A, Q) {
         col(B(30, 1, 2.4, 0, 8.2, 0), 0xb0a898).applyMatrix4(M),
       );
     }
-    add(new T.Mesh(mergeGeometries(p), VM), 1, 1);
+    if (!RICH) add(new T.Mesh(mergeGeometries(p), VM), 1, 1); // в полном режиме портал каменный, он в around.js
   }
   await pause();
   // ---------- порт: контейнеры и краны; заводы: трубы и баки; шоссе: ветряки
   let mills = [];
+  const marks = [[-1150, 300, 18]]; // что стоит за трассой: [x, z, радиус], кварталы это обходят. Первая телебашня
   {
     const cm = [],
       cc = [],
@@ -1788,6 +1837,7 @@ export async function buildCity(trk, A, Q) {
     );
     const g = [];
     const crane = (x, z, ry) => {
+      marks.push([x, z, 40]);
       const y = Math.max(G.terr(x, z), SEA),
         M = new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromAxisAngle(Y, ry), one),
         L = [];
@@ -1823,6 +1873,7 @@ export async function buildCity(trk, A, Q) {
         const p = pt(i, sd * 74);
         if (G.loc(p[0], p[1]).a < 60 || G.locB(p[0], p[1]).a < 24 || !G.free_(G.cor(p[0], p[1], 14, 14, 0), 20)) continue;
         const y = G.terr(p[0], p[1]);
+        marks.push([p[0], p[1], 20]);
         if (sd > 0 || f == 0.5) {
           g.push(col(cy(2, 3.6, 58, 18, p[0], y + 28, p[1]), 0x9c4a34));
           for (const h of [44, 51, 56])
@@ -1854,6 +1905,7 @@ export async function buildCity(trk, A, Q) {
         p = pt(i, -(110 + (k % 3) * 46));
       if (G.loc(p[0], p[1]).a < 70 && G.loc(p[0], p[1]).a > 0) continue;
       const y = G.terr(p[0], p[1]);
+      marks.push([p[0], p[1], 26]);
       tw.push(col(cy(1, 2, 62, 16, p[0], y + 31, p[1]), 0xeeeee9), col(B(2.6, 2.6, 6, p[0], y + 63, p[1]), 0xe4e4de));
       const m = new T.Mesh(bl, VM);
       m.position.set(p[0], y + 63, p[1] - 3.6);
@@ -1864,6 +1916,7 @@ export async function buildCity(trk, A, Q) {
     }
     if (tw.length) add(new T.Mesh(mergeGeometries(tw), VM), 1, 1);
   }
+  let tower = null; // вышка аэропорта полного режима: [x, y, z, поворот], строит её around.js
   // ---------- ориентиры: стадион, аэропорт, колесо обозрения
   {
     const g = [],
@@ -1886,6 +1939,7 @@ export async function buildCity(trk, A, Q) {
               near = Math.min(near, G.locB(X, Z).a + 8);
             }
           if (near < 24 || G.water(p[0], p[1]) > -Math.max(w, d) / 2 || !G.free_(G.cor(p[0], p[1], w * 0.8, d * 0.8, ry), 1)) continue;
+          marks.push([p[0], p[1], Math.max(w, d) * 0.62]);
           return [p[0], G.terr(p[0], p[1]), p[1], ry, sd];
         }
         return null;
@@ -1990,6 +2044,8 @@ export async function buildCity(trk, A, Q) {
       );
       put(B(4.06, 0.42, 24, 0, 0.55, 1), c, M);
       put(B(2.2, 0.6, 0.9, 0, 1.1, 16.0), 0x14181c, M);
+      // окна салона лежат по обводу
+      if (RICH) for (let k = 0; k < 17; k++) for (const e of [0.5, Math.PI - 0.5]) put(B(0.05, 0.36, 0.26, 2.0, 0, 0).rotateZ(e).translate(0, 0, -8 + k * 1.12), 0x1d2a33, M);
       for (const e of [-1, 1]) {
         wing(
           [
@@ -2049,7 +2105,10 @@ export async function buildCity(trk, A, Q) {
       put(B(44, 0.3, 44), 0x5a5c5e, at(s_));
     }
     const tw = spot('air', 14, 14, 54);
-    if (tw) {
+    if (tw && RICH) {
+      tower = tw;
+      roofs.red.push(mt(tw[0], tw[1] + 53, tw[2], 0, 1, 1, 1));
+    } else if (tw) {
       const M = at(tw);
       put(cy(2.2, 3.2, 34, 18, 0, 17, 0), 0xd9d6cc, M);
       put(cy(6.2, 4.2, 3, 18, 0, 35, 0), 0xc9c5bb, M);
@@ -2356,7 +2415,8 @@ export async function buildCity(trk, A, Q) {
         far,
       ),
     );
-    const lf = [];
+    const lf = [],
+      bm = RICH && bitMat();
     const LR = rng(31);
     for (let i = 0; i < 46; i++) {
       const X = (LR() - 0.5) * 1.5,
@@ -2373,13 +2433,13 @@ export async function buildCity(trk, A, Q) {
       'bed',
       a.f,
       split(
-        mergeGeometries([
+        bm ? planter(rng(31)) : mergeGeometries([
           col(B(1.75, 0.52, 0.62, 0, 0.27, 0), 0x6b625a),
           col(B(1.83, 0.07, 0.7, 0, 0.53, 0), 0x857b71),
           col(B(1.6, 0.03, 0.5, 0, 0.56, 0), 0x3a2a1c),
           ...lf,
         ]),
-        VM,
+        bm || VM,
         a.f,
         far,
       ),
@@ -2388,7 +2448,7 @@ export async function buildCity(trk, A, Q) {
       'brd',
       a.h,
       split(
-        mergeGeometries([
+        bm ? board() : mergeGeometries([
           col(B(0.7, 1.02, 0.04, 0, 0.6, 0.16, 0, -0.2), 0x5a3d24),
           col(B(0.7, 1.02, 0.04, 0, 0.6, -0.16, 0, 0.2), 0x5a3d24),
           col(B(0.58, 0.84, 0.045, 0, 0.62, 0.165, 0, -0.2), 0x1b1f1d),
@@ -2396,7 +2456,7 @@ export async function buildCity(trk, A, Q) {
           col(B(0.32, 0.03, 0.05, 0, 0.72, 0.155, 0, -0.2), 0xbcb8ac),
           col(B(0.36, 0.03, 0.05, 0, 0.6, 0.18, 0, -0.2), 0xbcb8ac),
         ]),
-        VM,
+        bm || VM,
         a.h,
         130,
       ),
@@ -2406,6 +2466,15 @@ export async function buildCity(trk, A, Q) {
     for (const s of [-1, 1])
       gr.push(col(B(0.07, 0.06, 1.56, s * 0.76, 0.01, 0), 0x6b6e72), col(B(1.56, 0.06, 0.07, 0, 0.01, s * 0.76), 0x6b6e72));
     split(mergeGeometries(gr), VMm, a.g, 120, null, 0);
+  }
+  // ---------- кварталы за домами: дворы, улицы, башни вдали (quarter.js)
+  const dome = domeAt({ G, WI, ds, pt, yw });
+  if (RICH && !Q.lo) {
+    if (dome) marks.push([dome[2], dome[3], 24]);
+    const red = [];
+    S.userData.quarter = quarters({ HS, G, trees, marks, zn, ds, N, red });
+    for (const p of red) roofs.red.push(mt(p[0], p[1], p[2], 0, 1, 1, 1));
+    await pause();
   }
   U.nearR = { value: 0 };
   const upd = forest(trees, { A, Q, add, S });
@@ -2878,7 +2947,7 @@ export async function buildCity(trk, A, Q) {
   night(0);
   await pause();
   // всё накладное складывается последним, когда уже известно, что где стоит
-  const spans = around({ B: HS.B, trk, G, Q, LITE, WI, pt, yw, zn });
+  const spans = around({ B: HS.B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower });
   HS.finish();
   // сколько свободного места за оградой: туда можно вылететь, если её снести. У домов, воды, мостов и тоннеля нисколько
   const room = [1, -1].map(sd => {

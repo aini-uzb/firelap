@@ -133,10 +133,10 @@ export function facadeMat(A) {
        else fB=lodW;
        fE*=in0;}
       else if(far_){// совсем далеко окна меньше точки: ровный тон и редкие огни
-       vec2 cv=vC.zw-vC.xy;float ar=cv.x*cv.y;wall=base*(.74+.34*nz.g);o=mix(wall,st<.5?base*.42:vec3(.075,.085,.10),ar);fR=.45;fM=st<.5?.45:0.;fE=vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(vec2(u/vB.x,y/vB.y)*.34)+seed));}
+       vec2 cv=vC.zw-vC.xy;float ar=cv.x*cv.y;${RICH ? 'if(st>.5&&W<vB.x*.62)ar=0.;' : ''}wall=base*(.74+.34*nz.g);o=mix(wall,st<.5?base*.42:vec3(.075,.085,.10),ar);fR=.45;fM=st<.5?.45:0.;fE=vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(vec2(u/vB.x,y/vB.y)*.34)+seed));}
       else{// этажи с окнами
        float nb=max(1.,floor(W/vB.x+.5)),bw=W/nb,fh=vB.y,rec=vB.w;vec2 sz=vec2(bw,fh);vec2 g0=vec2(u,y)/sz,c0=floor(g0);float px=max(fwidth(g0.x),fwidth(g0.y)),lod=smoothstep(.12,.55,px),fs=X?(n.x>0.?1.:2.):(n.z>0.?3.:4.);vec4 wr=vC;
-       vec2 hs=(wr.zw-wr.xy)*.5*sz,mc=(wr.xy+wr.zw)*.5,m=(g0-c0-mc)*sz;float r=vD.y*min(hs.x,hs.y*.9),id=h2(c0+seed+fs*17.),kind=h1(id*91.+seed),d=win(m,hs,r);
+       vec2 hs=(wr.zw-wr.xy)*.5*sz,mc=(wr.xy+wr.zw)*.5,m=(g0-c0-mc)*sz;float r=vD.y*min(hs.x,hs.y*.9),id=h2(c0+seed+fs*17.),kind=h1(id*91.+seed);${RICH ? 'bool te=st<.5&&nb>5.&&mod(c0.y+floor(seed*7.),13.)<1.&&c0.y>3.,no=te||st>.5&&W<vB.x*.62;if(no){hs=vec2(-1.);r=0.;}' : ''}float d=win(m,hs,r);
        float open=1.-smoothstep(-pm*.6,pm*.6,d);vec2 mp=m+v.xy/max(v.z,.05)*rec;float dp=win(mp,hs,r);
        bool glassT=st<.5;
        // стена
@@ -146,6 +146,7 @@ export function facadeMat(A) {
        // выцветшая штукатурка, потёки под карнизом и подоконниками, грязь у земли
        {float pt=smoothstep(.62,.72,nz.r*.62+n3.g*.42);if(wt<3)wall=mix(wall,mix(wall*1.16,vec3(dot(wall,vec3(.33)))*vec3(1.02,.98,.92),.5),pt*.4);wall*=1.-.26*smoothstep(.45,.75,n4.r)*exp(-tp*.35);wall*=1.-.22*exp(-tp*2.4);wall=mix(wall,wall*vec3(.66,.63,.58),smoothstep(.35,.75,n4.g)*exp(-y*.30)*.7);}
        ${RICH ? `if(wo>.02&&pm<.2){float cd=min(u,W-u),pk=nz.r*.55+n3.g*.30+n3.b*.22+.30*exp(-y*.55)+.16*exp(-tp*.9)+.20*(1.-smoothstep(.05,.5,cd)),th=mix(1.06,.70,wo),pl=smoothstep(th,th+.018+pm*.4,pk);if(pk>th-.05){float rim=smoothstep(th-.035,th,pk)*(1.-pl);vec2 o=vec2(u,y)+seed;vec4 t=waC(${LW.brko},o,gx,gy);vec3 bk=t.rgb*(.72+.5*nz.g);vec4 q=waC(${LW.peel},o*.7,gx*.7,gy*.7);bk=mix(bk,q.rgb*1.25,smoothstep(.55,.42,n3.r+.25*(pk-th)*6.));wall=mix(wall*mix(1.,1.18,rim),bk,pl);wall*=1.-.45*pl*(1.-smoothstep(th+.018,th+.05,pk));wNm=mix(wNm,waN(${LW.brko},o,gx,gy),pl);fR=mix(fR,.92,pl);fH-=.018*pl;}}` : ''}
+       ${RICH ? `if(fract(vB.z)>.2&&pm<.4){float cd=min(u,W-u),ro=floor(y/.46),ql=mix(.38,.70,mod(ro+(X?1.:0.),2.)),qn=1.-smoothstep(ql,ql+pm+.008,cd),f=fract(y/.46),li=1.-smoothstep(.06,.2,pm),ln=mix(1.,bd(.035,.965,f,.02+pm)*(1.-bd(ql-.02,ql+.02,cd,.008+pm)),li);vec3 qs=mix(vec3(.60,.56,.48),wall,.25)*(.84+.26*h2(vec2(ro,seed)))*(.72+.3*nz.g+.2*n3.r);wall=mix(wall,qs*mix(.5,1.,ln),qn);fH+=.03*qn*ln;wNm*=1.-.6*qn;}` : ''}
        if(!glassT){float tr=(1.-smoothstep(.13,.13+pm,d))*step(0.,d);float un_=step(abs(m.x),hs.x+.05)*step(m.y,-hs.y);// наличник, подоконник, потёк под ним
         if(vD.z>.5){wall=mix(wall,mix(vec3(.62,.59,.53),wall*1.3,.35),tr*(1.-lod)*.9);fH+=.022*tr*(1.-lod);}
         float sy=m.y+hs.y,sill=bd(-.15,-.01,sy,pm)*step(abs(m.x),hs.x+.15);wall=mix(wall,vec3(.56,.54,.50),sill*(1.-lod)*.9);wall*=1.-.22*un_*exp((sy+.15)*1.7)*step(sy,-.15)*(1.-lod)*smoothstep(.3,.7,n4.b);
@@ -154,7 +155,7 @@ export function facadeMat(A) {
         // ставни по бокам
         if(vD.z>1.5){float sx=abs(m.x)-hs.x-.04,sw=hs.x*.92,sh=bd(0.,sw,sx,pm)*step(abs(m.y),hs.y);vec3 sc=mix(vec3(.10,.22,.20),vec3(.22,.10,.07),step(.5,h1(seed*7.7)));sc=mix(sc,vec3(.16,.22,.30),step(.7,h1(seed*3.3)));sc*=.55+.6*step(.35,fract(m.y*11.))*(1.-smoothstep(.02,.06,pm))+.35*smoothstep(.02,.06,pm);sc*=1.-.5*(1.-bd(.05,sw-.05,sx,.02));wall=mix(wall,sc,sh*(1.-lod));fH+=.02*sh*(1.-lod);${RICH ? 'wNm*=1.-sh;' : ''}}}
        o=wall;
-       if(glassT){float sp=step(g0.y-c0.y,wr.y);vec3 sc=vD.z>.5?mix(vec3(.62,.62,.60),base,.4)*(.8+.3*n3.r):base*.40;o=mix(vD.w>.5?vec3(.50,.51,.52):vec3(.09,.10,.11),sc,sp);fR=mix(.40,.20,sp);fM=mix(.6,.40,sp);}
+       if(glassT){float sp=step(g0.y-c0.y,wr.y);vec3 sc=vD.z>.5?mix(vec3(.62,.62,.60),base,.4)*(.8+.3*n3.r):base*.40;o=mix(vD.w>.5?vec3(.50,.51,.52):vec3(.09,.10,.11),sc,sp);fR=mix(.40,.20,sp);fM=mix(.6,.40,sp);${RICH ? 'if(te){float s_=fract(y*4.5),li=1.-smoothstep(.06,.2,pm);wall=o=vec3(.085,.09,.095)*mix(1.,.45+1.1*s_,li)*(.8+.4*step(.03,fract(g0.x*.5)));fR=.55;fM=.3;fH+=.02*s_*li;}' : ''}}
        if(open>.001){vec3 gc;
         if(dp<0.){
          // переплёт
@@ -177,7 +178,7 @@ export function facadeMat(A) {
         }else{float up=step(hs.y-r-.02,abs(mp.y)+0.)*step(0.,mp.y);gc=wall*mix(.62,.34,up);fR=.9;if(sL.z>.03)fS=mix(1.,.25,1.-lod);}
         float ao=(1.-.45*exp(-max(hs.y-m.y,0.)*6.)*(1.-lod))*(1.-.22*exp(-max(hs.x-abs(m.x),0.)*8.)*(1.-lod));o=mix(o,gc*ao,open);}
        // вдали окна сливаются в ровный тон, иначе рябит
-       {vec2 cv=wr.zw-wr.xy;float ar=cv.x*cv.y;vec3 av=mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar);o=mix(o,av,lod);fR=mix(fR,.45,lod);fM=mix(fM,glassT?.45:0.,lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed)),lod);}
+       {vec2 cv=wr.zw-wr.xy;float ar=cv.x*cv.y;${RICH ? 'if(no)ar=0.;' : ''}vec3 av=mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar);o=mix(o,av,lod);fR=mix(fR,.45,lod);fM=mix(fM,glassT?.45:0.,lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed)),lod);}
        fB=(1.-smoothstep(.02,.16,px))*(1.-step(.001,open));${RICH ? 'wNm*=glassT?0.:1.-open;' : ''}}
       // ночью низ стены освещён фонарями и вывесками, у части домов светится кромка крыши
       float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);

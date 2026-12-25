@@ -1,6 +1,10 @@
 ﻿; Установщик игры FIRELAP RACING (раньше «Полный круг»; AppId, папка установки и папка сохранений прежние, чтобы прогресс остался). Собрать: "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\setup.iss
 #define Name "FIRELAP"
 #define Ver "2.0"
+; Поверхностей города в git нет: перед сборкой установщика их собирает tools\get\all.ps1 -Only city
+#if !FileExists(SourcePath + "..\game\assets\tex\g_lo.bc") || !FileExists(SourcePath + "..\game\assets\tex\w_lo.bc") || !FileExists(SourcePath + "..\game\assets\tex\w_n.webp")
+  #error Нет game\assets\tex: запусти tools\get\all.ps1 -Only city
+#endif
 [Setup]
 AppId={{6F0E2B7C-3C0B-4E52-9B0E-5A6D1F7C20A5}
 AppName={#Name}
@@ -36,7 +40,7 @@ CloseApplicationsFilter=PolnyyKrug.exe
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 [Messages]
 WelcomeLabel1=FIRELAP RACING
-WelcomeLabel2=Гонки с оружием на настоящих суперкарах.%n%nНужна видеокарта и около 700 МБ места. Игра откроется на весь экран.
+WelcomeLabel2=Гонки с оружием на настоящих суперкарах.%n%nНужна видеокарта и около 1,3 ГБ места. Игра откроется на весь экран.
 FinishedHeadingLabel=Готово
 [Files]
 Source: "..\windows\*"; DestDir: "{app}\windows"; Flags: recursesubdirs ignoreversion
