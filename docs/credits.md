@@ -76,6 +76,7 @@
 | Lamborghini Gallardo | [Lamborghini Gallardo 2010](https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56) | Artem P | CC BY 4.0 |
 | Nissan Skyline Kenmeri | [Nissan Skyline GT-R C110 Kenmeri '73](https://sketchfab.com/3d-models/1a950b81ee274a0eb8014bd84ba047f5) | Martin Trafas | CC BY 4.0 |
 | Nissan 300ZX | [Nissan Fairlady 300ZX (Z32) 1989](https://sketchfab.com/3d-models/8c04336a4ed84f6f836760db8256f9f0) | Lexyc16 | CC BY 4.0 |
+| Mercedes A45 AMG | [Mercedes-Benz A45 AMG 2018](https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc) | Lexyc16 | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
