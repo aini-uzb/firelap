@@ -2823,5 +2823,84 @@
    0.035
   ],
   "col2": 2566957
+ },
+ "lbgtr": {
+  "file": "Nissan GT-R Liberty Walk",
+  "wb": 2.78,
+  "mat": {
+   "HLGL": "lens",
+   "HLMAT": "chrome",
+   "tlgl": "lensr",
+   "material_37": "brake",
+   "exhw": "chrome",
+   "GLOSSTRIM": "gloss"
+  },
+  "tint": {
+   "rbpr": "1b1c1f",
+   "frbpr": "1b1c1f",
+   "hw_black": "1b1c1f",
+   "material_32": "1b1c1f",
+   "material_23": "1b1c1f",
+   "hw0123": "1b1c1f",
+   "hw_diff": "1b1c1f"
+  },
+  "wheel": {
+   "auto": "trim",
+   "barrel": "rim",
+   "face1": "rim",
+   "lug_nuts": "chrome"
+  },
+  "name": "Nissan GT-R Liberty Walk",
+  "brand": "Nissan",
+  "kind": "Суперкар",
+  "sub": "Расширена так, что в полосе тесно. Огромный диффузор и турбины со свистом",
+  "st": [
+   89,
+   93,
+   82,
+   64,
+   54
+  ],
+  "ph": {
+   "power": 1.37,
+   "aero": 1.7,
+   "drag": 0.88,
+   "gripK": 1.12,
+   "off": 0.8,
+   "turnK": 0.75,
+   "driftK": 0.98,
+   "driftA": 0.95,
+   "tough": 1.0,
+   "ram": 1.18
+  },
+  "snd": "v6t",
+  "pr": 27500,
+  "pl": "Л 235 ВК",
+  "cols": [
+   14869218,
+   1513499,
+   10359848,
+   5905542,
+   15909376
+  ],
+  "col": 14869218,
+  "by": [
+   "Nissan GTR Liberty Walk 2019",
+   "David_Holiday",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-gtr-liberty-walk-2019-c13c252fe1204eb7be06afc703c3e678"
+  ],
+  "lift": 0.045,
+  "tuck": [
+   0.06,
+   0.04
+  ],
+  "plate": 0.6,
+  "ps": 1.0,
+  "eye": [
+   0.388,
+   1.16,
+   -0.16
+  ]
  }
 }
