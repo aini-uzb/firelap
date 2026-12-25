@@ -152,7 +152,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
  if(id<.5){for(int i=0;i<3;i++){vec4 z=em(0.,mod(f+float(i)*5.,gd.x),(uv-.5-vec2(float(i-1)*.27,float(i-1)*.16))*1.55+.5);c=z+c*(1.-z.a);}}else c=em(id,f,uv);
  o=o*(1.-c.a)+c.rgb*1.45;A=max(A,c.a);
  if(ds>0.){float w=textureLod(nse,q*.42+ph,0.).r;float cut=ds*1.05;float hot=smoothstep(.14,.0,abs(w-cut))*in_;float on=step(cut,w);o*=on;A*=on;o+=mix(C,vec3(1.),.4)*hot*1.6;}
- float gl=exp(-max(d,0.)*3.2)*(1.-in_);o+=C*gl*.42*(1.-ds);
+ float gl=exp(-max(d,0.)*3.2)*(1.-in_)*smoothstep(1.49,.98,abs(e.x))*smoothstep(-1.54,-.98,e.y);/* к краю полотна свет гаснет, иначе видно прямоугольник */o+=C*gl*.42*(1.-ds);
  float bm=exp(-e.x*e.x*26.)*smoothstep(3.0,.9,e.y)*smoothstep(-1.2,-.5,e.y)*(1.-A)*(1.-ds);o+=C*bm*.20*(.75+.25*sin(e.y*18.-t*5.));
  float al=smoothstep(2.6,6.5,vz);/* у самой камеры плитка тает, чтобы не вставала во весь экран */if(max(A,max(o.r,max(o.g,o.b)))<.004)discard;gl_FragColor=vec4(o*al*mix(1.35,1.,A)*ek,A*al);}`,
         {},
