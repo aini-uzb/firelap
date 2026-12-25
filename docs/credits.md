@@ -65,6 +65,11 @@
 | Nissan Silvia S15 | [Nissan Silvia S15 Custom](https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9) | Socksthecat | CC BY 4.0 |
 | Nissan 240Z Rocket Bunny | [Nissan 240z Rocket Bunny](https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0) | danok98 | CC BY 4.0 |
 | Porsche 911 GT3 RS | [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) | ChevroletSS | CC BY 4.0 |
+| Porsche 911 Turbo 1975 | [Porsche 911 (930) Turbo 1975](https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e) | Karol Miklas | CC BY 4.0 |
+| Subaru Impreza WRX STI | [Subaru Impreza WRX STi 2004 Custom](https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0) | MAC ULT ARTS | CC BY 4.0 |
+| Dodge Challenger 1970 | [Dodge Challenger 1970](https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8) | Artem P | CC BY 4.0 |
+| Tesla Roadster | [Tesla Roadster](https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb) | Mona x Supercars | CC BY 4.0 |
+| Rolls-Royce Ghost | [Rolls Royce Ghost](https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62) | kurojishi | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

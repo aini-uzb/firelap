@@ -1578,5 +1578,329 @@
   ],
   "plate": 0.5,
   "ps": 0.9
+ },
+ "p930": {
+  "file": "Porsche 911 Turbo 1975",
+  "wb": 2.272,
+  "name": "Porsche 911 Turbo 1975",
+  "brand": "Porsche",
+  "kind": "Классика",
+  "sub": "Турбина спит, потом бьёт в спину. Прозвище «Вдоводел» заслужила честно",
+  "st": [
+   78,
+   79,
+   70,
+   82,
+   46
+  ],
+  "ph": {
+   "power": 1.2,
+   "aero": 1.0,
+   "drag": 0.94,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.7,
+   "driftK": 1.16,
+   "driftA": 1.1,
+   "tough": 1.08,
+   "ram": 0.9
+  },
+  "snd": "f6t",
+  "pr": 17000,
+  "pl": "П 930 ТУ",
+  "cols": [
+   11843772,
+   11014168,
+   1052948,
+   3033646,
+   14200944
+  ],
+  "col": 11843772,
+  "eng": "нет",
+  "by": [
+   "Porsche 911 (930) Turbo 1975",
+   "Karol Miklas",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e"
+  ],
+  "mat": {
+   "coat*": "x"
+  },
+  "fix": [
+   {
+    "box": [
+     0.3,
+     1,
+     1.0,
+     2,
+     0.7,
+     1.7
+    ],
+    "to": "x"
+   },
+   {
+    "m": "930_lights*",
+    "box": [
+     0,
+     1.1,
+     0.3,
+     0.95,
+     -2.7,
+     -1.5
+    ],
+    "to": "lensr"
+   }
+  ]
+ },
+ "sti": {
+  "file": "Subaru Impreza WRX STI",
+  "wb": 2.525,
+  "name": "Subaru Impreza WRX STI",
+  "brand": "Subaru",
+  "kind": "Раллийная",
+  "sub": "Бубнит оппозитником и гребёт всеми колёсами. Дорога ей не обязательна",
+  "st": [
+   72,
+   81,
+   80,
+   70,
+   64
+  ],
+  "ph": {
+   "power": 1.13,
+   "aero": 1.15,
+   "drag": 0.98,
+   "gripK": 1.07,
+   "off": 1.32,
+   "turnK": 0.78,
+   "driftK": 1.02,
+   "driftA": 1.02,
+   "tough": 0.88,
+   "ram": 1.0
+  },
+  "snd": "b4t",
+  "pr": 12000,
+  "pl": "С 555 ТИ",
+  "cols": [
+   998554,
+   15000800,
+   1513499,
+   10133156,
+   10489880
+  ],
+  "col": 998554,
+  "by": [
+   "Subaru Impreza WRX STi 2004 Custom",
+   "MAC ULT ARTS",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0"
+  ],
+  "mat": {
+   "Matte_Shiny": "gloss",
+   "Dark_Chrome": "gloss"
+  },
+  "plate": 0.49
+ },
+ "chal70": {
+  "file": "Dodge Challenger 1970",
+  "wb": 2.794,
+  "name": "Dodge Challenger 1970",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Семь литров и хром. Прямая её дом, а повороты не обещает",
+  "st": [
+   79,
+   87,
+   42,
+   85,
+   78
+  ],
+  "ph": {
+   "power": 1.25,
+   "aero": 0.85,
+   "drag": 1.06,
+   "gripK": 0.92,
+   "off": 0.95,
+   "turnK": 0.5,
+   "driftK": 1.16,
+   "driftA": 1.16,
+   "tough": 0.76,
+   "ram": 1.2
+  },
+  "snd": "v8c",
+  "pr": 13000,
+  "pl": "Д 426 ХЕ",
+  "cols": [
+   7316500,
+   13650444,
+   1052948,
+   9310228,
+   14867656
+  ],
+  "col": 7316500,
+  "by": [
+   "Dodge Challenger 1970",
+   "Artem P",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8"
+  ],
+  "wheel": {
+   "material_7": "rim"
+  },
+  "lift": 0.04,
+  "tuck": [
+   0.045,
+   0
+  ]
+ },
+ "tesla": {
+  "file": "Tesla Roadster",
+  "wb": 2.75,
+  "name": "Tesla Roadster",
+  "brand": "Tesla",
+  "kind": "Электро",
+  "sub": "Ни рёва, ни пауз между передачами. Разгон, от которого забываешь дышать",
+  "st": [
+   95,
+   99,
+   74,
+   48,
+   50
+  ],
+  "ph": {
+   "power": 1.55,
+   "aero": 1.6,
+   "drag": 0.74,
+   "gripK": 1.06,
+   "off": 0.8,
+   "turnK": 0.72,
+   "driftK": 0.92,
+   "driftA": 0.9,
+   "tough": 1.05,
+   "ram": 1.2
+  },
+  "snd": "ev",
+  "pr": 34000,
+  "pl": "Т 200 ЭЛ",
+  "cols": [
+   10817046,
+   15000800,
+   1513499,
+   1458302,
+   8159880
+  ],
+  "col": 10817046,
+  "eng": "нет",
+  "by": [
+   "Tesla Roadster",
+   "Mona x Supercars",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb"
+  ],
+  "mat": {
+   "*brakelight*": "brake"
+  },
+  "wheel": {
+   "Meshesmesheswheel0051Mtl": "rim",
+   "Meshesmesheswheel11Mtl*": "tyre"
+  },
+  "drop": [
+   "Object_2",
+   "Object_23",
+   "Object_24",
+   "Object_48",
+   "Object_49",
+   "Object_50"
+  ],
+  "lift": 0.015,
+  "tuck": [
+   0.015,
+   0
+  ],
+  "fix": [
+   {
+    "c": "gloss",
+    "face": [
+     0.47,
+     0.8,
+     0.785,
+     0.83,
+     -2.12,
+     -1.82
+    ],
+    "to": "brake"
+   }
+  ],
+  "stw": [
+   0.39,
+   0.75,
+   0.38
+  ],
+  "cal": 10133156,
+  "plate": 0.58,
+  "tint": {
+   "Upperarm*": "1a1b1d",
+   "Hub1*": "1a1b1d",
+   "Cupper*": "8a8d92",
+   "Springtop*": "1a1b1d"
+  }
+ },
+ "ghost": {
+  "file": "Rolls-Royce Ghost",
+  "wb": 3.295,
+  "name": "Rolls-Royce Ghost",
+  "brand": "Rolls-Royce",
+  "kind": "Люкс",
+  "sub": "Две с половиной тонны тишины. Её не обгоняют, её пропускают",
+  "st": [
+   75,
+   73,
+   40,
+   50,
+   92
+  ],
+  "ph": {
+   "power": 1.22,
+   "aero": 0.95,
+   "drag": 0.98,
+   "gripK": 0.96,
+   "off": 0.95,
+   "turnK": 0.5,
+   "driftK": 0.98,
+   "driftA": 0.96,
+   "tough": 0.7,
+   "ram": 1.7
+  },
+  "snd": "v12",
+  "pr": 30000,
+  "pl": "Р 001 РР",
+  "cols": [
+   1053206,
+   2759228,
+   1849948,
+   14210248
+  ],
+  "col": 1053206,
+  "col2": 9344412,
+  "by": [
+   "Rolls Royce Ghost",
+   "kurojishi",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62"
+  ],
+  "wheel": {
+   "rim_shad*": "rim"
+  },
+  "tint": {
+   "ext_chrome_shad*": "b9bec2"
+  },
+  "stw": [
+   -0.4,
+   1.0,
+   0.5
+  ],
+  "rim": 11449273,
+  "plate": 0.87,
+  "ps": 0.95
  }
 }
