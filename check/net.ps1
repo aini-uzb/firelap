@@ -1,12 +1,14 @@
 ﻿# Комната двумя окнами сразу: занимает два места из трёх и запускает хозяина и гостя вместе (-Who host,g1,g2 втроём). Пример:
 #   powershell -ExecutionPolicy Bypass -File check\net.ps1 -Code 7342
 param([string]$Code = "$(Get-Random -Minimum 2000 -Maximum 9000)", [string]$Js = 'qa_net.js', [string]$Size = '1280x720', [int]$Limit = 300, [string[]]$Who = @('host', 'guest'))
+# места общие для всех рабочих копий игры на этом компьютере (главная папка, город, машины): проверки не мешают друг другу
+$slots = Join-Path $env:TEMP 'firelap'; $null = New-Item -ItemType Directory -Force $slots
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location (Split-Path $PSScriptRoot); $S = @()
 # пока собираем места, новые части не начинаются (как у fps.ps1): иначе держали бы одно место и ждали остальные
-$F = $null; while (-not $F) { try { $F = [IO.File]::Open("$PSScriptRoot\.fps", 'OpenOrCreate', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 100 } }
+$F = $null; while (-not $F) { try { $F = [IO.File]::Open("$slots\fps", 'OpenOrCreate', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 100 } }
 while ($S.Count -lt $Who.Count) {
-  foreach ($i in 1..3) { if ($S.Count -lt $Who.Count) { try { $S += [IO.File]::Open("$PSScriptRoot\.slot$i", 'OpenOrCreate', 'ReadWrite', 'None') } catch {} } }
+  foreach ($i in 1..3) { if ($S.Count -lt $Who.Count) { try { $S += [IO.File]::Open("$slots\slot$i", 'OpenOrCreate', 'ReadWrite', 'None') } catch {} } }
   Start-Sleep -Milliseconds 100
 }
 $F.Dispose()
