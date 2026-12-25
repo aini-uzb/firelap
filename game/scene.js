@@ -5,6 +5,7 @@ import * as T from 'three';
 import { el, rub, stars, calm, cl } from './glass.js';
 import { icon, svg } from './icons.js';
 import { anchor } from './parts.js';
+import { Ring } from './ring.js';
 
 const PI = Math.PI,
   mix = (a, b, k) => a + (b - a) * k,
@@ -65,6 +66,8 @@ export function initScene(g) {
     return o;
   });
   g.scene.add(pool);
+  // огненное кольцо главного окна: ring.js. В других окнах гаснет
+  const ring = new Ring(g.scene);
   function live(dt) {
     const P = g.P;
     m.t = (m.t || 0) + dt;
@@ -128,6 +131,8 @@ export function initScene(g) {
       on = g.st == 'menu' && v && m.lt > 0.03;
     pool.visible = on;
     for (const f of flare) f.visible = on;
+    const w = $('menu').dataset.w;
+    ring.tick(dt, g.st == 'menu' && !!v && (S ? S.k == 'go' : w == 'home' || !w), g.P, v ? g.y(g.P) : 0, g.cam, S?.k == 'go' && S.dr, v ? v.g.L[0] - v.g.L[1] : 4.4);
     if (g.st != 'menu' || !v) return;
     v.head.emissiveIntensity *= m.lt;
     if (!on) return;
@@ -353,6 +358,7 @@ export function initScene(g) {
     m.run = 99;
     rev(0.5, 7200, 99);
     m.ltT = 1.7;
+    ring.flare(1.2);
     UIS.go();
     const end = () => {
       if (!S || S.k != 'go' || S.end) return;
@@ -771,12 +777,12 @@ export function initScene(g) {
   let cntN = null;
 
   // ---------- награды: круг замыкается вокруг знака
-  // x: k way | task | col, t название, s подпись, n номер ступени, c цвет краски
-  const NAME = { way: 'Новая ступень', task: 'Задание выполнено', col: 'Новая краска' };
+  // x: k way | task | col | lvl | day, t название, s подпись, n номер ступени, c цвет краски
+  const NAME = { way: 'Новая ступень', task: 'Задание выполнено', col: 'Новая краска', lvl: 'Новый уровень', day: 'Испытание дня' };
   const face = x => {
     const f = el('div', 'gf ' + x.k);
     if (x.k == 'col') f.style.setProperty('--c', '#' + x.c.toString(16).padStart(6, '0'));
-    f.append(x.k == 'way' ? el('b', '', x.n) : x.k == 'col' ? el('i') : icon(x.ic || 'task'));
+    f.append(x.k == 'way' || x.k == 'lvl' ? el('b', '', x.n) : x.k == 'col' ? el('i') : icon(x.ic || 'task'));
     return f;
   };
   const chip = x => {
@@ -894,6 +900,7 @@ export function initScene(g) {
       if (!S?.dr) live(dt);
     },
     lights,
+    ring,
     // звук мотора в меню: в гонке его ведёт sound.js сам
     sound() {
       if (g.st != 'menu' || !snd.ready || !snd.me) return;

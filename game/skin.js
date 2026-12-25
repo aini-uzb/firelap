@@ -572,7 +572,7 @@ export class Skin {
           o._sk = false;
           o.children.forEach(free);
         };
-        free(v.pn[k].g);
+        v.pn[k] && free(v.pn[k].g);
       }
   }
   // on: рисует общая сетка; far: деталей нет, но и сетку заменила дальняя модель
@@ -589,6 +589,7 @@ export class Skin {
       B = v.uBn.value,
       E = v.uEm.value;
     for (const k in this.px) {
+      if (!v.pn[k]) continue; // спойлер сняли, новая сетка ещё собирается
       const off = v.pn[k].st ? 1 : 0;
       if (off !== this.px[k]) this.pan(k, off);
     }

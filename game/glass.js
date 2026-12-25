@@ -1,4 +1,4 @@
-// Общие детали меню и мастерской: световая планка, дуга карточек, выбор, цвета, ползунок, деления. Вид в neo.css, правила в docs/ui-2026.md
+// Общие детали меню и мастерской: плита-кнопка, лента карточек, дорога ступеней, сетка афиш, выбор, цвета, ползунок, шкала. Вид в fire.css, правила в docs/ui-fire.md
 import { icon } from './icons.js';
 export const el = (t, c, x) => {
   const e = document.createElement(t);
@@ -14,10 +14,11 @@ export const hex = c => '#' + (c >>> 0).toString(16).padStart(6, '0'),
   many = (n, a, b, c) => ((n = Math.abs(Math.round(n)) % 100), n > 10 && n < 20 ? c : (n %= 10) == 1 ? a : n > 1 && n < 5 ? b : c),
   pc = v => (Math.round(v * 1000) / 10).toLocaleString('ru') + '%';
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-// простая раскладка для узкого окна: без дуг и поворотов
+// простая раскладка для узкого окна
 export const slim = () => innerWidth <= 860 || innerHeight <= 520;
+const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
-// планка: текст, действие, вид (main главная, sm маленькая, r зеркальная, mid с одинаковыми срезами), значок
+// плита: текст, действие, вид (main главная, sm маленькая, mid текст посередине), значок
 export function key(text, fn, c = '', ic) {
   const b = el('button', 'x-key ' + c);
   if (ic) b.append(icon(ic));
@@ -129,7 +130,8 @@ export const stars = (n, of = 3) => {
 // ряд звёзд за цель: сколько их дадут
 export const tier = (n, got) => stars(got ? n : 0, n);
 
-// Дуга карточек: средняя ближе и крупнее, крайние отвёрнуты. Мышь (потянуть или нажать), колесо, стрелки, геймпад
+// Лента карточек: ровный ряд. Поместились все: стоят на месте, едет только выбор. Не поместились: едет лента. Мышь (потянуть или нажать), колесо, стрелки, геймпад.
+// w ширина карточки, gap промежуток, side сколько rem занято по бокам
 export class Deck {
   constructor(root, o = {}) {
     this.e = root;
@@ -146,9 +148,9 @@ export class Deck {
       v = 0,
       lx = 0,
       lt = 0;
-    const px = () => (o.w || 17.5) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const px = () => this.step1 * rem();
     root.addEventListener('pointerdown', e => {
-      if (e.button || slim()) return;
+      if (e.button || slim() || this.fix) return;
       x0 = lx = e.clientX;
       p0 = this.pos;
       mv = v = 0;
@@ -210,7 +212,7 @@ export class Deck {
   // карточки уже собраны, cur какая в середине
   set(L, cur = 0) {
     this.n = L.length;
-    this.loop = this.o.loop !== 0 && L.length >= 5 && !slim(); // короткий список стоит в ряд, длинный замкнут в кольцо
+    this.size();
     this.cur = this.pos = cl(cur, 0, Math.max(0, L.length - 1));
     L.forEach((b, i) => {
       b.classList.add('x-card');
@@ -253,14 +255,23 @@ export class Deck {
     this.go(i);
     return true;
   }
+  // помещается ли весь ряд; длинный замкнут в кольцо
+  size() {
+    const room = innerWidth / rem() - 2 * (this.o.side ?? 3.8);
+    this.step1 = (this.o.w || 17.5) + (this.o.gap ?? 0.9);
+    this.fix = !slim() && this.n * this.step1 <= room + 1;
+    this.loop = this.o.loop !== 0 && !this.fix && this.n >= 5 && !slim();
+    this.half = room / 2 / this.step1;
+  }
   lay() {
-    const w = this.o.w || 17.5,
+    this.size();
+    const w = this.step1,
       flat = slim(),
       n = this.n,
-      mid = this.loop ? ((Math.round(this.pos) % n) + n) % n : Math.round(this.pos),
-      far = this.loop ? Math.min(w < 16 ? 3.6 : 2.9, n / 2) : 2.9; // дальше этого карточка уже не видна
+      mid = this.loop ? ((Math.round(this.pos) % n) + n) % n : cl(Math.round(this.pos), 0, Math.max(0, n - 1)),
+      far = this.fix ? n : this.loop ? Math.min(this.half + 0.5, n / 2) : this.half + 0.5; // дальше этого карточка уже не видна
     [...this.e.children].forEach((c, i) => {
-      let d = i - this.pos;
+      let d = i - (this.fix ? (n - 1) / 2 : this.pos);
       if (this.loop) d = ((((d + n / 2) % n) + n) % n) - n / 2;
       // карточка была за краем и там осталась: трогать её незачем
       if (!flat && c._hid && Math.abs(d) > far + 0.02 && i != this.cur) {
@@ -288,18 +299,69 @@ export class Deck {
     if (flat) this.card?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }
   place(c, d, far, w) {
-    const a = Math.abs(d),
-      s = Math.sign(d),
-      x = s * (a < 1 ? a * (w + 1.6) : w + 1.6 + (a - 1) * (w * 0.86)),
-      y = -(a ** 1.75) * 0.62,
-      z = a < 1 ? 7 - a * 11 : -4 - (a - 1) * 5.5;
-    c.style.transform = `translate3d(calc(-50% + ${x.toFixed(2)}rem),${y.toFixed(2)}rem,${z.toFixed(2)}rem) rotateY(${cl(d * 13, -48, 48).toFixed(1)}deg)`;
-    const o = cl((far - a) / 0.6, 0, 1);
+    const a = Math.abs(d);
+    c.style.transform = `translate3d(calc(-50% + ${(d * w).toFixed(2)}rem),0,0)`;
+    const o = this.fix ? 1 : cl((far - a) / 0.5, 0, 1);
     c.style.opacity = o.toFixed(2);
     c.style.pointerEvents = o < 0.5 ? 'none' : '';
     c._hid = !o;
     c.style.visibility = o ? '' : 'hidden';
     if (o || a < far + 1) this.o.see?.(c); // вот-вот покажется
-    c.style.zIndex = 50 - Math.round(a * 4);
+  }
+}
+
+// Выбор одной карточки из стоящих на своих местах: дорога карьеры (road) или сетка афиш (grid: стрелки ходят во все стороны).
+// Снаружи то же, что у ленты: set, go, step, card, lay
+export class Pick {
+  constructor(root, o = {}) {
+    this.e = root;
+    this.o = o;
+    this.grid = o.grid;
+    this.cur = this.n = 0;
+    root.addEventListener('focusin', e => {
+      const i = [...root.children].indexOf(e.target.closest('.x-card'));
+      if (i >= 0 && i != this.cur) this.go(i);
+    });
+  }
+  set(L, cur = 0) {
+    this.n = L.length;
+    this.cur = cl(cur, 0, Math.max(0, L.length - 1));
+    L.forEach((b, i) => {
+      b.classList.add('x-card');
+      let was = -1;
+      // нажатие мышью сперва даёт фокус, а он уже выбирает: «второй раз» считаем от того, что было выбрано до нажатия
+      b.addEventListener('pointerdown', () => (was = this.cur), true);
+      b.onclick = e => {
+        const w = e.detail ? was : this.cur;
+        if (i == w) this.o.act?.(i);
+        else this.go(i);
+      };
+    });
+    this.e.replaceChildren(...L);
+    this.lay();
+  }
+  get card() {
+    return this.e.children[this.cur];
+  }
+  go(i, force, quiet) {
+    i = cl(i, 0, this.n - 1);
+    const ch = i != this.cur;
+    this.cur = i;
+    if (ch || force) this.lay();
+    if (ch && this.e.contains(document.activeElement)) this.card?.focus({ preventScroll: true });
+    if (ch && !quiet) this.o.on?.(i);
+  }
+  step(d) {
+    const i = this.cur + d;
+    if (i < 0 || i >= this.n) return false;
+    this.go(i);
+    return true;
+  }
+  lay() {
+    [...this.e.children].forEach((c, i) => {
+      c.setAttribute('aria-pressed', i == this.cur);
+      c.tabIndex = this.grid || i == this.cur ? 0 : -1;
+    });
+    if (slim()) this.card?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
   }
 }

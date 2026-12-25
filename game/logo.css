@@ -166,7 +166,7 @@
 /* ---------- знак в углу меню */
 #xlogo.x-logo { display: block; width: 24rem; height: 5rem; }
 #xlogo[hidden] { display: none; }
-#xlogo .lg { --w: 25rem; --t: 5.2s; position: absolute; left: -2.6rem; top: -2.6rem; }
+#xlogo .lg { --w: 25rem; --t: 5.2s; position: absolute; left: 0.6rem; top: -1.5rem; }
 
 @media (max-width: 860px), (max-height: 520px) {
   .lg { --w: min(62rem, 88vw); }

@@ -1,12 +1,20 @@
-// Меню вокруг машины: главное окно, карьера, режимы, машины, задания, комната. Мастерская в shop.js, общие детали в glass.js, вид в neo.css
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, Deck } from './glass.js';
+// Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
+// общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
+import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
+import { initPages, MAPS } from './pages.js';
+import { Fx, glowLine, ring } from './glow.js';
 
-const TITLE = { way: 'Карьера', mode: 'Режимы', net: 'С друзьями', car: 'Машины', shop: 'Мастерская', task: 'Задания' },
+const TITLE = { home: 'Играть', way: 'Карьера', mode: 'Режимы', net: 'Друзья', car: 'Гараж', shop: 'Мастерская', task: 'Задания', arms: 'Арсенал', me: 'Гонщик', rec: 'Рекорды', map: 'Трасса', day: 'Испытания дня' },
+  // вкладки верхней строки; «Гонщик» открывается плиткой справа, остальные окна живут внутри других
+  TABS = ['home', 'way', 'car', 'shop', 'arms', 'net'],
+  RING = [...TABS, 'me'],
+  INNER = { mode: 'home', map: 'home', day: 'home', task: 'me', rec: 'me' },
   TOD = ['день', 'закат', 'ночь', 'сумерки'],
   LVL = ['новички', 'гонщики', 'профи', 'легенды'],
   BARS = ['Скорость', 'Разгон', 'Поворот', 'Занос', 'Прочность'];
 
+const cap = t => t[0].toUpperCase() + t.slice(1);
 const quests = n => n + ' ' + many(n, 'задание', 'задания', 'заданий');
 
 export function initMenu(g) {
@@ -21,6 +29,17 @@ export function initMenu(g) {
     fill = (t, side, ...L) => page(t).querySelector('.x-wing.' + side)?.replaceChildren(...L.filter(Boolean));
   // щелчок при ходьбе по кнопкам; нажатие мышью озвучено ниже, одним местом для всех кнопок
 
+  // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры, 22 город, 23 лес
+  const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood'],
+    shot = (k, c = 'x-shot') => {
+      const s = el('span', c),
+        i = el('i');
+      i.style.backgroundImage = `url(assets/tiles/${SHOTS[k]}.webp)`;
+      s.append(i);
+      s.setAttribute('aria-hidden', 'true');
+      return s;
+    };
+
   // ---------- переходы: старое окно уходит к краям, новое раскрывается следом. Любой переход можно оборвать следующим
   let MV = [],
     bye = null;
@@ -30,7 +49,7 @@ export function initMenu(g) {
       return a;
     },
     parts = p => [...p.querySelectorAll('.x-wing')].flatMap(w => [...w.children].filter(c => !c.hidden).map((c, i, L) => [c, w.classList.contains('r') ? 1 : -1, i, L.length])),
-    low = p => [...p.querySelectorAll('.x-floor > *, .x-corner > *')].flatMap(c => (c.classList.contains('x-deck') ? [...c.children].filter(q => +q.style.opacity) : [c])),
+    low = p => [...p.querySelectorAll('.x-floor > *, #xways, #xroad, .x-corner > *, .x-who > *, .x-grid > *, .x-find')].flatMap(c => (c.classList.contains('x-deck') ? [...c.children].filter(q => +q.style.opacity) : /^(xways|xmodes)$/.test(c.id) ? [...c.children] : [c])),
     stop = () => {
       for (const a of MV) a.cancel();
       MV = [];
@@ -63,8 +82,8 @@ export function initMenu(g) {
       };
   };
   const come = (p, delay = 0) => {
-    for (const [c, d, i, n] of parts(p)) play(c, [{ opacity: 0, translate: d * 7 + 'rem 0', scale: 0.86 }, { opacity: 1, offset: 0.5 }, {}], 340, delay + i * Math.min(34, 190 / n), { easing: 'cubic-bezier(.22,1.35,.4,1)' });
-    low(p).forEach((c, i) => play(c, [{ opacity: 0, translate: '0 5rem', scale: 0.86 }, { opacity: 1, offset: 0.5 }, {}], 320, delay + 40 + Math.min(i, 6) * 20, { easing: 'cubic-bezier(.22,1.35,.4,1)' }));
+    for (const [c, d, i, n] of parts(p)) play(c, [{ opacity: 0, translate: d * 9 + 'rem 0' }, { opacity: 1, offset: 0.45 }, {}], 360, delay + i * Math.min(34, 190 / n), { easing: 'cubic-bezier(.16,1,.3,1)' });
+    low(p).forEach((c, i) => play(c, [{ opacity: 0, translate: '0 6rem' }, { opacity: 1, offset: 0.45 }, {}], 340, delay + 40 + Math.min(i, 14) * 18, { easing: 'cubic-bezier(.16,1,.3,1)' }));
   };
   // показать окно после заставки, убрать всё перед отъездом на старт, вернуть как было
   M.enter = () => {
@@ -85,7 +104,7 @@ export function initMenu(g) {
   };
 
   // ---------- отклик кнопок: наведение, нажатие, выбор. Одно место на все окна
-  const NAMED = '.x-key,.x-opt,.x-card,.x-sw';
+  const NAMED = '.x-key,.x-opt,.x-card,.x-sw,.x-tab,.x-me';
   let ovr = null,
     tkT = 0;
   addEventListener('pointerover', e => {
@@ -100,7 +119,7 @@ export function initMenu(g) {
     'click',
     e => {
       const b = e.target.closest?.(NAMED);
-      if (!b || b.disabled || b.id == 'xgo') return;
+      if (!b || b.disabled || b.id == 'xgo' || b.matches('.x-tab,.x-me')) return; // вкладка звучит сама, когда откроется окно
       if (b.id == 'xbk' || b.classList.contains('x-done')) UIS.back();
       else if (b.classList.contains('x-key')) UIS.press();
       else UIS.step();
@@ -122,7 +141,8 @@ export function initMenu(g) {
   M.poor = () => {
     UIS.poor();
     if (calm) return;
-    $('xcash').animate([{ color: '#ff3b2b', translate: '0' }, { color: '#ff3b2b', translate: '-.6rem' }, { color: '#ff3b2b', translate: '.5rem' }, { color: '#ff3b2b', translate: '-.2rem' }, { color: '#ff3b2b', translate: '0', offset: 0.6 }, {}], { duration: 520 });
+    const c = '#ff4358';
+    $('xcash').animate([{ color: c, translate: '0' }, { color: c, translate: '-.6rem' }, { color: c, translate: '.5rem' }, { color: c, translate: '-.2rem' }, { color: c, translate: '0', offset: 0.6 }, {}], { duration: 520 });
   };
   M.cash = () => {
     // цифры сбегают к новой сумме, а не прыгают
@@ -155,30 +175,68 @@ export function initMenu(g) {
     noteT = setTimeout(() => (e.hidden = true), 3400);
   };
 
-  // ---------- главное окно
-  const plank = (t, c) => {
-    const b = el('button', 'x-key big ' + c);
+  // ---------- верхняя строка: вкладки и плитка гонщика
+  const tabs = {},
+    me = $('xme'),
+    tline = el('u', 'x-tline');
+  {
+    $('xtabs').append(
+      ...TABS.map(t => {
+        const b = (tabs[t] = el('button', 'x-tab', TITLE[t]));
+        b.dataset.tab = t;
+        b.onclick = () => M.open(t);
+        return b;
+      }),
+      tline,
+    );
+    me.append(el('i'), el('span'));
+    me.lastChild.append(el('b'), el('em'));
+    me.setAttribute('aria-label', TITLE.me);
+    me.onclick = () => M.open('me');
+  }
+  // светящаяся линия переезжает под открытую вкладку
+  const slide = () => {
+    const b = tabs[from];
+    tline.style.opacity = b ? 1 : 0;
+    if (b) tline.style.transform = `translateX(${b.offsetLeft}px) scaleX(${b.offsetWidth / 100})`;
+  };
+  const meUI = () => {
+    const L = g.drv.level();
+    me.firstChild.textContent = L.l;
+    me.querySelector('b').textContent = g.acc() || g.myName() || TITLE.me;
+    me.querySelector('em').textContent = L.name;
+    me.style.setProperty('--p', (L.a / L.b).toFixed(3));
+  };
+
+  // ---------- главное окно: плитки со снимками справа, слева внизу машина и старт
+  const plank = (t, k) => {
+    const b = el('button', 'x-key big');
     b.dataset.to = t;
-    b.append(icon(t, 'xl tw' + (t == 'way' || t == 'shop' ? ' on' : '')), el('span', 'x-t', TITLE[t]), el('span', 'x-d'));
+    b.append(shot(k), el('span', 'x-t', t == 'day' ? 'Испытания' : TITLE[t]), el('span', 'x-d'));
     b.onclick = () => M.open(t);
     return b;
   };
-  fill('home', 'l', ...['way', 'mode', 'net', 'car', 'shop', 'task'].map(t => plank(t, '')));
   M.hub = () => {
     label($('xacc'), g.acc() || 'Аккаунт');
+    meUI();
     const k = Object.keys(g.career()).length,
-      up = UPS.reduce((a, u) => a + (u[0] == 'g' ? 0 : g.upOf(u[0])), 0),
+      D = g.drv.today(),
+      dn = D.filter(q => q.got).length,
+      rd = g.drv.ready(),
+      lap = g.drv.recs(OPT.map | 0).lap,
       s = {
-        way: [k >= CAREER.length ? 'Пройдена целиком' : 'Ступень ' + (k + 1) + ' из ' + CAREER.length, k / CAREER.length],
+        way: [k >= CAREER.length ? 'Пройдена целиком' : 'Ступень ' + (k + 1) + ' из ' + CAREER.length + ': ' + CAREER[k].n, k / CAREER.length],
         mode: [(MODES[OPT.mode] || MODES[0]).n, 0],
-        net: ['До четырёх машин', 0],
-        car: [CARS[OPT.car].name, 0],
-        shop: [up ? 'Улучшений ' + up + ' из ' + (UPS.length - 1) * UPM : 'Мотор, краска, обвес', up / ((UPS.length - 1) * UPM)],
-        task: [g.done().length + ' из ' + TASKS.length, g.done().length / TASKS.length],
+        day: [rd ? 'Забери награду' : dn == 3 ? 'На сегодня всё' : 'Сделано ' + dn + ' из 3', dn / 3],
+        map: [(MAPS.find(m => m.id == OPT.map) || MAPS[0]).n + ', ' + TOD[OPT.tod], 0],
+        rec: [lap ? 'Быстрый круг ' + g.time(lap.v) : 'Пока пусто', 0],
       };
-    for (const b of root.querySelectorAll('.x-key[data-to]')) {
-      b.querySelector('.x-d').textContent = s[b.dataset.to][0];
-      b.style.setProperty('--p', s[b.dataset.to][1].toFixed(3));
+    for (const b of root.querySelectorAll('.x-key.big[data-to]')) {
+      const [t, p] = s[b.dataset.to];
+      b.querySelector('.x-d').textContent = t;
+      b.style.setProperty('--p', p.toFixed(3));
+      b.querySelector('.dot')?.remove();
+      if (b.dataset.to == 'day' && rd) b.append(el('i', 'dot', rd));
     }
   };
 
@@ -225,6 +283,7 @@ export function initMenu(g) {
   const cards = new Map(LIVE.map(c => [c, cardOf(c)]));
   const Dcar = new Deck($('xcars'), {
     w: 21,
+    side: 0,
     on: i => g.pick(CARS.indexOf(VIS[i])),
     act: () => $('xgo').click(),
     see: b => faceOf(b),
@@ -409,7 +468,7 @@ export function initMenu(g) {
       b.classList.toggle('mn', g.mainId() == q.id);
       if (q.ext) {
         const h = g.has(CARS.indexOf(q));
-        b.classList.toggle('buy', !h);
+        b.classList.toggle('sale', !h);
         b.lastChild.textContent = h ? '' : rub(q.pr);
       }
     }
@@ -447,7 +506,7 @@ export function initMenu(g) {
     const d = el('div', 'x-goals');
     L.forEach((t, i) => {
       const r = el('div', i < n ? 'y' : '');
-      r.append(tier(i + 1, i < n), el('span', '', t));
+      r.append(tier(i + 1, i < n), el('span', '', t.replace(/(\d) (?=\S{1,4}($| ))/g, '$1\u00a0')));
       d.append(r);
     });
     if (!L.length) d.append(el('p', 'x-text', 'Катайся, прыгай, выполняй задания'));
@@ -458,16 +517,7 @@ export function initMenu(g) {
     for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b));
     return d;
   };
-  // снимок на карточке: k место на листе shots.webp, 0-7 режимы, 8-21 ступени карьеры, 22 город, 23 лес (tools/shots.py, pics.css)
-  const shot = (k, c = 'x-shot') => {
-    const s = el('span', c);
-    s.append(el('i'));
-    s.style.setProperty('--sx', k % 6);
-    s.style.setProperty('--sy', (k / 6) | 0);
-    s.setAttribute('aria-hidden', 'true');
-    return s;
-  };
-  root.querySelector('.x-key.big[data-to="way"]')?.prepend(shot(15));
+  fill('home', 'r', plank('way', 15), plank('mode', 3), plank('day', 9), plank('map', OPT.map ? 23 : 22), plank('rec', 5));
   const maps = {},
     track = t => {
       const p = el('div', 'x-pane'),
@@ -478,21 +528,75 @@ export function initMenu(g) {
         g.map(c);
       }
       // место, где пройдёт заезд: снимок, на нём имя карты
-      const s = shot(OPT.map ? 23 : 22, 'x-place');
+      const s = shot(t == 'way' && !OPT.map ? 8 + Math.min(13, wayI) : OPT.map ? 23 : 22, 'x-place');
       s.append(el('b', '', OPT.map ? 'Лес' : 'Город'), c);
       p.append(s, facts(g.track()));
       return p;
     };
-  const card2 = (a, n, t, x, k) => {
-    const b = el('button', 'x-info');
-    if (k != null) b.classList.add('pic'), b.append(shot(k));
-    b.append(a, el('b', '', n), el('span', '', t));
-    if (x) b.append(x);
-    return b;
+  // дорога карьеры: светящаяся линия, как карта в гонке. Впереди она тонкая, с засечками шкалы, пройденное горит
+  const AT = CAREER.map((_, i) => {
+      const u = i / (CAREER.length - 1);
+      return [0.058 + u * 0.884, 0.5 + 0.25 * Math.sin(u * 9.4 + 0.5) + 0.07 * Math.sin(u * 23)];
+    }),
+    ROAD = { p: [], at: [] };
+  const roadUI = () => {
+    const v = $('xroad'),
+      n = Object.keys(g.career()).length,
+      u = parseFloat(getComputedStyle(document.documentElement).fontSize),
+      W = v.clientWidth,
+      H = v.clientHeight,
+      k = devicePixelRatio || 1,
+      x = v.getContext('2d');
+    if (!W || slim()) return;
+    v.width = W * k;
+    v.height = H * k;
+    x.scale(k, k);
+    // плавная кривая через все ступени, разбитая на равные шаги
+    const Q = [[-0.06, 0.62], ...AT, [1.06, 0.42]].map(([a, b]) => [a * W, b * H]),
+      P = (ROAD.p = []);
+    ROAD.at = [];
+    for (let i = 0; i < Q.length - 1; i++) {
+      const a = Q[i - 1] || Q[i],
+        b = Q[i],
+        c = Q[i + 1],
+        d = Q[i + 2] || c;
+      if (i) ROAD.at.push(P.length);
+      for (let t = 0; t < 1; t += 1 / 40) {
+        const f = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+        P.push([f(0), f(1)]);
+      }
+    }
+    const end = n >= CAREER.length ? P.length - 1 : ROAD.at[n],
+      run = (a, b) => x => {
+        for (let i = a; i <= b; i++) x[i > a ? 'lineTo' : 'moveTo'](P[i][0], P[i][1]);
+      };
+    ROAD.end = end;
+    // тот же почерк, что у карты в гонке: широкий слабый свет, свет поуже, белое ядро. Впереди линия спит, пройденное горит в полную силу
+    x.lineJoin = x.lineCap = 'round';
+    for (const [w, c] of [[3.1, 'rgba(128,60,255,.16)'], [1.7, 'rgba(150,80,255,.34)'], [0.62, 'rgba(206,170,255,.85)'], [0.2, '#fff']]) {
+      x.strokeStyle = c;
+      x.lineWidth = w * u;
+      x.beginPath();
+      run(end, P.length - 1)(x);
+      x.stroke();
+    }
+    if (end > 0) {
+      const q = x.createLinearGradient(P[0][0], 0, P[end][0], 0);
+      q.addColorStop(0, '#7a2cff');
+      q.addColorStop(0.55, '#b63dff');
+      q.addColorStop(1, '#ff3cf0');
+      for (const [w, c, a] of [[4.4, q, 0.2], [2.6, q, 0.34], [1.35, q, 0.95], [0.5, '#fff', 1]]) {
+        x.globalAlpha = a;
+        x.strokeStyle = c;
+        x.lineWidth = w * u;
+        x.beginPath();
+        run(0, end)(x);
+        x.stroke();
+      }
+      x.globalAlpha = 1;
+    }
   };
-  const Dway = new Deck($('xways'), {
-      w: 14.6,
-      loop: 0, // карьера это путь от первой ступени к последней
+  const Dway = new Pick($('xways'), {
       on: i => {
         if (!g.wayOpen(i)) return wayPick(i);
         OPT.stage = i;
@@ -501,8 +605,8 @@ export function initMenu(g) {
       },
       act: () => $('xgo').click(),
     }),
-    Dmode = new Deck($('xmodes'), {
-      w: 14.6,
+    Dmode = new Pick($('xmodes'), {
+      grid: 1,
       on: i => {
         OPT.mode = i;
         g.save();
@@ -524,8 +628,8 @@ export function initMenu(g) {
       el('p', 'x-text', s.t),
       facts([
         ['Заезд', m.n],
-        ['Время', TOD[s.tod]],
-        ['Соперники', LVL[s.lvl]],
+        ['Время', cap(TOD[s.tod])],
+        ['Соперники', cap(LVL[s.lvl])],
         ...(s.laps && m.laps ? [['Круги', s.laps]] : []),
       ]),
       goals(m.goal, n),
@@ -540,22 +644,47 @@ export function initMenu(g) {
     Dway.set(
       CAREER.map((s, i) => {
         const op = g.wayOpen(i),
-          a = el('em', '', i + 1),
-          b = card2(a, s.n, op ? MODES[s.mode].n : 'Закрыто', op ? stars(g.career()[i] || 0) : icon('lock', 'lk'), 8 + i);
-        if (!op) b.classList.add('no');
+          got = g.career()[i] || 0,
+          b = el('button', 'x-pin');
+        b.style.setProperty('--x', AT[i][0].toFixed(4));
+        b.style.setProperty('--y', AT[i][1].toFixed(4));
+        b.innerHTML = ring(got, !!s.boss);
+        b.append(el('em', '', i + 1), el('b', '', s.n));
+        if (got) b.classList.add('y');
+        if (!op) b.classList.add('no'), b.setAttribute('aria-label', s.n + ', закрыто');
         if (s.boss) b.classList.add('boss');
         return b;
       }),
       OPT.stage,
     );
+    roadUI();
   };
-  Dmode.set(MODES.map((q, i) => card2(icon(q.id), q.n, '', stars(0), i)), OPT.mode);
+  Dmode.set(
+    MODES.map((q, i) => {
+      const b = el('button', 'x-post');
+      b.append(shot(i), el('b', '', q.n), stars(0));
+      return b;
+    }),
+    OPT.mode,
+  );
+  // условия свободного заезда собраны в окне «Трасса»
+  const condKey = key('Условия и трасса', () => M.open('map'), 'sm');
   const modePick = () => {
     const m = MODES[OPT.mode] || MODES[0],
       p = el('div', 'x-pane');
-    p.append(el('h2', 'x-name', m.n), el('p', 'x-text', m.sub), goals(m.goal, g.stars()[m.id] || 0));
-    fill('mode', 'l', p);
-    fill('mode', 'r', track('mode'));
+    p.append(
+      el('h2', 'x-name', m.n),
+      el('p', 'x-text', m.sub),
+      goals(m.goal, g.stars()[m.id] || 0),
+      facts([
+        ['Карта', (MAPS.find(q => q.id == OPT.map) || MAPS[0]).n],
+        ['Время', cap(TOD[OPT.tod])],
+        ['Погода', ['Сухо', 'Дождь', 'Ливень', 'Любая'][OPT.wet] || 'Любая'],
+        ...(m.laps ? [['Круги', OPT.laps]] : []),
+        ['Соперники', cap(LVL[OPT.lvl])],
+      ]),
+    );
+    fill('mode', 'l', p, condKey);
     [...$('xmodes').children].forEach((b, i) => {
       const s = b.querySelector('.x-stars');
       s.hidden = !MODES[i].goal.length;
@@ -567,7 +696,8 @@ export function initMenu(g) {
   // ---------- главная кнопка: одна на экран
   const go = $('xgo'),
     sub = $('xsub');
-  let act = null;
+  let act = null,
+    from = 'home'; // из какой вкладки открыто внутреннее окно
   const main = (t, on = true, s = '', fn = null) => {
     label(go, t);
     go.disabled = !on;
@@ -752,10 +882,85 @@ export function initMenu(g) {
     sub.classList.toggle('stop', !!N.err);
   };
 
+  // ---------- окна из pages.js
+  const PG = initPages(g, { page, shot, facts, main, note: M.note, open: t => M.open(t), tab: () => tab });
+
+  // ---------- искры: где горит край, оттуда они и летят. Места берём из окна раз в треть секунды, а не каждый кадр
+  const FX = new Fx(),
+    HOT = '#xgo, .x-tline, .x-card[aria-pressed=true], .x-key[aria-pressed=true], .x-key.big, .x-page.on .x-cells > u:not(.add), .x-modal .x-key.main, .x-modal .x-cells > u:not(.add)';
+  let hot = [],
+    hotT = 0;
+  const lit = () => (hotT = 0);
+  FX.S.set('ui', (dt, u) => {
+    const over = ['acc', 'book', 'how', 'sets', 'over'].map($).find(e => e && !e.hidden),
+      host = over || (root.hidden || root.classList.contains('off') || root.classList.contains('veil') ? null : root);
+    if (!host) return;
+    if ((hotT -= dt) <= 0) {
+      hotT = 0.33;
+      hot = [];
+      for (const e of host.querySelectorAll(HOT)) {
+        if (e.closest('.x-page:not(.on)') || e.disabled) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || getComputedStyle(e).visibility == 'hidden' || (e == tline && !tabs[from])) continue;
+        const k = e.matches('.main') ? 0 : e.matches('.x-tline') ? 1 : e.matches('.x-cells > u') ? 2 : e.matches('.x-pin') ? 3 : e.matches('.big') ? (e.matches(':hover, :focus') ? 4 : 5) : 4;
+        if (k < 5) hot.push([k, r, e.matches('.main:hover, .main:focus')]);
+      }
+    }
+    for (const [k, r, h] of hot) {
+      const R = Math.random();
+      if (k == 0) {
+        // старт: как полоса нитро, с правого края срываются искры
+        if (R < dt * (h ? 34 : 9)) FX.spark(r.right - 0.6 * u, r.top + Math.random() * r.height, (8 + Math.random() * (h ? 30 : 16)) * u, (Math.random() - 0.7) * 14 * u, Math.random() < 0.3 ? 2 : 1, 0.9, 0.5);
+        if (Math.random() < dt * (h ? 9 : 3)) FX.star(r.left + Math.random() * r.width, Math.random() < 0.5 ? r.top : r.bottom, 1, 0.9);
+      } else if (k == 1) {
+        if (R < dt * 2.4) FX.star(r.left + r.width * (0.1 + Math.random() * 0.9), r.top + r.height / 2, Math.random() < 0.5 ? 0 : 1, 0.8);
+      } else if (k == 2) {
+        if (R < dt * 0.7) FX.star(r.right, r.top + r.height / 2, 1, 0.85);
+      } else if (k == 3) {
+        const a = Math.PI * (0.75 + 1.5 * Math.random()),
+          q = r.width * 0.41;
+        if (R < dt * 7) FX.star(r.left + r.width / 2 + Math.cos(a) * q, r.top + r.height / 2 + Math.sin(a) * q, Math.random() < 0.6 ? 1 : 0, 0.9);
+      } else if (R < dt * 3) {
+        const v = Math.random() < 0.5;
+        FX.star(v ? r.left + Math.random() * r.width : Math.random() < 0.5 ? r.left : r.right, v ? (Math.random() < 0.5 ? r.top : r.bottom) : r.top + Math.random() * r.height, Math.random() < 0.5 ? 0 : 1, 0.85);
+      }
+    }
+    // по дороге бежит огонёк: по пройденной горячий и с искрами, дальше тише
+    if (host == root && tab == 'way' && ROAD.p.length) {
+      const v = $('xroad').getBoundingClientRect(),
+        at = i => ROAD.p[Math.max(0, Math.min(ROAD.p.length - 1, i | 0))],
+        end = ROAD.end,
+        all = ROAD.p.length;
+      ROAD.h = (ROAD.h ?? 0) + dt * 105;
+      if (ROAD.h > all + 40) ROAD.h = 0;
+      const lit = ROAD.h <= end,
+        [a, b] = at(ROAD.h),
+        [c, d] = at(ROAD.h - 6),
+        // на самих ступенях искр нет, номер должен читаться
+        free = (a, b) => a > 0.03 * v.width && a < 0.97 * v.width && !AT.some(([p, q], i) => Math.hypot(p * v.width - a, q * v.height - b) < (CAREER[i].boss ? 4.4 : i == wayI ? 4.6 : 3.6) * u);
+      if (ROAD.h < all && free(a, b)) {
+        if (Math.random() < dt * (lit ? 80 : 46)) FX.star(v.left + a, v.top + b, lit ? 1 : 0, lit ? 1.1 : 0.75);
+        if (Math.random() < dt * (lit ? 34 : 12)) FX.spark(v.left + a, v.top + b, (a - c) * 3 + (Math.random() - 0.5) * 9 * u, (b - d) * 3 - Math.random() * 10 * u, lit ? 1 : 0, 0.8, 0.5);
+      }
+      for (const [i, n] of [[Math.random() * end, end ? 9 : 0], [end + Math.random() * (all - end), 5]])
+        if (Math.random() < dt * n) {
+          const [a, b] = at(i);
+          if (free(a, b)) FX.star(v.left + a, v.top + b + (Math.random() - 0.5) * 0.8 * u, n == 9 ? 1 : 0, n == 9 ? 1 : 0.7);
+        }
+    }
+  });
+  // нажатие отзывается горстью искр
+  addEventListener('pointerdown', e => {
+    const b = e.target.closest?.(NAMED);
+    if (b && !b.disabled && !e.button && e.pointerType != 'touch') FX.burst(e.clientX, e.clientY, b.matches('.main') ? 14 : 5, b.matches('.main') ? 26 : 15);
+  });
+  M.fx = FX;
+
   // ---------- какое окно открыто
   M.open = t => g.tabTo(t);
   M.show = t => {
-    const ch = t != tab || !page(t).classList.contains('on'),
+    const was0 = tab,
+      ch = t != tab || !page(t).classList.contains('on'),
       was = ch && !root.hidden && !calm ? page(tab) : null,
       go0 = go.hidden ? '' : go.textContent;
     root.classList.remove('off');
@@ -766,10 +971,16 @@ export function initMenu(g) {
     root.classList.remove('inroom');
     for (const p of root.querySelectorAll('.x-page')) p.classList.toggle('on', p.dataset.p == t);
     $('xwt').textContent = TITLE[t] || '';
-    $('xbk').hidden = t == 'home';
-    $('xlogo').hidden = t != 'home';
+    $('xbk').hidden = !INNER[t];
+    // внутреннее окно подсвечивает ту вкладку, из которой его открыли, и возвращает в неё
+    if (!INNER[t]) from = t;
+    else if (from != 'home' && from != 'me') from = INNER[t];
+    for (const k in tabs) tabs[k].classList.toggle('on', k == from);
+    me.classList.toggle('on', from == 'me');
+    slide();
     $('xcar').hidden = t != 'shop' && t != 'net';
-    go.hidden = t == 'task';
+    go.hidden = /^(task|arms|me|rec|day)$/.test(t);
+    if (was0 == 'map' && t != 'map') PG.mapBack();
     sub.classList.remove('stop');
     main('', true);
     netK = '';
@@ -780,6 +991,9 @@ export function initMenu(g) {
     g.head();
     if (t == 'net') M.net();
     if (t == 'shop') SHOP?.open();
+    PG[t]?.();
+    if (t == 'way') roadUI();
+    lit();
     if (was) {
       come(page(t), 70);
       if (!go.hidden && go.textContent != go0) play(go, [{ opacity: 0, scale: 0.94 }, {}], 200, 90);
@@ -790,7 +1004,8 @@ export function initMenu(g) {
       m = MODES[OPT.mode] || MODES[0],
       n = m.id == 'race' ? 'Гонка' : m.n;
     M.hub();
-    $('xhn').textContent = $('xcarn').textContent = c.name;
+    $('xcarn').textContent = c.name;
+    heroUI(c);
     if (tab == 'home') main(n, true, m.sub);
     if (tab == 'car') buyKey();
     if (tab == 'mode') {
@@ -802,7 +1017,22 @@ export function initMenu(g) {
       wayPick(OPT.stage);
     }
   };
-  $('xbk').onclick = () => M.open('home');
+  // имя машины крупно: марка строкой выше, буквы такие, чтобы самое длинное слово поместилось
+  const heroUI = c => {
+    const n = c.brand && c.name.startsWith(c.brand + ' ') ? c.name.slice(c.brand.length + 1) : c.name,
+      long = Math.max(...n.split(/\s+/).map(w => w.length)),
+      e = $('xhn');
+    $('xhk').textContent = c.brand && n != c.name ? c.brand + ', ' + c.kind.toLowerCase() : c.kind;
+    e.textContent = n;
+    e.style.setProperty('--fs', Math.min(10.2, 82 / long, n.length > 20 ? 7.6 : 10.2).toFixed(2) + 'rem');
+    $('xhs').textContent = c.sub || '';
+  };
+  $('xbk').onclick = () => M.open(INNER[tab] ? from : 'home');
+  // соседняя вкладка: LB и RB на геймпаде
+  const turn = d => {
+    const i = RING.indexOf(INNER[tab] ? from : tab);
+    M.open(RING[(i + d + RING.length) % RING.length]);
+  };
   // вне «Машин» листаются только свои
   const cars = d => {
     const L = LIVE.map(c => CARS.indexOf(c)).filter(i => g.has(i)),
@@ -824,7 +1054,7 @@ export function initMenu(g) {
     go.addEventListener('focus', () => document.documentElement.dataset.nav && near(1)());
     go.addEventListener('blur', near(0));
   }
-  for (const [b, k] of [['xacc', 'user'], ['xbook', 'book'], ['xset', 'set'], ['xhow', 'how'], ['xpho', 'pho'], ['xexit', 'exit']]) $(b).prepend(icon(k));
+  for (const [b, k] of [['xacc', 'user'], ['xset', 'set'], ['xhow', 'how'], ['xpho', 'pho'], ['xexit', 'exit']]) $(b).prepend(icon(k));
   // ---------- короткий вопрос поверх всего. Сначала выделен спокойный ответ
   const ask = $('ask');
   let askFrom = null;
@@ -872,7 +1102,6 @@ export function initMenu(g) {
   $('xcn').onclick = () => cars(1);
   $('xset').onclick = () => g.openSets();
   $('xacc').onclick = () => g.account();
-  $('xbook').onclick = () => g.book();
   $('xpho').onclick = () => g.photo();
   $('xhow').onclick = () => g.how();
   // луч света через весь экран: идёт на видеокарте, поэтому не дёргается, даже если новая машина ещё собирается
@@ -888,7 +1117,7 @@ export function initMenu(g) {
   let drag = null;
   const cc = g.cc;
   root.addEventListener('pointerdown', e => {
-    if (e.button || e.target.closest('button,a,input,label,textarea,.x-pane,.x-list,.x-deck,.x-con,.x-find')) return;
+    if (e.button || e.target.closest('button,a,input,label,textarea,.x-pane,.x-list,.x-deck,.x-con,.x-find,.x-grid')) return;
     drag = [e.clientX, e.clientY];
     root.classList.add('grab');
   });
@@ -910,7 +1139,7 @@ export function initMenu(g) {
   root.addEventListener(
     'wheel',
     e => {
-      if (e.target.closest('.x-pane,.x-list,.x-deck,.x-con,.x-find')) return;
+      if (e.target.closest('.x-pane,.x-list,.x-deck,.x-con,.x-find,.x-grid,#xmodes,#xways')) return;
       cc.zmT = cl((cc.zmT || 1) * Math.exp(Math.sign(e.deltaY) * 0.07), 0.62, 1.5);
     },
     { passive: true },
@@ -944,14 +1173,14 @@ export function initMenu(g) {
       [...r.querySelectorAll('button,input,select,textarea')].filter(
         e => !e.disabled && e.tabIndex >= 0 && e.offsetParent && !e.closest('.bye') && e.getClientRects().length && getComputedStyle(e).visibility != 'hidden',
       ),
-    DECK = { car: Dcar, way: Dway, mode: Dmode };
+    DECK = { car: Dcar, way: Dway, mode: Dmode, map: PG.Dmap };
   const nav = (dx, dy) => {
     const r = top();
     document.documentElement.dataset.nav = '1';
     if (r == root && tab == 'shop' && SHOP?.nav(dx, dy)) return;
     let a = r.contains(document.activeElement) && document.activeElement != r ? document.activeElement : null;
     const D = r == root ? DECK[tab] : null;
-    if (D && dx && (!a || D.e.contains(a))) {
+    if (D && !D.grid && dx && (!a || D.e.contains(a))) {
       if (D.step(dx)) UIS.flip(dx);
       D.card?.focus({ preventScroll: true });
       return;
@@ -1029,11 +1258,11 @@ export function initMenu(g) {
       return;
     }
     if (e.code == 'Enter' && document.activeElement?.tagName != 'BUTTON' && !tx && g.inMenu() && top() == root) enter();
-    // в мастерской и гараже машины меняются и буквами
-    if (g.inMenu() && top() == root && !tx && (tab == 'shop' || tab == 'net') && (e.code == 'KeyQ' || e.code == 'KeyE')) cars(e.code == 'KeyQ' ? -1 : 1);
+    // скобки меняют машину там, где вверху стоит её имя
+    if (g.inMenu() && top() == root && !tx && (tab == 'shop' || tab == 'net') && /^Bracket/.test(e.code)) cars(e.code == 'BracketLeft' ? -1 : 1);
   });
   {
-    const Z = { a: 1, b: 1, l: 1, r: 1, u: 1, d: 1, L: 1, R: 1, S: 1 };
+    const Z = { a: 1, b: 1, l: 1, r: 1, u: 1, d: 1, L: 1, R: 1, S: 1, x: 1, y: 1 };
     let pb = Z,
       rp = 0;
     setInterval(() => {
@@ -1048,7 +1277,7 @@ export function initMenu(g) {
       const B = i => !!p.buttons[i]?.pressed,
         X = p.axes[0] || 0,
         Y = p.axes[1] || 0,
-        s = { l: B(14) || X < -0.6, r: B(15) || X > 0.6, u: B(12) || Y < -0.6, d: B(13) || Y > 0.6, a: B(0), b: B(1), L: B(4), R: B(5), S: B(9) },
+        s = { l: B(14) || X < -0.6, r: B(15) || X > 0.6, u: B(12) || Y < -0.6, d: B(13) || Y > 0.6, a: B(0), b: B(1), L: B(4), R: B(5), S: B(9), x: B(6), y: B(7) },
         now = performance.now(),
         hit = k => s[k] && (!pb[k] || (/[lrud]/.test(k) && now > rp));
       if (pho) {
@@ -1068,16 +1297,28 @@ export function initMenu(g) {
           mv = pb[k] ? 130 : 380;
         }
       if (mv) rp = now + mv;
-      if (g.inMenu() && top() == root && /car|shop|net/.test(tab)) {
-        if (hit('L')) cars(-1);
-        if (hit('R')) cars(1);
+      if (g.inMenu() && top() == root) {
+        if (hit('L')) turn(-1);
+        if (hit('R')) turn(1);
+        // курки меняют машину в гараже, мастерской и комнате
+        if (/car|shop|net/.test(tab)) {
+          if (hit('x')) cars(-1);
+          if (hit('y')) cars(1);
+        }
       }
       if (hit('a')) enter();
       if (hit('b') || (hit('S') && top().id == 'over' && $('res'))) back();
       pb = s;
     }, 50);
   }
-  addEventListener('resize', () => [Dcar, Dway, Dmode].forEach(d => d.lay()));
+  addEventListener('resize', () => {
+    [Dcar, Dway, Dmode].forEach(d => d.lay());
+    slide();
+    if (tab == 'way') roadUI();
+    lit();
+  });
+  document.fonts?.ready.then(slide);
+  M.turn = turn;
   M.nav = nav;
   M.list = list;
   M.cash();

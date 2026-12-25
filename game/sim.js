@@ -380,7 +380,7 @@ export function buildTrack(map = 0) {
       const c = Math.abs(T.lk[i]) + 1e-5,
         mu = map ? 1.98 : 1.86,
         q = (mu * DOWN) / MASS;
-      b[i] = c > q * 1.02 ? Math.min(90, Math.sqrt((mu * 9.81) / (c - q))) : 90;
+      b[i] = c > q * 1.02 ? Math.min(125, Math.sqrt((mu * 9.81) / (c - q))) : 125; // на прямой держит мотор, а не эта таблица
     }
     for (let r = 0; r < 2; r++)
       for (let i = N - 1; i >= 0; i--) {
@@ -396,7 +396,7 @@ export function buildTrack(map = 0) {
     const q = A();
     for (let i = 0; i < N; i++) {
       const c = Math.abs(T.k[i]);
-      q[i] = c > 0.008 ? Math.min(99, Math.sqrt(21 / c)) : 99;
+      q[i] = c > 0.0012 ? Math.min(125, Math.sqrt(21 / c)) : 125;
     }
     for (let k = 0; k < 2; k++) for (let i = N - 1; i >= 0; i--) q[i] = Math.min(q[i], Math.sqrt(q[(i + 1) % N] ** 2 + 2 * 13.5 * ds));
     T.vb = q;
@@ -1159,7 +1159,10 @@ export class Car {
         }
       }
       this.alt = g;
-      this.va = g > this.gh ? Math.min(this.nosOn ? 12 : 9.4, Math.max(vg, 0)) : Math.max(0, Math.min(this.va, 0));
+      // с трамплина: медленно подъехал, еле подпрыгнул; разогнался, летишь далеко
+      const jk = this.rk && !this.br ? 0.55 + 0.45 * sstep(9, 30, v) : 1,
+        jm = (this.nosOn ? 12 : 9.4) + (this.rk && !this.br ? 2.4 * sstep(48, 88, v) : 0);
+      this.va = g > this.gh ? Math.min(jm, Math.max(vg, 0) * jk) : Math.max(0, Math.min(this.va, 0));
       this.air = 0;
       const sl = g > 0 ? -Math.atan(((this.under(1.2) || g) - (this.under(-1.2) || g)) / 2.4) : 0;
       this.rp += (sl - this.rp) * Math.min(1, dt * 14);
@@ -1167,6 +1170,7 @@ export class Car {
       this.cl = 0;
     } else {
       if (!this.air) {
+        this.jv = v; // скорость на взлёте: по ней считается сила прыжка
         const k = this.rk,
           G1 = 9.81 * 1.12,
           Tf = (this.va + Math.sqrt(Math.max(0, this.va * this.va + 2 * G1 * this.alt))) / G1;
@@ -1757,8 +1761,7 @@ export class Rival {
       this.nosOn = this.nosT > 0 && this.air < 0.05;
       this.nosM = this.nosOn ? (this.n2 ? 2 : 1) : 0;
       const i = Math.floor(this.s / T.ds) % T.N;
-      let cap = (this.pro ? lerp(T.v[i], T.vb[i], 0.8) : T.v[i]) * this.skill * (1 + 0.012 * Math.sin(t * 0.21 + this.ph * 3));
-      if (this.nosOn) cap += this.n2 ? 11 : 8;
+      let cap = (this.pw ? T.vb[i] * (this.crn || 1) : T.v[i]) * this.skill * (1 + 0.012 * Math.sin(t * 0.21 + this.ph * 3)); // повороты: сколько держат его шины и как хорошо он водит. Прямую решают мотор и воздух ниже
       if (this.emp > 0) {
         this.emp -= dt;
         cap *= 0.4;
@@ -1834,7 +1837,7 @@ export class Rival {
           else want = me.d + (this.d >= me.d ? 1 : -1) * 3;
         } else {
           if (this.band && pg < -40) cap *= 1 - this.band * sstep(25, 190, -pg);
-          if (pg > (this.pro ? 25 : 70)) cap *= 1 + (this.cu ?? 0.075) * (this.pro ? sstep(20, 200, pg) : sstep(50, 300, pg));
+          if (pg > 14) cap *= 1 + 0.035 * sstep(14, 90, pg); // отстал: едет на пределе, но не быстрее, чем может его машина
           if (this.agg && Math.abs(pg) < 3.5 && Math.abs(me.d - this.d) < 4.2 && go > 8 && this.cool < 0 && this.R() < dt * this.agg) {
             this.ram = 0.7;
             this.cool = 6;
@@ -1940,14 +1943,15 @@ export class Rival {
       if (ramming) want = me.d;
       want = clamp(want, -HALF + 1.1 - (ramming ? 2 : 0), HALF - 1.1 + (ramming ? 2 : 0));
       if (Math.abs(this.d) > HALF) cap *= 0.8;
-      const pw = (this.pw || 1) * (this.pro && me ? 1 + 0.3 * this.pro * sstep(30, 240, pg) : 1), // отстал от тебя: мотор на пределе
+      // тот же мотор, тот же воздух и то же нитро, что у машины игрока (Car.step)
+      const pw = this.pw || 1,
         amax =
-          Math.min(8.6 * pw, (410000 * pw) / MASS / Math.max(this.v, 9)) -
-          (DRAG * this.v * this.v) / MASS -
+          Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(this.v, 9)) * (1 - sstep(90, 93, this.v)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
+          (DRAG * (this.dragK || 1) * this.v * this.v) / MASS -
           f.ty * 9.81 +
-          (this.nosOn ? 4.5 : 0);
+          (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, this.v)) : 9.4 * (1 - sstep(102, 124, this.v))) : 0);
       const e = cap - this.v;
-      const a = clamp(e * 3.2, -17, amax);
+      const a = clamp(e * 3.2, -17 * (this.brkQ || 1), amax);
       this.v = Math.max(0, this.v + a * dt);
       this.ax += (a - this.ax) * Math.min(1, dt * 10);
       this.brk = a < -3 ? 1 : 0;

@@ -1,7 +1,7 @@
-# Скачивает отобранное на Poly Haven (CC0) в D:/GameTools/polyhaven: поверхности 4К jpg, модели gltf 2К, небеса 8К hdr. Сверяет md5, докачивает с места.
+# Скачивает отобранное на Poly Haven (CC0) в D:/GameTools/polyhaven (другую папку вместо D:/GameTools задаёт GT_ROOT): поверхности 4К jpg, модели gltf 2К, небеса 8К hdr. Сверяет md5, докачивает с места.
 import json,os,sys,hashlib,urllib.request as u,concurrent.futures as cf
 from urllib.parse import urlparse
-sys.stdout.reconfigure(encoding='utf-8'); H={'User-Agent':'texture-browser/1.0'}; R='D:/GameTools/polyhaven/'; P=json.load(open(sys.argv[1]))
+sys.stdout.reconfigure(encoding='utf-8'); H={'User-Agent':'texture-browser/1.0'}; R=os.environ.get('GT_ROOT','D:/GameTools').replace('\\','/').rstrip('/')+'/polyhaven/'; P=json.load(open(sys.argv[1]))
 g=lambda p:json.load(u.urlopen(u.Request('https://api.polyhaven.com/'+p,headers=H),timeout=60)); J=[]
 def tex(i):
     f=g('files/'+i)
