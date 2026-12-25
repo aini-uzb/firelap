@@ -1,6 +1,7 @@
 // Картинки деревьев издалека: каждое дерево карты с четырёх сторон, цвет, наклоны и вырез. args: имя карты (sea, red). Собирает их python -P tools/land/trees.py imp имя
 (async () => {
   const T = await import('three'), g = __g, r = g.r, nm = window.__args || 'sea', out = {};
+  const raf = window.requestAnimationFrame;
   window.requestAnimationFrame = () => 0;
   await new Promise(q => setTimeout(q, 150));
   const meta = await (await fetch(`assets/trees_${nm}.json`)).json(), buf = await (await fetch(`assets/trees_${nm}.bin`)).arrayBuffer(), TX = {};
@@ -35,5 +36,6 @@
     }
   }
   r.setClearColor(oc, oa);
+  window.requestAnimationFrame = raf; // последний снимок ждёт живых кадров
   return { ok: true, кадры: Object.entries(out).map(([k, v]) => k + ' ' + v) };
 })();

@@ -215,7 +215,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.06,.16,uRn.y),.9,wFo);'],
       [
         '#include <normal_fragment_maps>',
-        '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz*${D.look == 'sea' ? '1.' : '1.6'},uTime*.8,ds,${P.wh}+.5*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.3;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
+        `{float ds=length(vViewPosition);vec3 a=seaN(vP.xz*${D.look == 'sea' ? '1.' : '1.6'},uTime*.8,ds,${P.wh}+.5*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.3;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}`,
       ],
       ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=mix(-1.,1.,wFo);'],
     ],

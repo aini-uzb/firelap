@@ -7,6 +7,7 @@ import { landMats } from './landmat.js';
 import { rails, OFF, SOUND, LEN } from './rails.js';
 import { stage } from './stage.js';
 import { hamlet } from './hamlet.js';
+import { within } from './lands.js';
 import { scatter, scatLoad } from './scat.js';
 import { forest } from './world.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, outside } from './sim.js';
@@ -42,6 +43,7 @@ export async function buildLand(trk, A, Q) {
     Y = new T.Vector3(0, 1, 0),
     V = (x, y, z) => new T.Vector3(x, y, z),
     WI = i => ((i % N) + N) % N,
+    TUN = trk.tunnels,
     cells = []; // [сетка, x, z, с какого расстояния не видна]
   const add = (m, c, r) => {
     if (c) m.castShadow = true;
@@ -102,6 +104,18 @@ export async function buildLand(trk, A, Q) {
   const kc = (x, z) => clamp(((z - CZ) / KS + KH / 2) | 0, 0, KH - 1) * KW + clamp(((x - CX) / KS + KW / 2) | 0, 0, KW - 1),
     farD = (x, z) => DF[kc(x, z)];
   trk.near = (x, z) => NF[kc(x, z)];
+  // высота, на которой едут: в тоннеле это дорога, а не гора над ней
+  const gAt = !TUN.length
+    ? hAt
+    : (x, z) => {
+        const d = dAt(x, z);
+        if (d < 24) {
+          const n = G.near(x, z),
+            i = Math.abs(n) - 1;
+          if (n && within(L, TUN, i * ds) > -5 && d < (n > 0 ? trk.wl[i] : trk.wr[i]) + 2.2) return trk.y[i];
+        }
+        return hAt(x, z);
+      };
   await pause();
   const F = [];
   for (let i = 0; i < N; i++) F.push(frame(trk, i * ds, {}));
@@ -117,7 +131,10 @@ export async function buildLand(trk, A, Q) {
     return (2 * e) / Math.hypot(a, 2 * e, b);
   };
   // ---------- участки: что посеяно и что растёт. K: хвоя, пшеница, лаванда, голая земля
-  const K = new Uint8Array(KW * KH * 4);
+  const K = new Uint8Array(KW * KH * 4),
+    vine = new Uint8Array(KW * KH), // виноградники: ряды кустов ставит coast.js
+    // у каких участков поля: до какого числа лаванда, пшеница, виноград
+    CROP = { farm: [0, 0.62, 0], lavender: [0.78, 0.9, 0], field: [0.34, 0.8, 0], vine: [0, 0.12, 0.92], grove: [0, 0.2, 0.42], plain: [0, 0, 0] };
   {
     const h1 = q => {
       const v = Math.sin(q * 127.1 + 3.7) * 43758.5453;
@@ -138,19 +155,21 @@ export async function buildLand(trk, A, Q) {
         const lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0,
           w = lf ? trk.wl[n] : trk.wr[n],
           h = H[b * 2 * FW + a * 2];
-        if (zn.id == 'farm' || zn.id == 'lavender') {
+        if (CROP[zn.id]) {
           // поле: кусок дороги метров в двести, межа между соседними, свой край
           const s = n * ds,
             c = Math.floor(s / 210),
             u = s / 210 - c,
             q = h1(c * 2 + (lf ? 1 : 0) + (zn.id == 'farm' ? 40 : 0)),
+            [lv, wh, vn] = CROP[zn.id],
             edge = Math.min(u, 1 - u) * 210 - 4,
             dep = 70 + 130 * h1(q * 91),
             k = clamp(edge / 3, 0, 1) * clamp((d - w - 6) / 3, 0, 1) * clamp((dep - d) / 4, 0, 1) * (h > SEA + 1.5 ? 1 : 0);
-          const t = zn.id == 'lavender' ? (q < 0.78 ? 2 : q < 0.9 ? 1 : 0) : q < 0.62 ? 1 : 0;
-          if (t) K[p + t] = 255 * k;
+          const t = q < lv ? 2 : q < wh ? 1 : q < vn ? 3 : 0;
+          if (t) K[p + t] = (t == 3 ? 150 : 255) * k;
+          if (t == 3 && k > 0.9) vine[o] = 1;
           // просёлок по меже
-          if (d < dep + 6 && d > w + 3) K[p + 3] = 200 * clamp((2.5 - Math.abs(Math.min(u, 1 - u) * 210)) / 1.5, 0, 1);
+          if (d < dep + 6 && d > w + 3 && t != 3) K[p + 3] = 200 * clamp((2.5 - Math.abs(Math.min(u, 1 - u) * 210)) / 1.5, 0, 1);
         }
       }
   }
@@ -159,7 +178,7 @@ export async function buildLand(trk, A, Q) {
   const trees = [],
     lake = (x, z) => hAt(x, z) < SEA + 0.9,
     clear = []; // круги, где деревьев не надо: дома, виды на воду. [x, z, r]
-  const plan = hamlet.plan?.({ trk, F, hAt, dAt, farD, upAt, L, ds, N, SEA, clear, K, kc, zone: trk.zone, R: rng(911) });
+  const plan = hamlet.plan?.({ D, trk, F, hAt, dAt, farD, upAt, L, ds, N, SEA, clear, K, kc, vine, KW, KH, kx, kz, zone: trk.zone, R: rng(911) });
   const shut = new Map(),
     CK = 60;
   for (const c of clear)
@@ -206,6 +225,8 @@ export async function buildLand(trk, A, Q) {
         if (r > den || K[c * 4 + 1] + K[c * 4 + 2] + K[c * 4 + 3] > 40 || lake(x, z) || upAt(x, z) < 0.8 || busy(x, z)) continue;
         trees.push({ x, z, k, s, r: R() * 6.28, t: R() });
       }
+    // посаженные нарочно: пальмы набережной, деревья на площади
+    for (const t of plan?.trees || []) trees.push({ ...t, r: R() * 6.28, t: R() });
     // кусты у ограды
     for (let i = 0; i < (Q.lo ? 1600 : 5200); i++) {
       const f = frame(trk, R() * L, {}),
@@ -283,9 +304,15 @@ export async function buildLand(trk, A, Q) {
             if (d < w + 6) cn = -1;
           }
         }
+        // вход в тоннель: в склоне дыра, её закрывает портал
+        if (n && TUN.length && d < 24) {
+          const i = Math.abs(n) - 1,
+            t = within(L, TUN, i * ds);
+          if (t > -11 && t < 9 && d < (n > 0 ? trk.wl[i] : trk.wr[i]) + 2.2) ((cn = -2), (g = 0));
+        }
         if (g == 1) g = 1 - 0.8 * Math.min(1, cn * 1.25);
         f[p + 2] = g === 1 ? one : g === 0 ? 0 : h64[(g * 64) | 0] || half;
-        f[p + 3] = cn < 0 ? 0xbc00 : h64[(cn * 64) | 0];
+        f[p + 3] = cn < -1.5 ? 0xc000 : cn < 0 ? 0xbc00 : h64[(cn * 64) | 0];
       }
     uF.value = tex(f, FW, FH, T.RGBAFormat, T.HalfFloatType);
     uM.value = tex(m, FW, FH, T.RGFormat, T.UnsignedByteType, 1);
@@ -499,7 +526,8 @@ export async function buildLand(trk, A, Q) {
     );
   // ---------- вода
   {
-    const g = new T.PlaneGeometry(sx * 2, sz * 2, 24, 24).rotateX(-Math.PI / 2).translate(CX, SEA, CZ),
+    const wide = D.id == 'sea' ? 4 : 2, // у моря до самого горизонта
+      g = new T.PlaneGeometry(sx * wide, sz * wide, 24, 24).rotateX(-Math.PI / 2).translate(CX, SEA, CZ),
       o = add(new T.Mesh(g, MT.water), 0, 1);
     o.frustumCulled = false;
   }
@@ -534,7 +562,8 @@ export async function buildLand(trk, A, Q) {
     };
   const SEC = [[], []],
     room = [new Float32Array(N), new Float32Array(N)],
-    onB = i => !trk.solidAt(WI(i) * ds);
+    onB = i => !trk.solidAt(WI(i) * ds),
+    inT = i => TUN.length > 0 && within(L, TUN, WI(i) * ds) > -4;
   for (const sd of [1, -1]) {
     const q = sd > 0 ? 0 : 1,
       Wd = i => (sd > 0 ? trk.wl : trk.wr)[WI(i)];
@@ -553,7 +582,7 @@ export async function buildLand(trk, A, Q) {
     }
     for (let i = 0; i < N; i += 2) {
       const z = trk.zone(i * ds);
-      let k = straight(i) ? 'conc' : onB(i) || onB(i + 2) ? 'steel' : z.f;
+      let k = straight(i) || inT(i) || inT(i + 2) ? 'conc' : onB(i) || onB(i + 2) ? 'steel' : z.f;
       // обрыв и вода: там всегда железо
       if (k == 'wood' || k == 'stone') if (room[q][i] < 3 || room[q][WI(i + 2)] < 3 || room[q][WI(i - 2)] < 3) k = 'guard';
       const d = i => (Wd(i) + OFF[k]) * sd,
@@ -594,7 +623,7 @@ export async function buildLand(trk, A, Q) {
       o.computeBoundingSphere();
       return add(o, cs, rs);
     };
-  outside(hAt);
+  outside(gAt);
   const BR = [0.075, 0.235, 0.43, 0.66, 0.79, 0.9].map(u => {
     // ближайшее ровное место
     for (let q = 0; q < 300; q++)
@@ -609,7 +638,7 @@ export async function buildLand(trk, A, Q) {
   await pause();
   const upd = forest(trees, { A, Q, add, S });
   await pause();
-  const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });
+  const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, MT, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });
   await pause();
   const sc = await scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF, FW, FH, FS, CX, CZ, solid, L, straight });
   await pause();
@@ -684,7 +713,7 @@ export async function buildLand(trk, A, Q) {
     trees,
     lights: st.lights,
     update: Object.assign(update, upd),
-    hAt,
+    hAt: gAt,
     F,
     wallAt,
     wat: (x, z) => (hAt(x, z) < SEA - 0.1 ? SEA : null),

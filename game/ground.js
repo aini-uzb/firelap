@@ -1,5 +1,6 @@
 // Поле высот открытой карты: холмы из lands.js, врезанная в них дорога, насыпи и откосы, берега. Без графики, его же читает мастерская карт.
 import { noise } from './noise.js';
+import { within } from './lands.js';
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x)),
   mix = (a, b, t) => a + (b - a) * t;
@@ -90,6 +91,11 @@ export function field(trk) {
       sd = Math.abs((x - trk.x[i]) * trk.tz[i] - (z - trk.z[i]) * trk.tx[i]),
       al = Math.abs((x - trk.x[i]) * trk.tx[i] + (z - trk.z[i]) * trk.tz[i]),
       d = (Dd[o] = al < 5 ? sd : Math.sqrt(Dd[o]));
+    // над тоннелем земли не меньше, чем нужно своду
+    if (!onG[i] && trk.tunnels.length && within(trk.L, trk.tunnels, i * trk.ds) > -2) {
+      const w = (lf ? trk.wl[i] : trk.wr[i]) + 4;
+      if (d < w + 26) H[o] = Math.max(H[o], trk.y[i] + mix(H[o] - trk.y[i], 11 + 2.5 * noise(x / 17, z / 17 + 3), ss(w + 26, w + 6, d)));
+    }
     if (!onG[i] || !Wg[o]) continue;
     const w = lf ? trk.wl[i] : trk.wr[i],
       yr = Yg[o] / Wg[o] + trk.bank[i] * cl(lf ? d : -d, -9, 9) * ss(REACH, 20, d),
