@@ -252,8 +252,50 @@ def decim(P, T, n):
     return p.reshape(-1, 3), t.reshape(-1, 3)
 
 
-def fit(q, n, tiny=2.5e-5):
-    """n граней на всю деталь: доля куска по площади, пыль пропадает, нормали берём с исходной поверхности"""
+def plain(P, T, d, ang=.15):
+    """без потерь: сварка на d метров и слияние граней, лежащих в одной плоскости"""
+    import bmesh
+    me = bpy.data.meshes.new('d')
+    me.from_pydata(P.tolist(), [], T.tolist())
+    b = bmesh.new(); b.from_mesh(me); bpy.data.meshes.remove(me)
+    bmesh.ops.remove_doubles(b, verts=b.verts, dist=d)
+    bmesh.ops.dissolve_limit(b, angle_limit=ang, verts=b.verts, edges=b.edges)
+    bmesh.ops.triangulate(b, faces=b.faces)
+    b.verts.index_update()
+    p = np.array([v.co[:] for v in b.verts], 'f4').reshape(-1, 3)
+    t = np.array([[v.index for v in f.verts] for f in b.faces], 'i4').reshape(-1, 3)
+    b.free()
+    return p, t
+
+
+def lace(q):
+    """соты и сетки решёток: обычное упрощение рвёт их в осколки, а лишнее у них лежит в плоскости. Отдаёт (остальное, соты)"""
+    P, I = q['P'], q['I']
+    if len(I) < 6000 or 'uv' in q: return q, None
+    c = blinkio.pieces(P[I], np.zeros(len(I), 'i8'), 1e-4)
+    A = np.bincount(c, np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1) / 2)
+    N = np.bincount(c)
+    out, m = [], np.zeros(len(I), bool)
+    for j in np.nonzero((N > 6000) & (N > 6e4 * A))[0]:
+        f = I[c == j]
+        u, r = np.unique(f, return_inverse=True)
+        L = []
+        for d in (.0005, .001, .002, .003):
+            L.append(plain(P[u], r.reshape(-1, 3), d))
+            if len(L[-1][1]) < 7000: break
+        p, t = min(L, key=lambda o: len(o[1]))
+        if len(t) > .5 * len(f): continue
+        out.append(normals(p, t, q, c == j)); m |= c == j
+    if not out: return q, None
+    return (sub_(q, ~m) if not m.all() else None), merge(out)
+
+
+BOOST = []
+
+
+def fit(q, n, tiny=2.5e-5, tol=0):
+    """n граней на всю деталь: доля куска по площади, пыль пропадает, нормали берём с исходной поверхности.
+    tol: кусок, который от упрощения отошёл от себя дальше этого (дворник осколком), получает граней больше"""
     if q is None or not len(q['I']): return None
     if 'uv' in q: return reduce_uv(q, n)
     P, I = q['P'], q['I']
@@ -289,7 +331,17 @@ def fit(q, n, tiny=2.5e-5):
         T = T[np.unique(np.sort(T, 1), axis=0, return_index=True)[1]]
         u, r = np.unique(T, return_inverse=True)
         if b == 0: first = np.zeros(w.max() + 1, 'i8'); first[w[::-1]] = np.arange(len(w))[::-1]
-        p, t = decim(P[first[u]], r.reshape(-1, 3), min(1., K[j] / len(T)) * len(T))
+        X, r, k = P[first[u]], r.reshape(-1, 3), min(K[j], len(T))
+        p, t = decim(X, r, k)
+        if tol and A[j] > 3e-4:
+            near = BVHTree.FromPolygons(X.tolist(), r.tolist(), epsilon=0).find_nearest
+            for _ in range(4):
+                if k >= len(T) or not len(t): break
+                e = np.concatenate([p[t].mean(1), (p[t[:, 0]] + p[t[:, 1]]) / 2, (p[t[:, 1]] + p[t[:, 2]]) / 2, (p[t[:, 2]] + p[t[:, 0]]) / 2])
+                if max(near(x)[3] or 0 for x in e.tolist()) < tol: break
+                k = min(len(T), k * 2)
+                BOOST.append((k, len(T), round(float(A[j]), 4)))
+                p, t = decim(X, r, k)
         VP.append(p); VT.append(t + b); b += len(p)
     if VP:
         p, t = np.concatenate(VP), np.concatenate(VT)
@@ -585,6 +637,12 @@ def tuck(s, cfg):
             s.say('колёса', 'сзади' if a else 'спереди', f'торчали на {over * 100:.1f} см, задвинуты')
 
 
+def tuck_more(s, cfg):
+    """запись tuck: [спереди, сзади] в метрах, если крыло закрывает верх шины и она стоит прямо в его кромке"""
+    for a, v in zip((0, 2), s.r.get('tuck', (0, 0))):
+        for h in (a, a + 1): cfg['hubs'][h][0] = round(cfg['hubs'][h][0] - math.copysign(v, cfg['hubs'][h][0]), 3)
+
+
 def travel(res, H4, cfg):
     """насколько можно сжать подвеску, пока шина не коснулась краски (как fit_check.py)"""
     from numpy import interp
@@ -715,11 +773,13 @@ def real_motor(lid, foot, res, front):
 
 def wheel_of(s, cfg):
     """руль: плоское кольцо 30…46 см в салоне. Вместе с ним спицы и подушка"""
-    r = s.r.get('stw')
+    r = s.r.get('stw') # [x, y, z] примерное место, если нашлось не то; 0: руля в модели нет
+    if r == 0: return None
     e = s.hi - s.lo
     m = (s.lo + s.hi) / 2
     dg = np.linalg.norm(e, axis=1)
     k = np.nonzero((np.abs(m[:, 0]) > .16) & (np.abs(m[:, 0]) < .62) & (m[:, 1] > .42 * s.Ht) & (m[:, 1] < .82 * s.Ht) & (np.abs(m[:, 2]) < 1.05) & (dg > .36) & (dg < .72) & (s.cnt > 60))[0]
+    if r: k = k[np.linalg.norm(m[k] - r, axis=1) < .2]
     best = None
     for j in k:
         q = s.P[(s.c == j)].reshape(-1, 3).astype('f8')
@@ -880,6 +940,7 @@ def build(i):
     rims(s, res, cfg)
     s.say('диски', {k: len(q['I']) for k, q in res.items() if k[:2] == 'L0'})
     tuck(s, cfg)
+    tuck_more(s, cfg)
     H4 = [(cfg['hubs'][k][0], cfg['hubs'][k][1], cfg['RA'][k > 1], cfg['W'][k > 1] * W0 * 2) for k in range(4)]
     s.H2 = H4
     stw = wheel_of(s, cfg)
@@ -1014,16 +1075,28 @@ def build(i):
     motor = {k: v for k, v in G.items() if k[0] == 'y'}
     k_ = r.get('bud', 1.)
     back = {} # вторые стороны листов
+    nets = {}
+    for k in list(body):
+        if k[1] not in ('trim', 'gloss', 'chrome', 'carbon', 'metal', 'accent', 'inner'): continue
+        v, nets[k] = lace(body[k])
+        if nets[k] is not None: s.say('соты', k, len(body[k]['I']) - (len(v['I']) if v else 0), '->', len(nets[k]['I']))
+        if v is None: del body[k]
+        else: body[k] = v
     for lod, bud in ((0, blink.BUD0 * k_), (1, blink.BUD1)):
         g = {k: v for k, v in body.items() if not lod or (k[1] not in blink.FAR_OFF and k[0] != 'st')}
         n = share(g, bud - sum(len(o['I']) for v in TX.values() for o in v) * (.6 if not lod else 0))
         col = {}
         for (c, m, j), v in g.items():
-            q = fit(v, n[(c, m, j)], 2.5e-5 if not lod else 3e-4)
+            q = fit(v, n[(c, m, j)], 2.5e-5 if not lod else 3e-4, 0 if lod else .006)
             if q is None or not len(q['I']): continue
             if m in COLD: q['col'] = np.tile(np.maximum(s.S[j % TWO]['c'], .010), (len(q['P']), 1)).astype('f4')
             to = back if j >= TWO else res
             to[f'L{lod}_Z{c}_{m}'] = merge([to.get(f'L{lod}_Z{c}_{m}'), q])
+        for (c, m, j), q in nets.items() if not lod else (): # вдали сот нет: за ними и так темно
+            if q is None: continue
+            if m in COLD: q['col'] = np.tile(np.maximum(s.S[j % TWO]['c'], .010), (len(q['P']), 1)).astype('f4')
+            to = back if j >= TWO else res
+            to[f'L0_Z{c}_{m}'] = merge([to.get(f'L0_Z{c}_{m}'), q])
         for (c, m), v in extra.items():
             if v is None or (lod and c == 'in'): continue
             q = v if not lod or m == 'gap' else real.reduce(v, max(60, len(v['I']) // 3))
@@ -1031,7 +1104,7 @@ def build(i):
     if motor:
         n = share(motor, 15000)
         for (c, m, j), v in motor.items():
-            q = fit(v, n[(c, m, j)], 6e-5)
+            q = fit(v, n[(c, m, j)], 6e-5, .012)
             if q is None or not len(q['I']): continue
             mm = m if m not in ('paint1', 'glass', 'lens') else 'gloss'
             if mm in COLD: q['col'] = np.tile(np.maximum(s.S[j % TWO]['c'], .010), (len(q['P']), 1)).astype('f4')
@@ -1041,7 +1114,7 @@ def build(i):
         if own and not lod: continue
         g = merge([q for k, q in res.items() if k.startswith(f'L{lod}_Z') and k.endswith('_glass')])
         if g is not None: res[f'L{lod}_Z_inner'] = merge([res.get(f'L{lod}_Z_inner'), dict(P=g['P'] - g['N'] * .022, N=g['N'], I=g['I'])])
-    s.say('упрощено')
+    s.say('упрощено, кусков с добавкой', len(BOOST), 'граней', sum(b[0] // 2 for b in BOOST))
     cutout(s, res, back, r)
     # картинки
     img = []
@@ -1093,6 +1166,13 @@ def build(i):
                 t = ft(c[:, 0], c[:, 2]) < .05
                 if t.all(): del res[n_]
                 elif t.any(): res[n_] = sub_(q, ~t)
+            for m, q in (e or {}).items(): # капот бывает вместе с крыльями: край корыта прижимаем к колёсам изнутри
+                P_ = q['P'].copy()
+                for h in H4:
+                    in_ = (P_[:, 0] * np.sign(h[0]) > abs(h[0]) - h[3] / 2 - .05) & (np.abs(P_[:, 2] - h[1]) < h[2] + .12)
+                    P_[in_, 0] = np.sign(h[0]) * (abs(h[0]) - h[3] / 2 - .05)
+                f_ = P_[q['I']]
+                e[m] = sub_({**q, 'P': P_}, np.linalg.norm(np.cross(f_[:, 1] - f_[:, 0], f_[:, 2] - f_[:, 0]), axis=1) > 1e-6)
             for m, q in (e or {}).items(): res[f'L0_Zy_{m}'] = merge([res.get(f'L0_Zy_{m}'), q])
         U_ = real.under(L, ft, ('gloss', 'trim'), wh=H4)
         bb = cast_bvh(L + list(U_.values()))
@@ -1107,6 +1187,13 @@ def build(i):
         if not L: continue
         b_ = cast_bvh(L)
         q = merge([fit({a: v[a] for a in 'PNI'}, 900) for v in L])
+        # закрытая накладкой краска бывает вывернута: наружу считаем от середины машины, иначе лист встаёт перед бампером
+        c = q['P'].mean(0)
+        n_ = np.where(((q['P'] - [0, c[1], c[2] - np.sign(c[2]) * .9]) * q['N']).sum(1, keepdims=True) < 0, -1, 1)
+        q['N'] = q['N'] * n_
+        f = q['P'][q['I']]
+        w = (np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]) * q['N'][q['I']].sum(1)).sum(1) < 0
+        q['I'] = np.where(w[:, None], q['I'][:, ::-1], q['I'])
         # садится на полтора сантиметра под настоящей поверхностью, иначе после упрощения выглядывает наружу
         p = q['P'].copy()
         for j, (v, n_) in enumerate(zip(q['P'].tolist(), q['N'].tolist())):
@@ -1114,7 +1201,18 @@ def build(i):
             h_ = b_.ray_cast(v - n_ * .035, n_, .07)
             d_ = (h_[3] - .035) if h_[0] is not None else 0
             p[j] = v + n_ * (min(d_, 0) - .015)
-        q = dict(P=p, N=-q['N'], I=q['I'][:, ::-1])
+        # лист грубее самой панели: на вогнутом месте он вылез бы наружу чёрными клиньями. Грань, перед которой краски нет, лишняя
+        good = np.ones(len(q['I']), bool)
+        for j, i_ in enumerate(q['I']):
+            v, n_ = p[i_], Vector(q['N'][i_].mean(0)).normalized()
+            c = v.mean(0)
+            for x in (c, *(c + (v - c) * .85), *(c + ((v + v[[1, 2, 0]]) / 2 - c) * .85)):
+                h_ = b_.ray_cast(Vector(x), n_, .09)
+                g_ = b_.ray_cast(Vector(x), -n_, .05) # краска позади и смотрит наружу: лист уже снаружи (ниша номера)
+                if h_[0] is None or h_[3] < .003 or h_[1].dot(n_) < .2 and h_[3] > .02 or g_[0] is not None and g_[1].dot(n_) > .2:
+                    good[j] = False
+                    break
+        q = dict(P=p, N=-q['N'], I=q['I'][good][:, ::-1])
         q['col'] = np.tile([.02, .021, .022], (len(q['P']), 1)).astype('f4')
         q['ao'] = np.full(len(q['P']), .7, 'f4')
         for lod in (0, 1): res.setdefault('+', []).append((f'L{lod}_Z{k}_trim', q))
