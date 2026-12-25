@@ -860,6 +860,7 @@ async function boot() {
   for (const v of views) v?.prep?.(); // дальние модели и тени: у них тоже своя программа
   bt('тени машин');
   pv.merge(); // общая сетка своей машины: её программы собираются вместе со всеми
+  if (LIVE.some(c => c.ext)) scene.add(CarView.seeds()); // и виды поверхностей новых машин
   BR.world(scene, cam, scene, post.rt);
   BR.add(FXL.scene, cam, null, post.rt);
   BR.add(FXL.ls, cam, null, post.rt);
