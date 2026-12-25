@@ -1384,7 +1384,7 @@ export class CarView {
       else {
         // у машины со своим салоном экран приборов стоит за её собственным рулём
         const c = G.stc || [dx, dy + 0.46, dz + 0.4];
-        p.position.set(c[0], c[1] + 0.045, c[2] + 0.17);
+        p.position.set(...(G.scr || [c[0], c[1] + 0.045, c[2] + 0.17]));
         p.scale.setScalar(1.05);
         this.scr = p;
       }
@@ -2687,7 +2687,7 @@ export class CarView {
         return h && (!re || re.test(h.object.userData.k || '')) ? h : null;
       };
     // экран приборов ложится на само торпедо: луч из-за руля вперёд
-    if (this.scr) {
+    if (this.scr && !G.scr) {
       const c = G.stc || G.drv,
         o = V(c[0], c[1] + 0.07, c[2] + 0.02),
         d = V(0, -0.12, 1).normalize();
