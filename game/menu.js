@@ -355,7 +355,10 @@ export function initMenu(g) {
           find.v = v;
           chips();
           refind();
-          fch.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+          const on = fch.querySelector('[aria-pressed=true]');
+          on?.focus({ preventScroll: true });
+          // выбранная марка уходит в середину ряда: за краем видно следующие
+          on && fch.scrollTo({ left: on.offsetLeft - fch.offsetLeft - (fch.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
         };
         return b;
       }),

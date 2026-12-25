@@ -20,7 +20,7 @@ export const qa = () => {
       const cs = getComputedStyle(e); if (cs.visibility == 'hidden' || cs.opacity < 0.05) continue;
       const c = e.closest('.x-card'); if (c && c.style.opacity < 0.9) continue;
       const r = e.getBoundingClientRect(); if (!r.width) continue;
-      const sc = e.closest('.x-list,.x-rows') || (c && c.getAttribute('aria-pressed') != 'true'); // лента карточек листается, крайние уходят за край нарочно
+      const sc = e.closest('.x-list,.x-rows,.x-chips') || (c && c.getAttribute('aria-pressed') != 'true'); // лента карточек листается, крайние уходят за край нарочно
       if (!sc && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) B.push('за краем: ' + e.textContent.slice(0, 40));
       if (e.scrollWidth > e.clientWidth + 2 && cs.overflowX != 'visible') B.push('обрезано: ' + e.textContent.slice(0, 40));
       if (/undefined|NaN|null|\[object/.test(e.textContent)) B.push('мусор: ' + e.textContent.slice(0, 60));
