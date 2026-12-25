@@ -255,7 +255,12 @@ def cabin(P):
     g = P[('', 'glass')]['P']; g = g[(g[:, 2] > .15) & (np.abs(g[:, 0]) < .80)]; XS = np.linspace(-1, 1, 9); gx = []
     for x in XS:
         m = g[np.abs(g[:, 0] - x * W_[-1, 3]) < .09]; m = m if len(m) else g; j = m[np.argmin(m[:, 1])]; gx.append((j[1], j[2]))
-    dy = min(.78, min(v[0] for v in gx) - .02); sheet([[(x * W_[-1, 3], y, .60) for x in XS] for y in np.linspace(.2, dy, 4)], (0, .95, -.3)); sheet([[(x * L_(W_[-1, 3], max(W_[-1, 3], .70), t), dy + (v[0] + .012 - dy) * t ** 1.5, .60 + (v[1] + .03 - .60) * t) for x, v in zip(XS, gx)] for t in np.linspace(0, 1, 6)], (0, 1.6, -.4)); sheet([[(x * .52, min(up(x * .52, z), 1.4) - .018, z) for x in np.linspace(-1, 1, 7)] for z in np.linspace(-.62, .12, 7)])
+    dy = min(.78, min(v[0] for v in gx) - .02); sheet([[(x * W_[-1, 3], y, .60) for x in XS] for y in np.linspace(.2, dy, 4)], (0, .95, -.3)); sheet([[(x * L_(W_[-1, 3], max(W_[-1, 3], .70), t), dy + (v[0] + .012 - dy) * t ** 1.5, .60 + (v[1] + .03 - .60) * t) for x, v in zip(XS, gx)] for t in np.linspace(0, 1, 6)], (0, 1.6, -.4)); 
+# потолок кончается там, где над головой уже стекло: у длинного капота лобовое начинается за рулём, и потолок закрывал дорогу
+    gl = cast_bvh([P[('', 'glass')]]); hi = max(float(q['P'][:, 1].max()) for q in P.values()); y0 = max(.75, hi * .7)
+    def top(x, z): h = b.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)), 1.5); g_ = gl.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)), 1.5); return (h[0][1] if h[0] is not None else 1.), g_[0] is not None and h[0] is not None and g_[3] < h[3] + .02
+    zf = next((z for z in np.linspace(-.40, .12, 27) if sum(top(x * .52, z)[1] for x in np.linspace(-1, 1, 7)) > 3), .12)
+    sheet([[(x * .52, min(top(x * .52, z)[0], hi - .03) - .018, z) for x in np.linspace(-1, 1, 7)] for z in np.linspace(-.72 if zf < -.2 else -.62, zf, 7)])
     return merge(o)
 def panel(i, q, m):
     """к какой снимаемой панели относится кусок кузова"""
