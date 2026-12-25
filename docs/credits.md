@@ -72,6 +72,7 @@
 | Rolls-Royce Ghost | [Rolls Royce Ghost](https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62) | kurojishi | CC BY 4.0 |
 | McLaren P1 GTR | [Free McLaren P1 GTR](https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39) | ALIEEEN | CC BY 4.0 |
 | Nissan Skyline R32 | [Nissan Skyline R32 GT-R](https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4) | Lexyc16 | CC BY 4.0 |
+| Porsche 911 RWB | [[FREE] Porsche 911 RWB (993)](https://sketchfab.com/3d-models/free-porsche-911-rwb-993-523206619f5f4234aea72dc9305bb11a) | GORDEYKOMARK | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

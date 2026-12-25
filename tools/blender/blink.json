@@ -2207,5 +2207,67 @@
    "CC BY 4.0",
    "https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4"
   ]
+ },
+ "rwb": {
+  "file": "Porsche 911 RWB",
+  "wb": 2.272,
+  "wheel": {
+   "material_39": "rim",
+   "Kit_color": "trim"
+  },
+  "eng": "нет",
+  "name": "Porsche 911 RWB",
+  "brand": "Porsche",
+  "kind": "Спорткар",
+  "sub": "Крылья приклёпаны вручную в токийской мастерской. Низкая, широкая и упрямая",
+  "st": [
+   80,
+   82,
+   88,
+   72,
+   46
+  ],
+  "ph": {
+   "power": 1.2,
+   "aero": 1.6,
+   "drag": 0.92,
+   "gripK": 1.1,
+   "off": 0.75,
+   "turnK": 0.8,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 1.08,
+   "ram": 0.95
+  },
+  "snd": "f6",
+  "pr": 21000,
+  "pl": "П 993 РВ",
+  "cols": [
+   31948,
+   15790320,
+   1316379,
+   9310228,
+   5921370
+  ],
+  "col": 31948,
+  "mat": {
+   "Bumper_mesh*": "trim",
+   "Taillights_glass_N": "lensr",
+   "Car_logo*": "gloss",
+   "Visor*": "inner"
+  },
+  "eye": [
+   0.263,
+   1.13,
+   -0.09
+  ],
+  "by": [
+   "[FREE] Porsche 911 RWB (993)",
+   "GORDEYKOMARK",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-porsche-911-rwb-993-523206619f5f4234aea72dc9305bb11a"
+  ],
+  "plate": 0.385,
+  "ps": 0.75
  }
 }
