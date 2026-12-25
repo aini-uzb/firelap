@@ -1,5 +1,6 @@
 """Посадка новых машин по готовому файлу игры: не входит ли шина в кузов ни при каком повороте руля и ходе подвески, не ушло ли что-то под дорогу.
-python tools/blender/blink_fit.py [supra r8]   без имён все. Blender не нужен. Код выхода 1, если нашлось"""
+python tools/blender/blink_fit.py [supra r8]   без имён все. Blender не нужен. Код выхода 1, если нашлось
+python tools/blender/blink_fit.py lift supra   подбор записи lift и tuck без новой сборки: угол руля и ход подвески при каждом сочетании"""
 import json, math, os, struct, sys
 import numpy as np
 D = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +48,30 @@ def inside(P, h, R, W, a, up):
     return np.minimum(np.interp(r, PR[:, 0], PR[:, 1] * W, left=PR[0, 1] * W, right=-1) - X, (.362 - r) * R / .362)
 
 
+def tries(i):
+    """какие lift (строка) и tuck передних колёс (столбец) вернут машине полный угол руля: 24° и ход от 10 мм"""
+    c, q = load(f'{G}/{i}.glb')
+    A = np.concatenate([dense(P, T) for k, (P, T) in q.items() if k[:2] == 'L0' and '_paint' in k and '_Zk' not in k])
+    T_ = (0, .015, .03, .045)
+    print(i, 'lift / tuck', *(f'{t:>12}' for t in T_))
+    for l in (0, .015, .03, .045):
+        o = []
+        for t in T_:
+            H = [(h[0] - math.copysign(t if j < 2 else 0, h[0]), h[1]) for j, h in enumerate(c['hubs'])]
+            N = [A[(np.abs(A[:, 2] - h[1]) < .55) & (A[:, 0] * h[0] > 0) & (A[:, 1] < 1)] + [0, l, 0] for h in H]
+            st = .42
+            while True:
+                tr = .028
+                while tr > .004 and any(len(N[j]) and inside(N[j], H[j], c['RA'][j > 1], c['W'][j > 1], a, tr).max() > .002 for j in range(4) for a in (np.linspace(-st, st, 7) if j < 2 else (0,))): tr -= .003
+                if tr >= .010 or st <= .26: break
+                st -= .03
+            o.append(f"{math.degrees(st) if tr >= .010 else 9:.0f}° {max(tr, .004) * 1000:.0f} мм")
+        print(f'{l:>15}', *(f'{x:>12}' for x in o))
+
+
+if sys.argv[1:2] == ['lift']:
+    for i in sys.argv[2:]: tries(i)
+    sys.exit(0)
 bad = 0
 for i in sys.argv[1:] or [k for k in REC if os.path.exists(f'{G}/{k}.glb')]:
     c, q = load(f'{G}/{i}.glb')

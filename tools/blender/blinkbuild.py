@@ -934,6 +934,7 @@ def build(i):
     s = blink.Src(i)
     s.pin = []
     blink.sort(s)
+    s.size() # ещё раз: запись могла убрать антенну или мачту, а по высоте крыши считают салон и толчки
     r = s.r
     cfg = {}
     res = {}
@@ -1068,6 +1069,11 @@ def build(i):
     if not own:
         Q = {('', m): merge([v for (c, mm, j), v in G.items() if mm == m]) for m in ('paint1', 'paint2', 'gloss', 'trim', 'carbon', 'glass')}
         extra[('in', 'trim')] = real.cabin({k: v for k, v in Q.items() if v is not None})
+        # торпедо доходит до стекла и у длинного наклонного стекла вылезало клином над капотом: держим его под обшивкой
+        o_, q_ = cast_bvh([v for v in Q.values() if v is not None]), extra[('in', 'trim')]
+        for p_ in q_['P']:
+            h_ = o_.ray_cast(V3(p_[0], 3, p_[2]), V3(0, -1, 0), 4)
+            if h_[0] is not None and p_[1] > h_[0][1] - .025: p_[1] = h_[0][1] - .025
         extra[('in', 'trim')]['col'] = np.tile([.022, .023, .025], (len(extra[('in', 'trim')]['P']), 1)).astype('f4')
     s.say('ниши готовы, руль до', round(math.degrees(cfg['st'])), 'градусов, пол', round(yb, 3), 'свой салон' if own else 'салон простой')
     # три ступени
@@ -1353,6 +1359,7 @@ def cutout(s, res, back, r):
             l, z, m = n.split('_')
             if z != 'Z' or l == 'L2' or m in ('inner', 'gap', 'glass', 'accent') or (m in LAMP and k in 'ht') or (m in ('head', 'lens', 'brake', 'lensr')): continue
             q = R_[n]
+            if not len(q['I']): continue
             d = f(q['P'].astype('f8'))
             if d.min() >= 0: continue
             if 'uv' in q or 'col' in q: # цвет и рисунок не режем: берём грани целиком по середине
