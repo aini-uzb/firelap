@@ -252,7 +252,7 @@ def cabin(P):
     for s_ in (1, -1): sheet([[(s_ * W_[i, j], y, z) for j, y in enumerate(YS)] for i, z in enumerate(ZS)])
     sheet([[(x * W_[i, 0], .20, z) for x in np.linspace(-1, 1, 5)] for i, z in enumerate(ZS)]); sheet([[(x * W_[0, 2], y, -.82) for x in np.linspace(-1, 1, 7)] for y in np.linspace(.2, .92, 7)])
 # торпедо доходит до самого стекла: щели под ним не остаётся
-    g = P[('', 'glass')]['P']; g = g[(g[:, 2] > .15) & (np.abs(g[:, 0]) < .80)]; XS = np.linspace(-1, 1, 9); gx = []
+    g = refine(P[('', 'glass')], .06)['P']; g = g[(g[:, 2] > .15) & (np.abs(g[:, 0]) < .80)]; XS = np.linspace(-1, 1, 9); gx = []
     for x in XS:
         m = g[np.abs(g[:, 0] - x * W_[-1, 3]) < .09]; m = m if len(m) else g; j = m[np.argmin(m[:, 1])]; gx.append((j[1], j[2]))
     dy = min(.78, min(v[0] for v in gx) - .02); sheet([[(x * W_[-1, 3], y, .60) for x in XS] for y in np.linspace(.2, dy, 4)], (0, .95, -.3)); sheet([[(x * L_(W_[-1, 3], max(W_[-1, 3], .70), t), dy + (v[0] + .012 - dy) * t ** 1.5, .60 + (v[1] + .03 - .60) * t) for x, v in zip(XS, gx)] for t in np.linspace(0, 1, 6)], (0, 1.6, -.4)); 
