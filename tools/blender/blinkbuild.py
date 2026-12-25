@@ -598,7 +598,7 @@ def arches(P, H4, cfg):
                 X = xi + (lp - .010 - xi) * t
                 h = bq.ray_cast(Vector((sg * X, R, z)) + d * (R * .72), d, .7)
                 lim = h[3] + R * .72 - .004 if h[0] is not None else 9.
-                rr = min(R + .055, lim)
+                rr = lim if t == 1 and lim < R + .17 else min(R + .055, lim) # у высокой арки край подкрылка доходит до крыла, иначе в щель видно улицу
                 row.append((sg * X, max(R + rr * math.sin(a), .10), z + rr * math.cos(a)))
             S.append(row)
         V = np.array(S).reshape(-1, 3)
@@ -701,6 +701,35 @@ def floor(P, H4, zmin, zmax):
         T = np.array([t for k in range(len(cells)) for t in ((4 * k, 4 * k + 1, 4 * k + 2), (4 * k, 4 * k + 2, 4 * k + 3))])
         pr = smooth(V, T, 30)
     return merge(fl), pr, yb
+
+
+def indoor(G, eye):
+    """краска, которую водитель видит изнутри мимо стёкол (стойки, рамка окна), становится чёрной обивкой: иначе в салоне торчат цветные осколки"""
+    L = [(k, v) for k, v in G.items() if k[0] not in ('y', 'st') and len(v['I'])]
+    if not L: return 0
+    own = np.concatenate([np.full(len(v['I']), a) for a, (k, v) in enumerate(L)])
+    base = np.cumsum([0] + [len(v['I']) for _, v in L])
+    bv, n = cast_bvh([v for _, v in L]), 0
+    E = [np.array(eye) + d for d in ([0, 0, 0], [0, .06, -.10], [-.5 * np.sign(eye[0]), 0, 0])]
+    for a, (k, v) in enumerate(L):
+        if not k[1].startswith('paint'): continue
+        F = v['P'][v['I']]
+        c = F.mean(1)
+        nn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
+        t = np.zeros(len(c), bool)
+        for e in E:
+            d = e - c
+            for j in np.nonzero(~t & ((nn * d).sum(1) > 0) & (np.abs(d) < [1.6, .7, 1.7]).all(1) & (c[:, 1] > .75))[0]:
+                w = V3(*(c[j] - e))
+                h = bv.ray_cast(V3(*e), w.normalized(), w.length + .01)
+                t[j] = h[0] is not None and h[2] == base[a] + j
+        if not t.any(): continue
+        n += int(t.sum())
+        G[k] = sub_(v, ~t)
+        o = (k[0], 'inner', 0)
+        G[o] = merge([G.get(o), sub_(v, t)])
+    for k in [k for k, v in G.items() if not len(v['I'])]: del G[k]
+    return n
 
 
 def engine(lid, foot, front, accent, motor=True):
@@ -934,6 +963,7 @@ def build(i):
     s = blink.Src(i)
     s.pin = []
     blink.sort(s)
+    s.size() # ещё раз: запись могла убрать антенну или мачту, а по высоте крыши считают салон и толчки
     r = s.r
     cfg = {}
     res = {}
@@ -1068,8 +1098,14 @@ def build(i):
     if not own:
         Q = {('', m): merge([v for (c, mm, j), v in G.items() if mm == m]) for m in ('paint1', 'paint2', 'gloss', 'trim', 'carbon', 'glass')}
         extra[('in', 'trim')] = real.cabin({k: v for k, v in Q.items() if v is not None})
+        # торпедо доходит до стекла и у длинного наклонного стекла вылезало клином над капотом: держим его под обшивкой
+        o_, q_ = cast_bvh([v for v in Q.values() if v is not None]), extra[('in', 'trim')]
+        for p_ in q_['P']:
+            h_ = o_.ray_cast(V3(p_[0], 3, p_[2]), V3(0, -1, 0), 4)
+            if h_[0] is not None and p_[1] > h_[0][1] - .025: p_[1] = h_[0][1] - .025
         extra[('in', 'trim')]['col'] = np.tile([.022, .023, .025], (len(extra[('in', 'trim')]['P']), 1)).astype('f4')
     s.say('ниши готовы, руль до', round(math.degrees(cfg['st'])), 'градусов, пол', round(yb, 3), 'свой салон' if own else 'салон простой')
+    s.say('краски, видной из салона, граней', indoor(G, cfg['eye']))
     # три ступени
     body = {k: v for k, v in G.items() if k[0] != 'y'}
     motor = {k: v for k, v in G.items() if k[0] == 'y'}
@@ -1353,6 +1389,7 @@ def cutout(s, res, back, r):
             l, z, m = n.split('_')
             if z != 'Z' or l == 'L2' or m in ('inner', 'gap', 'glass', 'accent') or (m in LAMP and k in 'ht') or (m in ('head', 'lens', 'brake', 'lensr')): continue
             q = R_[n]
+            if not len(q['I']): continue
             d = f(q['P'].astype('f8'))
             if d.min() >= 0: continue
             if 'uv' in q or 'col' in q: # цвет и рисунок не режем: берём грани целиком по середине

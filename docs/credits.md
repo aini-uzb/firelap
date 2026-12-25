@@ -57,6 +57,19 @@
 | Ford Mustang Roush | [Ford Mustang ROUSH 2019](https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80) | _the.render.box_ | CC BY 4.0 |
 | Honda Civic Type R | [Honda Civic Type R -98 (Free Asset)](https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a) | tiedtke | CC BY 4.0 |
 | Honda NSX | [Honda NSX 1990](https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d) | Lexyc16 | CC BY 4.0 |
+| Mazda RX-7 | [Mazda RX-7](https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2) | wallon | CC BY 4.0 |
+| Lancia Delta Integrale | [Lancia Delta HF Integrale evo 2](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | TARANTULA | CC BY 4.0 |
+| Lamborghini Urus | [( FREE ) Lamborghini Urus - SDC Carbone Edition](https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Mercedes SL65 AMG Black | [Mercedes Benz SL65 Amg](https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c) | All-Wide | CC BY 4.0 |
+| Nissan GT-R R35 | [Nissan Skyline GTR r35](https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2) | Black Snow | CC BY 4.0 |
+| Nissan Silvia S15 | [Nissan Silvia S15 Custom](https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9) | Socksthecat | CC BY 4.0 |
+| Nissan 240Z Rocket Bunny | [Nissan 240z Rocket Bunny](https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0) | danok98 | CC BY 4.0 |
+| Porsche 911 GT3 RS | [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) | ChevroletSS | CC BY 4.0 |
+| Porsche 911 Turbo 1975 | [Porsche 911 (930) Turbo 1975](https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e) | Karol Miklas | CC BY 4.0 |
+| Subaru Impreza WRX STI | [Subaru Impreza WRX STi 2004 Custom](https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0) | MAC ULT ARTS | CC BY 4.0 |
+| Dodge Challenger 1970 | [Dodge Challenger 1970](https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8) | Artem P | CC BY 4.0 |
+| Tesla Roadster | [Tesla Roadster](https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb) | Mona x Supercars | CC BY 4.0 |
+| Rolls-Royce Ghost | [Rolls Royce Ghost](https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62) | kurojishi | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

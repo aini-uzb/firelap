@@ -100,7 +100,8 @@
    "Material.019": "chrome"
   },
   "plate": 0.415,
-  "ps": 0.82
+  "ps": 0.82,
+  "lift": 0.015
  },
  "r34": {
   "file": "Nissan Skyline GT-R R34",
@@ -301,9 +302,9 @@
    "CC BY 4.0",
    "https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7"
   ],
-  "lift": 0.045,
+  "lift": 0.06,
   "tuck": [
-   0.02,
+   0.065,
    0
   ],
   "fix": [
@@ -663,7 +664,11 @@
   "mat": {
    "secondary#[1-8]": "inner"
   },
-  "lift": 0.02
+  "lift": 0.035,
+  "tuck": [
+   0.015,
+   0
+  ]
  },
  "chal": {
   "file": "Dodge Challenger",
@@ -1033,7 +1038,900 @@
      2.25
     ],
     "to": "head"
+   },
+   {
+    "m": "Material.016*",
+    "box": [
+     0,
+     0.3,
+     0.3,
+     0.6,
+     -2.6,
+     -1.9
+    ],
+    "to": "plate"
+   },
+   {
+    "m": "Material.009*",
+    "box": [
+     0,
+     0.3,
+     0.3,
+     0.6,
+     -2.6,
+     -1.9
+    ],
+    "to": "plate"
+   }
+  ],
+  "plate": 0.435,
+  "ps": 0.62
+ },
+ "rx7": {
+  "file": "Mazda RX-7",
+  "wb": 2.425,
+  "name": "Mazda RX-7",
+  "brand": "Mazda",
+  "kind": "Спорткар",
+  "sub": "Роторный мотор визжит до небес. Нос лёгкий, хвост просится наружу",
+  "st": [
+   79,
+   80,
+   84,
+   82,
+   42
+  ],
+  "ph": {
+   "power": 1.16,
+   "aero": 1.2,
+   "drag": 0.9,
+   "gripK": 1.04,
+   "off": 0.9,
+   "turnK": 0.78,
+   "driftK": 1.12,
+   "driftA": 1.08,
+   "tough": 1.12,
+   "ram": 0.9
+  },
+  "snd": "rot",
+  "pr": 15000,
+  "pl": "М 013 РХ",
+  "cols": [
+   12062750,
+   15251456,
+   15132386,
+   1316120,
+   1327500
+  ],
+  "col": 12062750,
+  "by": [
+   "Mazda RX-7",
+   "wallon",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2"
+  ],
+  "wheel": {
+   "wheel#1": "tyre",
+   "wheel#2": "tyre"
+  },
+  "lift": 0.02,
+  "tuck": [
+   0.015,
+   0
+  ],
+  "mat": {
+   "Headlight_textures#0": "brake"
+  },
+  "plate": 0.47,
+  "ps": 0.8
+ },
+ "delta": {
+  "file": "Lancia Delta Integrale",
+  "wb": 2.48,
+  "name": "Lancia Delta Integrale",
+  "brand": "Lancia",
+  "kind": "Раллийная",
+  "sub": "Квадратная, злая, гребёт всеми четырьмя. На грязи чужих не ждёт",
+  "st": [
+   70,
+   80,
+   83,
+   64,
+   66
+  ],
+  "ph": {
+   "power": 1.1,
+   "aero": 1.1,
+   "drag": 1.02,
+   "gripK": 1.08,
+   "off": 1.35,
+   "turnK": 0.8,
+   "driftK": 0.98,
+   "driftA": 1.0,
+   "tough": 0.85,
+   "ram": 0.95
+  },
+  "snd": "i4t",
+  "pr": 14000,
+  "pl": "Л 016 ВЕ",
+  "cols": [
+   14725120,
+   10359320,
+   15263972,
+   1320526
+  ],
+  "col": 14725120,
+  "by": [
+   "Lancia Delta HF Integrale evo 2",
+   "TARANTULA",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7"
+  ],
+  "mat": {
+   "Alpha_mask*": "trim",
+   "Paint#2": "gloss",
+   "Number*": "plate"
+  },
+  "fix": [
+   {
+    "box": [
+     0,
+     0.15,
+     1.47,
+     2,
+     -1.2,
+     1
+    ],
+    "to": "x"
+   }
+  ],
+  "wheel": {
+   "Tire*": "tyre",
+   "rim_2*": "rim"
+  },
+  "plate": 0.8,
+  "ps": 0.95
+ },
+ "urus": {
+  "file": "Lamborghini Urus",
+  "wb": 3.003,
+  "name": "Lamborghini Urus",
+  "brand": "Lamborghini",
+  "kind": "Внедорожник",
+  "sub": "Самый быстрый из высоких. Давит массой и едет где угодно",
+  "st": [
+   84,
+   85,
+   60,
+   56,
+   86
+  ],
+  "ph": {
+   "power": 1.32,
+   "aero": 1.25,
+   "drag": 1.0,
+   "gripK": 1.0,
+   "off": 1.28,
+   "turnK": 0.6,
+   "driftK": 0.96,
+   "driftA": 0.96,
+   "tough": 0.74,
+   "ram": 1.5
+  },
+  "snd": "v8t",
+  "pr": 27000,
+  "pl": "У 650 РУ",
+  "cols": [
+   4869716,
+   14723072,
+   1316892,
+   14211284,
+   1789078
+  ],
+  "col": 4869716,
+  "col2": 14243339,
+  "by": [
+   "( FREE ) Lamborghini Urus - SDC Carbone Edition",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e"
+  ],
+  "mat": {
+   "Fond": "trim",
+   "Carbone*": "paint1",
+   "Orange": "paint2",
+   "BreaksRedPaint": "gloss",
+   "material": "trim"
+  },
+  "fix": [
+   {
+    "m": "Carbone*",
+    "box": [
+     0,
+     0.8,
+     0,
+     0.47,
+     -2.8,
+     -2.2
+    ],
+    "to": "trim"
+   }
+  ],
+  "plate": 0.8
+ },
+ "sl65": {
+  "file": "Mercedes SL65 AMG Black",
+  "wb": 2.56,
+  "name": "Mercedes SL65 AMG Black",
+  "brand": "Mercedes",
+  "kind": "Суперкар",
+  "sub": "Двенадцать цилиндров под капотом в полмашины. На прямой её не догнать",
+  "st": [
+   91,
+   88,
+   60,
+   74,
+   60
+  ],
+  "ph": {
+   "power": 1.4,
+   "aero": 1.4,
+   "drag": 0.86,
+   "gripK": 1.0,
+   "off": 0.9,
+   "turnK": 0.64,
+   "driftK": 1.06,
+   "driftA": 1.04,
+   "tough": 0.95,
+   "ram": 1.15
+  },
+  "snd": "v12",
+  "pr": 24000,
+  "pl": "М 065 СЛ",
+  "cols": [
+   15000800,
+   1513499,
+   9212568,
+   9310228
+  ],
+  "col": 15000800,
+  "by": [
+   "Mercedes Benz SL65 Amg",
+   "All-Wide",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c"
+  ],
+  "mat": {
+   "car_body_paint.002*": "trim",
+   "car_body_paint.001*": "gloss"
+  },
+  "wheel": {
+   "Circle.001_Circle.003Mat": "rim"
+  },
+  "fix": [
+   {
+    "m": "Chocofur*",
+    "box": [
+     0.3,
+     1.1,
+     0.4,
+     0.9,
+     -2.7,
+     -1.6
+    ],
+    "to": "lensr"
+   },
+   {
+    "m": "suspension*",
+    "to": "x"
+   }
+  ],
+  "lift": 0.02,
+  "plate": 0.66,
+  "nobay": 1,
+  "tint": {
+   "matt*": "1c1d1f"
+  }
+ },
+ "gtr": {
+  "file": "Nissan GT-R",
+  "wb": 2.78,
+  "name": "Nissan GT-R R35",
+  "brand": "Nissan",
+  "kind": "Спорткар",
+  "sub": "Полный привод и две турбины. Стартует так, что темнеет в глазах",
+  "st": [
+   87,
+   94,
+   78,
+   58,
+   58
+  ],
+  "ph": {
+   "power": 1.36,
+   "aero": 1.5,
+   "drag": 0.88,
+   "gripK": 1.1,
+   "off": 1.0,
+   "turnK": 0.74,
+   "driftK": 0.94,
+   "driftA": 0.92,
+   "tough": 0.95,
+   "ram": 1.15
+  },
+  "snd": "v6t",
+  "pr": 22000,
+  "pl": "Н 035 ГТ",
+  "cols": [
+   10910242,
+   9212054,
+   1184534,
+   10489880,
+   15000800
+  ],
+  "col": 10910242,
+  "by": [
+   "Nissan Skyline GTR r35",
+   "Black Snow",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2"
+  ],
+  "mat": {
+   "r35_signal_R_2017.001": "gloss",
+   "r35_lights": "chrome",
+   "r35_cf": "carbon",
+   "r35_badges#[1-9]*": "x"
+  },
+  "lift": 0.02,
+  "tuck": [
+   0.03,
+   0
+  ],
+  "nokit": [
+   "hd"
+  ],
+  "wheel": {
+   "r35_wheel_05a*": "rim",
+   "amdb11_misc_chrome.002": "trim"
+  },
+  "plate": 0.65,
+  "ps": 0.9,
+  "tint": {
+   "r35_plastic_grey": "26272a",
+   "r35_engines": "4c4e52"
+  }
+ },
+ "s15": {
+  "file": "Nissan Silvia S15",
+  "wb": 2.525,
+  "name": "Nissan Silvia S15",
+  "brand": "Nissan",
+  "kind": "Дрифт-кар",
+  "sub": "Рождена ехать боком. Газ в пол, руль навстречу, дым до горизонта",
+  "st": [
+   72,
+   76,
+   80,
+   98,
+   40
+  ],
+  "ph": {
+   "power": 1.12,
+   "aero": 1.3,
+   "drag": 0.96,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.8,
+   "driftK": 1.24,
+   "driftA": 1.22,
+   "tough": 1.1,
+   "ram": 0.9
+  },
+  "snd": "i4t",
+  "pr": 14500,
+  "pl": "С 015 ДР",
+  "cols": [
+   957596,
+   5905542,
+   15132386,
+   13161472,
+   1447964
+  ],
+  "col": 957596,
+  "by": [
+   "Nissan Silvia S15 Custom",
+   "Socksthecat",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9"
+  ],
+  "mat": {
+   "material_29": "carbon",
+   "DECK2": "carbon",
+   "material_36*": "brake",
+   "material_37*": "brake"
+  },
+  "cut": {
+   "by": 0.5
+  },
+  "fix": [
+   {
+    "o": "*DECK*",
+    "pan": "w"
+   },
+   {
+    "o": "*POSTS*",
+    "pan": "w"
+   }
+  ],
+  "wheel": {
+   "logo_1": "rim",
+   "logo_2": "rim",
+   "generic_*": "tyre"
+  },
+  "plate": 0.43,
+  "ps": 0.7
+ },
+ "z240": {
+  "file": "Nissan 240Z Rocket Bunny",
+  "wb": 2.305,
+  "name": "Nissan 240Z Rocket Bunny",
+  "brand": "Nissan",
+  "kind": "Классика",
+  "sub": "Старая школа с широкими крыльями. Лёгкая и звонкая, любит точную руку",
+  "st": [
+   68,
+   70,
+   80,
+   84,
+   38
+  ],
+  "ph": {
+   "power": 1.06,
+   "aero": 1.05,
+   "drag": 0.96,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.8,
+   "driftK": 1.14,
+   "driftA": 1.1,
+   "tough": 1.15,
+   "ram": 0.8
+  },
+  "snd": "i6",
+  "pr": 12500,
+  "pl": "Н 240 ЗЕ",
+  "cols": [
+   2050614,
+   13653007,
+   9310228,
+   14867656,
+   2369324
+  ],
+  "col": 2050614,
+  "by": [
+   "Nissan 240z Rocket Bunny",
+   "danok98",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0"
+  ],
+  "mat": {
+   "Material.032*": "trim",
+   "Material.024*": "paint1",
+   "Material.019*": "paint1",
+   "Material.020*": "paint1",
+   "Material.018*": "paint1",
+   "Material.034*": "paint1"
+  },
+  "lift": 0.03,
+  "wheel": {
+   "Material.030*": "tyre",
+   "Material.004*": "rim",
+   "Material.123": "trim",
+   "Material.001#[2-9]": "disc"
+  },
+  "plate": 0.64,
+  "ps": 0.62,
+  "tint": {
+   "Material.004*": "9a9da2"
+  }
+ },
+ "gt3": {
+  "file": "Porsche 911 GT3",
+  "wb": 2.457,
+  "name": "Porsche 911 GT3 RS",
+  "brand": "Porsche",
+  "kind": "Суперкар",
+  "sub": "Трековый снаряд без турбин. Держит дорогу, как приклеенный",
+  "st": [
+   86,
+   87,
+   95,
+   50,
+   44
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 2.0,
+   "drag": 0.84,
+   "gripK": 1.14,
+   "off": 0.75,
+   "turnK": 0.86,
+   "driftK": 0.9,
+   "driftA": 0.9,
+   "tough": 1.15,
+   "ram": 0.95
+  },
+  "snd": "f6",
+  "pr": 28000,
+  "pl": "П 911 РС",
+  "cols": [
+   14566408,
+   15000800,
+   1483594,
+   1513499,
+   2056112
+  ],
+  "col": 14566408,
+  "eng": "нет",
+  "by": [
+   "Porsche 911 GT3",
+   "ChevroletSS",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792"
+  ],
+  "mat": {
+   "EXT_Carpaint_Plastic.001": "trim",
+   "INT_Carpaint.004": "trim",
+   "EXT_Carpaint_Aluminium.001": "trim",
+   "EXT_Front_Light.001": "chrome"
+  },
+  "wheel": {
+   "EXT_Rim.004": "rim"
+  },
+  "stw": [
+   0.37,
+   0.85,
+   0.45
+  ],
+  "fix": [
+   {
+    "m": "EXT_Glass_light_EXT*",
+    "box": [
+     0.2,
+     1,
+     0.3,
+     1,
+     -2.6,
+     -1.6
+    ],
+    "to": "lensr"
+   }
+  ],
+  "plate": 0.5,
+  "ps": 0.9
+ },
+ "p930": {
+  "file": "Porsche 911 Turbo 1975",
+  "wb": 2.272,
+  "name": "Porsche 911 Turbo 1975",
+  "brand": "Porsche",
+  "kind": "Классика",
+  "sub": "Турбина спит, потом бьёт в спину. Прозвище «Вдоводел» заслужила честно",
+  "st": [
+   78,
+   79,
+   70,
+   82,
+   46
+  ],
+  "ph": {
+   "power": 1.2,
+   "aero": 1.0,
+   "drag": 0.94,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.7,
+   "driftK": 1.16,
+   "driftA": 1.1,
+   "tough": 1.08,
+   "ram": 0.9
+  },
+  "snd": "f6t",
+  "pr": 17000,
+  "pl": "П 930 ТУ",
+  "cols": [
+   11843772,
+   11014168,
+   1052948,
+   3033646,
+   14200944
+  ],
+  "col": 11843772,
+  "eng": "нет",
+  "by": [
+   "Porsche 911 (930) Turbo 1975",
+   "Karol Miklas",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e"
+  ],
+  "mat": {
+   "coat*": "x"
+  },
+  "fix": [
+   {
+    "box": [
+     0.3,
+     1,
+     1.0,
+     2,
+     0.7,
+     1.7
+    ],
+    "to": "x"
+   },
+   {
+    "m": "930_lights*",
+    "box": [
+     0,
+     1.1,
+     0.3,
+     0.95,
+     -2.7,
+     -1.5
+    ],
+    "to": "lensr"
    }
   ]
+ },
+ "sti": {
+  "file": "Subaru Impreza WRX STI",
+  "wb": 2.525,
+  "name": "Subaru Impreza WRX STI",
+  "brand": "Subaru",
+  "kind": "Раллийная",
+  "sub": "Бубнит оппозитником и гребёт всеми колёсами. Дорога ей не обязательна",
+  "st": [
+   72,
+   81,
+   80,
+   70,
+   64
+  ],
+  "ph": {
+   "power": 1.13,
+   "aero": 1.15,
+   "drag": 0.98,
+   "gripK": 1.07,
+   "off": 1.32,
+   "turnK": 0.78,
+   "driftK": 1.02,
+   "driftA": 1.02,
+   "tough": 0.88,
+   "ram": 1.0
+  },
+  "snd": "b4t",
+  "pr": 12000,
+  "pl": "С 555 ТИ",
+  "cols": [
+   998554,
+   15000800,
+   1513499,
+   10133156,
+   10489880
+  ],
+  "col": 998554,
+  "by": [
+   "Subaru Impreza WRX STi 2004 Custom",
+   "MAC ULT ARTS",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0"
+  ],
+  "mat": {
+   "Matte_Shiny": "gloss",
+   "Dark_Chrome": "gloss"
+  },
+  "plate": 0.49
+ },
+ "chal70": {
+  "file": "Dodge Challenger 1970",
+  "wb": 2.794,
+  "name": "Dodge Challenger 1970",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Семь литров и хром. Прямая её дом, а повороты не обещает",
+  "st": [
+   79,
+   87,
+   42,
+   85,
+   78
+  ],
+  "ph": {
+   "power": 1.25,
+   "aero": 0.85,
+   "drag": 1.06,
+   "gripK": 0.92,
+   "off": 0.95,
+   "turnK": 0.5,
+   "driftK": 1.16,
+   "driftA": 1.16,
+   "tough": 0.76,
+   "ram": 1.2
+  },
+  "snd": "v8c",
+  "pr": 13000,
+  "pl": "Д 426 ХЕ",
+  "cols": [
+   7316500,
+   13650444,
+   1052948,
+   9310228,
+   14867656
+  ],
+  "col": 7316500,
+  "by": [
+   "Dodge Challenger 1970",
+   "Artem P",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8"
+  ],
+  "wheel": {
+   "material_7": "rim"
+  },
+  "lift": 0.04,
+  "tuck": [
+   0.045,
+   0
+  ]
+ },
+ "tesla": {
+  "file": "Tesla Roadster",
+  "wb": 2.75,
+  "name": "Tesla Roadster",
+  "brand": "Tesla",
+  "kind": "Электро",
+  "sub": "Ни рёва, ни пауз между передачами. Разгон, от которого забываешь дышать",
+  "st": [
+   95,
+   99,
+   74,
+   48,
+   50
+  ],
+  "ph": {
+   "power": 1.55,
+   "aero": 1.6,
+   "drag": 0.74,
+   "gripK": 1.06,
+   "off": 0.8,
+   "turnK": 0.72,
+   "driftK": 0.92,
+   "driftA": 0.9,
+   "tough": 1.05,
+   "ram": 1.2
+  },
+  "snd": "ev",
+  "pr": 34000,
+  "pl": "Т 200 ЭЛ",
+  "cols": [
+   10817046,
+   15000800,
+   1513499,
+   1458302,
+   8159880
+  ],
+  "col": 10817046,
+  "eng": "нет",
+  "by": [
+   "Tesla Roadster",
+   "Mona x Supercars",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb"
+  ],
+  "mat": {
+   "*brakelight*": "brake"
+  },
+  "wheel": {
+   "Meshesmesheswheel0051Mtl": "rim",
+   "Meshesmesheswheel11Mtl*": "tyre"
+  },
+  "drop": [
+   "Object_2",
+   "Object_23",
+   "Object_24",
+   "Object_48",
+   "Object_49",
+   "Object_50"
+  ],
+  "lift": 0.015,
+  "tuck": [
+   0.015,
+   0
+  ],
+  "fix": [
+   {
+    "c": "gloss",
+    "face": [
+     0.47,
+     0.8,
+     0.785,
+     0.83,
+     -2.12,
+     -1.82
+    ],
+    "to": "brake"
+   }
+  ],
+  "stw": [
+   0.39,
+   0.75,
+   0.38
+  ],
+  "cal": 10133156,
+  "plate": 0.58,
+  "tint": {
+   "Upperarm*": "1a1b1d",
+   "Hub1*": "1a1b1d",
+   "Cupper*": "8a8d92",
+   "Springtop*": "1a1b1d"
+  }
+ },
+ "ghost": {
+  "file": "Rolls-Royce Ghost",
+  "wb": 3.295,
+  "name": "Rolls-Royce Ghost",
+  "brand": "Rolls-Royce",
+  "kind": "Люкс",
+  "sub": "Две с половиной тонны тишины. Её не обгоняют, её пропускают",
+  "st": [
+   75,
+   73,
+   40,
+   50,
+   92
+  ],
+  "ph": {
+   "power": 1.22,
+   "aero": 0.95,
+   "drag": 0.98,
+   "gripK": 0.96,
+   "off": 0.95,
+   "turnK": 0.5,
+   "driftK": 0.98,
+   "driftA": 0.96,
+   "tough": 0.7,
+   "ram": 1.7
+  },
+  "snd": "v12",
+  "pr": 30000,
+  "pl": "Р 001 РР",
+  "cols": [
+   1053206,
+   2759228,
+   1849948,
+   14210248
+  ],
+  "col": 1053206,
+  "col2": 9344412,
+  "by": [
+   "Rolls Royce Ghost",
+   "kurojishi",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62"
+  ],
+  "wheel": {
+   "rim_shad*": "rim"
+  },
+  "tint": {
+   "ext_chrome_shad*": "b9bec2"
+  },
+  "stw": [
+   -0.4,
+   1.0,
+   0.5
+  ],
+  "rim": 11449273,
+  "plate": 0.87,
+  "ps": 0.95
  }
 }
