@@ -73,7 +73,7 @@
   if (args[0] == 'old2') {
     is('снятая машина не выбрана', [g.CARS[g.OPT.car].off, g.OPT.main], [false, null]); is('деньги на месте', g.CASH, 4321); is('задания на месте', g.UX.done(), [0, 3]);
     is('деталь и улучшение Corvette на месте', [g.UX.sty(1).sp, g.UX.sty(1).sl, g.UX.upOf('e'), g.UX.neonOwned('C')], [6, 4, 2, true]); is('краска Corvette на месте', g.OPT.cols.C, 2);
-    for (const t of ['home', 'car', 'shop', 'way', 'mode', 'task', 'net']) { g.tabTo(t); await w(120); cut('старое сохранение, ' + t, $('menu')); }
+    for (const t of ['home', 'car', 'shop', 'way', 'mode', 'task', 'net']) { g.tabTo(t); await w(900); cut('старое сохранение, ' + t, $('menu')); }
     const mem = [...document.querySelectorAll('.x-task')].find(d => d.textContent.includes('Коллекционер'))?.textContent; say('Коллекционер в списке: ' + mem);
     window.__auto = 0.9; for (const c of g.UX.LIVE) { g.UX.pick(g.CARS.indexOf(c)); go(7); run(0.5); } yes('Коллекционер выполняется и на старом сохранении', done('Коллекционер'), st('cars'));
     // снятые машины не помогают: на свежем счёте шесть старых ключей не должны закрыть задание
