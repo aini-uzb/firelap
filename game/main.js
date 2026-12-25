@@ -874,6 +874,7 @@ async function boot() {
   });
   bt('машины');
   ui();
+  if (!test) FILM.ready('intro');
   // остальные машины гаража собираем здесь: в меню они уже готовы, и смена идёт без заминки
   for (const c of LIVE) {
     if (c.ext && c !== CARS[OPT.car]) continue; // новые машины привозит garage.js, когда до них доходит очередь
@@ -7254,7 +7255,7 @@ function loop(t) {
       v = e.value,
       k = SC ? SC.ex() : 1;
     if (k < 0.999) e.value = v * k;
-    if (!FILM?.on) draw(); // под роликом мир не виден
+    if (!FILM?.up) draw(); // под роликом мир не виден
     if (k < 0.999) e.value = v;
   }
   gclk.end();
