@@ -1635,7 +1635,7 @@ export class Vfx {
     }
     const [px, py, pz] = this.pipe(c, 0);
     L.lamp(px, py + 0.2, pz, 4.5, mul(FIRE, 0.9), 0.2, { vx: c.vx, vz: c.vz });
-    if (me) for (let i = 0; i < 3; i++) this.later(0.09 + i * 0.09 + R() * 0.05, () => !c.nosOn && !c.wr && (c.pq = 0.55 + R() * 0.3));
+    if (me) for (let i = 0; i < 3; i++) this.later(0.09 + i * 0.09 + R() * 0.05, () => !c.nosOn && !c.wr && (c.popq = 0.55 + R() * 0.3));
   }
   // выстрел из труб на переключении и сбросе газа: свет на дороге и пара искр, сам язык огня в nitro.js
   bang(c, p) {

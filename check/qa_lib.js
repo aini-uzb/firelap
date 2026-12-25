@@ -5,7 +5,7 @@ export const qa = () => {
   const h = $('how'); if (h) h.hidden = true;
   const say = t => out.push(t), bad = t => { S.ok = false; out.push('ПЛОХО: ' + t); };
   const J = JSON.stringify, is = (n, a, b) => (J(a) === J(b) ? out.push('верно: ' + n) : bad(`${n}: ${J(a)} вместо ${J(b)}`)), yes = (n, a, t = '') => (a ? out.push('верно: ' + n) : bad(n + (t !== '' ? ': ' + (typeof t == 'string' ? t : J(t)) : '')));
-  const errs = []; addEventListener('error', e => errs.push(e.message)); addEventListener('unhandledrejection', e => errs.push('' + (e.reason?.stack || e.reason)));
+  const errs = []; addEventListener('error', e => errs.push(e.message + ' ' + (e.error?.stack || '').split('\n').slice(1, 4).join(' < '))); addEventListener('unhandledrejection', e => errs.push('' + (e.reason?.stack || e.reason)));
   // seconds of world time; stops early when until() is true
   const run = (s, until, dt = 1 / 60) => { const n = Math.round(s / dt); for (let i = 0; i < n; i++) { g.advance(dt); if (until?.()) return (i + 1) * dt; } return s; };
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem('pk_' + k)) ?? d; } catch { return d; } }, put = (k, v) => localStorage.setItem('pk_' + k, J(v));

@@ -487,19 +487,7 @@ export class Hud {
         continue;
       }
       m.on = 0;
-      const n = cl(1 - m.D / 190, 0, 1),
-        C = HUE[m.k];
-      m.ph += dt * (7 + 26 * n);
-      const b = this.g.calm ? 0.6 : 0.5 + 0.5 * Math.sin(m.ph),
-        c = Math.cos(m.a),
-        q = Math.sin(m.a) >= 0 ? 1 : -1,
-        X = this.cx + (c < -0.55 ? q * Math.max(17 * u, Math.abs(Math.sin(m.a)) * 21 * u) : Math.sin(m.a) * 21 * u),
-        Y = Math.min(H * 0.6 - c * 13 * u, this.cy - 3 * u),
-        S = (4.2 + 1.1 * n + 0.5 * b * n) * u * back(m.o);
-      m.n = n;
-      G.add(K.EDGE, W / 2, H / 2, W, H, C, m.o * (0.05 + 0.3 * n * n) * (0.55 + 0.45 * b), m.a, 0.6);
-      G.add(K.TILE, X, Y, S * 1.62, S * 1.62, C, m.o, 0.35 + 0.65 * b * n, 0.25 * b * n, 0, 0, 0, 0, m.k);
-      this.sprite(m.k, X, Y, S * 1.14, m.o, 0.2 * b * n);
+      m.n = cl(1 - m.D / 190, 0, 1); // сам снаряд на экране не показываем: по этому числу main.js красит корму красным
     }
     if (near) this.g.snd.warn(1 - near.D / 220, Math.sin(near.a)); // тревога нарастает сама
   }
@@ -1198,6 +1186,18 @@ export class Hud {
     dr(I - Math.ceil(w * 0.5), I + w, 'rgba(150,60,255,.22)', 2.9);
     dr(I - Math.ceil(w * 0.5), I + w, 'rgba(178,84,255,.62)', 1.55);
     dr(I - Math.ceil(w * 0.5), I + w, '#f3e6ff', 0.72);
+    // короткие пути жёлтым: видно, где съехать и где вернёшься
+    for (const { p, b } of Q.br) {
+      let d = b.s0 - P.s;
+      if (d > L / 2) d -= L;
+      if (d < -L / 2) d += L;
+      if (d > 330 || d < -(b.len + 90)) continue;
+      for (const [w, col] of [[2.4, 'rgba(255,190,0,.26)'], [0.95, '#ffd21e']]) {
+        x.strokeStyle = col;
+        x.lineWidth = w * u * px;
+        x.stroke(p);
+      }
+    }
     const near = (a, b, g) => {
         let d = a - P.s;
         if (d > L / 2) d -= L;
