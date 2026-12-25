@@ -160,10 +160,11 @@ export function plan(c) {
     }
   // ---------- паруса, катера, лайнер
   const sea = (x, z, d) => hAt(x, z) < SEA - 3 && dAt(x, z) > 30 && !o.ships.some(q => Math.hypot(q[0] - x, q[1] - z) < d) && !o.piers.some(q => Math.hypot(q.x - x, q.z - z) < q.len + 20);
-  for (let q = 0; q < 900 && o.ships.length < 46; q++) {
-    const z = -1900 + R() * 4100,
-      x = trk.land.coast(z) + 70 + R() * R() * 620;
-    if (sea(x, z, 34)) o.ships.push([x, z, R() * TAU, R() < 0.58 ? 1 : 2]);
+  for (let q = 0; q < 4000 && o.ships.length < 54; q++) {
+    const z = -2680 + R() * 4880,
+      x = -1300 + R() * 2100,
+      c = trk.land.shore(x, z);
+    if (c < -60 && c > -640 && R() < 1.15 + c / 640 && sea(x, z, 34)) o.ships.push([x, z, R() * TAU, R() < 0.58 ? 1 : 2]);
   }
   o.liner = [[1080, 260, 0.35, 1], [1240, -1250, 2.7, 0.8]];
   // ---------- провода вдоль полей

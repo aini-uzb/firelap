@@ -99,7 +99,7 @@ export function field(trk) {
     if (!onG[i] || !Wg[o]) continue;
     const w = lf ? trk.wl[i] : trk.wr[i],
       yr = Yg[o] / Wg[o] + trk.bank[i] * cl(lf ? d : -d, -9, 9) * ss(REACH, 20, d),
-      e = d - w - 2.5 - (D.apron?.(i * trk.ds, trk.L, trk.zone(i * trk.ds)) || 0),
+      e = d - w - 2.5 - (D.apron?.(i * trk.ds, trk.L, trk.zone(i * trk.ds), lf) || 0),
       t = H[o] - yr,
       [up, dn] = D.cut(trk.zone(i * trk.ds));
     // у самой дороги её высота, дальше откос не круче положенного, пока не встретит склон

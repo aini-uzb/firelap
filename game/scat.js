@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { U, fx, RICH, thriftShadow } from './gfx.js';
 import { HAVE, groundU, groundWords, layers } from './tex.js';
+import { within } from './lands.js';
 import { frame, rng, clamp, lerp, sstep, noise } from './sim.js';
 let come = null;
 export const scatLoad = () =>
@@ -81,7 +82,7 @@ const M = ['moss1', 'moss3', 'moss4', 'moss5', 'mosb13'],
       },
       big: [['clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa'], ['clfba', 'clfaa']],
       mid: [['clfba', 'clfaa'], ['clfaa']],
-      fern: 0, thick: 0.4, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(lb*vec3(2.75,1.05,.50),lb*vec3(3.0,1.62,.92),smoothstep(.45,.62,texture2D(tN,vec2(vSw.y*.043,.4)).g));', top: '.330,.150,.072', foot: '.300,.135,.062', topK: [0.42, 0.45], leaf: 'vec3(2.3,1.38,.95)', shore: ['boula', 'nuba', 'slaba'],
+      fern: 0, thick: 0.4, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(lb*vec3(2.42,1.05,.58),lb*vec3(2.5,1.5,.95),smoothstep(.45,.62,texture2D(tN,vec2(vSw.y*.043,.4)).g));', top: '.330,.150,.072', foot: '.300,.135,.062', topK: [0.42, 0.45], leaf: 'vec3(2.3,1.38,.95)', shore: ['boula', 'nuba', 'slaba'],
     },
   };
 export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF, FW, FH, FS, CX, CZ, solid, L, straight, seed = 77 }) {
@@ -255,6 +256,8 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
     cliffs = [],
     count = { rock: 0, cliff: 0, shore: 0 },
     wd = (f, sd) => (sd > 0 ? f.wl : f.wr),
+    // у входа в тоннель место порталу и тротуару
+    mouth = (s, e, r = 13) => trk.tunnels.length > 0 && e < 7 + (r - 13) * 0.6 && within(L, trk.tunnels, s) > -r,
     ob = (x, z, ry, a, b, h, y) => solid.push({ k: 'crag', m: new T.Matrix4().makeRotationY(ry).setPosition(x, y, z), a, b, h });
   // скальные выступы на крутых откосах: ищем стенку от подошвы вверх и закрываем её рядами
   for (let s = 0; s < L; s += 5)
@@ -294,7 +297,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
               e0 = a + ((b - a) * Math.min(rise, y + hh * 0.5)) / rise, // где откос на высоте середины куска
               ym = h0 + y + hh * 0.46,
               [x, z] = pt(e0);
-            if (dAt(x, z) < w + e0 - 2.5 || busy(x, z) || hAt(x, z) < SEA + 0.4) break;
+            if (dAt(x, z) < w + e0 - 2.5 || mouth(s, e0, 21) || busy(x, z) || hAt(x, z) < SEA + 0.4) break;
             if (cliffs.some(c => Math.hypot(c.mx - x, c.mz - z, (c.my - ym) * 0.9) < (c.len + len) * 0.33)) continue;
             // куда смотрит склон и насколько он крут: кусок наклоняется вместе с ним
             const g = 4,
@@ -338,7 +341,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
         x = f.x + f.tz * (w + e) * sd,
         zz = f.z - f.tx * (w + e) * sd,
         c = kc(x, zz) * 4;
-      if (!trk.solidAt(f.s) || straight(f.i) || dAt(x, zz) < w + e - 2 || K[c + 1] + K[c + 2] > 60 || busy(x, zz) || upAt(x, zz) < 0.72 || hAt(x, zz) < SEA + 0.2) continue;
+      if (!trk.solidAt(f.s) || mouth(f.s, e) || straight(f.i) || dAt(x, zz) < w + e - 2 || K[c + 1] + K[c + 2] > 60 || busy(x, zz) || upAt(x, zz) < 0.72 || hAt(x, zz) < SEA + 0.2) continue;
       const id = set[(R() * set.length) | 0],
         wood = V[id].k == 'w',
         s = wood ? 0.8 + R() * 0.5 : (0.3 + 1.1 * Math.pow(R(), 2.2)) * big * (e < 5 ? 0.6 : 1) * (V[id].r > 1.6 ? 0.75 : 1.25),

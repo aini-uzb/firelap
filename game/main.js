@@ -1010,12 +1010,23 @@ async function boot() {
     store.set('tut1', 1);
     TUT.open(1);
   };
-  if (test || window.__test) {
+  let go = null;
+  try {
+    go = sessionStorage.getItem('pk_go');
+    sessionStorage.removeItem('pk_go');
+  } catch {}
+  if (test || window.__test || go != null) {
     $('load').style.opacity = 0;
     setTimeout(() => $('load').remove(), 900);
-    hello();
+    if (go == null) hello();
   } else SC.boot().then(hello);
   window.ready = 1;
+  // приехали за ступенью карьеры на другую карту: сразу на старт
+  if (go != null && CAREER[+go] && wayOpen(+go) && (CAREER[+go].map | 0) == OPT.map) {
+    OPT.stage = +go;
+    tabTo('way');
+    UX_.launch();
+  }
 }
 const tick = () => new Promise(q => setTimeout(q, 0));
 
@@ -1812,7 +1823,7 @@ function grid() {
   CSH?.reset();
   if (trk.hzA) trk.hzS = OPT.obs ? trk.hzA : []; // заграждения выключены: соперникам тоже нечего объезжать
   SF?.reset();
-  PL.reset(CUR?.net || CUR?.train || !CITY ? 0 : M.id == 'smash' ? Math.max(9, ([0, 3, 6, 10][OPT.tr] * 1.6) | 0) : [0, 3, 6, 10][OPT.tr]);
+  PL.reset(CUR?.net || CUR?.train ? 0 : M.id == 'smash' ? Math.max(9, ([0, 3, 6, 10][OPT.tr] * 1.6) | 0) : [0, 3, 6, 10][OPT.tr]);
   P.fin = null;
   P.name = 'Ты';
   P.place(-(8.2 + 9 * (n && !riv[0].hunt ? n : 0) + 2.55), n == 1 ? -2.5 : n ? -2.5 : 0);
@@ -5428,8 +5439,14 @@ function payout() {
       }
       if (!was) {
         stat('car5', Object.keys(CAR_).length, 1);
-        const n = CAREER[i + 1];
-        fin.up_ = n ? { k: 'way', t: n.n, s: n.t, n: i + 2 } : { k: 'way', t: 'Карьера пройдена', s: 'Все ступени позади', n: CAREER.length };
+        const n = CAREER[i + 1],
+          j = CAREER.findIndex((_, q) => !CAR_[q]);
+        fin.up_ =
+          n && (n.map | 0) == OPT.map
+            ? { k: 'way', t: n.n, s: n.t, n: i + 2 }
+            : j < 0
+              ? { k: 'way', t: 'Карьера пройдена', s: 'Все ступени позади', n: CAREER.length }
+              : { k: 'way', t: 'Глава пройдена', s: 'Дальше «' + CAREER[j].n + '»', n: j + 1 };
       }
     } else fin.up = 'Нужна хотя бы одна звезда';
   }
@@ -5456,7 +5473,8 @@ function board() {
     fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
   }
   const T_ = [],
-    nx = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
+    nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
+    nx = nx_ && (nx_.map | 0) == OPT.map ? nx_ : null, // следующая глава на другой карте начинается из меню
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
     tm = plank('В меню', null, '', 'home');
   ag.id = 'again';
@@ -6426,7 +6444,18 @@ const carUI = () => MENU?.cars(),
     MENU?.hub();
   },
   hint = t => MENU?.note(t),
-  wayOpen = i => i == 0 || !!CAR_[i - 1];
+  // первая ступень каждой главы открыта сразу, дальше по порядку
+  wayOpen = i => i == 0 || (CAREER[i].map | 0) != (CAREER[i - 1].map | 0) || !!CAR_[i - 1];
+// ступень на другой карте: игра загружает эту карту и сама выезжает на старт
+function driveStage(i) {
+  OPT.stage = i;
+  OPT.map = CAREER[i].map | 0;
+  save();
+  try {
+    sessionStorage.setItem('pk_go', i);
+  } catch {}
+  location.reload();
+}
 function headUI() {
   CUR = tab == 'way' ? CAREER[OPT.stage] : null;
   M = MODES[CF('mode')];
@@ -6689,6 +6718,7 @@ function ui() {
     stat: () => STAT,
     stars: () => STARS,
     career: () => CAR_,
+    drive: driveStage,
     mainId: () => OPT.main || CARS[0].id,
     sty: real => UI2.styleOf(CARS[OPT.car], real),
     over: o => UI2.over(o),
@@ -7088,7 +7118,7 @@ function advance(dt) {
         fin: fin?.kind,
         map: CITY ? 'city' : 'wild',
         land: LAND,
-        sea: trk.land?.coast ? clamp(1 - (trk.land.coast(P.z) - P.x - 20) / 230, 0, 1) : 0,
+        sea: trk.land?.coast ? clamp(1 - (trk.land.shore(P.x, P.z) - 20) / 230, 0, 1) : 0,
       },
     );
     SC?.sound();

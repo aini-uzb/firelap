@@ -26,7 +26,7 @@ const LOOK = {
     n1: '.260,.125,.062', n2: '.260,.125,.062', n3: '.240,.130,.066', m1: '.210,.150,.070', m2: '.290,.140,.068', r1: '.300,.098,.040', r2: '.520,.225,.105', ledge: '.330,.150,.072', lk: '.85',
     beach: '.280,.190,.125', bk: 'smoothstep(2.4,.9,wet+(n2.g-.5)*2.+(n1.r-.5)*1.4)', bl: 'sand', bh: 4, deep: '.060,.050,.032', band: 1, snow: [9000, 9999], ring: '.330,.150,.072',
     // слои песчаника: толстые красные, тонкие светлые и тёмные, чуть волной
-    bands: 'float bz=vW.y+n1.r*5.+n2.g*1.6,b1=texture2D(tN,vec2(bz*.0131,.31)).r,b2=texture2D(tN,vec2(bz*.047,.72)).g;r=mix(r,vec3(.620,.365,.205)*(.45+.55*lu(b.rgb)*GI[MR]),smoothstep(.56,.66,b1)*.72);r=mix(r,vec3(.175,.060,.034),smoothstep(.40,.30,b2)*.55);r=mix(r,vec3(.700,.520,.360),smoothstep(.70,.76,b2)*.5);',
+    bands: 'float bz=vW.y+n1.r*1.5+n3.g*5.+n2.g*.25,b1=texture2D(tN,vec2(bz*.0131,.31)).r,b2=texture2D(tN,vec2(bz*.047,.72)).g;r=mix(r,vec3(.620,.365,.205)*(.45+.55*lu(b.rgb)*GI[MR]),smoothstep(.56,.66,b1)*.72);r=mix(r,vec3(.175,.060,.034),smoothstep(.40,.30,b2)*.55);r=mix(r,vec3(.700,.520,.360),smoothstep(.70,.76,b2)*.5);',
     w1: '.0060,.0130,.0100', w2: '.070,.062,.036', w0: '.0050,.0110,.0090', wh: '.30',
   },
 };
@@ -107,7 +107,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
    float du=1.-smoothstep(${H}+1.4,${H}+3.6,d+e*1.2);vec4 so=grC(${soil},p,x,y);vec3 di=vec3(${P.edge})*so.rgb*GM[${soil}]*(.7+.5*n2.b);c=mix(c,di,du*.8);c=mix(c,v,ed);gR=mix(gR,.93,ed);if(near>0.)m=mix(m,gm*near,ed);
    float ks=max(du,ed);gK=1.-smoothstep(.006,.05,px);gH=-.035*tr;c=mix(c,c*.62,smoothstep(.05,.45,tr));c=mix(c,mix(di*.85,v*.55,ed),smoothstep(.45,.85,tr+(n2.r-.5)*.3)*.9);c*=.90+.10*smoothstep(.0,.6,abs(d-vR.z));}
   if(uRn.y>0.){float w=uRn.y*.35;c*=1.-w;gR=mix(gR,.62,uRn.y*.6);}
-  gM=m;diffuseColor.rgb=c;}`
+  ${red ? 'c=mix(vec3(lu(c)),c,.84)*.95;' : ''}gM=m;diffuseColor.rgb=c;}`
     : `{vec2 p=vW.xz;vec3 n1=texture2D(tN,p*.0061).rgb,n2=texture2D(tN,p*.043).rgb;float ds=length(vViewPosition);vec2 fu=(p-${C})/${S}+.5;vec4 K=vec4(0.);float cn=0.,dry;
   #ifdef RING
   gN=normalize(vGn);cn=smoothstep(.40,.62,n1.g);
@@ -212,7 +212,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
     f: [
       [
         '#include <color_fragment>',
-        `{float ds=length(vViewPosition);vec2 fu=(vP.xz-${C})/${S}+.5;float dp=9.;if(max(abs(fu.x-.5),abs(fu.y-.5))<.499){vec4 f=texture2D(uF,fu);dp=${SEA}-(f.r+f.g);}if(dp<-.35)discard;float sh=dp*3.2;diffuseColor.rgb=seaC(vP.xz,sh+1.2,uTime*.7,${D.look == 'sea' ? '.55' : '0.'},vec3(${P.w1}),vec3(${P.w2}),ds);wFo*=${D.look == 'sea' ? '.85' : '.50'};diffuseColor.rgb=mix(vec3(${P.w0}),diffuseColor.rgb,${D.look == 'sea' ? '1.' : '.7'});}`,
+        `{float ds=length(vViewPosition);vec2 fu=(vP.xz-${C})/${S}+.5;float dp=9.;if(max(abs(fu.x-.5),abs(fu.y-.5))<.499){vec4 f=texture2D(uF,fu);dp=${SEA}-(f.r+f.g);}if(dp<-.35)discard;float sh=dp*${D.look == 'sea' ? '4.4' : '3.2'};diffuseColor.rgb=seaC(vP.xz,sh+1.2,uTime*.7,${D.look == 'sea' ? '.55' : '0.'},vec3(${P.w1}),vec3(${P.w2}),ds);wFo*=${D.look == 'sea' ? '.62' : '.50'};diffuseColor.rgb=mix(vec3(${P.w0}),diffuseColor.rgb,${D.look == 'sea' ? '1.' : '.7'});}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.06,.16,uRn.y),.9,wFo);'],
       [

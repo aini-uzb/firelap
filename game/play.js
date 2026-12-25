@@ -793,8 +793,9 @@ export class Play {
     }
     if (T_.ramps.some(r => s > r.s - 16 && s < r.s + r.L + 6 && Math.abs(r.d - d) < r.w + 2)) return;
     const u = R(),
-      k = u < 0.7 ? 'S' : u < 0.93 ? 'V' : 'B',
-      tax = k == 'S' && R() < 0.24;
+      k = T_.land ? kind(u) : u < 0.7 ? 'S' : u < 0.93 ? 'V' : 'B',
+      tax = !T_.land && k == 'S' && R() < 0.24,
+      fast = T_.land ? 1.7 : 1; // за городом едут быстрее
     const c = {
       tr: 1,
       k,
@@ -802,7 +803,8 @@ export class Play {
       s,
       d,
       ln: d,
-      v: onc ? -(12 + R() * 4) : 11 + R() * 5,
+      v: (onc ? -(12 + R() * 4) : 11 + R() * 5) * fast,
+      fast: fast * (0.88 + R() * 0.24),
       col: tax ? 0xe9a90c : k == 'B' ? [0xc98a10, 0x2a6d8a, 0xb3261e][(R() * 3) | 0] : COL[(R() * COL.length) | 0],
       tax,
       ...KD[k],
@@ -1033,7 +1035,7 @@ export class Play {
           c.b.ev.length = 0;
         }
       } else if (!c.still) {
-        let tgt = c.onc ? -14 : 13,
+        let tgt = (c.onc ? -14 : 13) * (c.fast || 1),
           gp = 1e9;
         for (const o of this.cars)
           if (o !== c && Math.abs(o.d - c.d) < 1.8) {
@@ -1141,6 +1143,7 @@ export class Play {
           }
       }
     }
+    if (T_.land && this.O.ped && this.W.walk) this.walkers(dt, P, riv, cam);
     this.props(dt, P, riv, ev, go);
     this.pick(dt, P, ev, go);
     this.draw(cam);
@@ -1847,14 +1850,17 @@ export class Play {
         w.nz = -f.tx * w.sd;
         w.zi = f.i;
       },
+      LD = this.W.walk, // открытая карта: ходят вдоль домов за оградой и по пляжу
       okp = w =>
+        LD ? w.s > 60 && w.s < T_.L - 90 && LD(w.x, w.z, w.s) :
         /^(down|biz|mid|mid2|old|neon|shop|stad|sleep|uni|tech|sea)$/.test(G.zAt(w.zi)) && this.ok(w.x, w.z) && w.s > 60 && w.s < T_.L - 90;
     for (const w of this.ped) {
       if (!w.on) {
         if (R() < 0.25) continue;
         w.s = (((P.s - 20 + R() * 170) % T_.L) + T_.L) % T_.L;
         w.sd = R() < 0.5 ? 1 : -1;
-        w.o = G.wl[Math.floor(w.s / T_.ds) % T_.N] - 0.75;
+        const wi = Math.floor(w.s / T_.ds) % T_.N;
+        w.o = LD ? (w.sd > 0 ? T_.wl : T_.wr)[wi] + 1.6 + R() * 1.6 + (R() < 0.3 ? R() * 46 : 0) : G.wl[wi] - 0.75;
         pos(w);
         if (!okp(w) || Math.hypot(w.x - cx, w.z - cz) < (this.t < 1 ? 8 : 34)) continue;
         w.on = 1;
@@ -1876,7 +1882,7 @@ export class Play {
             dz = w.z - o.z,
             d = Math.hypot(dx, dz),
             v = Math.hypot(o.vx || 0, o.vz || 0);
-          if (v > 5 && d < 7 + v * 0.85 && dx * o.vx + dz * o.vz > -v * 2 && walk(o.x + o.vx * 0.55, o.z + o.vz * 0.55) > -2.2) {
+          if (v > 5 && d < 7 + v * 0.85 && dx * o.vx + dz * o.vz > -v * 2 && (LD ? d < 5 || Math.abs(o.d || 0) > w.o - 4 : walk(o.x + o.vx * 0.55, o.z + o.vz * 0.55) > -2.2)) {
             run = 1;
             break;
           }
@@ -1908,9 +1914,9 @@ export class Play {
         w.on = 0;
         continue;
       }
-      if (w.h >= 2.3 || dx * dx0 + dz * dz0 < -3) continue;
+      if ((w.h >= 2.3 && !LD) || dx * dx0 + dz * dz0 < -3) continue;
       const ry = w.hid ? Math.atan2(w.nx, w.nz) : w.y0 + (w.dr > 0 ? 0 : Math.PI),
-        y = G.gy(w.x, w.z),
+        y = LD ? this.W.hAt(X, Z) : G.gy(w.x, w.z),
         k = w.hid ? 13 : w.sp * 4.6,
         sw = Math.sin(w.t * k) * (w.hid ? 0.9 : 0.5);
       q.setFromAxisAngle(Y, ry);

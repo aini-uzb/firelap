@@ -183,7 +183,7 @@ export function build({ B, k, PL, X, form, list, M4, hAt, R, add, mat, trk, MT }
         need = h.nm.length * lh * 0.86,
         hh = need > w * 0.8 ? (lh * w * 0.8) / need : lh;
       B.box(-w * 0.42, w * 0.42, by, by + bh, z + 0.16, z + 0.24, 0x3b2c20, WOOD);
-      word(h.nm, 0, by + (bh - hh) / 2, hh, z + 0.27, 0.11, 0xf0dfb4);
+      word(h.nm, 0, by + (bh - hh) / 2, hh, z + 0.27, 0.16, 0xf0dfb4);
       const z0 = z + 0.16;
       B.y += 0.35;
       door(0, z0, { roof: 0, w: 1.5, h: 2.1, c: 0x5a3a26, fr: t });

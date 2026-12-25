@@ -190,7 +190,26 @@ const COAST = line([
   [2900, -1100],
   [3600, -1700],
 ]);
+// южная бухта: здесь берег идёт поперёк, поэтому до воды меряем по-настоящему. [x, z] от моря к городу
+const BAY = [
+  [-2050, -3500],
+  [-1560, -2740],
+  [-1270, -2440],
+  [-960, -2195],
+  [-590, -2095],
+  [-340, -1955],
+  [-215, -1770],
+  [-200, -1500],
+  [60, -1180],
+];
+const bay = (x, z) => {
+  let i = 1;
+  while (i < BAY.length - 1 && BAY[i][1] < z) i++;
+  const [a, b] = [BAY[i - 1], BAY[i]];
+  return (a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) > x ? 1 : -1) * poly(x, z, BAY);
+};
 const ISLES = [
+  [-560, -2560, 74, 46],
   [640, 1480, 70, 52],
   [930, 380, 130, 66],
   [560, -940, 60, 44],
@@ -208,9 +227,9 @@ const SEAM = {
   lay: { mrok: 'crok', leaf: 'need' },
   coast: COAST,
   // суша за берегом: больше нуля на земле
-  shore: (x, z) => COAST(z) - x + 16 * noise(z / 120 + 5, x / 300) + 5 * noise(z / 34, 3),
+  shore: (x, z) => (z > -1320 ? COAST(z) - x : mix(COAST(z) - x, bay(x, z), ss(-1320, -1600, z))) + 16 * noise(z / 120 + 5, x / 300) + 5 * noise(z / 34, 3),
   // обрывистый берег или пляж
-  steep: z => ss(1020, 1330, z) * ss(2700, 2500, z) + ss(-1900, -2150, z),
+  steep: z => ss(1020, 1330, z) * ss(2700, 2500, z),
   nat(x, z) {
     const c = this.shore(x, z),
       st = this.steep(z);
@@ -219,9 +238,11 @@ const SEAM = {
     if (c < -90) for (const [a, b, q, e] of ISLES) isl += e * Math.exp(-Math.pow(((x - a) ** 2 + (z - b) ** 2) / (q * q), 1.6)) * (1 + 0.35 * noise(x / 40, z / 40 + a));
     if (c < -260) return Math.max(-26, isl);
     // под водой полого, над ней пляж или скала
-    const low = c < 0 ? this.sea + Math.max(-26, c * (0.09 + 0.16 * st)) : this.sea + mix(Math.min(4.6, c * 0.09), 4 + 15 * ss(0, 16, c) + 8 * ss(20, 90, c), st);
+    const low = c < 0 ? this.sea + Math.max(-26, c * (0.09 + 0.16 * st)) : this.sea + mix(Math.min(4.6, c * 0.062), 4 + 15 * ss(0, 16, c) + 8 * ss(20, 90, c), st);
     if (c <= 0) return Math.max(low, isl);
-    let h = low + 9 * noise(x / 270 + 9, z / 270 + 2) * ss(60, 260, c) + 2.2 * noise(x / 60, z / 60) * ss(30, 90, c);
+    // у пляжа ровно, чтобы море не пряталось за буграми
+    const dune = mix(ss(130, 330, c), ss(60, 260, c), st);
+    let h = low + 9 * noise(x / 270 + 9, z / 270 + 2) * dune + 2.2 * noise(x / 60, z / 60) * ss(30, 90, c) * mix(0.35, 1, dune);
     h += 30 * ss(110, 520, c) + 24 * ss(500, 1500, c) + 160 * ss(1700, 2750, c) + ridge(x, z, 1 / 1500, 40) * 200 * ss(1600, 3000, c) + 20 * noise(x / 420, z / 420 + 4) * ss(200, 700, c);
     // долина с виноградниками и лавандой между двумя грядами
     const v = Math.exp(-Math.pow(((x + 2060) / 780) ** 2 + ((z + 240) / 1180) ** 2, 1.5));
@@ -240,11 +261,15 @@ const SEAM = {
     const e = Math.max((this.mid[0] - x) / 2750, Math.abs(z - this.mid[1]) / 2900);
     return h + ss(0.95, 1.6, e) * ridge(x, z, 1 / 1000) * 360 * ss(200, 900, c);
   },
+  // у пляжа дорога идёт набережной повыше песка: море видно через ограду
   road(x, z) {
-    return Math.max(this.nat(x, z), this.sea + 3.4);
+    const c = this.shore(x, z);
+    return Math.max(this.nat(x, z), this.sea + 3.4 + 3 * ss(210, 120, c) * (1 - this.steep(z)));
   },
-  apron: (s, L, z) =>
-    26 * ss(230, 180, s > L / 2 ? 0 : s) * ss(L - 200, L - 150, s < L / 2 ? L : s) + (z.id == 'port' || z.id == 'town' ? 33 * ss(0, 70, s - z.s0) * ss(0, 70, z.s0 + z.len - s) : 0),
+  // со стороны моря площадка узкая, за ней сразу спуск к песку
+  apron: (s, L, z, lf) =>
+    (lf ? 12 : 26) * ss(230, 180, s > L / 2 ? 0 : s) * ss(L - 200, L - 150, s < L / 2 ? L : s) +
+    (z.id == 'port' || z.id == 'town' ? (lf && z.id == 'port' ? 7 : 33) * ss(0, 70, s - z.s0) * ss(0, 70, z.s0 + z.len - s) : 0),
   cut: z => [z.up || 0.7, z.dn || 0.5],
   lakes: [],
   bridges: [
@@ -257,8 +282,8 @@ const SEAM = {
   ],
   zones: [
     [[41, 60], 'start', { t: [4, 5, 0, 4], den: 0.28, f: 'guard', like: 'start' }],
-    [[0, -560], 'port', { t: [4, 4, 5, 3], den: 0.22, f: 'stone', k: 0.4, like: 'village' }],
-    [[1, -40], 'corn', { t: [0, 1, 1, 2], den: 0.42, f: 'stone', k: 0.35, up: 1.9, like: 'heath' }],
+    [[0, -560], 'port', { t: [4, 4, 5, 3], den: 0.22, f: 'stone', fl: 'steel', k: 0.4, like: 'village' }],
+    [[1, -40], 'corn', { t: [0, 1, 1, 2], den: 0.42, f: 'stone', fl: 'guard', k: 0.35, up: 1.9, like: 'heath' }],
     [[5, -60], 'grove', { t: [3, 3, 3, 2, 0], den: 0.55, f: 'stone', like: 'farm' }],
     [[8, -40], 'serp', { t: [0, 1, 2, 3, 0], den: 0.75, f: 'guard', k: 0.6, up: 1.5, like: 'mount' }],
     [[16, 60], 'ridge', { t: [0, 1, 0, 2], den: 0.42, f: 'guard', k: 0.7, up: 1.7, like: 'heath' }],

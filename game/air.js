@@ -165,6 +165,8 @@ export class Air {
     for (const f of this.F) if (f.on == 1 && Math.hypot(f.x - x, f.z - z) < R + 45) this.off(f, x, z);
   }
   col(z) {
+    // в каньоне летит сухая трава и песок, зелени там нет
+    if (this.hk.trk.land?.id == 'red') return [0xb98a55, 0x9a6a3c, 0xc9a06a, 0x8a4f2c, 0xd0b07c][(Math.random() * 5) | 0];
     return /park|forest|vill|uni|tunnel/.test(z)
       ? [0x8a5a1f, 0xa5752a, 0x6d7a2c, 0x5a6b28, 0xb08a34][(Math.random() * 5) | 0]
       : Math.random() < 0.45

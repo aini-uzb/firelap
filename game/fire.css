@@ -311,6 +311,10 @@ body #slow button { font: 700 1.4rem/1 var(--c); padding: 1.1rem 1.8rem; }
 
 /* ---------- карьера: дорога через весь экран, на ней ступени */
 #xways, #xroad { position: absolute; left: 0; bottom: 12.8rem; width: 100%; height: 17rem; pointer-events: none; }
+/* главы: по одной на карту, строкой над дорогой */
+#xchap { position: absolute; left: 50%; bottom: 31.4rem; translate: -50% 0; pointer-events: auto; }
+#xchap .x-seg { flex-wrap: nowrap; }
+#xchap .x-opt { min-width: 13rem; justify-content: center; white-space: pre; }
 /* к краям экрана дорога тает, как на карте в гонке */
 #xroad { -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 /* ступень: маленькая шкала скорости, три части дуги это три звезды */
@@ -726,7 +730,7 @@ body.w-menu #names { z-index: 0; }
   .x-page.on { padding-top: 40vh; }
   .x-page[data-p='car'] .x-wing.r .x-cols { display: flex; }
   .x-page[data-p='car'] .x-wing.r .x-sw { width: 3.4rem; height: 3.4rem; }
-  .x-glass, .x-floor, .x-deck, .x-ticks, .x-nums, .x-side, .x-con, #xhelp, .x-corner, .x-who, .x-grid, .x-find, #xways, #xmodes { position: static; translate: none; transform: none; inset: auto; width: auto; height: auto; max-width: none; }
+  .x-glass, .x-floor, .x-deck, .x-ticks, .x-nums, .x-side, .x-con, #xhelp, .x-corner, .x-who, .x-grid, .x-find, #xways, #xmodes, #xchap { position: static; translate: none; transform: none; inset: auto; width: auto; height: auto; max-width: none; }
   .x-glass { display: grid; gap: 1rem; }
   .x-wing, .x-page .x-wing.l, .x-page .x-wing.r, .x-modal .x-wing.l, .x-modal .x-wing.r { position: static; width: auto !important; }
   .x-page[data-p='mode'] .x-floor, .x-floor { margin-top: 1rem; display: grid; gap: 1rem; pointer-events: auto; }

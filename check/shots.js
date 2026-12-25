@@ -37,9 +37,36 @@
     w14: { m: 0, t: 3, w: 2, z: 'neon:.62', c: 'W', col: 0x0c0c10, d: 0, y: 0, v: 20, a: 0.25, r: 4.8, h: 0.42, look: [0, 1], f: 54, roll: -5 },
     city: { m: 0, t: 3, z: 'neon:.72', c: 'A', d: 0, y: 0, v: 0, hide: 1, a: 3.14, r: 6, h: 9, look: [0, 11], f: 60 },
     home: { m: 0, t: 3, z: 'neon:.6', c: 'L', col: 0xff3a10, d: 1.2, y: 0.05, v: 48, R: near2, a: 2.82, r: 6.4, h: 0.8, look: [-0.3, 1.5], f: 60, nos: 1 },
-  } : {
-    wood: { m: 0, t: 1, z: 't:.12', c: 'G', d: 0, y: 0, v: 40, R: near2, a: 2.9, r: 7.4, h: 1.6, look: [0, 2.4], f: 62 },
-  };
+  } : { // открытые карты: at метр дороги, vw камера у дороги [метр, вбок, вверх, куда смотреть вперёд, вверх]
+    les: {
+      wood: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [16700, 34, 17, 150, 0], f: 58 },
+      wood2: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [16250, -60, 26, 200, 0], f: 58 },
+      wood3: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4900, -40, 26, 200, 0], f: 58 },
+      w15: { m: 0, t: 0, at: 2300, c: 'C', d: 1, y: 0.06, v: 46, R: near2, a: 2.8, r: 6.4, h: 1.1, look: [-0.4, 1.6], f: 60 },
+      w16: { m: 4, t: 1, at: 0, c: 'G', d: 0, y: 0.02, v: 44, gate: -13, a: 2.92, r: 6.6, h: 1.2, look: [0, 1.9], f: 62 },
+      w17: { m: 3, t: 0, at: 12300, c: 'A', col: 0xffa000, d: 0, y: 0.25, v: 44, a: 0.8, r: 6.4, h: 0.5, look: [0, 2.7], f: 60, up: [2.5, -0.6, 0.15] },
+      w18: { m: 0, t: 3, at: 6200, c: 'L', d: 1.2, y: 0.03, v: 48, R: [[-9, -1.8], [-24, 3], [-34, -3]], a: 0.36, r: 5.6, h: 0.5, look: [-0.6, 1.25], f: 56, ev: boomAt(0), n: 9 },
+      w19: { m: 0, t: 2, at: 9000, c: 'X', col: 0x1a5cff, d: 0, y: 0, v: 0, a: 0.2, r: 4.7, h: 0.42, look: [0, 0.95], f: 54, roll: -4 },
+    },
+    sea: {
+      sea: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [760, 48, 24, -150, -4], f: 58 },
+      sea2: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [420, 74, 18, 260, -6], f: 58 },
+      w20: { m: 0, t: 0, at: 520, c: 'L', col: 0xffc400, d: 1, y: 0.05, v: 46, R: near2, a: 2.75, r: 6.6, h: 1.3, look: [-0.4, 1.8], f: 62 },
+      w21: { m: 2, t: 0, at: 760, c: 'A', col: 0x7bd800, d: 0, y: 0.12, v: 40, R: [[7.5, -2.2, 0.5], [22, 3]], a: 2.5, r: 6.4, h: 1.1, look: [-0.8, 1.3], f: 58, ev: boomAt(0), n: 8 },
+      w22: { m: 4, t: 1, at: 0, c: 'X', d: 0, y: 0.02, v: 44, gate: -13, a: 2.92, r: 6.6, h: 1.4, look: [0, 1.9], f: 62 },
+      w23: { m: 0, t: 3, at: 1960, c: 'G', d: 0.4, y: 0.05, v: 46, R: [[-7, -3.2], [-9, 3.2], [-15, 0]], a: 0.15, r: 6.2, h: 0.7, look: [0, 1.3], f: 62 },
+      w24: { m: 0, t: 1, at: 1050, c: 'W', col: 0x0b2f86, d: 0, y: 0, v: 0, a: -0.4, r: 4.9, h: 0.45, look: [0, 0.98], f: 54, roll: 4 },
+    },
+    red: {
+      canyon: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [14790, -84, 24, 150, -4], f: 58 },
+      canyon2: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2300, 10, 26, 260, 0], f: 58 },
+      w25: { m: 0, t: 0, at: 3300, c: 'W', col: 0xff7a00, d: 1, y: 0.06, v: 46, R: near2, a: 2.8, r: 7, h: 1.5, look: [0, 2.2], f: 62 },
+      w26: { m: 3, t: 1, at: 9900, c: 'C', d: 0, y: 0.2, v: 44, a: 0.7, r: 6.4, h: 0.5, look: [0, 2.7], f: 60, up: [2.5, -0.55, 0.18] },
+      w27: { m: 0, t: 3, at: 17200, c: 'A', col: 0xffa000, d: 1.2, y: 0.03, v: 48, R: [[-9, -1.8], [-24, 3], [-34, -3]], a: 0.36, r: 5.6, h: 0.5, look: [-0.6, 1.25], f: 56, ev: boomAt(0), n: 9 },
+      w28: { m: 0, t: 2, at: 11200, c: 'L', d: 0, y: 0.04, v: 46, R: [[-5.2, -3.4], [-6, 3.5], [-12, 0.3]], a: 0.06, r: 6.4, h: 0.65, look: [0, 1.3], f: 60 },
+      w29: { m: 0, t: 1, at: 2700, c: 'X', col: 0xb00020, d: 0, y: 0, v: 0, a: 0.3, r: 4.9, h: 0.42, look: [0, 1], f: 54, roll: -4 },
+    },
+  }[g.trk.land.id];
   const wait = () => new Promise(q => setTimeout(q, 0)), v3 = new T.Vector3();
   for (const [k, q] of Object.entries(K)) {
     if (only && !only.split(',').includes(k)) continue;
@@ -47,14 +74,14 @@
       let sd = 11; Math.random = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
       if (q.col != null) g.OPT.sty[q.c] = { ...(g.OPT.sty[q.c] || {}), col: q.col };
       g.setCur(null); g.OPT.mode = q.m; g.OPT.laps = 3; g.OPT.tod = q.t; g.OPT.wet = q.w || 0; g.OPT.tr = q.tr ? 3 : 0; g.pickCar(idx(q.c)); g.UX.restyle?.(); g.start(); g.setCur(null); g.todSet(); for (let j = 0; j < 300; j++) g.advance(1 / 60);
-      const P = g.P, s = q.gate ? 430 * ((g.RUN.gate || 0) + 1) + q.gate : zone(q.z), RR = q.cops || q.R || [];
+      const P = g.P, s = q.gate ? (city ? 430 : 560) * ((g.RUN.gate || 0) + 1) + q.gate : q.at ?? zone(q.z), RR = q.cops || q.R || [];
       const put = () => { P.wr = null; P.dmg = 0; P.ghost = P.sh = 0; P.place(s, q.d); P.yaw += q.y; P.vx = Math.sin(P.yaw) * q.v; P.vz = Math.cos(P.yaw) * q.v; P.arm = []; P.steer = q.st || 0; g.riv.forEach((c, i) => { const r = RR[i] || [600 + i * 40, 2, 0]; c.wr = null; c.out = 0; if (q.cops) c.hid = i < RR.length ? 0 : 1; c.dmg = 0; c.sh = c.ghost = 0; c.arm = []; c.fcd = 99; c.rgT = 99; c.place((s + r[0] + L) % L, r[1]); c.yaw += r[2] || 0; c.v = q.v; }); };
       for (const e of g.AR.items || []) e.off = 9; put(); g.cc.init = 0; window.__nos = q.nos ? 1 : 0; if (q.nos) P.nos = 1; for (let j = 0; j < 26; j++) { g.advance(1 / 60); if (j < 20) put(); if (j % 6 == 5) { g.draw(); await wait(); } }
       if (q.nos) { P.nosOn = 1; P.nosM = 1; } q.ev?.(); for (let j = 0; j < (q.n || 0); j++) { g.advance(1 / 60); g.draw(); }
       const e = g.pv.root; g.advance(1e-5); if (q.nos) P.nosOn = 1;
       if (q.up) { e.position.y += q.up[0]; e.rotateZ(q.up[1]); e.rotateX(q.up[2]); } if (q.hide) e.visible = false; e.updateMatrixWorld(true);
-      const w = P.yaw - q.y + q.a, base = e.position.y - (q.up?.[0] || 0), rx = Math.cos(w), rz = -Math.sin(w), l = q.look, cam = () => { g.cam.up.set(0, 1, 0); g.cam.position.set(e.position.x + Math.sin(w) * q.r, base + q.h, e.position.z + Math.cos(w) * q.r); v3.set(e.position.x + rx * l[0], base + l[1], e.position.z + rz * l[0]); if (q.hide) v3.set(e.position.x - Math.sin(w) * 60, base + l[1], e.position.z - Math.cos(w) * 60); g.cam.lookAt(v3); g.cam.rotateZ(((q.roll || 0) * Math.PI) / 180); g.cam.fov = q.f; g.cam.clearViewOffset(); g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(true); };
-      cam(); g.post.first = true; for (let j = 0; j < 12; j++) { g.draw(); if (j % 4 == 3) await wait(); } g.draw(); x.drawImage(cv, 0, 0); jpg.push(k + ' ' + S.toDataURL('image/jpeg', 0.93)); e.visible = true;
+      const w = P.yaw - q.y + q.a, base = e.position.y - (q.up?.[0] || 0), rx = Math.cos(w), rz = -Math.sin(w), l = q.look, cam = q.vw ? () => { const X = g.trk, at = m => ((Math.round(m / X.ds) % X.N) + X.N) % X.N, [s, d, h, u, up] = q.vw, i = at(s), j = at(s + u); g.cam.up.set(0, 1, 0); g.cam.position.set(X.x[i] + X.tz[i] * d, X.y[i] + h, X.z[i] - X.tx[i] * d); g.cam.lookAt(X.x[j], X.y[j] + up, X.z[j]); g.cam.fov = q.f; g.cam.clearViewOffset(); g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(true); const m = g.cam.matrixWorld.elements; g.W.update(g.cam.position, -m[8], -m[10]); g.SK?.flush?.(); } : () => { g.cam.up.set(0, 1, 0); g.cam.position.set(e.position.x + Math.sin(w) * q.r, base + q.h, e.position.z + Math.cos(w) * q.r); v3.set(e.position.x + rx * l[0], base + l[1], e.position.z + rz * l[0]); if (q.hide) v3.set(e.position.x - Math.sin(w) * 60, base + l[1], e.position.z - Math.cos(w) * 60); g.cam.lookAt(v3); g.cam.rotateZ(((q.roll || 0) * Math.PI) / 180); g.cam.fov = q.f; g.cam.clearViewOffset(); g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(true); };
+      cam(); g.post.first = true; for (let j = 0; j < (q.vw ? 26 : 12); j++) { if (q.vw) cam(); g.draw(); if (j % 4 == 3) await wait(); } g.draw(); x.drawImage(cv, 0, 0); jpg.push(k + ' ' + S.toDataURL('image/jpeg', 0.93)); e.visible = true;
     } catch (er) { out.push(k + ': ' + er.stack.slice(0, 300)); }
   }
   Math.random = rnd; S.remove(); window.requestAnimationFrame = raf; return { ok: !out.length, out, есть: Object.keys(K).length, jpg };

@@ -29,8 +29,9 @@ export function initMenu(g) {
     fill = (t, side, ...L) => page(t).querySelector('.x-wing.' + side)?.replaceChildren(...L.filter(Boolean));
   // щелчок при ходьбе по кнопкам; нажатие мышью озвучено ниже, одним местом для всех кнопок
 
-  // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры, 22 город, 23 лес, 24 побережье, 25 каньон
-  const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon'],
+  // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры в городе, 22 город, 23 лес, 24 побережье, 25 каньон, дальше ступени на открытых картах
+  const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon', ...CAREER.slice(14).map((_, i) => 'w' + (i + 15))],
+    wayShot = i => (i < 14 ? 8 + i : 12 + i),
     shot = (k, c = 'x-shot') => {
       const s = el('span', c),
         i = el('i');
@@ -221,12 +222,13 @@ export function initMenu(g) {
     label($('xacc'), g.acc() || 'Аккаунт');
     meUI();
     const k = Object.keys(g.career()).length,
+      next = CAREER.findIndex((_, i) => !g.career()[i]), // первая непройденная
       D = g.drv.today(),
       dn = D.filter(q => q.got).length,
       rd = g.drv.ready(),
       lap = g.drv.recs(OPT.map | 0).lap,
       s = {
-        way: [k >= CAREER.length ? 'Пройдена целиком' : 'Ступень ' + (k + 1) + ' из ' + CAREER.length + ': ' + CAREER[k].n, k / CAREER.length],
+        way: [next < 0 ? 'Пройдена целиком' : 'Пройдено ' + k + ' из ' + CAREER.length + ', дальше «' + CAREER[next].n + '»', k / CAREER.length],
         mode: [(MODES[OPT.mode] || MODES[0]).n, 0],
         day: [rd ? 'Забери награду' : dn == 3 ? 'На сегодня всё' : 'Сделано ' + dn + ' из 3', dn / 3],
         map: [(MAPS.find(m => m.id == OPT.map) || MAPS[0]).n + ', ' + TOD[OPT.tod], 0],
@@ -529,20 +531,33 @@ export function initMenu(g) {
         g.map(c);
       }
       // место, где пройдёт заезд: снимок, на нём имя карты
-      const s = shot(t == 'way' && !OPT.map ? 8 + Math.min(13, wayI) : 22 + OPT.map, 'x-place');
-      s.append(el('b', '', (MAPS.find(m => m.id == OPT.map) || MAPS[0]).n), c);
-      p.append(s, facts(g.track()));
+      const at = t == 'way' ? CAREER[wayI].map | 0 : OPT.map,
+        m = MAPS.find(m => m.id == at) || MAPS[0],
+        s = shot(t == 'way' ? wayShot(wayI) : 22 + OPT.map, 'x-place');
+      s.append(el('b', '', m.n));
+      if (at == OPT.map) s.append(c);
+      p.append(s, at == OPT.map ? facts(g.track()) : el('p', 'x-text', m.s));
       return p;
     };
   // дорога карьеры: светящаяся линия, как карта в гонке. Впереди она тонкая, с засечками шкалы, пройденное горит
-  const AT = CAREER.map((_, i) => {
-      const u = i / (CAREER.length - 1);
-      return [0.058 + u * 0.884, 0.5 + 0.25 * Math.sin(u * 9.4 + 0.5) + 0.07 * Math.sin(u * 23)];
-    }),
+  // Глав столько же, сколько карт, у каждой своя дорога: chap открытая глава, CH[chap] номера её ступеней
+  const CH = MAPS.map(m => CAREER.map((_, i) => i).filter(i => (CAREER[i].map | 0) == m.id)),
+    chapOf = i => CH.findIndex(L => L.includes(i)),
     ROAD = { p: [], at: [] };
+  let chap = Math.max(0, chapOf(OPT.stage)),
+    AT = [];
+  const layRoad = () => {
+    const n = CH[chap].length,
+      a = n > 9 ? 0.058 : 0.17;
+    AT = CH[chap].map((_, k) => {
+      const u = k / (n - 1);
+      return [a + u * (1 - 2 * a), 0.5 + 0.25 * Math.sin(u * (n > 9 ? 9.4 : 5.6) + 0.5 + chap * 1.9) + 0.07 * Math.sin(u * 23 + chap)];
+    });
+  };
+  layRoad();
   const roadUI = () => {
     const v = $('xroad'),
-      n = Object.keys(g.career()).length,
+      n = CH[chap].filter(i => g.career()[i]).length,
       u = parseFloat(getComputedStyle(document.documentElement).fontSize),
       W = v.clientWidth,
       H = v.clientHeight,
@@ -567,7 +582,7 @@ export function initMenu(g) {
         P.push([f(0), f(1)]);
       }
     }
-    const end = n >= CAREER.length ? P.length - 1 : ROAD.at[n],
+    const end = n >= CH[chap].length ? P.length - 1 : ROAD.at[n],
       run = (a, b) => x => {
         for (let i = a; i <= b; i++) x[i > a ? 'lineTo' : 'moveTo'](P[i][0], P[i][1]);
       };
@@ -598,7 +613,8 @@ export function initMenu(g) {
     }
   };
   const Dway = new Pick($('xways'), {
-      on: i => {
+      on: k => {
+        const i = CH[chap][k];
         if (!g.wayOpen(i)) return wayPick(i);
         OPT.stage = i;
         g.save();
@@ -625,7 +641,7 @@ export function initMenu(g) {
       p = el('div', 'x-pane');
     p.append(
       el('h2', 'x-name', s.n),
-      el('p', 'x-kind' + (s.boss ? ' stop' : ''), 'Ступень ' + (i + 1)),
+      el('p', 'x-kind' + (s.boss ? ' stop' : ''), MAPS[chap].n + ', ступень ' + (CH[chap].indexOf(i) + 1)),
       el('p', 'x-text', s.t),
       facts([
         ['Заезд', m.n],
@@ -639,24 +655,45 @@ export function initMenu(g) {
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
     fill('way', 'r', w, track('way'));
-    main(op ? 'На старт' : 'Закрыто', op, op ? '' : 'Сначала пройди «' + CAREER[i - 1].n + '»');
+    const far = (s.map | 0) != OPT.map; // ступень на другой карте: игра её загрузит и сразу поставит на старт
+    main(op ? 'На старт' : 'Закрыто', op, op ? (far ? 'Игра загрузит карту «' + MAPS[chap].n + '», это до минуты' : '') : 'Сначала пройди «' + CAREER[i - 1].n + '»', far ? () => g.drive(i) : null);
   };
+  const chapBar = $('xchap');
   M.way = () => {
+    const now = chapOf(OPT.stage);
+    if (now >= 0 && now != chap) ((chap = now), layRoad());
+    chapBar.replaceChildren(
+      seg(
+        CH.map((L, k) => [k, MAPS[k].n + '  ' + L.filter(i => g.career()[i]).length + '/' + L.length]),
+        chap,
+        k => {
+          // новая глава: выбрана первая непройденная открытая ступень
+          const L = CH[k],
+            i = L.find(i => !g.career()[i] && g.wayOpen(i)) ?? L[0];
+          OPT.stage = i;
+          g.save();
+          M.way();
+          g.head();
+          chapBar.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+        },
+      ),
+    );
     Dway.set(
-      CAREER.map((s, i) => {
-        const op = g.wayOpen(i),
+      CH[chap].map((i, k) => {
+        const s = CAREER[i],
+          op = g.wayOpen(i),
           got = g.career()[i] || 0,
           b = el('button', 'x-pin');
-        b.style.setProperty('--x', AT[i][0].toFixed(4));
-        b.style.setProperty('--y', AT[i][1].toFixed(4));
+        b.style.setProperty('--x', AT[k][0].toFixed(4));
+        b.style.setProperty('--y', AT[k][1].toFixed(4));
         b.innerHTML = ring(got, !!s.boss);
-        b.append(el('em', '', i + 1), el('b', '', s.n));
+        b.append(el('em', '', k + 1), el('b', '', s.n));
         if (got) b.classList.add('y');
         if (!op) b.classList.add('no'), b.setAttribute('aria-label', s.n + ', закрыто');
         if (s.boss) b.classList.add('boss');
         return b;
       }),
-      OPT.stage,
+      Math.max(0, CH[chap].indexOf(OPT.stage)),
     );
     roadUI();
   };
@@ -938,7 +975,7 @@ export function initMenu(g) {
         [a, b] = at(ROAD.h),
         [c, d] = at(ROAD.h - 6),
         // на самих ступенях искр нет, номер должен читаться
-        free = (a, b) => a > 0.03 * v.width && a < 0.97 * v.width && !AT.some(([p, q], i) => Math.hypot(p * v.width - a, q * v.height - b) < (CAREER[i].boss ? 4.4 : i == wayI ? 4.6 : 3.6) * u);
+        free = (a, b) => a > 0.03 * v.width && a < 0.97 * v.width && !AT.some(([p, q], k) => Math.hypot(p * v.width - a, q * v.height - b) < (CAREER[CH[chap][k]].boss ? 4.4 : CH[chap][k] == wayI ? 4.6 : 3.6) * u);
       if (ROAD.h < all && free(a, b)) {
         if (Math.random() < dt * (lit ? 80 : 46)) FX.star(v.left + a, v.top + b, lit ? 1 : 0, lit ? 1.1 : 0.75);
         if (Math.random() < dt * (lit ? 34 : 12)) FX.spark(v.left + a, v.top + b, (a - c) * 3 + (Math.random() - 0.5) * 9 * u, (b - d) * 3 - Math.random() * 10 * u, lit ? 1 : 0, 0.8, 0.5);
@@ -1014,7 +1051,8 @@ export function initMenu(g) {
       modePick();
     }
     if (tab == 'way') {
-      if (Dway.cur != OPT.stage && g.wayOpen(Dway.cur)) Dway.go(OPT.stage, 1, 1);
+      const k = CH[chap].indexOf(OPT.stage);
+      if (k >= 0 && Dway.cur != k && g.wayOpen(CH[chap][Dway.cur])) Dway.go(k, 1, 1);
       wayPick(OPT.stage);
     }
   };

@@ -211,6 +211,7 @@ export async function buildLand(trk, A, Q) {
             w = lf ? trk.wl[n] : trk.wr[n];
           if (d < w + 5.2 || (straight(n) && d < 58)) continue;
           den = zn.den * (0.62 + 0.9 * clamp(fo + 0.35, 0, 1)) * (d < w + 9 ? 0.7 : 1) * (zn.den > 0.9 && d > w + 22 ? 0.5 : 1); // глубину чащи с дороги не видно
+          if (D.shore && lf && zn.like != 'mount' && d > w + 7 && D.steep(z) < 0.5 && D.shore(x, z) < 190) den *= 0.13; // к морю вид открыт
           k = zn.t[(R() * zn.t.length) | 0];
           s = 0.62 + R() * 0.62 + (zn.den > 1 ? 0.1 : 0);
         }
@@ -377,13 +378,15 @@ export async function buildLand(trk, A, Q) {
   };
   // ---------- за краем карты: предгорья и хребты
   {
-    const line = (c, s) => {
+    const RN = Q.lo ? 18 : 34, // линий за краем: у края чаще, вдали реже
+      RK = (5800 - 34 * RN) / Math.pow(RN, 2.3),
+      line = (c, s) => {
         const o = [],
           st = Q.lo ? 80 : 40,
           k = Math.round(s / st);
-        for (let i = 16; i > 0; i--) o.push(c - s / 2 - 30 * i - Math.pow(i, 2.15) * 14);
+        for (let i = RN; i > 0; i--) o.push(c - s / 2 - 34 * i - Math.pow(i, 2.3) * RK);
         for (let i = 0; i <= k; i++) o.push(c - s / 2 + (i * s) / k);
-        for (let i = 1; i <= 16; i++) o.push(c + s / 2 + 30 * i + Math.pow(i, 2.15) * 14);
+        for (let i = 1; i <= RN; i++) o.push(c + s / 2 + 34 * i + Math.pow(i, 2.3) * RK);
         return o;
       },
       X = line(CX, sx),
@@ -392,7 +395,7 @@ export async function buildLand(trk, A, Q) {
       Nn = [],
       AR = [],
       I = [],
-      st = X[17] - X[16],
+      st = X[RN + 1] - X[RN],
       inn = (x, z, e) => Math.abs(x - CX) < sx / 2 - e && Math.abs(z - CZ) < sz / 2 - e;
     for (const z of Z)
       for (const x of X) {
@@ -582,7 +585,7 @@ export async function buildLand(trk, A, Q) {
     }
     for (let i = 0; i < N; i += 2) {
       const z = trk.zone(i * ds);
-      let k = straight(i) || inT(i) || inT(i + 2) ? 'conc' : onB(i) || onB(i + 2) ? 'steel' : z.f;
+      let k = straight(i) || inT(i) || inT(i + 2) ? 'conc' : onB(i) || onB(i + 2) ? 'steel' : (sd > 0 && z.fl) || z.f;
       // обрыв и вода: там всегда железо
       if (k == 'wood' || k == 'stone') if (room[q][i] < 3 || room[q][WI(i + 2)] < 3 || room[q][WI(i - 2)] < 3) k = 'guard';
       const d = i => (Wd(i) + OFF[k]) * sd,
@@ -636,7 +639,14 @@ export async function buildLand(trk, A, Q) {
   const conc = fx(new T.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.95 }), { key: 'std' });
   const st = stage({ S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR });
   await pause();
-  const upd = forest(trees, { A, Q, add, S });
+  const upd = forest(trees, {
+    A,
+    Q,
+    add,
+    S,
+    // у моря хвоя тёмная, а не салатовая; в каньоне листва сухая
+    leaf: { sea: { k: 'Sea', c: '.66,.74,.84', t: '.070,.092,.022' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.id],
+  });
   await pause();
   const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, MT, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });
   await pause();
@@ -707,7 +717,10 @@ export async function buildLand(trk, A, Q) {
     sc?.(cam, dx, dz);
   };
   tileUp({ x: trk.x[0], z: trk.z[0] });
+  const CROWD = new Set(['village', 'camp', 'town', 'port', 'beach', 'ghost', 'motel']);
   const W = {
+    // где ходят люди: у домов и на пляже, не в воде, не сквозь стены и не по склону
+    walk: (x, z, s) => CROWD.has(trk.zone(s).id) && trk.solidAt(s) && hAt(x, z) > SEA + 0.35 && dAt(x, z) > HALF + 5 && upAt(x, z) > 0.93 && !plan?.hit(x, z, 0.5) && (dAt(x, z) < HALF + 12 || !busy(x, z)),
     k: 1, // лёгкий режим: до какой доли обычной дальности видна мелочь
     group: S,
     trees,

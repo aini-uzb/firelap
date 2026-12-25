@@ -1212,7 +1212,10 @@ const depthOnly = (key, o, alphaTest, map = null) => {
   m.alphaToCoverage = true;
   return m;
 };
-export function forest(trees, { A, Q, add, S }) {
+// leaf: { k, c, t } своя краска кроны у карты: имя, множитель цвета, просвет на солнце
+export function forest(trees, { A, Q, add, S, leaf = null }) {
+  const lit = leaf ? `{vec3 lc=vec3(${leaf.c});diffuseColor.rgb*=lc;reflectedLight.directDiffuse*=lc;reflectedLight.indirectDiffuse*=lc;reflectedLight.directSpecular*=.22;` + CROWN_L.slice(1).replace('.12,.155,.028', leaf.t) : CROWN_L,
+    lk = leaf ? leaf.k : '';
   const sp = A.trees,
     M4 = new T.Matrix4(),
     q0 = new T.Quaternion(),
@@ -1376,7 +1379,7 @@ export function forest(trees, { A, Q, add, S }) {
      {vec2 q=vec2(position.x*1.15,(position.y-1.15)/.88);vCn=rt*q.x+vec3(0.,1.,0.)*q.y+to*.45;}
      vec3 transformed=iA.xyz+(rt*position.x+vec3(0.,1.,0.)*position.y)*iA.w;`;
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95, alphaTest: 0.42, side: 2 }), {
-      key: sift ? 'impS' : 'imp',
+      key: (sift ? 'impS' : 'imp') + lk,
       u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN } },
       vp,
       v: [
@@ -1398,7 +1401,7 @@ export function forest(trees, { A, Q, add, S }) {
         ],
         [
           '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\n' + CROWN_L,
+          '#include <lights_fragment_end>\n' + lit,
         ],
         ...(sift ? [thriftShadow(0)] : []),
       ],
@@ -1480,7 +1483,7 @@ export function forest(trees, { A, Q, add, S }) {
       const lm = fx(
         new T.MeshStandardMaterial({ map: A['leaf_' + t.lt], color: new T.Color(...t.tint), alphaTest: 0.45, side: 2, roughness: 0.75 }),
         {
-          key: sift ? 'leafS' : 'leaf',
+          key: (sift ? 'leafS' : 'leaf') + lk,
           v: [
             [
               '#include <begin_vertex>',
@@ -1500,7 +1503,7 @@ export function forest(trees, { A, Q, add, S }) {
             ],
             [
               '#include <lights_fragment_end>',
-              '#include <lights_fragment_end>\n' + CROWN_L,
+              '#include <lights_fragment_end>\n' + lit,
             ],
             ...(sift ? [thriftShadow(1)] : []),
           ],
