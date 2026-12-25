@@ -4,7 +4,7 @@
   const g = __g, [name, fps_, only, still] = (window.__args || 'red;60').split(';'), fps = +(fps_ || 60), cv = document.getElementById('gl'), T = g.trk, L = T.L, out = [], bad = [];
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.93;
   const raf = window.requestAnimationFrame, rnd = Math.random; window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 150)); g.PF.start(0, 0); if (g.HU?.gl) g.HU.gl.draw = () => {};
-  const S = document.createElement('div'); S.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000'; document.body.append(S);
+  const S = document.createElement('div'); S.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000'; document.body.append(S); const ST = document.createElement('style'); ST.textContent = still ? 'body > *:not(canvas) { visibility: hidden !important }' : ''; document.head.append(ST);
   const V3 = g.T.Vector3, G = T.gr, city = !!T.free, idx = c => g.CARS.findIndex(q => q.id == c);
   const Z = q => { if (typeof q == 'number') return q; const [k, u] = q.split(':'); let a, b; if (city) { a = G.zs0(k); b = G.zs1(k); if (b < a) b += L; } return (a + (b - a) * u) % L; };
   // точка у дороги: метр, вбок (плюс влево), вверх от дороги
@@ -44,9 +44,10 @@
     if (only && !only.split(',').includes('' + q)) continue;
     const s = FILM.shots[q], m0 = Z(s.s), tod = s.tod ?? FILM.tod; sd = 77 + q * 31; Math.random = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
     g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 3; g.OPT.wet = 0; g.OPT.tod = tod; g.pickCar(idx(s.c || FILM.car)); g.start(); g.setCur(null); g.todSet(); g.SK?.flush?.();
-    for (let i = 0; i < 300; i++) g.advance(1 / 60);
-    const P = g.P, V = s.v || 45; P.wr = null; P.dmg = 0; P.ghost = 0; P.arm = []; P.place(m0, 0); P.vx = Math.sin(P.yaw) * V; P.vz = Math.cos(P.yaw) * V;
-    g.riv.forEach((c, i) => { const [a, d] = s.r[i % 7]; c.wr = null; c.dmg = 0; c.sh = 0; c.ghost = 0; c.place(m0 + a, d); c.v = V; c.arm = []; c.fcd = 99; });
+    for (let i = 0; i < 1500 && g.st != 'race'; i++) g.advance(1 / 60);
+    for (let i = 0; i < 90; i++) g.advance(1 / 60);
+    const P = g.P, V = s.v || 45, c0 = m0 + (s.o ?? (s.road ? 70 : 0)); // машины у дрона едут чуть впереди него P.wr = null; P.dmg = 0; P.ghost = 0; P.arm = []; P.place(c0, 0); P.vx = Math.sin(P.yaw) * V; P.vz = Math.cos(P.yaw) * V;
+    g.riv.forEach((c, i) => { const [a, d] = s.r[i % 7]; c.wr = null; c.dmg = 0; c.sh = 0; c.ghost = 0; c.place(c0 + a, d); c.v = V; c.arm = []; c.fcd = 99; });
     g.cc.init = 0; g.post.first = true;
     const root = () => g.views()[0]?.root && g.pv.root, F = Math.round(s.t * fps), chunks = []; let bytes = 0, enc = null;
     if (!still) { enc = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); chunks.push([c.timestamp, b]); bytes += b.length; }, error: e => bad.push('кодер: ' + e.message) }); enc.configure({ codec: 'vp09.00.51.08', width: cv.width & ~1, height: cv.height & ~1, bitrate: 90e6, framerate: fps, latencyMode: 'quality' }); }

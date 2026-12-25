@@ -13,7 +13,7 @@
 // В своём скрипте: await snap('check/shots/a.png') сохраняет снимок окна прямо по ходу
 const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
 const fs = require('fs'), path = require('path');
-const { pathToFileURL } = require('url');
+const { pathToFileURL } = require('url'), { Readable } = require('stream');
 
 const ROOT = path.resolve(__dirname, '..'), GAME = path.join(ROOT, 'game'), CHECK = path.join(ROOT, 'check');
 const has = k => process.argv.includes('--' + k);
@@ -39,7 +39,7 @@ const HIDE = isCheck && OUT && !has('front');
 if (HIDE) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'game', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
-const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', svg: 'image/svg+xml', md: 'text/plain' };
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', svg: 'image/svg+xml', md: 'text/plain', ogg: 'audio/ogg', webm: 'video/webm' };
 
 if (!isCheck && !app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start);
@@ -56,6 +56,10 @@ function start() {
     if (!f.startsWith(base + path.sep)) return new Response('', { status: 403 });
     if (rel === 'desktop/peer.js') return new Response('window.__peerCfg=' + JSON.stringify(set.peer || {}), { headers: { 'content-type': 'text/javascript' } });
     if (!fs.existsSync(f)) { log('НЕТ ФАЙЛА', rel); return new Response('', { status: 404 }); }
+    if (f.endsWith('.webm')) { // ролики браузер читает кусками и перематывает: без ответа 206 они не повторяются по кругу
+      const size = fs.statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.get('range') || ''), a = m ? Math.min(+m[1], size - 1) : 0, b = m && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+      return new Response(Readable.toWeb(fs.createReadStream(f, { start: a, end: b })), { status: m ? 206 : 200, headers: { 'content-type': TYPES.webm, 'accept-ranges': 'bytes', 'content-length': String(b - a + 1), ...(m ? { 'content-range': `bytes ${a}-${b}/${size}` } : {}) } });
+    }
     const r = await net.fetch(pathToFileURL(f).toString());
     return new Response(r.body, { headers: { 'content-type': TYPES[path.extname(f).slice(1)] || 'application/octet-stream', 'cache-control': 'no-store' } });
   });

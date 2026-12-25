@@ -769,3 +769,21 @@ body.w-menu #names { z-index: 0; }
   .x-ic, .coming #xcars > .x-card::before { animation: none !important; }
   #xlines .hot .ring { animation: none; }
 }
+
+/* ролики: вступление и главы карьеры */
+#film { position: fixed; inset: 0; z-index: 9500; background: #000; overflow: hidden; animation: flin 0.35s both; }
+#film.out { opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+#film > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#film > i { position: absolute; left: 0; right: 0; }
+#film > .fl-a { top: 0; height: 16rem; background: linear-gradient(180deg, rgba(8, 4, 20, 0.75), transparent); }
+#film > .fl-b { bottom: 0; height: 42rem; background: linear-gradient(0deg, rgba(8, 4, 20, 0.88), rgba(8, 4, 20, 0.35) 45%, transparent); }
+#film .fl-t { position: absolute; left: var(--edge); bottom: 6rem; display: grid; gap: 1rem; color: #fff; }
+#film .fl-t > * { animation: flup 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) 0.45s both; }
+#film .fl-t span { font: 700 1.8rem/1 var(--c); color: var(--gold); }
+#film .fl-t b { font: 900 12rem/0.86 var(--geo); text-transform: uppercase; animation-delay: 0.55s; text-shadow: 0 0 3.4rem rgba(168, 70, 255, 0.55); }
+#film .fl-t p { font: 600 1.9rem/1.35 var(--c); max-width: 56rem; animation-delay: 0.68s; }
+#film > .x-key { position: absolute; right: var(--edge); bottom: 6rem; }
+@keyframes flin { from { opacity: 0; } }
+@keyframes flup { from { opacity: 0; translate: -5rem 0; } }
+.x-live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity 0.35s; }
+.x-live.on { opacity: 1; }

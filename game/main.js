@@ -43,6 +43,7 @@ import { Shards } from './shard.js';
 import { Net, NetCar } from './net.js';
 import { Sound } from './sound.js';
 import { Voice } from './voice.js';
+import { initFilm } from './film.js';
 import { carTone, toneOf } from './tone.js';
 import { Hud } from './hud.js';
 import { voices } from './ready.js';
@@ -413,6 +414,7 @@ let gl,
   W,
   snd = new Sound(),
   VO = new Voice(snd),
+  FILM = null, // ролики поверх игры
   P,
   riv = [],
   views = [],
@@ -1022,7 +1024,7 @@ async function boot() {
     $('load').style.opacity = 0;
     setTimeout(() => $('load').remove(), 900);
     if (go == null) hello();
-  } else SC.boot().then(hello);
+  } else FILM.once('intro').then(() => SC.boot()).then(hello); // первый запуск начинается с ролика
   window.ready = 1;
   // приехали за ступенью карьеры на другую карту: сразу на старт
   if (go != null && CAREER[+go] && wayOpen(+go) && (CAREER[+go].map | 0) == OPT.map) {
@@ -6910,6 +6912,7 @@ function ui() {
   setPost();
   paintUp(pv, CARS[OPT.car]);
   UX.SC = SC = initScene(sceneHooks());
+  UX.FILM = FILM = initFilm({ store });
   MENU = initMenu(UX);
   SC.bind(MENU);
   SHOP = initShop(UX, MENU);
@@ -7247,7 +7250,7 @@ function loop(t) {
       v = e.value,
       k = SC ? SC.ex() : 1;
     if (k < 0.999) e.value = v * k;
-    draw();
+    if (!FILM?.on) draw(); // под роликом мир не виден
     if (k < 0.999) e.value = v;
   }
   gclk.end();

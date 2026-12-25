@@ -175,7 +175,28 @@ export function initPages(g, K) {
         if (i >= 0) set.querySelectorAll('button')[i]?.focus({ preventScroll: true });
       }),
     );
+  // выбранная карта оживает: на её карточке крутится ролик этой карты
+  let vid = null;
+  const live = on => {
+    const b = on ? posters[sel]?.querySelector('.x-shot') : null;
+    if (vid && vid.parentNode === b) return;
+    if (vid) {
+      const v = vid;
+      vid = null;
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+      v.remove();
+    }
+    if (!b || calm) return;
+    const v = (vid = el('video', 'x-live'));
+    Object.assign(v, { muted: true, loop: true, playsInline: true, src: 'assets/film/map' + MAPS[sel].id + '.webm' });
+    v.onplaying = () => v.classList.add('on');
+    b.append(v);
+    v.play().catch(() => {});
+  };
   A.map = () => {
+    live(1);
     set.replaceChildren(
       el('h3', '', 'Условия'),
       row('Время суток', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]),
@@ -197,6 +218,7 @@ export function initPages(g, K) {
   };
   A.mapBack = () => {
     // ушли, не переехав: в следующий раз выбрана та карта, что загружена
+    live(0);
     sel = OPT.map | 0;
     Dmap.go(sel, 1, 1);
   };

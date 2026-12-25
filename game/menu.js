@@ -654,7 +654,7 @@ export function initMenu(g) {
     fill('way', 'l', p);
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
-    fill('way', 'r', w, track('way'));
+    fill('way', 'r', w, track('way'), key('Ролик главы', () => g.FILM.chapter(chap, MAPS[chap]), 'sm'));
     const far = (s.map | 0) != OPT.map; // ступень на другой карте: игра её загрузит и сразу поставит на старт
     main(op ? 'На старт' : 'Закрыто', op, op ? (far ? 'Игра загрузит карту «' + MAPS[chap].n + '», это до минуты' : '') : 'Сначала пройди «' + CAREER[i - 1].n + '»', far ? () => g.drive(i) : null);
   };
@@ -675,6 +675,7 @@ export function initMenu(g) {
           M.way();
           g.head();
           chapBar.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+          g.FILM.chapter(k, MAPS[k], 1);
         },
       ),
     );
