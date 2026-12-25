@@ -1,6 +1,7 @@
 """Посадка новых машин по готовому файлу игры: не входит ли шина в кузов ни при каком повороте руля и ходе подвески, не ушло ли что-то под дорогу.
 python tools/blender/blink_fit.py [supra r8]   без имён все. Blender не нужен. Код выхода 1, если нашлось
-python tools/blender/blink_fit.py lift supra   подбор записи lift и tuck без новой сборки: угол руля и ход подвески при каждом сочетании"""
+python tools/blender/blink_fit.py lift supra   подбор записи lift и tuck без новой сборки: угол руля и ход подвески при каждом сочетании
+python tools/blender/blink_fit.py eye [supra]   что видит водитель: сколько обзора закрыто и какие глаза (запись eye) открывают его"""
 import json, math, os, struct, sys
 import numpy as np
 D = os.path.dirname(os.path.abspath(__file__))
@@ -69,6 +70,41 @@ def tries(i):
         print(f'{l:>15}', *(f'{x:>12}' for x in o))
 
 
+def view(i):
+    """обзор с места водителя: доля лучей вперёд, упёршихся в кузов ближе 2,2 м, и лучшее место глаз поблизости"""
+    c, q = load(f'{G}/{i}.glb')
+    e0 = np.array(REC[i].get('eye', c['eye']), float)
+    X = np.concatenate([P[T] for k, (P, T) in q.items() if k[:3] == 'L0_' and k[3:7] not in ('Zsp0', 'Zsp1', 'Zty0', 'Zty1', 'Zdc0', 'Zdc1', 'Zcl0', 'Zcl1') and k[4:5] != 'k' and k.split('_')[2] not in ('glass', 'lens', 'lensr')])
+    X = X[(X[:, :, 2].max(1) > e0[2] - .1) & (X[:, :, 2].min(1) < e0[2] + 2.4) & (X[:, :, 1].max(1) > .7)]
+    E1, E2 = X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]
+    N = np.cross(E1, E2)
+    A = [(math.radians(a), math.radians(p)) for p in (-5, -2, 1, 4, 8, 12) for a in (-24, -16, -8, 0, 8, 16, 24)]
+    R = [(np.array([math.sin(a) * math.cos(p), math.sin(p), math.cos(a) * math.cos(p)]), 2 if p < .1 else 1) for a, p in A]
+    F = []
+    for d, w in R: # грани лицом к глазам; половина расчёта от места глаз не зависит
+        k = np.nonzero((N @ d) < -1e-9)[0]
+        H = np.cross(d, E2[k])
+        F.append((d, w, k, H, 1 / (E1[k] * H).sum(1)))
+    def shut(e):
+        s = 0
+        for d, w, k, H, iv in F:
+            S = e - X[k, 0]
+            u = (S * H).sum(1) * iv
+            j = np.nonzero((u >= 0) & (u <= 1))[0]
+            Q = np.cross(S[j], E1[k[j]])
+            v = Q @ d * iv[j]
+            r = (E2[k[j]] * Q).sum(1) * iv[j]
+            if ((v >= 0) & (u[j] + v <= 1) & (r > .05) & (r < 2.2)).any(): s += w
+        return s / sum(w for _, w in R)
+    z1 = c['stc'][2] - .28 if 'stc' in c else .15
+    B = min(((shut(e0 + [0, y, z]) + .5 * abs(y) + .3 * abs(z), y, z) for y in (.04, 0, -.03, -.06, -.09, -.12, -.16, -.20, -.24) for z in (-.1, 0, .06, .12, .18, .24, .30) if not z or e0[2] + z <= z1))
+    e = e0 + [0, B[1], B[2]]
+    print(f"{i}: глаза {e0.round(2).tolist()} закрыто {shut(e0):.0%}, лучше {e.round(2).tolist()} закрыто {shut(e):.0%}", flush=True)
+
+
+if sys.argv[1:2] == ['eye']:
+    for i in sys.argv[2:] or [k for k in REC if os.path.exists(f'{G}/{k}.glb')]: view(i)
+    sys.exit(0)
 if sys.argv[1:2] == ['lift']:
     for i in sys.argv[2:]: tries(i)
     sys.exit(0)

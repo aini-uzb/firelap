@@ -712,14 +712,14 @@ def indoor(G, eye):
     bv, n = cast_bvh([v for _, v in L]), 0
     E = [np.array(eye) + d for d in ([0, 0, 0], [0, .06, -.10], [-.5 * np.sign(eye[0]), 0, 0])]
     for a, (k, v) in enumerate(L):
-        if not k[1].startswith('paint'): continue
+        if not k[1].startswith('paint') and k[1] != 'gloss': continue  # лаковая панель в салоне тоже зеркалит улицу
         F = v['P'][v['I']]
         c = F.mean(1)
         nn = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
         t = np.zeros(len(c), bool)
         for e in E:
             d = e - c
-            for j in np.nonzero(~t & ((nn * d).sum(1) > 0) & (np.abs(d) < [1.6, .7, 1.7]).all(1) & (c[:, 1] > .75))[0]:
+            for j in np.nonzero(~t & ((nn * d).sum(1) > 0) & (np.abs(d) < [1.6, .7, 1.7]).all(1) & (c[:, 1] > (.5 if k[1] == 'gloss' else .75)))[0]:
                 w = V3(*(c[j] - e))
                 h = bv.ray_cast(V3(*e), w.normalized(), w.length + .01)
                 t[j] = h[0] is not None and h[2] == base[a] + j
@@ -802,13 +802,13 @@ def real_motor(lid, foot, res, front):
 
 def wheel_of(s, cfg):
     """руль: плоское кольцо 30…46 см в салоне. Вместе с ним спицы и подушка"""
-    r = s.r.get('stw') # [x, y, z] примерное место, если нашлось не то; 0: руля в модели нет
+    r = s.r.get('stw') # [x, y, z] примерное место, если нашлось не то, четвёртым наименьший радиус; 0: руля в модели нет
     if r == 0: return None
     e = s.hi - s.lo
     m = (s.lo + s.hi) / 2
     dg = np.linalg.norm(e, axis=1)
-    k = np.nonzero((np.abs(m[:, 0]) > .16) & (np.abs(m[:, 0]) < .62) & (m[:, 1] > .42 * s.Ht) & (m[:, 1] < .82 * s.Ht) & (np.abs(m[:, 2]) < 1.05) & (dg > .36) & (dg < .72) & (s.cnt > 60))[0]
-    if r: k = k[np.linalg.norm(m[k] - r, axis=1) < .2]
+    k = np.nonzero((np.abs(m[:, 0]) > .16) & (np.abs(m[:, 0]) < .62) & (m[:, 1] > .42 * s.Ht) & (m[:, 1] < .82 * s.Ht) & (np.abs(m[:, 2]) < 1.05) & (dg > .36) & (dg < .72) & (s.cnt > (20 if r else 60)))[0]
+    if r: k = k[np.linalg.norm(m[k] - r[:3], axis=1) < .2]
     best = None
     for j in k:
         q = s.P[(s.c == j)].reshape(-1, 3).astype('f8')
@@ -818,6 +818,7 @@ def wheel_of(s, cfg):
         ax = v[:, 0]
         t = (q - c) @ ax
         rad = np.linalg.norm(q - c - t[:, None] * ax, axis=1)
+        if r and len(r) > 3 and rad.max() < r[3]: continue
         if not .15 < rad.max() < .235 or np.percentile(np.abs(t), 95) > .09 or abs(ax[2]) < .5: continue
         sc = np.percentile(rad, 30) / rad.max()
         if best is None or sc > best[0]: best = (sc, c, ax, rad.max(), j)
