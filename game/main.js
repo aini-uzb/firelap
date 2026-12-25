@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Solids } from './solid.js';
-import { Crash } from './crash.js';
+import { Crash, treeKinds } from './crash.js';
 import { FxLayer } from './fxl.js';
 import { Vfx, Jolt } from './vfx.js';
 import { Signs } from './signs.js';
@@ -11,6 +11,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
+import { LANDN } from './lands.js';
 import { Arms, ARMS } from './arms.js';
 import { markURL } from './tile.js';
 import { BFX, WAVE0 } from './bfx.js';
@@ -133,9 +134,11 @@ if (!store.get('v10', 0)) {
   if (OPT.tr > 1) OPT.tr = 1;
   store.set('v10', 1);
 }
+if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
 const CITY = OPT.map == 0,
-  KB = CITY ? 'bestG' : 'best3', // best2 и ghost2 остались от прежней короткой лесной трассы
-  KG = CITY ? 'ghostG' : 'ghost3';
+  LAND = LANDN[OPT.map], // имя открытой карты из lands.js
+  KB = CITY ? 'bestG' : LAND == 'les' ? 'best3' : 'best_' + LAND, // best2 и ghost2 остались от прежней короткой лесной трассы
+  KG = CITY ? 'ghostG' : LAND == 'les' ? 'ghost3' : 'ghost_' + LAND;
 if (!store.get('v12', 0)) {
   OPT.tod = 3;
   store.set('v12', 1);
@@ -470,6 +473,7 @@ async function boot() {
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
+  const TREES = LAND && LAND != 'les' ? '_' + LAND : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
   const L = {
     grass: ['grass.jpg'],
     gravel: ['gravel.jpg'],
@@ -477,8 +481,8 @@ async function boot() {
     asphaltN: ['asphalt_n.jpg', { lin: 1 }],
     roadD: ['road_d.jpg', { lin: 1 }],
     noise: ['noise.png', { lin: 1, an: 4 }],
-    impA: ['imp_a.webp', { clamp: 1, an: 4 }],
-    impN: ['imp_n.webp', { lin: 1, clamp: 1, an: 2 }],
+    impA: [`imp_a${TREES}.webp`, { clamp: 1, an: 4 }],
+    impN: [`imp_n${TREES}.webp`, { lin: 1, clamp: 1, an: 2 }],
     tuft: ['tuft.png', { clamp: 1, an: 2 }],
     street: ['street.webp', { clamp: 1 }],
     ...(CITY && { rooms: ['rooms.webp', { clamp: 1, an: 4 }], front: ['front.webp', { clamp: 1, an: 4 }] }),
@@ -496,6 +500,8 @@ async function boot() {
     bark_oak: ['bark_oak.jpg'],
     bark_birch: ['bark_birch.jpg'],
     bark_pine: ['bark_pine.jpg'],
+    ...(LAND == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
+    ...(LAND == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
   };
   {
     const c = CARS.find(c => c.id == OPT.main) || CARS[OPT.car];
@@ -503,17 +509,17 @@ async function boot() {
   }
   const bayF = file('bay.json', 'bin').catch(() => null), // начинка машин: bay.js
     carF = file('cars.json', 'bin', 1),
-    treeF = file('treegeo.json', 'bin'),
-    metaF = file('trees.json', 'json');
+    treeF = file(TREES ? `trees${TREES}.bin` : 'treegeo.json', 'bin'),
+    metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : 'les', 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : LAND, 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
   rest.catch(() => {}); // ошибку покажет ожидание ниже
   await tick();
-  trk = buildTrack(CITY ? 1 : 'les');
+  trk = buildTrack(CITY ? 1 : LAND);
   bt('трасса');
   const [[, treeB], meta] = await Promise.all([treeF, metaF, ...['900 40px Sofia', 'italic 900 40px Sofia', '700 40px Sofia'].map(f => document.fonts?.load(f, 'Кругfg95').catch(() => {}))]);
   U.noiseT.value = A.noise;
@@ -521,6 +527,7 @@ async function boot() {
     for (const k of 'BL') m[k] = treeGeo(m[k], treeB);
     return m;
   });
+  if (TREES) treeKinds(A.trees); // какой толщины ствол и какого цвета листья летят при ударе
   bt('деревья');
   LD('city');
   await tick();
@@ -1972,13 +1979,13 @@ const nset = () => ({ laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, ...
       save();
       if (st == 'menu') wetSet();
     }
-    if (NET.host) NET.R?.presence({ set: { map: CITY ? 0 : 1, ...nset() } }).catch(() => {});
+    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset() } }).catch(() => {});
     netUI();
   };
 const NET = new Net({
   me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty() }),
-  set: () => ({ map: CITY ? 0 : 1, ...nset(), wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
-  map: () => (CITY ? 0 : 1),
+  set: () => ({ map: OPT.map, ...nset(), wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
+  map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
   ui: () => netUI(),
   pay: (f, p) => PAY?.seen(f, p),
@@ -2838,7 +2845,7 @@ function mode(m, again) {
   }
 }
 // витрина: машина одна на солнечном участке
-const SHOW = CITY ? 7187.8 : 404;
+const SHOW = CITY ? 7187.8 : { les: 404, sea: 330, red: 330 }[LAND];
 function toMenu() {
   st = 'menu';
   TUT?.hide();
@@ -7080,6 +7087,7 @@ function advance(dt) {
         kc: !!KC,
         fin: fin?.kind,
         map: CITY ? 'city' : 'wild',
+        land: LAND,
       },
     );
     SC?.sound();

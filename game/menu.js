@@ -29,8 +29,8 @@ export function initMenu(g) {
     fill = (t, side, ...L) => page(t).querySelector('.x-wing.' + side)?.replaceChildren(...L.filter(Boolean));
   // щелчок при ходьбе по кнопкам; нажатие мышью озвучено ниже, одним местом для всех кнопок
 
-  // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры, 22 город, 23 лес
-  const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood'],
+  // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры, 22 город, 23 лес, 24 побережье, 25 каньон
+  const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon'],
     shot = (k, c = 'x-shot') => {
       const s = el('span', c),
         i = el('i');
@@ -518,7 +518,7 @@ export function initMenu(g) {
     for (const [a, b] of L) d.append(el('dt', '', a), el('dd', '', b));
     return d;
   };
-  fill('home', 'r', plank('way', 15), plank('mode', 3), plank('day', 9), plank('map', OPT.map ? 23 : 22), plank('rec', 5));
+  fill('home', 'r', plank('way', 15), plank('mode', 3), plank('day', 9), plank('map', 22 + OPT.map), plank('rec', 5));
   const maps = {},
     track = t => {
       const p = el('div', 'x-pane'),
@@ -529,8 +529,8 @@ export function initMenu(g) {
         g.map(c);
       }
       // место, где пройдёт заезд: снимок, на нём имя карты
-      const s = shot(t == 'way' && !OPT.map ? 8 + Math.min(13, wayI) : OPT.map ? 23 : 22, 'x-place');
-      s.append(el('b', '', OPT.map ? 'Лес' : 'Город'), c);
+      const s = shot(t == 'way' && !OPT.map ? 8 + Math.min(13, wayI) : 22 + OPT.map, 'x-place');
+      s.append(el('b', '', (MAPS.find(m => m.id == OPT.map) || MAPS[0]).n), c);
       p.append(s, facts(g.track()));
       return p;
     };

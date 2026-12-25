@@ -102,7 +102,7 @@ export class Net {
       this.hp = h.peer;
       this.peers();
       const m = h.presence.set?.map;
-      if (m != null && m != this.cb.map()) this.cb.remap(m ? 1 : 0, code);
+      if (m != null && m != this.cb.map()) this.cb.remap(Math.max(0, Math.min(3, m | 0)), code);
     });
   }
   async run(f) {

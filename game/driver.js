@@ -62,7 +62,7 @@ export function makeDriver(o) {
   // ---------- рекорды. Больше лучше у очков и ворот, меньше у времени и места
   const less = id => /^(race|duel|elim|lap)/.test(id);
   // у новой лесной трассы круг 23 км, старые времена с ней не сравнить: у неё своя запись
-  const book = m => (m == 1 ? 'les' : m);
+  const book = m => ({ 1: 'les', 2: 'sea', 3: 'red' })[m] ?? m;
   A.rec = (id, v, extra) => {
     const R = S.get('rec', {}),
       m = (R[book(o.map())] ||= {}),

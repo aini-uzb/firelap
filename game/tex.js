@@ -7,7 +7,12 @@ import { TEXMAP as M } from './texmap.js';
 const DIR = 'assets/tex/',
   STRIP = 1 << 20; // сколько байт уходит в видеокарту за один вызов
 // номера слоёв в наборе: g земля города, w стены, les и другие: земля открытых карт
-export const layers = k => Object.fromEntries((M[k] || M.g).L.map((q, i) => [q.k, i]));
+// alias: какой слой набора встаёт вместо отсутствующего (у берега вместо мшистой скалы известняк)
+export const layers = (k, alias = {}) => {
+  const o = Object.fromEntries((M[k] || M.g).L.map((q, i) => [q.k, i]));
+  for (const a in alias) o[a] = o[alias[a]];
+  return o;
+};
 export const LG = layers('g'),
   LW = layers('w');
 const f = v => (+v).toFixed(4),

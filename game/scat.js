@@ -34,12 +34,61 @@ const M = ['moss1', 'moss3', 'moss4', 'moss5', 'mosb13'],
     camp: [0.035, [...M, 'stmpa', 'stmpa', 'trnka'], 0.8],
     start: [0.008, B, 0.7],
   },
-  CLIFF = ['clfaa', 'clfba', 'clfca', 'mntsa'],
   FERN = ['fernb', 'fernc'],
-  SHRB = ['shrba', 'shrbb', 'shrbd'];
+  SHRB = ['shrba', 'shrbb', 'shrbd'],
+  RR = ['boula', 'slaba', 'nuba', 'boula'],
+  // чем карты отличаются: камни по участкам, чем закрыты обрывы (большие, средние, малые), подлесок (папоротник, густота), краска камня, что лежит на нём сверху и у подошвы, краска кустов
+  LOOK = {
+    les: {
+      zone: ZONE,
+      big: [['clfca', 'mntsa', 'clfba', 'clfaa'], ['mntsa', 'clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['mntsa', 'clfaa']],
+      fern: 1, thick: 1, tint: '', top: '.050,.070,.020', foot: '.060,.058,.034', topK: [0.85, 0.62], leaf: '1.', shore: ['shora', 'boula', 'moss1'],
+    },
+    sea: {
+      zone: {
+        start: [0.012, B, 0.7],
+        port: [0.004, B, 0.5],
+        corn: [0.16, [...RR, 'shora', 'shora'], 1.2],
+        grove: [0.05, RR, 0.8],
+        serp: [0.15, [...RR, 'shora'], 1.2],
+        ridge: [0.2, [...RR, 'slaba'], 1.25],
+        pinia: [0.05, [...RR, 'stmpa', 'trnka'], 0.9],
+        vine: [0.006, B, 0.7],
+        town: [0.004, B, 0.6],
+        field: [0.01, B, 0.7],
+        pine: [0.05, [...RR, 'stmpa', 'trnka'], 0.9],
+        beach: [0.06, [...B, 'shora', 'nuba'], 0.9],
+      },
+      big: [['clfca', 'clfba', 'mntsa', 'clfaa'], ['clfca', 'clfba', 'clfaa'], ['clfba', 'clfca', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.55, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(lb),c,.55)*vec3(1.75,1.55,1.24);', top: '.150,.140,.062', foot: '.180,.140,.085', topK: [0.5, 0.35], leaf: 'vec3(1.30,1.12,.86)', shore: ['shora', 'boula', 'nuba'],
+    },
+    red: {
+      zone: {
+        start: [0.012, RR, 0.7],
+        plain: [0.03, RR, 0.8],
+        gate: [0.12, RR, 1.3],
+        canyon: [0.24, RR, 1.35],
+        serp: [0.16, RR, 1.2],
+        mesa: [0.14, RR, 1.1],
+        motel: [0.02, RR, 0.7],
+        river: [0.12, RR, 1.2],
+        cactus: [0.09, RR, 1],
+        ghost: [0.02, RR, 0.7],
+        arch: [0.16, RR, 1.3],
+        wash: [0.15, RR, 1.2],
+      },
+      big: [['clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa'], ['clfba', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.4, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(lb*vec3(2.75,1.05,.50),lb*vec3(3.0,1.62,.92),smoothstep(.45,.62,texture2D(tN,vec2(vSw.y*.043,.4)).g));', top: '.330,.150,.072', foot: '.300,.135,.062', topK: [0.42, 0.45], leaf: 'vec3(2.3,1.38,.95)', shore: ['boula', 'nuba', 'slaba'],
+    },
+  };
 export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF, FW, FH, FS, CX, CZ, solid, L, straight, seed = 77 }) {
   const files = await scatLoad();
   if (!files) return null;
+  const Lk = LOOK[D.look || 'les'],
+    CLIFF = [...new Set([...Lk.big, ...Lk.mid].flat())];
   const [bin, bc] = files,
     n0 = new Uint32Array(bin, 0, 1)[0],
     H = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 4, n0))),
@@ -76,7 +125,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
     tSc = { value: tex(0, T.RGBA_BPTC_Format, 1) },
     tSn = { value: tex(one * H.layers, T.RED_GREEN_RGTC2_Format, 0) };
   // ---------- материалы
-  const { mrok } = layers(D.id),
+  const { mrok } = layers(D.id, D.lay),
     vp = 'attribute vec2 aL;varying vec2 vSu;varying vec3 vSw,vSn,vSk;',
     vert = '{mat4 m_=modelMatrix*instanceMatrix;vec4 w_=m_*vec4(transformed,1.);vSu=uv;vSw=w_.xyz;vSn=mat3(m_)*normal;vSk=vec3(aL,position.y*length(instanceMatrix[1].xyz));}',
     fp = 'uniform sampler2D tN;uniform highp sampler2DArray tSc,tSn;uniform vec4 uRn;varying vec2 vSu;varying vec3 vSw,vSn,vSk;vec3 gS=vec3(0.,1.,0.);float gSr=.9;',
@@ -97,10 +146,11 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
           `{${TBN}
    if(vSk.y<1.5){// камень: зерно вблизи, цвет заодно со склоном, сверху мох
     vec3 an=pow(abs(N),vec3(3.));vec2 q=an.y>.5*(an.x+an.z)+.25?vSw.xz:an.x>an.z?vec2(vSw.z,-vSw.y):vec2(vSw.x,-vSw.y);vec2 x=vec2(length(wx)),y=vec2(length(wy));x.y=0.;y.x=0.;
+    ${Lk.tint}
     vec4 d=grC(${mrok},q*.8,x*.8,y*.8);float gr=dot(d.rgb*GM[${mrok}],vec3(.2126,.7152,.0722)),nr=1.-smoothstep(60.,150.,ds);c*=mix(1.,gr,(vSk.y>.5?.75:.45)*nr);
     c*=(.80+.42*n2.b)*(.86+.28*n1.g);c=mix(c,c*vec3(1.10,1.,.86),n1.r*.6);
-    float ms=smoothstep(.50,.82,gS.y+(n2.g-.5)*.7+(d.a-.5)*.3)*(vSk.y>.5?.85:.62);c=mix(c,vec3(.050,.070,.020)*(.55+.9*d.a)*(.7+.6*n2.r),ms);
-    c=mix(c,vec3(.060,.058,.034)*(.6+.8*d.a),(1.-smoothstep(.0,vSk.y>.5?1.4:.28,vSk.z+(n2.r-.5)*.3))*.7);
+    float ms=smoothstep(.50,.82,gS.y+(n2.g-.5)*.7+(d.a-.5)*.3)*(vSk.y>.5?${Lk.topK[0].toFixed(2)}:${Lk.topK[1].toFixed(2)});c=mix(c,vec3(${Lk.top})*(.55+.9*d.a)*(.7+.6*n2.r),ms);
+    c=mix(c,vec3(${Lk.foot})*(.6+.8*d.a),(1.-smoothstep(.0,vSk.y>.5?1.4:.28,vSk.z+(n2.r-.5)*.3))*.7);
     if(nr>0.){vec2 t=grN(${mrok},q*.8,x*.8,y*.8)*nr*.8;gS=normalize(gS+(an.y>.5*(an.x+an.z)+.25?vec3(t.x,0.,t.y):an.x>an.z?vec3(0.,-t.y,t.x):vec3(t.x,-t.y,0.)));}
    }else c*=.9+.3*n2.g;
    if(uRn.y>0.){c*=1.-.38*uRn.y;gSr=mix(gSr,.42,uRn.y*.8);}
@@ -127,7 +177,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
         [
           '#include <map_fragment>',
           `{${TBN}
-   diffuseColor.a=a.a;float hz=fract(sin(dot(floor(vSw.xz*.35),vec2(12.7,78.2)))*437.5);c*=(1.05+.75*n2.g)*mix(vec3(.94,1.05,.80),vec3(1.40,1.16,.70),hz*hz*.8);c*=mix(.5,1.,smoothstep(.0,.5,vSk.z));
+   diffuseColor.a=a.a;float hz=fract(sin(dot(floor(vSw.xz*.35),vec2(12.7,78.2)))*437.5);c*=(1.05+.75*n2.g)*mix(vec3(.94,1.05,.80),vec3(1.40,1.16,.70),hz*hz*.8);c*=mix(.5,1.,smoothstep(.0,.5,vSk.z))*${Lk.leaf};
    if(uRn.y>0.){c*=1.-.22*uRn.y;gSr=.5;}
    if(!gl_FrontFacing)gS=-gS;gS=normalize(mix(gS,vec3(0.,1.,0.),.45));diffuseColor.rgb=c;}`,
         ],
@@ -140,7 +190,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
   // ---------- сетки
   const V = {},
     KIND = { r: 0, c: 1, w: 2, p: 3 },
-    want = new Set([...Object.values(ZONE).flatMap(z => z[1]), ...CLIFF, ...FERN, ...SHRB]);
+    want = new Set([...Object.values(Lk.zone).flatMap(z => z[1]), ...Lk.shore, ...CLIFF, 'clfaa', ...(Lk.fern ? FERN : []), ...SHRB]);
   for (const q of H.V) {
     const id = q.id + q.v;
     if (!want.has(id)) continue;
@@ -231,7 +281,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
         for (let y = 0, row = 0; rise > 3 && y < rise - 2 && row < 6; row++) {
           const left = rise - y,
             v = R(),
-            set = left > 11 ? (v < 0.4 ? ['clfca', 'mntsa', 'clfba', 'clfaa'] : v < 0.7 ? ['mntsa', 'clfba', 'clfaa'] : ['clfba', 'mntsa', 'clfaa']) : left > 6 ? (v < 0.5 ? ['clfba', 'clfaa'] : v < 0.7 ? ['mntsa', 'clfaa'] : ['clfaa']) : ['clfaa'],
+            set = left > 11 ? Lk.big[v < 0.4 ? 0 : v < 0.7 ? 1 : 2] : left > 6 ? (v < 0.5 ? Lk.mid[0] : v < 0.7 ? Lk.mid[1] : ['clfaa']) : ['clfaa'],
             mul = [0.75 + R() * 0.4, 0.88 + R() * 0.24],
             turn = (R() - 0.5) * 0.25;
           let up1 = 3.5;
@@ -279,7 +329,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
     }
   // камни вдоль дороги
   for (const z of trk.zones) {
-    const [rho, set, big] = ZONE[z.id] || [0.02, B, 0.8];
+    const [rho, set, big] = Lk.zone[z.id] || [0.02, B, 0.8];
     for (let q = 0, n = z.len * rho * 2; q < n; q++) {
       const f = frame(trk, z.s0 + R() * z.len, {}),
         sd = R() < 0.5 ? 1 : -1,
@@ -325,7 +375,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
           for (let k = 0, n = 1 + ((R() * 3) | 0); k < n; k++) {
             const x1 = x + (R() - 0.5) * 9,
               z1 = zz + (R() - 0.5) * 9,
-              id = R() < 0.62 ? 'shora' : R() < 0.5 ? 'boula' : 'moss1',
+              id = Lk.shore[R() < 0.62 ? 0 : R() < 0.5 ? 1 : 2],
               s1 = 0.35 + R() * 0.75;
             if (dAt(x1, z1) < w + 2) continue;
             drop(id, x1, z1, s1, lay(id, x1, z1, R() * 6.28, s1, 0.18));
@@ -362,13 +412,13 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
         const c = kc(x, z) * 4,
           pine = K[c] > 127,
           cl = sstep(-0.1, 0.35, noise(x / 17 + 31, z / 17)),
-          p = k > 0.12 ? (0.16 + 0.75 * cl) * Math.min(1, k * 1.8) : 0.05 * cl;
+          p = (k > 0.12 ? (0.16 + 0.75 * cl) * Math.min(1, k * 1.8) : (Lk.fern ? 0.05 : 0.09) * cl) * Lk.thick;
         if (v > p || K[c + 1] + K[c + 2] + K[c + 3] > 60) continue;
         const h = hAt(x, z);
         if (h < SEA + 0.5 || upAt(x, z) < 0.66 || busy(x, z)) continue;
         const d = dAt(x, z),
           n = trk.near(x, z),
-          fern = k > 0.3 ? t < (pine ? 0.86 : 0.6) : t < 0.22;
+          fern = Lk.fern && (k > 0.3 ? t < (pine ? 0.86 : 0.6) : t < 0.22);
         if (n >= 0) {
           const lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0,
             w = lf ? trk.wl[n] : trk.wr[n];

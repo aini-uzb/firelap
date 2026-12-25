@@ -1,5 +1,6 @@
 // Что слышно и видно, когда что-то ломается: дерево трещит и сыплет щепки, железо звенит и искрит, бетон крошится, листья летят.
 // Сюда приходят события из solid.js: brk сломалось, land упало, bend удержало удар, shove блок поехал, push толкнули лежачее, roll переехали, crown задели крону
+import { TREE } from './solid.js';
 const rn = (a, b) => a + Math.random() * (b - a),
   pick = L => L[(Math.random() * L.length) | 0],
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -14,6 +15,14 @@ const CHIP = [0xb98f58, 0xd2ae78, 0x8a6538, 0x6b4c2c],
   ],
   HEDGE = [0x3f5a24, 0x567030, 0x2f4720],
   DUST = { conc: [0.5, 0.49, 0.46], brick: [0.44, 0.31, 0.25], wood: [0.42, 0.35, 0.25], leaf: [0.3, 0.32, 0.2], iron: [0.42, 0.4, 0.38], sheet: [0.42, 0.4, 0.38], rub: [0.3, 0.29, 0.28] };
+// у карты свои породы: ствол для удара и цвет листьев
+export const treeKinds = L => {
+  TREE.length = LEAF.length = 0;
+  for (const m of L) {
+    if (TREE.length < 6) TREE.push(m.D);
+    LEAF.push(m.C);
+  }
+};
 export class Crash {
   constructor(hk) {
     this.hk = hk;

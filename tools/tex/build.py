@@ -38,6 +38,11 @@ N = [  # земля открытых карт, 4096 точек: четвёрты
     ('grav', 'gravel_floor', 2.2, 4.4, dict(k=5, flat=.8, sat=.6, ao=1)),
     ('pebb', 'ganges_river_pebbles', 2.2, 4.4, dict(k=4, flat=.7, sat=.8, ao=1)),
     ('farr', 'aerial_grass_rock', 15.0, 15.0, dict(k=0, flat=.35, sat=.8, ao=1)),
+    ('sand', 'coast_sand_04', 3.94, 7.88, dict(k=4, flat=.7, sat=.8, ao=1)),
+    ('crok', 'marble_cliff_03', 5.75, 5.75, dict(k=0, flat=.4, sat=.8, ao=1)),
+    ('rrok', 'cliff_side', 1.83, 5.49, dict(k=5, flat=.4, sat=1, ao=1)),
+    ('rsol', 'red_laterite_soil_stones', 2.0, 4.0, dict(k=4, flat=.6, sat=1, ao=1)),
+    ('dsrt', 'dry_ground_rocks', 4.0, 8.0, dict(k=4, flat=.6, sat=1, ao=1)),
 ]
 W = [  # стены и крыши, 2048 точек: четвёртый канал шероховатость
     ('stuc', 'plastered_wall', 2.0, 4.0, dict(k=5, flat=.9, sat=.6, ao=1, n=1.4)),
@@ -63,7 +68,9 @@ KINDS = dict(g=G, n=N, w=W)
 SETS = dict(
     g=[('g', q[0]) for q in G],
     w=[('w', q[0]) for q in W],
-    les=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q[0]) for q in N],
+    les=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q) for q in 'mead need leaf mrok grav pebb farr'.split()],
+    sea=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q) for q in 'mead need crok grav pebb farr sand'.split()],
+    red=[('g', 'asph'), ('g', 'asp2')] + [('n', q) for q in 'rsol dsrt rrok grav pebb farr sand'.split()],
 )
 LO = 512  # с этой ступени и мельче всё лежит в общем файле и грузится сразу
 

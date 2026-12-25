@@ -6,21 +6,49 @@ import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL } from './surf.js';
 import { groundU, groundWords, layers } from './tex.js';
 import { AXES, ASPHR } from './pave.js';
 import { HALF } from './sim.js';
+// Краски карт. g1 g2 g3 трава и сухая трава, shl гравий, soil земля, fl подстилка под кронами (хвоя, листья), moss зелень вдали, r1 r2 скала (впадины, полки), ledge что растёт на полках,
+// beach берег, deep дно, band сила слоёв в скале, snow высота снега, w1 w2 вода вглубь и на мели
+const LOOK = {
+  les: {
+    g1: '.066,.104,.022', g2: '.090,.118,.028', g3: '.185,.150,.052', shl: '.175,.158,.134', soil: '.150,.116,.080', edge: '.135,.104,.072', dirt: '.130,.105,.078',
+    n1: '.098,.066,.038', n2: '.120,.078,.036', n3: '.090,.074,.034', m1: '.040,.058,.018', m2: '.026,.040,.013', r1: '.150,.140,.126', r2: '.265,.240,.205', ledge: '.045,.066,.020', lk: '.75',
+    beach: '.185,.170,.148', bk: 'smoothstep(2.6,.9,wet+(n2.g-.5)*2.2+(n1.r-.5)*1.4)', bl: 'pebb', bh: 4, deep: '.020,.030,.024', band: 0, bands: '', snow: [330, 400], ring: '.022,.038,.014',
+    w1: '.0035,.0105,.0110', w2: '.034,.052,.036', w0: '.004,.012,.011', wh: '.30',
+  },
+  sea: {
+    g1: '.098,.110,.034', g2: '.130,.128,.042', g3: '.260,.205,.092', shl: '.260,.225,.172', soil: '.225,.172,.112', edge: '.210,.165,.112', dirt: '.190,.155,.112',
+    n1: '.130,.088,.050', n2: '.130,.088,.050', n3: '.120,.088,.046', m1: '.062,.070,.022', m2: '.046,.056,.018', r1: '.235,.200,.150', r2: '.430,.380,.300', ledge: '.085,.092,.030', lk: '.60',
+    beach: '.440,.350,.225', bk: 'smoothstep(5.2,3.4,wet+(n2.g-.5)*1.6+(n1.r-.5)*1.6)', bl: 'sand', bh: 8, deep: '.030,.110,.110', band: 0, bands: '', snow: [470, 560], ring: '.045,.058,.022',
+    w1: '.0016,.0150,.0270', w2: '.022,.128,.122', w0: '.0015,.0120,.0210', wh: '.42',
+  },
+  red: {
+    g1: '.330,.150,.070', g2: '.400,.200,.100', g3: '.450,.290,.150', shl: '.330,.180,.105', soil: '.300,.130,.062', edge: '.310,.150,.078', dirt: '.260,.135,.075',
+    n1: '.260,.125,.062', n2: '.260,.125,.062', n3: '.240,.130,.066', m1: '.210,.150,.070', m2: '.290,.140,.068', r1: '.300,.098,.040', r2: '.520,.225,.105', ledge: '.330,.150,.072', lk: '.85',
+    beach: '.280,.190,.125', bk: 'smoothstep(2.4,.9,wet+(n2.g-.5)*2.+(n1.r-.5)*1.4)', bl: 'sand', bh: 4, deep: '.060,.050,.032', band: 1, snow: [9000, 9999], ring: '.330,.150,.072',
+    // слои песчаника: толстые красные, тонкие светлые и тёмные, чуть волной
+    bands: 'float bz=vW.y+n1.r*5.+n2.g*1.6,b1=texture2D(tN,vec2(bz*.0131,.31)).r,b2=texture2D(tN,vec2(bz*.047,.72)).g;r=mix(r,vec3(.620,.365,.205)*(.45+.55*lu(b.rgb)*GI[MR]),smoothstep(.56,.66,b1)*.72);r=mix(r,vec3(.175,.060,.034),smoothstep(.40,.30,b2)*.55);r=mix(r,vec3(.700,.520,.360),smoothstep(.70,.76,b2)*.5);',
+    w1: '.0060,.0130,.0100', w2: '.070,.062,.036', w0: '.0050,.0110,.0090', wh: '.30',
+  },
+};
 export function landMats(A, D, F, L) {
-  const { asph, asp2, lawn, soil, mead, need, leaf, mrok, grav, pebb, farr } = layers(D.id),
+  const P = LOOK[D.look || 'les'],
+    red = D.look == 'red',
+    lay = layers(D.id, D.lay),
+    { asph, asp2, lawn, soil, mead, need, leaf, mrok, grav, pebb, farr } = lay,
+    holes = D.tunnels.length > 0, // у входа в тоннель в земле дыра: в картинке высот там стоит -2
     C = `vec2(${F.CX.toFixed(2)},${F.CZ.toFixed(2)})`,
     S = `vec2(${F.sx.toFixed(2)},${F.sz.toFixed(2)})`,
     SEA = D.sea.toFixed(2),
     H = HALF.toFixed(2),
     hs = { uF: F.uF, uM: F.uM, uK: F.uK, uCam: U.cam };
   // ---------- слова, общие для земли и травы: из чего складывается цвет луга
-  const MEAD = `vec3 meadC(vec2 p,vec3 n1,vec3 n2,out float dry){dry=smoothstep(.40,.70,n1.g*.6+n2.b*.4);vec3 g=mix(vec3(.066,.104,.022),vec3(.090,.118,.028),n2.g);g=mix(g,vec3(.185,.150,.052),dry*.72);return g*(.66+.50*n1.b+.22*n2.r);}
+  const MEAD = `vec3 meadC(vec2 p,vec3 n1,vec3 n2,out float dry){dry=smoothstep(.40,.70,n1.g*.6+n2.b*.4);vec3 g=mix(vec3(${P.g1}),vec3(${P.g2}),n2.g);g=mix(g,vec3(${P.g3}),dry*.72);return g*(.66+.50*n1.b+.22*n2.r);}
 `;
   // камень обочины и гравийная кромка: одинаково считают и дорога, и обочина, поэтому шва между ними нет
   const EDGE = RICH
-    ? `vec3 shl(vec2 p,vec2 x,vec2 y,vec3 n2,out vec2 m,out float h){vec4 a=grC(${grav},p,x,y);h=a.a;m=grN(${grav},p,x,y);return vec3(.175,.158,.134)*a.rgb*GM[${grav}]*(.70+.55*n2.g);}
+    ? `vec3 shl(vec2 p,vec2 x,vec2 y,vec3 n2,out vec2 m,out float h){vec4 a=grC(${grav},p,x,y);h=a.a;m=grN(${grav},p,x,y);return vec3(${P.shl})*a.rgb*GM[${grav}]*(.70+.55*n2.g);}
 `
-    : `uniform sampler2D tV;vec3 shl(vec2 p,vec2 x,vec2 y,vec3 n2,out vec2 m,out float h){vec3 v=texture2D(tV,p*.42).rgb;h=v.g;m=vec2(0.);return v*vec3(1.02,.93,.8)*(.75+.45*n2.g);}
+    : `uniform sampler2D tV;vec3 shl(vec2 p,vec2 x,vec2 y,vec3 n2,out vec2 m,out float h){vec3 v=texture2D(tV,p*.42).rgb;h=v.g;m=vec2(0.);return v*vec3(${P.shl})*5.9*(.75+.45*n2.g);}
 `;
   // ---------- земля
   // T плитка с высотой из картинки, B обочина с готовой сеткой, R горы за краем карты
@@ -42,39 +70,39 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
   #ifdef RING
   gN=normalize(vGn);cn=smoothstep(.40,.62,n3.g*.5+n1.b*.5)*smoothstep(260.,170.,vW.y+(n1.r-.5)*120.);K.r=n3.r;
   #else
-  K=texture2D(uK,fu);cn=max(texture2D(uF,fu).a,0.);{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(mix(vGn,gN,smoothstep(vR.z+2.,vR.z+7.,abs(vR.x))));}
+  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${holes ? 'if(ca<-1.5&&vR.w<.5)discard;' : ''}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(mix(vGn,gN,smoothstep(vR.z+2.,vR.z+7.,abs(vR.x))));}
   #endif
   float dry,h=.5,near=1.-smoothstep(35.,75.,ds);vec2 m=vec2(0.);vec3 c;
   // луг: трава в двух крупностях, пятна короче и суше
-  if(smoothstep(.10,.62,cn+(n2.r-.5)*.45-.125)>.985)c=vec3(.062,.076,.024);else // под сплошными кронами луга не видно, считать его незачем
+  if(smoothstep(.10,.62,cn+(n2.r-.5)*.45-.125)>.985)c=vec3(${P.m1})*1.4;else // под сплошными кронами луга не видно, считать его незачем
   {vec4 a=grC(${mead},p,x,y),b=grC(${lawn},R37*p*.31+1.7,R37*x*.31,R37*y*.31);h=a.a;vec3 g=a.rgb*GM[${mead}];g=mix(vec3(lu(g)),g,.75);c=meadC(p,n1,n2,dry)*mix(g,vec3(lu(b.rgb)*GI[${lawn}]),.45);if(near>0.)m=grN(${mead},p,x,y)*near;}
   // поля: пшеница и лаванда рядами
   if(K.g>.02){float r=.5+.5*sin(p.y*3.4+n2.r*2.);c=mix(c,mix(vec3(.26,.175,.055),vec3(.34,.245,.085),n2.g)*(.72+.30*r*near+.3*n1.b),smoothstep(.2,.7,K.g));}
   if(K.b>.02){float r=.5+.5*cos(p.y*3.6960),w=smoothstep(.30,.62,r+(n2.g-.5)*.4),fa=1.-smoothstep(.25,.9,px);vec3 so=vec3(.120,.092,.064),lv=mix(vec3(.120,.070,.235),vec3(.200,.120,.330),n2.r);c=mix(c,mix(mix(so,lv,.62),mix(so*(.7+.5*n2.b),lv,w),fa),smoothstep(.2,.7,K.b));}
   // под кронами хвоя или листья
-  {float k=smoothstep(.10,.62,cn+(n2.r-.5)*.45+(.5-h)*.25);if(k>.01){int l=K.r>.5?${need}:${leaf};vec4 a=grC(l,p,x,y),b=grC(l,R37*p*.23,R37*x*.23,R37*y*.23);vec3 g=a.rgb*GM[l]*(.6+.4*lu(b.rgb)*GI[l]);vec3 q=(K.r>.5?vec3(.098,.066,.038):mix(vec3(.120,.078,.036),vec3(.090,.074,.034),n1.r))*g*(.70+.55*n2.b);
+  {float k=smoothstep(.10,.62,cn+(n2.r-.5)*.45+(.5-h)*.25);if(k>.01){int l=K.r>.5?${need}:${leaf};vec4 a=grC(l,p,x,y),b=grC(l,R37*p*.23,R37*x*.23,R37*y*.23);vec3 g=a.rgb*GM[l]*(.6+.4*lu(b.rgb)*GI[l]);vec3 q=(K.r>.5?vec3(${P.n1}):mix(vec3(${P.n2}),vec3(${P.n3}),n1.r))*g*(.70+.55*n2.b);
    // мох и подлесок вдали
-   q=mix(q,vec3(.040,.058,.018)*(.6+.8*n2.g),smoothstep(.50,.72,n1.g*.5+n2.r*.5)*.75);q=mix(q,vec3(.026,.040,.013)*(.7+.6*n2.g),smoothstep(90.,320.,ds)*.8);c=mix(c,q,k*.95);if(near>0.)m=mix(m,grN(l,p,x,y)*near,k);h=mix(h,a.a,k);}}
+   q=mix(q,vec3(${P.m1})*(.6+.8*n2.g),smoothstep(.50,.72,n1.g*.5+n2.r*.5)*.75);q=mix(q,vec3(${P.m2})*(.7+.6*n2.g),smoothstep(90.,320.,ds)*.8);c=mix(c,q,k*.95);if(near>0.)m=mix(m,grN(l,p,x,y)*near,k);h=mix(h,a.a,k);}}
   // тропы, дворы, берег
   float wet=vW.y-${SEA},pt=K.a;
-  {float k=smoothstep(.25,.75,pt+(n2.g-.5)*.5+(h-.5)*.2);if(k>.01){vec4 a=grC(${soil},p,x,y);c=mix(c,vec3(.150,.116,.080)*a.rgb*GM[${soil}]*(.72+.5*n2.r),k);if(near>0.)m=mix(m,grN(${soil},p,x,y)*near,k);}}
-  {float k=smoothstep(2.6,.9,wet+(n2.g-.5)*2.2+(n1.r-.5)*1.4)*smoothstep(.60,.86,gN.y);if(k>.01&&vW.y<${SEA}+4.){vec4 a=grC(${pebb},p,x,y);vec3 q=vec3(.185,.170,.148)*a.rgb*GM[${pebb}]*(.75+.45*n2.b);q*=mix(.42,1.,smoothstep(.0,.55,wet+(h-.5)*.2));q=mix(q,vec3(.020,.030,.024),smoothstep(-.2,-3.,wet));c=mix(c,q,k);if(near>0.)m=mix(m,grN(${pebb},p,x,y)*near,k);gR=mix(gR,mix(.35,.95,smoothstep(.0,.5,wet)),k);}}
+  {float k=smoothstep(.25,.75,pt+(n2.g-.5)*.5+(h-.5)*.2);if(k>.01){vec4 a=grC(${soil},p,x,y);c=mix(c,vec3(${P.soil})*a.rgb*GM[${soil}]*(.72+.5*n2.r),k);if(near>0.)m=mix(m,grN(${soil},p,x,y)*near,k);}}
+  {float k=${P.bk}*smoothstep(.60,.86,gN.y);if(k>.01&&vW.y<${SEA}+${P.bh.toFixed(1)}){vec4 a=grC(${lay[P.bl]},p,x,y);vec3 q=vec3(${P.beach})*a.rgb*GM[${lay[P.bl]}]*(.75+.45*n2.b);q*=mix(.42,1.,smoothstep(.0,.55,wet+(h-.5)*.2));q=mix(q,vec3(${P.deep}),smoothstep(-.2,-3.,wet));c=mix(c,q,k);if(near>0.)m=mix(m,grN(${lay[P.bl]},p,x,y)*near,k);gR=mix(gR,mix(.35,.95,smoothstep(.0,.5,wet)),k);}}
   // скала: две проекции сбоку, на полках мох и трава
   float sl=smoothstep(.835,.70,gN.y+(n2.g-.5)*.14+(h-.5)*.06);
   if(sl>.01){vec3 an=abs(gN);an=pow(an,vec3(3.));float wx=an.x/(an.x+an.z+1e-4);vec2 a1=vec2(vW.z,-vW.y),a2=vec2(vW.x,-vW.y);vec2 q=wx>.5?a1:a2;vec2 qx=dFdx(q),qy=dFdy(q);if(abs(wx-.5)<.02){qx=vec2(px);qy=vec2(px);}
    vec4 a=grC(${mrok},q*.8,qx*.8,qy*.8),b=grC(${mrok},R37*q*.13+.4,R37*qx*.13,R37*qy*.13);float st=.5+.5*sin(vW.y*1.9+n1.r*9.+n2.g*3.);
-   vec3 g=a.rgb*GM[${mrok}],r=mix(vec3(.150,.140,.126),vec3(.265,.240,.205),n2.r*.5+st*.5)*mix(vec3(lu(g)),g,.8)*(.45+.55*lu(b.rgb)*GI[${mrok}])*(.74+.5*n1.b);r=mix(r,vec3(.045,.066,.020)*(.6+.8*a.a),smoothstep(.52,.74,gN.y+(b.a-.5)*.5)*.75);
+   vec3 g=a.rgb*GM[${mrok}],r=mix(vec3(${P.r1}),vec3(${P.r2}),n2.r*.5+st*.5)*mix(vec3(lu(g)),g,.8)*(.45+.55*lu(b.rgb)*GI[${mrok}])*(.74+.5*n1.b);${P.bands.replace('MR', mrok)}r=mix(r,vec3(${P.ledge})*(.6+.8*a.a),smoothstep(.52,.74,gN.y+(b.a-.5)*.5)*${P.lk});
    c=mix(c,r,sl);if(ds<140.){vec2 t=grN(${mrok},q*.8,qx*.8,qy*.8)*1.5;gT=(wx>.5?vec3(0.,-t.y,t.x):vec3(t.x,-t.y,0.))*sl*(1.-smoothstep(80.,140.,ds));}m*=1.-sl;gR=mix(gR,.86,sl);}
   // вдали рисунок крупнее, чтобы не повторялся
   {float k=smoothstep(45.,190.,ds);if(k>0.){vec4 a=grC(${farr},R37*p*.21,R37*x*.21,R37*y*.21);c*=mix(1.,.30+.70*lu(a.rgb)*GI[${farr}],k*.8);}}
   #ifdef RING
-  c=mix(c,vec3(.022,.038,.014)*(.7+.8*n1.b),cn*.8*(1.-sl));c=mix(c,vec3(.74,.79,.86),smoothstep(330.,400.,vW.y+(n1.g-.5)*130.-(1.-gN.y)*150.));
+  c=mix(c,vec3(${P.ring})*(.7+.8*n1.b),cn*.8*(1.-sl));c=mix(c,vec3(.74,.79,.86),smoothstep(${P.snow[0]}.,${P.snow[1]}.,vW.y+(n1.g-.5)*130.-(1.-gN.y)*150.));
   #endif
   float d=abs(vR.x);
   if(vR.w>.5){// обочина: кромка из гравия, укатанная земля, дальше стриженая трава, в широком повороте ловушка
    float e=(n2.r-.5)*1.5+(h-.5)*.7;vec2 gm;float gh;vec3 v=shl(p,x,y,n2,gm,gh);float tr=trail(p);
    float tp_=smoothstep(17.,18.5,vR.z)*smoothstep(${H}+2.8,${H}+3.4,d+e*.35)*(1.-smoothstep(vR.z-1.9,vR.z-1.4,d+e*.35)),ed=max(1.-smoothstep(${H}+.7,${H}+2.1,d+e*.8),tp_);
-   float du=1.-smoothstep(${H}+1.4,${H}+3.6,d+e*1.2);vec4 so=grC(${soil},p,x,y);vec3 di=vec3(.135,.104,.072)*so.rgb*GM[${soil}]*(.7+.5*n2.b);c=mix(c,di,du*.8);c=mix(c,v,ed);gR=mix(gR,.93,ed);if(near>0.)m=mix(m,gm*near,ed);
+   float du=1.-smoothstep(${H}+1.4,${H}+3.6,d+e*1.2);vec4 so=grC(${soil},p,x,y);vec3 di=vec3(${P.edge})*so.rgb*GM[${soil}]*(.7+.5*n2.b);c=mix(c,di,du*.8);c=mix(c,v,ed);gR=mix(gR,.93,ed);if(near>0.)m=mix(m,gm*near,ed);
    float ks=max(du,ed);gK=1.-smoothstep(.006,.05,px);gH=-.035*tr;c=mix(c,c*.62,smoothstep(.05,.45,tr));c=mix(c,mix(di*.85,v*.55,ed),smoothstep(.45,.85,tr+(n2.r-.5)*.3)*.9);c*=.90+.10*smoothstep(.0,.6,abs(d-vR.z));}
   if(uRn.y>0.){float w=uRn.y*.35;c*=1.-w;gR=mix(gR,.62,uRn.y*.6);}
   gM=m;diffuseColor.rgb=c;}`
@@ -82,14 +110,14 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
   #ifdef RING
   gN=normalize(vGn);cn=smoothstep(.40,.62,n1.g);
   #else
-  K=texture2D(uK,fu);cn=max(texture2D(uF,fu).a,0.);{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(vGn);}
+  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${holes ? 'if(ca<-1.5&&vR.w<.5)discard;' : ''}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(vGn);}
   #endif
   vec3 a=texture2D(tG,p*.31).rgb,b=texture2D(tG,p*.053).rgb;vec3 c=meadC(p,n1,n2,dry)*(.35+9.*mix(a.g,b.g,.5));
-  c=mix(c,vec3(.30,.21,.07)*(.8+.4*n2.g),K.g);c=mix(c,vec3(.16,.10,.26)*(.8+.4*n2.g),K.b);c=mix(c,mix(vec3(.088,.060,.036),vec3(.040,.050,.018),n2.g)*(.6+8.*a.g*.5),smoothstep(.12,.75,cn+(n2.r-.5)*.4)*.88);c=mix(c,vec3(.150,.116,.080)*(.7+.5*n2.r),K.a);
-  float wet=vW.y-${SEA};c=mix(c,vec3(.17,.155,.135)*(.7+.5*n2.b)*mix(.42,1.,smoothstep(0.,.5,wet)),smoothstep(2.6,.9,wet+(n2.g-.5)*2.));
-  float sl=smoothstep(.835,.70,gN.y+(n2.g-.5)*.14);if(sl>.0){vec3 rk=texture2D(tN,vec2(p.x+p.y,vW.y*2.2)*.09).rgb;c=mix(c,mix(vec3(.15,.14,.126),vec3(.28,.255,.22),rk.r)*(.5+.8*rk.g),sl);}
+  c=mix(c,vec3(.30,.21,.07)*(.8+.4*n2.g),K.g);c=mix(c,vec3(.16,.10,.26)*(.8+.4*n2.g),K.b);c=mix(c,mix(vec3(${P.n1})*.9,vec3(${P.m1}),n2.g)*(.6+8.*a.g*.5),smoothstep(.12,.75,cn+(n2.r-.5)*.4)*.88);c=mix(c,vec3(${P.soil})*(.7+.5*n2.r),K.a);
+  float wet=vW.y-${SEA};c=mix(c,mix(vec3(${P.deep}),vec3(${P.beach})*(.7+.5*n2.b)*mix(.42,1.,smoothstep(0.,.5,wet)),smoothstep(-3.,-.2,wet)),${P.bk});
+  float sl=smoothstep(.835,.70,gN.y+(n2.g-.5)*.14);if(sl>.0){vec3 rk=texture2D(tN,vec2(p.x+p.y,vW.y*2.2)*.09).rgb;c=mix(c,mix(vec3(${P.r1}),vec3(${P.r2}),rk.r)*(.5+.8*rk.g),sl);${P.band ? 'float bz=vW.y+n1.r*5.,b1=texture2D(tN,vec2(bz*.0131,.31)).r;c=mix(c,vec3(.62,.365,.205)*(.5+.8*rk.g),smoothstep(.56,.66,b1)*.6*sl);' : ''}}
   #ifdef RING
-  c=mix(c,vec3(.022,.038,.014)*(.7+.8*n1.b),cn*.8*(1.-sl)*smoothstep(260.,170.,vW.y));c=mix(c,vec3(.74,.79,.86),smoothstep(330.,400.,vW.y+(n1.g-.5)*130.));
+  c=mix(c,vec3(${P.ring})*(.7+.8*n1.b),cn*.8*(1.-sl)*smoothstep(260.,170.,vW.y));c=mix(c,vec3(.74,.79,.86),smoothstep(${P.snow[0]}.,${P.snow[1]}.,vW.y+(n1.g-.5)*130.));
   #endif
   if(vR.w>.5){float d=abs(vR.x),e=(n2.r-.5)*1.5,gh;vec2 gm;vec3 v=shl(p,p,p,n2,gm,gh);float ed=max(1.-smoothstep(${H}+.7,${H}+2.1,d+e*.8),smoothstep(17.,18.5,vR.z)*smoothstep(${H}+2.8,${H}+3.4,d)*(1.-smoothstep(vR.z-1.9,vR.z-1.4,d)));c=mix(c,v,ed);float tr=trail(p);c*=1.-.45*smoothstep(.1,.7,tr);}
   if(uRn.y>0.)c*=1.-uRn.y*.3;diffuseColor.rgb=c;}`;
@@ -152,7 +180,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
  float grn=(aHt-.5)*aK_,wear=smoothstep(.16,.46,n2.r*.55+.20+grn*-.42+(a.r-.0685)*1.2)*(1.-.40*smoothstep(.2,.8,vR.w)*exp(-(d-vR.z)*(d-vR.z)/5.))*(1.-.25*aTr*n3.r),w=${LK};${START}
  float pg=.74+.26*clamp(lu(a)*14.6,.3,1.8);c=mix(c,vec3(.70,.69,.65)*pg*(.86+.22*n2.b),clamp(w,0.,1.)*wear*.95);pN*=1.-.45*w*wear;aH+=.0022*w*wear;
  // край: трещины, обкрошенный асфальт, нанесённая земля
- {vec4 g=grC(${grav},P*.7,Px*.7,Py*.7);float q=e+(n2.g-.5)*.55+(g.a-.5)*.22,k=smoothstep(${(HALF - 0.12).toFixed(2)},${(HALF + 0.02).toFixed(2)},q),dt=smoothstep(${(HALF - 1.3).toFixed(2)},${(HALF - 0.1).toFixed(2)},q);c=mix(c,vec3(.130,.105,.078)*(.5+7.*a.g),dt*.34);if(k>0.){vec2 m;float h;vec3 v=shl(P,Px,Py,n2,m,h);c=mix(c,v,k);pN=mix(pN,m,k);aRg=mix(aRg,.95,k);aH-=.02*k;}}
+ {vec4 g=grC(${grav},P*.7,Px*.7,Py*.7);float q=e+(n2.g-.5)*.55+(g.a-.5)*.22,k=smoothstep(${(HALF - 0.12).toFixed(2)},${(HALF + 0.02).toFixed(2)},q),dt=smoothstep(${(HALF - 1.3).toFixed(2)},${(HALF - 0.1).toFixed(2)},q);c=mix(c,vec3(${P.dirt})*(.5+7.*a.g),dt*.34);if(k>0.){vec2 m;float h;vec3 v=shl(P,Px,Py,n2,m,h);c=mix(c,v,k);pN=mix(pN,m,k);aRg=mix(aRg,.95,k);aH-=.02*k;}}
  ${WET.replace('FINE', '1.-aHt*mix(.5,1.,aK_)')}
  rRf=clamp(mix(mix(.06,.30,uNight)*(.5+n2.g),1.,wet),0.,1.);if(uRn.y>0.)rRf=mix(mix(rRf*.6,.74,rFi),1.,rPu);diffuseColor.rgb=c;{float gz=pow(1.-clamp((cameraPosition.y-vW.y)/dsV,0.,1.),6.);aRg-=.10*gz*(1.-uWet);}rRg=clamp(aRg-.16*w*wear-.80*wet+.08*(n2.b-.5),.07,1.);if(uRn.y>0.)rRg=mix(max(rRg,mix(.5,.24,rFi)),.035,rPu);}`
           : `#include <color_fragment>
@@ -182,12 +210,12 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
     f: [
       [
         '#include <color_fragment>',
-        `{float ds=length(vViewPosition);vec2 fu=(vP.xz-${C})/${S}+.5;float dp=9.;if(max(abs(fu.x-.5),abs(fu.y-.5))<.499){vec4 f=texture2D(uF,fu);dp=${SEA}-(f.r+f.g);}if(dp<-.35)discard;float sh=dp*3.2;diffuseColor.rgb=seaC(vP.xz,sh+1.2,uTime*.7,0.,vec3(.0035,.0105,.0110),vec3(.034,.052,.036),ds);wFo*=.50;diffuseColor.rgb=mix(vec3(.004,.012,.011),diffuseColor.rgb,.7);}`,
+        `{float ds=length(vViewPosition);vec2 fu=(vP.xz-${C})/${S}+.5;float dp=9.;if(max(abs(fu.x-.5),abs(fu.y-.5))<.499){vec4 f=texture2D(uF,fu);dp=${SEA}-(f.r+f.g);}if(dp<-.35)discard;float sh=dp*3.2;diffuseColor.rgb=seaC(vP.xz,sh+1.2,uTime*.7,${D.look == 'sea' ? '.55' : '0.'},vec3(${P.w1}),vec3(${P.w2}),ds);wFo*=${D.look == 'sea' ? '.85' : '.50'};diffuseColor.rgb=mix(vec3(${P.w0}),diffuseColor.rgb,${D.look == 'sea' ? '1.' : '.7'});}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.06,.16,uRn.y),.9,wFo);'],
       [
         '#include <normal_fragment_maps>',
-        '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz*1.6,uTime*.8,ds,.30+.5*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.3;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
+        '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz*${D.look == 'sea' ? '1.' : '1.6'},uTime*.8,ds,${P.wh}+.5*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.3;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
       ],
       ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=mix(-1.,1.,wFo);'],
     ],
@@ -219,7 +247,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
           '#include <begin_vertex>',
           `const float R=${R.toFixed(1)};vec2 b=iG.xy*2.*R,p=b+floor((uCam.xz-b)/(2.*R)+.5)*2.*R;vec2 fu=(p-${C})/${S}+.5;vec4 K=textureLod(uK,fu,0.);float lav=step(.5,K.b),whe=step(.5,K.g)*(1.-lav);
  if(lav>.5){p.y=(floor(p.y/1.7+.5)+(iG.w-.5)*.42)*1.7;fu=(p-${C})/${S}+.5;}
- vec4 f=textureLod(uF,fu,0.);float ds=distance(p,uCam.xz),g=f.b;vec3 n1=textureLod(tN,p*.0061,0.).rgb,n2=textureLod(tN,p*.043,0.).rgb;float dry;vec3 co=meadC(p,n1,n2,dry);
+ vec4 f=textureLod(uF,fu,0.);float ds=distance(p,uCam.xz),g=f.b;vec3 n1=textureLod(tN,p*.0061,0.).rgb,n2=textureLod(tN,p*.043,0.).rgb;float dry;vec3 co=${red ? 'mix(vec3(.300,.215,.095),vec3(.200,.150,.070),n2.r);dry=.5' : 'meadC(p,n1,n2,dry)'};${red ? 'g*=smoothstep(.44,.60,n2.b*.6+n1.g*.4)*.62;' : D.look == 'sea' ? 'g*=mix(.55,1.,n2.b);' : ''}
  float r1=fract(iG.w*17.31),r2=fract(iG.w*53.7),r3=fract(iG.z*91.13),k=step(.06,g)*(1.-smoothstep(R*.70,R*.97,ds))*step(iG.z,.25+g*1.1+whe+lav);
  float tr=trail(p),h=mix(.20,.46,r1*r1)*mix(.35,1.,g)*mix(1.25,.85,dry)*(1.+.9*step(.93,r2)*step(.6,g)),wd_=mix(1.,1.5,r3)*${wide ? '1.9' : '1.'};
  if(whe>.5){h=.72+.22*r1;co=mix(vec3(.30,.205,.066),vec3(.40,.295,.105),r2);}if(lav>.5){h=.40+.18*r1;co=vec3(.060,.085,.040);}
@@ -228,7 +256,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
  float ty=q.y;vec3 transformed=vec3(p.x+q.x,f.r+f.g-.03+ty*h,p.y+q.z);transformed.xz+=wd*ty*ty*h*(1.6-tr);if(k<.02)transformed.y=-999.;
  float ti=smoothstep(.55,1.,ty);co*=mix(.42,1.32,ty)*(.80+.45*r3);if(lav>.5)co=mix(co,mix(vec3(.150,.082,.300),vec3(.265,.150,.440),r2),smoothstep(.42,.62,ty)*(.75+.5*r3));if(whe>.5)co=mix(co,vec3(.50,.375,.150),ti*.6);
  // цветы на лугу: пятнами одного цвета
- if(lav+whe<.5&&g>.5&&r2>.90){float z=n1.r+n2.b*.4;vec3 fc=z<.60?vec3(.78,.76,.70):z<.74?vec3(.72,.50,.035):z<.86?vec3(.52,.055,.045):vec3(.30,.16,.52);if(n2.r>.50)co=mix(co,fc,step(.86,ty));}
+ if(lav+whe<.5&&g>.5&&r2>${red ? '1.9' : '.90'}){float z=n1.r+n2.b*.4;vec3 fc=z<.60?vec3(.78,.76,.70):z<.74?vec3(.72,.50,.035):z<.86?vec3(.52,.055,.045):vec3(.30,.16,.52);if(n2.r>.50)co=mix(co,fc,step(.86,ty));}
  vCo=co;vWp=transformed;vH=ty;`,
         ],
       ],
