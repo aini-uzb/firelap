@@ -1686,6 +1686,26 @@ export class CarView {
     });
     return O;
   }
+  // виды поверхностей, которых нет у прежних машин: их шейдеры собираются на загрузке вместе со всеми, иначе первая новая машина ждала бы полсекунды
+  static seeds() {
+    const M = shared,
+      g = new T.BoxGeometry(0.01, 0.01, 0.01),
+      G = new T.Group(),
+      x = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1),
+      D = o => carFx(fx(new T.MeshPhysicalMaterial(o), { dyn: 1 }));
+    g.setAttribute('_ao', new T.BufferAttribute(new Uint8Array(24).fill(255), 1, true));
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(72).fill(1), 3));
+    x.colorSpace = T.SRGBColorSpace;
+    x.needsUpdate = true;
+    for (const m of [M.trimv, M.glossv, M.chromev, M.metalv, M.accentv, M.lenso, D({ map: x, clearcoat: 0.4 }), D({ emissive: 0xffffff, emissiveMap: x })]) {
+      const o = new T.Mesh(g, m);
+      o.receiveShadow = true;
+      o.layers.set(1);
+      G.add(o);
+    }
+    G.visible = false;
+    return G;
+  }
   // машину убрали: своё освобождаем, общий файл отдаём, если он больше никому не нужен
   dispose() {
     this.skin?.free();
@@ -2667,7 +2687,7 @@ export class CarView {
       const c = G.stc || G.drv,
         o = V(c[0], c[1] + 0.07, c[2] + 0.02),
         d = V(0, -0.12, 1).normalize();
-      const h = rayHit(
+      const h = G.sc != null ? { distance: G.sc } : rayHit(
         L.filter(q => !/^L\d_.?st_/.test(q.userData.k || '')),
         o,
         d,
@@ -2732,8 +2752,9 @@ export class CarView {
       }[K.id];
     if (this.real) py = G.plate;
     if (py) {
-      const h = hit([0, py, -6], [0, 0, 1]);
-      if (h && this.real) {
+      // у новых машин место номера и экрана найдено при сборке файла: лучи по сотне тысяч граней были бы рывком в гараже
+      const h = G.pp != null ? { point: V(0, py, G.pp) } : hit([0, py, -6], [0, 0, 1]);
+      if (h && this.real && G.pp == null) {
         // номер стоит перед всем, что есть в его прямоугольнике: шильдики и рёбра его не протыкают
         const k = G.ps || 1;
         for (const x of [-0.24, -0.12, 0.12, 0.24])
