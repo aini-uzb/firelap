@@ -319,7 +319,15 @@ export async function buildLand(trk, A, Q) {
     uM.value = tex(m, FW, FH, T.RGFormat, T.UnsignedByteType, 1);
   }
   await pause();
-  const MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS }, L, TUN);
+  const mouths = TUN.flatMap(q =>
+      [q.s0 - 1, q.s0 + q.len + 1].map((s, i) => {
+        // середина входа, направление дороги, полуширины, уклон, поперечный наклон, внутрь или наружу
+        const f = frame(trk, s, {}),
+          y = o => frame(trk, s + o, {}).y;
+        return [f.x, f.y, f.z, f.tx, f.tz, f.wl + 0.45, f.wr + 0.45, (y(12) - y(-12)) / 24, f.bank, i ? 1 : -1];
+      }),
+    ),
+    MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS, mouths }, L, TUN);
   // ---------- земля плитками. Соседние плитки разной густоты сходятся без щелей: к краю своего круга лишние точки сползают на места редкой сетки
   const TL = 160,
     CE = Q.lo ? [32, 16, 8, 4] : [64, 32, 16, 8, 4],
@@ -632,7 +640,7 @@ export async function buildLand(trk, A, Q) {
     for (let q = 0; q < 300; q++)
       for (const e of [1, -1]) {
         const i = WI(Math.round((u * L) / ds) + e * q);
-        if (Math.abs(trk.k[i]) < 0.0008 && trk.solidAt(i * ds) && trk.wl[i] < HALF + 6 && trk.wr[i] < HALF + 6 && !trk.ramps.some(r => Math.abs(r.i - i) < 40)) return i * ds;
+        if (Math.abs(trk.k[i]) < 0.0008 && trk.solidAt(i * ds) && !(TUN.length && within(L, TUN, i * ds) > -60) && trk.wl[i] < HALF + 6 && trk.wr[i] < HALF + 6 && !trk.ramps.some(r => Math.abs(r.i - i) < 40)) return i * ds;
       }
     return u * L;
   });

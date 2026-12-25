@@ -1,6 +1,6 @@
 ﻿# Запускает независимые части проверки одновременно и ждёт все. Пример:
 #   powershell -ExecutionPolicy Bypass -Command "& .\check\all.ps1 -Jobs 'c1|cars.js|0-3;c1','m|menu.js|menu'"
-# Часть: имя|скрипт из check|аргументы. Результат: check\имя.txt, снимки: check\shots
+# Часть: имя|скрипт из check|аргументы. Имя вида w@2 запускает часть на карте 2 (0 город, 1 лес, 2 побережье, 3 каньон), результат тогда в w_2. Результат: check\имя.txt, снимки: check\shots
 param([string[]]$Jobs, [int]$Max = 3, [int]$Limit = 300, [string]$Size = '1280x720')
 # места общие для всех рабочих копий игры на этом компьютере (главная папка, город, машины): проверки не мешают друг другу
 $slots = Join-Path $env:TEMP 'firelap'; $null = New-Item -ItemType Directory -Force $slots
@@ -27,9 +27,10 @@ function Get-Slot {
 function Stop-Hung { foreach ($r in $script:run) { if (-not $r.p.HasExited -and ((Get-Date) - $r.t).TotalSeconds -gt $Limit) { try { $r.p.Kill() } catch {}; $r.hung = $true } } }
 foreach ($j in $Jobs) {
   $n, $js, $a = $j -split '\|', 3
+  $mp = ''; if ($n -match '^(.+)@(\d)$') { $n = $Matches[1] + '_' + $Matches[2]; $mp = '--map=' + $Matches[2] } # имя@2: на карте 2
   $s = Get-Slot
   Remove-Item "check\$n.txt" -ErrorAction SilentlyContinue
-  $pr = Start-Process windows\PolnyyKrug.exe -PassThru -ArgumentList "--js=check/$js", "--out=$n", "--size=$Size", "--shot=check/shots/$n.png", "`"--args=$a`""
+  $pr = Start-Process windows\PolnyyKrug.exe -PassThru -ArgumentList "--js=check/$js", "--out=$n", "--size=$Size", "--shot=check/shots/$n.png", "`"--args=$a`"", "--check $mp"
   if (Get-Process cs2 -ErrorAction SilentlyContinue) { try { $pr.PriorityClass = 'BelowNormal' } catch {} }
   $run += [pscustomobject]@{ n = $n; p = $pr; s = $s; t = Get-Date; hung = $false }
 }

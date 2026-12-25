@@ -16,7 +16,7 @@ export class Voice {
   }
   reset() {
     this.t = 0;
-    this.free = 0; // до какого времени идёт текущая фраза
+    this.free = -99; // до какого времени идёт текущая фраза
     this.pr = 0;
     this.at = {};
     this.pl = 0;
@@ -35,7 +35,7 @@ export class Voice {
   stop() {
     const n = this.n;
     this.n = null;
-    this.free = 0;
+    this.free = Math.min(this.free, this.t);
     if (!n || !this.s.ctx) return;
     n.g.gain.setTargetAtTime(0, this.s.ctx.currentTime, 0.04);
     try {

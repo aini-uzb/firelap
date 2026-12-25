@@ -137,6 +137,10 @@ if (!store.get('v10', 0)) {
   if (OPT.tr > 1) OPT.tr = 1;
   store.set('v10', 1);
 }
+{
+  const q = /check.*[?&]map=(\d)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
+  if (q && !sessionStorage.getItem('pk_go')) OPT.map = +q[1];
+}
 if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
 const CITY = OPT.map == 0,
   LAND = LANDN[OPT.map], // имя открытой карты из lands.js

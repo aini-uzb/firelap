@@ -44,6 +44,7 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json:
 if (!isCheck && !app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start);
 let win;
+const QS = () => '?check' + (has('lazy') ? '&lazy' : '') + (val('map') ? '&map=' + +val('map') : ''); // --map=2 открывает проверку на этой карте
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
 
@@ -87,7 +88,7 @@ function start() {
   web.on('console-message', e => { const m = e.message; if (e.level === 'error' || (e.level === 'warning' && /shader|THREE/i.test(m) && !/KHR_parallel|X3595/.test(m))) { errs.push(m); log(e.level === 'error' ? 'ОШИБКА' : 'внимание', m, `${e.sourceId}:${e.lineNumber}`); } });
   web.on('render-process-gone', (e, d) => { log('ИГРА УПАЛА', d.reason, d.exitCode); if (isCheck) app.exit(3); else win.reload(); });
   web.on('did-fail-load', (e, c, t, u) => log('НЕ ЗАГРУЗИЛОСЬ', c, t, u));
-  win.loadURL('game://play/index.html' + (isCheck ? (has('lazy') ? '?check&lazy' : '?check') : ''));
+  win.loadURL('game://play/index.html' + (isCheck ? QS() : ''));
   if (isCheck) check(win, web, errs);
 }
 
@@ -209,7 +210,7 @@ async function check(win, web, errs) {
       await d.sendCommand('Page.enable');
       await d.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: "window.__long=[];new PerformanceObserver(l=>l.getEntries().forEach(e=>__long.push([Math.round(e.startTime),Math.round(e.duration)]))).observe({entryTypes:['longtask']})" });
       await d.sendCommand('Emulation.setCPUThrottlingRate', { rate: slow });
-      web.loadURL('game://play/index.html' + (has('lazy') ? '?check&lazy' : '?check'));
+      web.loadURL('game://play/index.html' + QS());
     }
     await ready(val('args') || '');
     let run = true;

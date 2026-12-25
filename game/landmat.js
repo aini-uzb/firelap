@@ -36,6 +36,17 @@ export function landMats(A, D, F, L, TUN = []) {
     lay = layers(D.id, D.lay),
     { asph, asp2, lawn, soil, mead, need, leaf, mrok, grav, pebb, farr } = lay,
     holes = D.tunnels.length > 0, // у входа в тоннель в земле дыра: в картинке высот там стоит -2
+    // дыра только на высоту портала: скала над ним остаётся
+    hole = holes
+      ? `float ty=-1e9;${F.mouths
+          .map(
+            m =>
+              `{vec2 r=vW.xz-vec2(${m[0].toFixed(1)},${m[2].toFixed(1)});if(dot(r,r)<1936.){ty=${(m[1] + 10.2).toFixed(1)};float u=dot(r,vec2(${m[3].toFixed(4)},${m[4].toFixed(4)})),d=dot(r,vec2(${m[4].toFixed(4)},${(-m[3]).toFixed(4)}));h0=vW.y-${m[1].toFixed(2)}-u*${m[7].toFixed(4)}-d*${m[8].toFixed(4)};if(u*${m[9].toFixed(1)}<12.&&u*${m[9].toFixed(1)}>-40.&&d<${m[5].toFixed(2)}&&d>-${m[6].toFixed(2)}&&h0>.4+abs(u)*.012&&h0<9.)discard;}}`,
+          )
+          .join('')}if(ca<-1.5&&vR.w<.5&&vW.y<ty)discard;cut=ty>-1e8&&vW.y>ty-1.;`
+      : '',
+    // над порталом картинка наклонов врёт (там же дыра), берём наклон самой грани
+    wallN = holes ? `if(cut){vec3 g=normalize(cross(dFdx(vW),dFdy(vW)));g*=sign(g.y+1e-5);if(g.y<.75)gN=normalize(mix(gN,g,smoothstep(.75,.5,g.y)));}` : '',
     C = `vec2(${F.CX.toFixed(2)},${F.CZ.toFixed(2)})`,
     S = `vec2(${F.sx.toFixed(2)},${F.sz.toFixed(2)})`,
     SEA = D.sea.toFixed(2),
@@ -68,11 +79,11 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
     ];
   const GF = RICH
     ? `{vec2 p=vW.xz,x=dFdx(p),y=dFdy(p);float ds=length(vViewPosition),px=max(abs(x.x)+abs(y.x),abs(x.y)+abs(y.y));vec2 fu=(p-${C})/${S}+.5;
-  vec3 n1=texture2D(tN,p*.0061).rgb,n2=texture2D(tN,p*.043).rgb,n3=texture2D(tN,p*.0011).rgb;vec4 K=vec4(0.);float cn=0.;
+  vec3 n1=texture2D(tN,p*.0061).rgb,n2=texture2D(tN,p*.043).rgb,n3=texture2D(tN,p*.0011).rgb;vec4 K=vec4(0.);float cn=0.;bool cut=false;
   #ifdef RING
   gN=normalize(vGn);cn=smoothstep(.40,.62,n3.g*.5+n1.b*.5)*smoothstep(260.,170.,vW.y+(n1.r-.5)*120.);K.r=n3.r;
   #else
-  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${holes ? 'if(ca<-1.5&&vR.w<.5)discard;' : ''}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(mix(vGn,gN,smoothstep(vR.z+2.,vR.z+7.,abs(vR.x))));}
+  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${hole}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(mix(vGn,gN,smoothstep(vR.z+2.,vR.z+7.,abs(vR.x))));${wallN}}
   #endif
   float dry,h=.5,near=1.-smoothstep(35.,75.,ds);vec2 m=vec2(0.);vec3 c;
   // луг: трава в двух крупностях, пятна короче и суше
@@ -108,11 +119,11 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
    float ks=max(du,ed);gK=1.-smoothstep(.006,.05,px);gH=-.035*tr;c=mix(c,c*.62,smoothstep(.05,.45,tr));c=mix(c,mix(di*.85,v*.55,ed),smoothstep(.45,.85,tr+(n2.r-.5)*.3)*.9);c*=.90+.10*smoothstep(.0,.6,abs(d-vR.z));}
   if(uRn.y>0.){float w=uRn.y*.35;c*=1.-w;gR=mix(gR,.62,uRn.y*.6);}
   ${red ? 'c=mix(vec3(lu(c)),c,.84)*.95;' : ''}gM=m;diffuseColor.rgb=c;}`
-    : `{vec2 p=vW.xz;vec3 n1=texture2D(tN,p*.0061).rgb,n2=texture2D(tN,p*.043).rgb;float ds=length(vViewPosition);vec2 fu=(p-${C})/${S}+.5;vec4 K=vec4(0.);float cn=0.,dry;
+    : `{vec2 p=vW.xz;vec3 n1=texture2D(tN,p*.0061).rgb,n2=texture2D(tN,p*.043).rgb;float ds=length(vViewPosition);vec2 fu=(p-${C})/${S}+.5;vec4 K=vec4(0.);float cn=0.,dry;bool cut=false;
   #ifdef RING
   gN=normalize(vGn);cn=smoothstep(.40,.62,n1.g);
   #else
-  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${holes ? 'if(ca<-1.5&&vR.w<.5)discard;' : ''}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(vGn);}
+  K=texture2D(uK,fu);{float ca=texture2D(uF,fu).a;${hole}cn=max(ca,0.);}{vec2 m=texture2D(uM,fu).rg*2.-1.;gN=vec3(m.x,sqrt(max(.01,1.-dot(m,m))),m.y);if(vR.w>.5)gN=normalize(vGn);${wallN}}
   #endif
   vec3 a=texture2D(tG,p*.31).rgb,b=texture2D(tG,p*.053).rgb;vec3 c=meadC(p,n1,n2,dry)*(.35+9.*mix(a.g,b.g,.5));
   c=mix(c,vec3(.30,.21,.07)*(.8+.4*n2.g),K.g);c=mix(c,vec3(.16,.10,.26)*(.8+.4*n2.g),K.b);c=mix(c,mix(vec3(${P.n1})*.9,vec3(${P.m1}),n2.g)*(.6+8.*a.g*.5),smoothstep(.12,.75,cn+(n2.r-.5)*.4)*.88);c=mix(c,vec3(${P.soil})*(.7+.5*n2.r),K.a);
