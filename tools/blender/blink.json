@@ -2413,5 +2413,81 @@
   "plate": 0.415,
   "ps": 1.1,
   "pp": -2.272
+ },
+ "z300": {
+  "file": "Nissan 300ZX",
+  "wb": 2.45,
+  "wheel": {
+   "Material.004": "rim"
+  },
+  "mat": {
+   "Material.011#2": "brake",
+   "Material.011#1": "signal",
+   "Material.011#0": "chrome",
+   "Material.005": "chrome",
+   "Material.018": "pipe",
+   "Material.009*": "plate",
+   "Material.017*": "gloss"
+  },
+  "fix": [
+   {
+    "m": "Material.003",
+    "box": [
+     0,
+     1.1,
+     0.5,
+     0.95,
+     -2.6,
+     -1.7
+    ],
+    "to": "lensr"
+   }
+  ],
+  "name": "Nissan 300ZX",
+  "brand": "Nissan",
+  "kind": "Спорткар",
+  "sub": "Гладкая, как галька, и две турбины внутри. Быстрая без всякого шума",
+  "st": [
+   78,
+   79,
+   76,
+   74,
+   52
+  ],
+  "ph": {
+   "power": 1.16,
+   "aero": 1.15,
+   "drag": 0.88,
+   "gripK": 1.04,
+   "off": 0.9,
+   "turnK": 0.73,
+   "driftK": 1.06,
+   "driftA": 1.02,
+   "tough": 1.0,
+   "ram": 1.05
+  },
+  "snd": "v6t",
+  "pr": 15500,
+  "pl": "З 300 ЗХ",
+  "cols": [
+   5246994,
+   14869218,
+   1184274,
+   12060940,
+   1262970
+  ],
+  "col": 5246994,
+  "by": [
+   "Nissan Fairlady 300ZX (Z32) 1989",
+   "Lexyc16",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/8c04336a4ed84f6f836760db8256f9f0"
+  ],
+  "eye": [
+   -0.397,
+   1.13,
+   -0.33
+  ],
+  "rim": 10132122
  }
 }
