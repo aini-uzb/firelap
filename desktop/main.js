@@ -218,6 +218,12 @@ async function check(win, web, errs) {
         } else if (/^(alloc|trace):/.test(n)) {
           await (n[0] === 'a' ? alloc(web, n.slice(6)) : trace(web, n.slice(6)));
           await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r()}0');
+        } else if (n === 'gc') { // убрать мусор и вернуть живую память страницы, МБ: сами скрипты и то, что они держат снаружи (файлы, сетки)
+          const d = web.debugger;
+          if (!d.isAttached()) d.attach('1.3');
+          await d.sendCommand('HeapProfiler.collectGarbage');
+          const m = await d.sendCommand('Runtime.getHeapUsage');
+          await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r(' + JSON.stringify([m.usedSize, m.backingStorageSize || 0].map(v => Math.round(v / 1e6))) + ')}0');
         } else if (n === 'use') {
           // сколько секунд процессора уже потратил каждый процесс: чужая работа на компьютере это число не портит. const m = await snap('use') → [['Tab', 12.3], ['GPU', 4.5], ...]
           const m = app.getAppMetrics().map(p => [p.type, p.cpu.cumulativeCPUUsage ?? 0]);
