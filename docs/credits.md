@@ -50,6 +50,10 @@
 | BMW M4 | [BMW G82 M4](https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7) | vecarz | CC BY 4.0 |
 | BMW M6 | [BMW M6](https://www.blendswap.com/blend/3557) | tyrant monkey | CC0 |
 | BMW M8 | [Bmw 8 3D model](https://sketchfab.com/3d-models/b22f72e755ec4f3b8327c81c1fa24f05) | RADEONGAMER | CC BY 4.0 |
+| Audi RS5 | [Audi RS5](https://sketchfab.com/3d-models/75d636ab26b1423ca61ffd0fd758fd0a) | WillisChiejina | CC BY 4.0 |
+| Audi R8 | [Audi R8](https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed) | wallon | CC BY 4.0 |
+| Dodge Challenger | [Dodge Challenger SRT](https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Ferrari 348 TB | [Ferrari 348TB](https://sketchfab.com/3d-models/6dacb03f644d49dcb86735b8a080ea6c) | Artem P | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
