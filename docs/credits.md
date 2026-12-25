@@ -81,6 +81,7 @@
 | Lamborghini Centenario | [Lamborghini Centenario LP-770](https://sketchfab.com/3d-models/free-lamborghini-centenario-lp-770-f70732dbd53c4c9daef0b9904d51dd5a) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Nissan Silvia S14 | [Silvia TOKYO™️](https://sketchfab.com/3d-models/dfd2d5191b444f8789df3df18c6134c5) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Nissan GT-R Liberty Walk | [Nissan GTR Liberty Walk 2019](https://sketchfab.com/3d-models/nissan-gtr-liberty-walk-2019-c13c252fe1204eb7be06afc703c3e678) | David_Holiday | CC BY 4.0 |
+| Lamborghini Huracan Falcon | [Huracan Falcon™️](https://sketchfab.com/3d-models/ac4bfe9c5e8d42fda5691f78e8931b95) | SDC PERFORMANCE™️ | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
