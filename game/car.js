@@ -1717,8 +1717,17 @@ export class CarView {
     this.unprep();
     for (const o of this.own.values()) o.g.dispose();
     this.own.clear();
+    // мелочь, слепленная прямо здесь: приборы, номер, трубки неона, тень. Из общих файлов у неё ничего нет
+    const Z = new Set(),
+      E = new Set();
+    for (const r of [this.root, this.ck])
+      r?.traverse(o => {
+        if (o.geometry && o.geometry.type != 'BufferGeometry') Z.add(o.geometry);
+        if (r === this.ck && o.material?.emissiveMap) E.add(o.material);
+      });
+    for (const q of Z) q.dispose();
     this.root.removeFromParent();
-    const S = new Set([this.p1, this.p2, this.head, this.brk, this.dsc, this.rim, this.calM, this.blurM, this.glM, this.suitM, this.helM, this.strM, this.pipM, this.xm, this.nm, this.ntm, this.let, this.gl?.material]);
+    const S = new Set([...E, this.p1, this.p2, this.head, this.brk, this.dsc, this.rim, this.calM, this.blurM, this.glM, this.suitM, this.helM, this.strM, this.pipM, this.xm, this.nm, this.ntm, this.let, this.gl?.material]);
     if (this.mats) for (const m of this.mats.values()) S.add(m);
     for (const m of S) m?.dispose();
     this.tD?.value?.dispose();
@@ -2632,6 +2641,7 @@ export class CarView {
         G.add(o);
         return o;
       };
+    this.ck = G;
     G.position.copy(p.position);
     G.rotation.copy(p.rotation);
     this.body.add(G);
