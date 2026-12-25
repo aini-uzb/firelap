@@ -1,0 +1,42 @@
+/* Снимки на карточках: режимы, ступени карьеры, карты и большая плитка «Карьера». Кадры снимает check/shots.js, лист game/assets/shots.webp собирает tools/shots.py.
+   Снимок лежит между плашкой и буквами: скос тот же, что у плашки, её край вокруг светится неоном. При наведении картинка едет и приближается. */
+.x-shot { position: absolute; inset: 0.22rem; z-index: -1; overflow: hidden; transform: var(--sk); pointer-events: none; background: #1a0838; transition: filter 0.2s; filter: brightness(0.92) saturate(1.05); }
+.x-shot i { position: absolute; inset: -36% -16% 4%; transform: skewX(9deg); transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); background: url(assets/shots.webp) calc(var(--sx) * 20%) calc(var(--sy) * 33.3333%) / 600% 400% no-repeat; }
+/* блик по верхней кромке и тень под подпись */
+.x-shot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 16%), linear-gradient(0deg, rgba(22, 6, 60, 0.98) 6%, rgba(24, 7, 66, 0.72) 28%, rgba(24, 7, 66, 0) 54%); }
+:is(.x-key, .x-opt, .x-card):is(:hover, :focus, [aria-pressed='true']) > .x-shot { filter: brightness(1.08) saturate(1.12); }
+:is(.x-key, .x-opt, .x-card):is(:hover, :focus, [aria-pressed='true']) > .x-shot i { transform: skewX(9deg) scale(1.13) translate(-2.6%, -1.6%); }
+
+.x-info.pic { color: #fff !important; --c1: #b46bff; --c2: #7a2cff; --c3: #4a14c8; padding-bottom: 1.2rem; }
+.x-info.pic::after { box-shadow: 0 0 1.6rem -0.2rem rgba(150, 70, 255, 0.75), 0 0.45rem 0 -0.05rem rgba(16, 4, 50, 0.5), 0 1.7rem 2.6rem -0.9rem rgba(10, 0, 36, 0.85); }
+.x-info.pic:is(:hover, :focus-visible, [aria-pressed='true']) { --c1: #ff8af0; --c2: #ff2ad0; --c3: #c312ff; }
+.x-info.pic:is(:hover, [aria-pressed='true'])::after { box-shadow: 0 0 0 0.14rem #ff5be0, 0 0 3rem 0 rgba(255, 42, 208, 0.7), 0 1.9rem 3rem -0.8rem rgba(10, 0, 36, 0.9); }
+.x-info.pic :is(b, span:not(.x-ic, .x-stars)) { text-shadow: 0 0.1rem 0.9rem rgba(12, 3, 40, 0.95), 0 0 0.3rem rgba(12, 3, 40, 0.8); opacity: 1; }
+.x-info.pic em { font-size: 4.4rem; color: #fff; text-shadow: 0 0.2rem 1.4rem rgba(12, 3, 40, 0.9), 0 0 0.5rem rgba(12, 3, 40, 0.55); }
+.x-info.pic .x-stars { color: #fff; filter: drop-shadow(0 0.1rem 0.4rem rgba(12, 3, 40, 0.9)); }
+/* предмет режима стоит на углу снимка */
+.x-info.pic > .x-ic:not(.lk) { --s: 6.4rem; z-index: 2; left: auto; right: -0.9rem; top: -2rem; margin: 0; filter: drop-shadow(0 0.5rem 0.8rem rgba(12, 3, 40, 0.75)); }
+.x-info.pic[aria-pressed='true'] > .x-ic:not(.lk) { transform: scale(1.12) translateY(-0.3rem); }
+/* закрытая ступень: снимок в ночной синеве, босс в красном */
+.x-info.pic.no { --c1: #5a34b4; --c2: #3a1c86; --c3: #1f0c52; }
+.x-info.pic.no > .x-shot { filter: brightness(0.8); }
+.x-info.pic.no > .x-shot i { filter: brightness(0.75) saturate(0.7); }
+.x-info.pic.no > .x-shot::after { background: linear-gradient(0deg, rgba(22, 6, 60, 0.98) 6%, rgba(40, 14, 110, 0.72) 40%, rgba(84, 36, 200, 0.5)); }
+.x-info.pic > .lk { z-index: 2; }
+.x-info.pic.no :is(em, b) { color: #d6c8ff; }
+.x-info.pic.boss:not(.no) { --c1: #ff7a86; --c2: #ef2146; --c3: #9d0a38; }
+
+/* большая плитка «Карьера»: гонка позади кубка */
+.x-key.big > .x-shot { transform: skewX(-6deg); }
+.x-key.big > .x-shot i { inset: -44% -12% -14%; transform: skewX(6deg); }
+.x-key.big:is(:hover, :focus) > .x-shot i { transform: skewX(6deg) scale(1.1) translate(-2%, -1.4%); }
+.x-key.big > .x-shot::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 14%), linear-gradient(90deg, rgba(84, 22, 220, 0.62), rgba(110, 30, 240, 0.2) 46%, rgba(120, 30, 240, 0) 76%), linear-gradient(0deg, rgba(24, 6, 66, 0.72), rgba(24, 6, 66, 0) 52%); }
+.x-key.big[data-to='way'] :is(.x-t, .x-d) { color: #fff; opacity: 1; text-shadow: 0 0.2rem 1.4rem rgba(12, 3, 40, 0.85); }
+
+/* карта заезда: снимок места, справа на нём схема трассы */
+.x-place { position: relative; display: block; height: 14.6rem; margin: -2.2rem -2.4rem 0.9rem; overflow: hidden; }
+.x-place i { position: absolute; left: -4%; right: -4%; top: 50%; aspect-ratio: 1; translate: 0 -52%; background: url(assets/shots.webp) calc(var(--sx) * 20%) calc(var(--sy) * 33.3333%) / 600% 400% no-repeat; }
+.x-place::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 10%), linear-gradient(0deg, #230f58, rgba(35, 15, 88, 0) 40%), linear-gradient(270deg, rgba(35, 12, 96, 0.86) 34%, rgba(35, 12, 96, 0) 78%); }
+.x-place b { position: absolute; left: 2.4rem; bottom: 1.1rem; z-index: 1; font: 900 2.8rem/1 var(--geo); font-variation-settings: var(--it); letter-spacing: -0.05em; text-shadow: 0 0.2rem 1.2rem rgba(12, 3, 40, 0.9); }
+.x-place .x-map { position: absolute; z-index: 1; right: 1.6rem; top: 0.8rem; margin: 0; width: 13rem; height: 13rem; filter: drop-shadow(0 0 0.6rem rgba(190, 120, 255, 0.8)); }
+@media (prefers-reduced-motion: reduce) { .x-shot i { transition: none; } }

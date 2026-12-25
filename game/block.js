@@ -1,0 +1,421 @@
+// Мелкие детали квартала одной сеткой: карнизы, балконы, вывески, крыши. Всё, что стоит в одном квадрате 130 м, рисуется одним вызовом.
+// Две сетки на квадрат: крупное видно издалека, мелкое только вблизи. Точка занимает 24 байта: место, наклон, цвет с видом поверхности, место на картинке улицы.
+import * as T from 'three';
+import { U, fx } from './gfx.js';
+import { BUMP } from './surf.js';
+import { SM } from './street_map.js';
+// вид поверхности, лежит в четвёртом байте цвета
+export const K = {
+  MAT: 0, // штукатурка, бетон, дерево
+  MET: 1, // железо
+  PNT: 2, // крашеное железо
+  GLS: 3, // стекло
+  LMP: 4, // лампа: светится ночью
+  NEO: 5, // неон: светится всегда, ночью сильнее
+  PIC: 6, // картинка улицы, ночью светится по своей маске
+  TIL: 7, // черепица
+  LEAF: 8, // листва
+  CLO: 9, // ткань
+  ROOF: 10, // кровля: рулон и гравий
+  WIN: 11, // светящееся окно вдали
+  PALM: 12, // лист пальмы
+  LAN: 13, // бумажный фонарик
+  ROCK: 14, // камень, сверху мох
+  BUSH: 15, // плотная зелень: грядки, стриженые кусты
+};
+const S16 = 65535;
+class Buf {
+  constructor() {
+    this.n = 0;
+    this.q = 0;
+    this.c = 512;
+    this.P = new Float32Array(this.c * 3);
+    this.N = new Int8Array(this.c * 4);
+    this.C = new Uint8Array(this.c * 4);
+    this.V = new Uint16Array(this.c * 2);
+    this.I = [];
+  }
+  need(k) {
+    if (this.n + k <= this.c) return;
+    while (this.c < this.n + k) this.c *= 2;
+    for (const [f, w] of [
+      ['P', 3],
+      ['N', 4],
+      ['C', 4],
+      ['V', 2],
+    ]) {
+      const a = new this[f].constructor(this.c * w);
+      a.set(this[f]);
+      this[f] = a;
+    }
+  }
+}
+const cols = new Map(),
+  C0 = new T.Color();
+const rgb = h => {
+  let c = cols.get(h);
+  if (!c) {
+    C0.set(h);
+    c = [C0.r, C0.g, C0.b].map(v => Math.round(Math.sqrt(v) * 255)); // корень из яркости: тёмные цвета не теряют оттенок
+    cols.set(h, c);
+  }
+  return c;
+};
+// кусок картинки улицы по точкам: там, где готового имени нет
+export const part = (x, y, w, h) => [x / 2048, 1 - (y + h) / 2048, (x + w) / 2048, 1 - y / 2048].map(v => Math.round(v * S16));
+const uvs = new Map();
+const pic = k => {
+  let r = uvs.get(k);
+  if (!r) {
+    const [x, y, w, h] = SM[k],
+      e = 1.5;
+    r = [(x + e) / 2048, 1 - (y + h - e) / 2048, (x + w - e) / 2048, 1 - (y + e) / 2048].map(v => Math.round(v * S16));
+    uvs.set(k, r);
+  }
+  return r;
+};
+export class Block {
+  constructor(size = 130) {
+    this.size = size;
+    this.M = new Map();
+    this.set(0, 0, 0, 0);
+    this.tris = 0;
+  }
+  // место: точка на земле и поворот; дальше всё в осях дома: x вдоль стены, y вверх, z наружу
+  set(x, y, z, ry, key) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    this.s = Math.sin(ry);
+    this.c = Math.cos(ry);
+    this.k = key || Math.floor(x / this.size) + ',' + Math.floor(z / this.size);
+    this.lod(0);
+    return this;
+  }
+  lod(l) {
+    const k = this.k + ':' + l;
+    this.b = this.M.get(k);
+    if (!this.b) this.M.set(k, (this.b = new Buf()));
+    return this;
+  }
+  _v(b, x, y, z, nx, ny, nz, c, m, u, v) {
+    const n = b.n++,
+      { s, c: k } = this;
+    b.P[n * 3] = this.x + k * x + s * z;
+    b.P[n * 3 + 1] = this.y + y;
+    b.P[n * 3 + 2] = this.z - s * x + k * z;
+    b.N[n * 4] = (k * nx + s * nz) * 127;
+    b.N[n * 4 + 1] = ny * 127;
+    b.N[n * 4 + 2] = (-s * nx + k * nz) * 127;
+    b.C[n * 4] = c[0];
+    b.C[n * 4 + 1] = c[1];
+    b.C[n * 4 + 2] = c[2];
+    b.C[n * 4 + 3] = m * 16 + 8;
+    b.V[n * 2] = u;
+    b.V[n * 2 + 1] = v;
+  }
+  // четырёхугольник против часовой стрелки: a, b, c, d по три числа; p: картинка
+  quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col, m = 0, p = null, flip = 0) {
+    const b = this.b;
+    b.need(4);
+    const ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az,
+      vx = dx - ax || cx - ax,
+      vy = dy - ay || cy - ay,
+      vz = dz - az || cz - az;
+    let nx = uy * (dz - az) - uz * (dy - ay),
+      ny = uz * (dx - ax) - ux * (dz - az),
+      nz = ux * (dy - ay) - uy * (dx - ax);
+    if (!nx && !ny && !nz) {
+      nx = uy * vz - uz * vy;
+      ny = uz * vx - ux * vz;
+      nz = ux * vy - uy * vx;
+    }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    const c = rgb(col),
+      r = p ? (typeof p == 'string' ? pic(p) : p) : [0, 0, S16, S16],
+      u0 = flip ? r[2] : r[0],
+      u1 = flip ? r[0] : r[2],
+      o = b.n;
+    this._v(b, ax, ay, az, nx, ny, nz, c, m, u0, r[1]);
+    this._v(b, bx, by, bz, nx, ny, nz, c, m, u1, r[1]);
+    this._v(b, cx, cy, cz, nx, ny, nz, c, m, u1, r[3]);
+    this._v(b, dx, dy, dz, nx, ny, nz, c, m, u0, r[3]);
+    b.I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    return this;
+  }
+  // коробка по краям; f: какие стороны рисовать, 1 +x, 2 -x, 4 +y, 8 -y, 16 +z, 32 -z
+  box(x0, x1, y0, y1, z0, z1, col, m = 0, f = 63) {
+    if (f & 16) this.quad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, col, m);
+    if (f & 32) this.quad(x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, col, m);
+    if (f & 1) this.quad(x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, col, m);
+    if (f & 2) this.quad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, col, m);
+    if (f & 4) this.quad(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, col, m);
+    if (f & 8) this.quad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, col, m);
+    return this;
+  }
+  // стоячий круглый столб: снизу r0, сверху r1
+  cyl(x, z, y0, y1, r0, r1, n, col, m = 0, cap = 1) {
+    const b = this.b,
+      c = rgb(col);
+    b.need(n * 2 + 2 + (cap ? n + 1 : 0));
+    const o = b.n,
+      sl = (r0 - r1) / (y1 - y0 || 1),
+      l = Math.hypot(1, sl);
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * 6.28318,
+        q = Math.cos(a),
+        w = Math.sin(a);
+      this._v(b, x + q * r0, y0, z + w * r0, q / l, sl / l, w / l, c, m, 0, 0);
+      this._v(b, x + q * r1, y1, z + w * r1, q / l, sl / l, w / l, c, m, 0, S16);
+      if (i) {
+        const j = o + i * 2;
+        b.I.push(j - 2, j - 1, j, j, j - 1, j + 1);
+      }
+    }
+    if (cap && r1 > 0.02) {
+      const e = b.n;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.28318;
+        this._v(b, x + Math.cos(a) * r1, y1, z + Math.sin(a) * r1, 0, 1, 0, c, m, 0, 0);
+        if (i > 1) b.I.push(e, e + i, e + i - 1);
+      }
+    }
+    return this;
+  }
+  // брус от точки до точки
+  bar(x0, y0, z0, x1, y1, z1, w, col, m = 1, h = w) {
+    let dx = x1 - x0,
+      dy = y1 - y0,
+      dz = z1 - z0;
+    const l = Math.hypot(dx, dy, dz) || 1;
+    dx /= l;
+    dy /= l;
+    dz /= l;
+    // поперёк: в сторону и вверх
+    let ax = dz,
+      ay = 0,
+      az = -dx,
+      q = Math.hypot(ax, az);
+    if (q < 1e-3) {
+      ax = 1;
+      az = 0;
+      q = 1;
+    }
+    ax /= q;
+    az /= q;
+    const bx = dy * az - dz * ay,
+      by = dz * ax - dx * az,
+      bz = dx * ay - dy * ax,
+      a = w / 2,
+      e = h / 2,
+      p = [
+        [-a, -e],
+        [a, -e],
+        [a, e],
+        [-a, e],
+      ].map(([i, j]) => [ax * i + bx * j, ay * i + by * j, az * i + bz * j]);
+    for (let i = 0; i < 4; i++) {
+      const A = p[i],
+        B = p[(i + 1) % 4];
+      this.quad(x0 + B[0], y0 + B[1], z0 + B[2], x1 + B[0], y1 + B[1], z1 + B[2], x1 + A[0], y1 + A[1], z1 + A[2], x0 + A[0], y0 + A[1], z0 + A[2], col, m);
+    }
+    return this;
+  }
+  // своя сетка: точки, тройки, цвет; наклон сглажен по соседям; abs: точки уже в мировых осях
+  mesh(P, I, col, m = 0, abs = 0) {
+    const b = this.b,
+      c = rgb(col),
+      N = P.map(() => [0, 0, 0]);
+    b.need(P.length);
+    for (let i = 0; i < I.length; i += 3) {
+      const [A, B, C] = [P[I[i]], P[I[i + 1]], P[I[i + 2]]],
+        ux = B[0] - A[0],
+        uy = B[1] - A[1],
+        uz = B[2] - A[2],
+        vx = C[0] - A[0],
+        vy = C[1] - A[1],
+        vz = C[2] - A[2],
+        n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) N[I[i + k]][q] += n[q];
+    }
+    const o = b.n;
+    P.forEach((p, i) => {
+      const n = N[i],
+        l = Math.hypot(...n) || 1;
+      this._v(b, p[0], p[1], p[2], n[0] / l, n[1] / l, n[2] / l, c, m, 0, 0);
+    });
+    for (const i of I) b.I.push(o + i);
+    return this;
+  }
+  // лежачий цилиндр вдоль z
+  cylZ(x, y, z0, z1, r, n, col, m = 0) {
+    const b = this.b,
+      c = rgb(col);
+    b.need(n * 4 + 4);
+    const o = b.n;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * 6.28318,
+        q = Math.cos(a),
+        w = Math.sin(a);
+      this._v(b, x + q * r, y + w * r, z0, q, w, 0, c, m, 0, 0);
+      this._v(b, x + q * r, y + w * r, z1, q, w, 0, c, m, 0, S16);
+      if (i) {
+        const j = o + i * 2;
+        b.I.push(j - 2, j, j - 1, j, j + 1, j - 1);
+      }
+    }
+    for (const [z, s] of [
+      [z0, -1],
+      [z1, 1],
+    ]) {
+      const e = b.n;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.28318;
+        this._v(b, x + Math.cos(a) * r, y + Math.sin(a) * r, z, 0, 0, s, [30, 30, 32], m, 0, 0);
+        if (i > 1) s > 0 ? b.I.push(e, e + i - 1, e + i) : b.I.push(e, e + i, e + i - 1);
+      }
+    }
+    return this;
+  }
+  // кусок пальмового листа от p до e, полуширина в начале и в конце; v0, v1: доля длины. Рисуется с обеих сторон
+  ribbon(p, e, ax, az, bx, bz, col, v0, v1) {
+    const r = [0, Math.round(v0 * S16), S16, Math.round(v1 * S16)],
+      dr = 0.12;
+    this.quad(p[0] - ax, p[1] - dr, p[2] - az, p[0] + ax, p[1] - dr, p[2] + az, e[0] + bx, e[1] - dr, e[2] + bz, e[0] - bx, e[1] - dr, e[2] - bz, col, K.PALM, r);
+    this.quad(p[0] + ax, p[1] - dr, p[2] + az, p[0] - ax, p[1] - dr, p[2] - az, e[0] - bx, e[1] - dr, e[2] - bz, e[0] + bx, e[1] - dr, e[2] + bz, col, K.PALM, r);
+  }
+  // куст или крона горшка: несколько скрещенных пластин с листвой
+  leaf(x, y, z, r, h, col = 0x3f6b2c, n = 3, ph = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI + ph,
+        c = Math.cos(a) * r,
+        s = Math.sin(a) * r;
+      this.quad(x - c, y, z - s, x + c, y, z + s, x + c * 0.8, y + h, z + s * 0.8, x - c * 0.8, y + h, z - s * 0.8, col, K.LEAF);
+      this.quad(x + c, y, z + s, x - c, y, z - s, x - c * 0.8, y + h, z - s * 0.8, x + c * 0.8, y + h, z + s * 0.8, col, K.LEAF);
+    }
+    return this;
+  }
+  // cells: сюда попадает [кусок, x, z, дальность, 0]; город по ним прячет далёкое, меняя visible
+  finish(add, cells, mat, far = [520, 140]) {
+    const L = [[], []];
+    for (const [k, b] of this.M) if (b.n) L[+k.slice(k.lastIndexOf(':') + 1)].push(b);
+    this.M.clear();
+    this.meshes = 0;
+    L.forEach((P, l) => {
+      if (!P.length) return;
+      const one = (P, wide) => {
+        // несколько кусков в одной сетке: номера точек сдвигаются
+        const n = P.reduce((a, b) => a + b.n, 0),
+          q = P.reduce((a, b) => a + b.I.length, 0),
+          A = [new Float32Array(n * 3), new Int8Array(n * 4), new Uint8Array(n * 4), new Uint16Array(n * 2)],
+          I = wide || n > 65535 ? new Uint32Array(q) : new Uint16Array(q),
+          R = [];
+        let v = 0,
+          i = 0;
+        for (const b of P) {
+          ['P', 'N', 'C', 'V'].forEach((f, k) => A[k].set(b[f].subarray(0, b.n * [3, 4, 4, 2][k]), v * [3, 4, 4, 2][k]));
+          const s = i,
+            J = b.I;
+          for (let k = 0; k < J.length; k++) I[i++] = J[k] + v;
+          const x = new T.Box3().setFromArray(b.P.subarray(0, b.n * 3)),
+            c = new T.Sphere();
+          x.getBoundingSphere(c);
+          R.push({ visible: true, s: s * I.BYTES_PER_ELEMENT, c: J.length, b: c });
+          v += b.n;
+        }
+        const g = new T.BufferGeometry();
+        ['position', 'normal', 'color', 'uv'].forEach((k, j) => g.setAttribute(k, new T.BufferAttribute(A[j], [3, 4, 4, 2][j], j > 0)));
+        g.setIndex(new T.BufferAttribute(I, 1));
+        this.tris += q / 3;
+        this.meshes++;
+        const o = new T.Mesh(g, mat);
+        if (P.length == 1) g.boundingSphere = R[0].b;
+        else g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5);
+        add(o, l == 0, 1);
+        o.layers.set(2);
+        return [o, R];
+      };
+      const put = (o, b) => cells.push([o, b.center.x, b.center.z, far[l] + b.radius * 0.5, 0]);
+      if (!many()) return P.forEach(b => (([o, R]) => put(o, R[0].b))(one([b])));
+      // все кварталы одной сеткой: рисуются только куски, попавшие в кадр, и всё это один вызов
+      const [o, R] = one(P, 1),
+        M = (o.multi = { s: new Int32Array(R.length), c: new Int32Array(R.length), n: 0 }),
+        pick = c => {
+          FR.setFromProjectionMatrix(M0.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+          // далёкое прячет город раз в несколько кадров, поэтому и список ближнего собираем не каждый раз
+          if (tick++ % 6 == 0) near = R.filter(e => e.visible);
+          let n = 0;
+          for (const e of near)
+            if (FR.intersectsSphere(e.b)) {
+              M.s[n] = e.s;
+              M.c[n++] = e.c;
+            }
+          M.n = n;
+        };
+      let near = R,
+        tick = 0;
+      o.frustumCulled = false;
+      o.onBeforeRender = (r, s, c) => pick(c);
+      o.onBeforeShadow = (r, o, c, sc) => pick(sc);
+      for (const e of R) put(e, e.b);
+    });
+  }
+}
+const FR = new T.Frustum(),
+  M0 = new T.Matrix4();
+let multi = null;
+// умеет ли видеокарта рисовать много кусков одним вызовом
+function many() {
+  if (multi == null) {
+    const g = document.createElement('canvas').getContext('webgl2');
+    multi = !!g?.getExtension('WEBGL_multi_draw');
+    g?.getExtension('WEBGL_lose_context')?.loseContext?.();
+  }
+  return multi;
+}
+// lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу
+export function blockMat(A, lamps = 1) {
+  const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0}), {
+    key: 'block3',
+    u: { tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps } },
+    vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;',
+    v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;']],
+    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP,
+    f: [
+      [
+        '#include <color_fragment>',
+        `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
+       if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;}
+       else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
+       else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}
+       else if(k==5){bE=c*(.9+4.6*uNight);bR=.4;}
+       else if(k==11){bE=c*uNight*1.1;c*=.25;bR=.2;}
+       else if(k==3){bR=.07;bM=.35;}
+       else if(k==12){float a_=abs(vBu.x-.5)*2.,r_=fract(vBu.y*17.-a_*1.3);if(D<120.&&a_>.10&&r_>.62)discard;c*=(.55+.6*a_)*(.75+.4*r_);bR=.6;bE=c*.0;}
+       else{
+        vec2 q=an.y>.6?vB.xz:vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);vec3 n=vec3(.5),s=vec3(.5);if(D<150.){n=texture2D(tN,q*.09).rgb;if(k==0)s=texture2D(tN,vec2(q.x*.33,q.y*.05)).rgb;}
+        if(k==0){c*=.78+.26*n.g+.14*n.r;c*=1.-.24*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}
+        else if(k==1){bR=.38+.2*n.r;bM=.75;c*=.85+.3*n.g;c=mix(c,vec3(.11,.05,.025),smoothstep(.66,.80,n.b)*.5);}
+        else if(k==2){bR=.45;bM=.15;c*=.88+.2*n.g;}
+        else if(k==7){float r=vB.y/max(length(vBn.xz),.25)*3.4,f=fract(r),x=q.x*3.6+.5*mod(floor(r),2.),g=fract(x);float lo=1.-smoothstep(.12,.5,fwidth(r));c*=mix(1.,(.62+.5*smoothstep(0.,.25,f))*(.75+.35*sqrt(max(0.,1.-pow(abs(g-.5)*2.,2.))))*(.82+.36*fract(sin(dot(floor(vec2(x,r)),vec2(12.7,78.2)))*437.5)),lo);bH=(.02*f+.02*sqrt(max(0.,1.-pow(abs(g-.5)*2.,2.))))*lo;c*=.8+.35*n.g;bR=.75;}
+        else if(k==8){float v=vBu.y,h=texture2D(tN,vBu*vec2(1.6,1.6)+vB.xz*.37).g,e=1.-pow(abs(vBu.x-.5)*2.,2.);if(h*.75+e*.55*(1.15-v*v)-.62<.0&&D<140.)discard;c*=(.45+.85*v)*(.6+.9*h);bR=.9;}
+        else if(k==9){c*=.80+.25*sin(vBu.x*60.)*.3+.15*n.g;bE=c*uNight*.25;bR=.95;}
+        else if(k==15){vec3 w=pow(an,vec3(3.));w/=w.x+w.y+w.z;float g=texture2D(tN,vB.xz*1.7).g*w.y+texture2D(tN,vB.zy*1.7).g*w.x+texture2D(tN,vB.xy*1.7).g*w.z,g2=texture2D(tN,vB.xz*.33).r;c*=(.18+1.5*g*g*1.6)*(.7+.6*g2);bH=g*.09*(1.-smoothstep(14.,50.,D));bR=.95;}
+        else if(k==14){vec3 w=pow(an,vec3(4.));w/=w.x+w.y+w.z;vec3 g=texture2D(tN,vB.zy*.17).rgb*w.x+texture2D(tN,vB.xz*.17).rgb*w.y+texture2D(tN,vB.xy*.17).rgb*w.z;vec3 g2=texture2D(tN,vB.zy*vec2(.5,.9)).rgb*w.x+texture2D(tN,vB.xz*.5).rgb*w.y+texture2D(tN,vB.xy*vec2(.5,.9)).rgb*w.z;g2=mix(vec3(.5),g2,1.-.7*smoothstep(20.,90.,D));c*=(.50+.62*g.g)*(.70+.5*g2.r);c*=mix(1.,.62,smoothstep(.52,.62,g2.b)*.8);{float ly=vB.y*1.15+g.r*1.6+(vB.x+vB.z)*.05,ls=fract(ly),fa=1.-smoothstep(25.,90.,D);c*=mix(.95,.80+.34*smoothstep(.0,.55,ls),fa);bH=.10*ls*(1.-w.y);}c=mix(c,vec3(.055,.085,.022)*(.6+g2.g),smoothstep(.45,.85,vBn.y+(g.r-.5)*.9)*.85);bH=(bH*.5+g.g*.05)*(1.-smoothstep(5.,26.,D));bR=.95;}
+        else if(k==10){vec2 e=abs(fract(vB.xz/vec2(1.05,7.))-.5);c*=.72+.4*n.g+.25*texture2D(tN,vB.xz*.7).r-.15;c*=1.-.25*step(.485,e.x)*step(D,60.);c=mix(c,c*.62,smoothstep(.55,.75,texture2D(tN,vB.xz*.021).b));bR=.93;}
+       }
+       c*=1.-.25*uNight;bE+=c*vec3(1.,.70,.40)*uNight*uLm*.55*exp(-max(vB.y-3.,0.)/7.);diffuseColor.rgb=c;}`,
+      ],
+      ['#include <roughnessmap_fragment>', 'float roughnessFactor=bR;'],
+      ['#include <metalnessmap_fragment>', 'float metalnessFactor=bM;'],
+      ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=bE;'],
+      ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bH!=0.)normal=bmp(normal,bH,1.,vViewPosition);'],
+    ],
+  });
+  return m;
+}

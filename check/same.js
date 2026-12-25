@@ -1,0 +1,9 @@
+// Доказательство, что картинка та же: отпечатки текстов всех собранных шейдеров (без пробелов), размеры карт и целей, треугольники в одном и том же кадре. Запустить на двух копиях игры и сравнить check/имя.txt
+(async () => {
+  const g = __g, gl = g.r.getContext(), H = s => { let h = 5381, k = 52711; s = s.replace(/\s+/g, ''); for (let i = 0; i < s.length; i++) { h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; k = (Math.imul(k, 31) + s.charCodeAt(i)) >>> 0; } return h.toString(36) + k.toString(36); };
+  window.__noin = 1; window.__auto = 0.9; const raf = window.requestAnimationFrame; g.setCur(null); g.OPT.mode = 0; g.OPT.tod = +(window.__args || 0); g.pickCar(0); g.start(); g.todSet(); window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 200)); for (let i = 0; i < 120; i++) g.advance(1 / 60);
+  g.PF.start(0, 0); const L = []; for (const u of [0.03, 0.44, 0.7]) { g.P.place(g.trk.L * u, 0); g.riv.forEach((c, i) => c.place(g.trk.L * u + 12 + i * 13, ((i % 3) - 1) * 3)); g.cc.init = 0; for (let i = 0; i < 3; i++) { g.advance(1 / 600); g.draw(); } g.r.info.reset(); g.draw(); L.push(`место ${u}: вызовов ${g.r.info.render.calls}`); }
+  const P = g.r.info.programs.map(p => H(gl.getShaderSource(p.vertexShader) || '') + '/' + H(gl.getShaderSource(p.fragmentShader) || '')).sort(); window.requestAnimationFrame = raf;
+  let nm = []; g.scene.traverse(o => o.isLight && o.shadow?.map && nm.push(o.shadow.map.width)); const u = g.post.fin.uniforms;
+  return { ok: true, out: [`программ ${P.length}, все вместе ${H(P.join())}`, `карты теней ${nm}`, `кадр ${g.post.rt.width}x${g.post.rt.height}, сглаживание ${g.post.rt.samples}, холст ${g.r.domElement.width}x${g.r.domElement.height}, свечение ${g.post.mips.length}, смаз ${u.mb.value}, отражения ${u.srK.value}, затенение ${u.aoK.value}`, ...L, ...P] };
+})();

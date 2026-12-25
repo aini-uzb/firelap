@@ -1,0 +1,39 @@
+// Комната двумя окнами: обе части запускать одной командой all.ps1. args: host|guest;код;коды новых машин через запятую: хозяину и гостю (net.ps1 -Code "7342;e30,f40")
+//   создать, неверный код, войти, правила хозяина, чужая машина с обвесом, гонка, попадания, финиш, ещё раз, выход
+(async () => {
+  const { g, $, w, say, bad, is, yes, run, till, vis, cut, end, args } = (await import('./check/qa_lib.js')).qa();
+  const [who, code] = args, H = who == 'host', N = g.NET, P = g.P; window.__noin = 1; window.__auto = 0.9; g.OPT.kc = 0;
+  const tell = o => N.R?.presence(o), F = () => N.F[0], see = async (k, v, s = 60) => { const r = await till(() => F()?.fp?.[k] === v, s); if (!r) bad(`друг не дошёл до шага ${k}=${v}`); return r; };
+  const L = { host: { car: 11, sty: { sp: 5, sl: 3, sk: 3, df: 3, hd: 3, rf: 6, ar: 3, ex: 4, lk: 6, lc: 0xffd23a, rim: 'spU', tint: 2, col: 0x0b2f86, lt: 2 }, nick: 'Хозяин' }, guest: { car: 12, sty: { sp: 9, sl: 4, sk: 4, df: 4, hd: 5, rf: 7, ar: 3, ex: 5, lk: 2, lc: 0x0a0a0b, rim: 'spP', tint: 1, col: 0x8ad000, lt: 1 }, nick: 'Гость' } }, me = L[who], him = L[H ? 'guest' : 'host'];
+  if (args[2]) for (const [q, id] of [[L.host, 0], [L.guest, 1]].map(([q, i]) => [q, args[2].split(',')[i]])) q.car = g.CARS.findIndex(c => c.id == id);
+  if (g.CARS[me.car].ext) { g.OPT.have = [g.CARS[me.car].id]; yes('своя новая машина загрузилась', await g.need(me.car)); }
+  g.UX.setName(me.nick); g.OPT.sty[g.CARS[me.car].id] = me.sty; g.pickCar(me.car); g.UX.restyle(); g.tabTo('net'); await w(500);
+  if (H) { const R = Math.random; Math.random = () => (+code - 1000 + 0.5) / 9000; const p = N.create(); await w(80); await p; Math.random = R; is('комната создана', [N.code, N.host, N.err], [code, true, '']); g.UX.nsetTo('laps', 1); g.UX.nsetTo('tod', 1); g.UX.nsetTo('dn', 1); }
+  else { await N.join('12'); is('короткий код', N.err, 'Код состоит из четырёх цифр'); await N.join(String((+code + 1111) % 9000 + 1000)); yes('неверный код: понятный ответ', /нет/.test(N.err) && !N.R, N.err); cut('ошибка входа', $('menu')); await snap('check/shots/qn_err.png'); for (let i = 0; i < 8 && !N.code; i++) { await N.join(code); if (!N.code) await w(3000); } is('вошёл', [N.code, N.host], [code, false]); }
+  if (!(await till(() => N.F.length, 110))) { bad('друг не пришёл: ' + N.err); return end(); }
+  await w(1500); is('имя друга', N.name(F()), him.nick); cut('комната', $('menu')); await snap(`check/shots/qn_room_${who}.png`);
+  if (!H) { const o = F().fp.set; is('правила хозяина видны', [o.laps, o.tod, o.dn], [1, 1, 1]); }
+  if (args[2]) { const m = () => g.views().find(v => v && v.noMg)?.cfg.id; await till(() => m() == g.CARS[him.car].id, 15); is('друг на новой машине', m(), g.CARS[him.car].id); }
+  await w(800); let kk = null; { const n = g.views().find(v => v && v.noMg); yes('машина друга стоит рядом', n?.root.visible); kk = n?.kk; const K = him.sty; is('обвес друга такой же', kk, [K.sp, K.sl, K.sk, K.df, K.hd, K.rf, K.ar, K.ex, 0].join()); is('цвет друга', n?.p1.color.getHex(), him.sty.col); }
+  // перевод денег: у хозяина ровно на тысячу меньше, у гостя ровно на тысячу больше; больше, чем есть, не отдать
+  { const press = t => [...document.querySelectorAll('#xpay button')].find(b => b.textContent == t)?.click(); if (H) { g.CASH = 1500; press('10 тыс.'); press('Отправить'); await w(200); is('больше, чем есть, не отдать', g.CASH, 1500); press('1 тыс.'); press('Отправить'); await w(3000); is('перевёл тысячу', g.CASH, 500); tell({ py: 1 }); } else { await see('py', 1, 20); is('получил тысячу', g.CASH, 1000); is('и записал', JSON.parse(localStorage.getItem('pk_cash')), g.CASH); } }
+  tell({ qa: 1 }); await see('qa', 1); if (H) await w(500); N.ready(); if (!(await till(() => N.on && g.st != 'menu', 30))) { bad('гонка не началась'); return end(); } yes('гонка началась', true); if (!(await till(() => g.st == 'race', 25))) bad('огни не погасли'); await w(4000);
+  const f = F(), c = f.car; say(`я ${Math.round(P.dist)} м, друг ${Math.round(c.dist)} м, задержка ${Math.round(N.skew(f))} мс`); yes('друг едет', c.dist > 5 && c.v > 3, [c.dist, c.v]); is('обвес друга в гонке', g.views()[c.vi + 1].kk, kk); await snap(`check/shots/qn_race_${who}.png`);
+  // попадания: по очереди бьём друга в упор
+  tell({ qa: 2 }); await see('qa', 2);
+  const duel = async hit => { if (hit) { for (let i = 0; i < 6; i++) { if (!P.wr) { P.place(c.dist - 28, c.d || 0); P.vx = Math.sin(P.yaw) * Math.max(20, c.v); P.vz = Math.cos(P.yaw) * Math.max(20, c.v); P.arm = [0]; P.mag = 0; for (let k = 0; k < 3; k++) { g.AR.fire(P, 0); await w(260); } } await w(900); } tell({ qa: H ? 3 : 4 }); } else { let mx = 0, wr = 0; await till(() => { mx = Math.max(mx, P.dmg); if (P.wr) wr = 1; return F()?.fp?.qa === (H ? 4 : 3); }, 60); say(`получил урон ${mx.toFixed(2)}${wr ? ', сбит' : ''}`); yes('попадания друга засчитаны', mx > 0.05 || wr); } };
+  await duel(H); await w(1500); await duel(!H); await w(1500);
+  // к черте: оба за триста метров, хозяин ближе
+  await till(() => !P.wr, 8); P.place(g.trk.L - (H ? 260 : 420), H ? 2 : -2); P.vx = Math.sin(P.yaw) * 40; P.vz = Math.cos(P.yaw) * 40; P.lapN = 1;
+  yes('финиш', await till(() => g.st == 'finish' && vis('over'), 40), [g.st, P.dist]); await till(() => F()?.fp?.fin != null, 20); await w(1500); say(`я «${g.fin?.t}», моё время ${P.fin?.toFixed(2)}, друг ${c.fin?.toFixed(2)}`); say('таблица: ' + [...document.querySelectorAll('#over .x-res > div')].map(d => d.textContent).join(' / ')); if (P.fin != null && c.fin != null) is('победа у того, кто быстрее', g.fin.t == 'Победа', P.fin < c.fin); cut('итоги комнаты', $('over')); await snap(`check/shots/qn_fin_${who}.png`);
+  tell({ qa: 5 }); await see('qa', 5); $('again').click(); yes('«Ещё раз»: вторая гонка', await till(() => g.st == 'grid' || (g.st == 'race' && P.dist < 200), 25), g.st); await till(() => g.st == 'race', 20); await w(1500);
+  const esc = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })), fly = m => { P.wr = null; P.place(g.trk.L - m, H ? 2 : -2); P.vx = Math.sin(P.yaw) * 45; P.vz = Math.cos(P.yaw) * 45; P.lapN = 1; };
+  if (!H) {
+    say('гость уходит в меню посреди гонки, потом едет ещё раз, финиширует первым и опять уходит в меню'); await w(500); esc(); await w(200); is('пауза в комнате не останавливает мир', vis('over'), true); $('tomenu').click(); await w(300); is('гость в меню', g.st, 'menu'); tell({ qa: 6 }); await see('qa', 7, 30);
+    N.ready(); yes('третья гонка', await till(() => g.st == 'race', 30), g.st); await w(1500); fly(120); yes('гость доехал первым', await till(() => g.st == 'finish' && vis('over'), 25)); await w(700); is('гость победил', g.fin.t, 'Победа'); $('tomenu').click(); await w(300); tell({ qa: 8 }); await see('qa', 9, 40); await N.quit(); await w(300); g.UX.tabTo('net'); await w(300); is('гость вышел из комнаты', [N.code, N.F.length], ['', 0]);
+  } else {
+    await see('qa', 6, 40); await w(900); let q = g.riv[0]; is('гость ушёл в меню, но из комнаты не вышел: его машина не стоит столбом на дороге', [N.F.length, !!q?.out, !!q?.hid], [1, true, true]); yes('гонка у хозяина идёт дальше', g.st == 'race', g.st); await snap('check/shots/qn_left.png'); esc(); $('tomenu').click(); await w(300); is('хозяин в меню, комната жива', [g.st, N.code], ['menu', code]); tell({ qa: 7 });
+    N.ready(); yes('третья гонка', await till(() => g.st == 'race', 30), g.st); await see('qa', 8, 50); await w(900); q = g.riv[0]; is('гость доехал и ушёл: машины нет, время в таблице есть', [!!q.out, !!q.hid, q.fin != null], [false, true, true]); fly(120); yes('хозяин доехал', await till(() => g.st == 'finish' && vis('over'), 25)); is('хозяин второй, а не победитель', g.fin.t, 'Гость первый'); tell({ qa: 9 }); yes('хозяин видит, что гость вышел', await till(() => !N.F.length, 30)); await N.quit();
+  }
+  return end();
+})();

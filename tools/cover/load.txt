@@ -1,0 +1,20 @@
+load_bg (1920, 1080) 80 КБ
+load_l (965, 439) 40 КБ
+   load_l: left 1.15% top 52.69% width 50.26% height 40.65%
+load_r (799, 384) 33 КБ
+   load_r: left 50.05% top 48.33% width 41.61% height 35.56%
+load_fa (860, 433) 44 КБ
+   load_fa: left 6.56% top 0.00% width 85.42% height 76.39%
+load_fb (860, 433) 43 КБ
+   load_fb: left 6.56% top 0.00% width 85.42% height 76.39%
+load_fc (860, 433) 42 КБ
+   load_fc: left 6.56% top 0.00% width 85.42% height 76.39%
+load_zap (1000, 798) 130 КБ
+   load_zap: left 27.45% top 18.98% width 48.96% height 69.44%
+load_tail (860, 530) 105 КБ
+   load_tail: left 29.53% top 12.50% width 55.73% height 61.11%
+всего 521 КБ заряд [0.51967, 0.49601, 4.056] фары [[0.0801, 0.68249, 3.823], [0.28513, 0.63729, 3.585]] [[0.70402, 0.58043, 4.473], [0.86236, 0.5761, 4.76]] кольцо [0.49308, 0.42951] [0.72833, 0.40142] [0.47814, 0.04347]
+
+real	2m28.780s
+user	0m0.000s
+sys	0m0.015s

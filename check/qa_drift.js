@@ -1,0 +1,7 @@
+// Занос на всех машинах: заводская, все улучшения, крайние настройки. Держим пробел с рулём, смотрим, сколько он живёт
+(async () => {
+  const { g, $, w, say, bad, yes, run, end } = (await import('./check/qa_lib.js')).qa(), P = g.P, T = g.trk, K = g.key; window.__noin = 1; window.__auto = 0; g.OPT.kc = 0; g.OPT.tr = 0;
+  let s0 = 1500; { let bl = 0, q = 0; for (let i = 0; i < T.N * 2; i++) { if (Math.abs(T.k[i % T.N]) < 0.002) { if (++q > bl) { bl = q; s0 = ((i - q) % T.N) * T.ds; } } else q = 0; } }
+  for (const c of [0, 6, 8, 10, 11, 12]) { const R = []; for (const [n, l, t] of [['завод', 0, 0], ['всё на 8', 8, 0], ['всё на 8, занос +2', 8, 2], ['всё на 8, держак', 8, -2]]) { g.pickCar(c); g.OPT.mode = 7; g.setCur(null); g.start(); run(14, () => g.st == 'race'); Object.assign(P, g.UX.ride(() => l, k => (k == 'td' ? t : t ? 2 : 0))); for (const v of [20, 34, 55]) { P.wr = null; P.dmg = 0; P.ghost = 0; P.place(s0 + 60, -5); P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om.fill(v / 0.362); P.gear = Math.ceil(v / 13); K.KeyW = 1; K.Space = 1; K.KeyA = 1; let live = 0, mx = 0, hit = 0; run(2, () => { if (P.ds) live += 1 / 60; mx = Math.max(mx, P.da || 0); if (P.scr > 3) hit = 1; }); K.KeyW = K.Space = K.KeyA = 0; run(0.3); R.push(`${n} ${v * 3.6 | 0}: ${live.toFixed(1)} с, угол ${(mx * 57).toFixed(0)}°${hit ? ', борт' : ''}`); if (live < 0.4) bad(`${g.CARS[c].name}, ${n}, ${v * 3.6 | 0} км/ч: занос не начинается`); } } say(g.CARS[c].name + ': ' + R.join(' | ')); }
+  return end();
+})();

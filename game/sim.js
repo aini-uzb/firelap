@@ -1,0 +1,2332 @@
+import { buildCityMap, base as gridBase, ROUTE, HW } from './grid.js';
+// Трасса, физика и соперники. Без зависимостей от графики.
+export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
+  lerp = (a, b, t) => a + (b - a) * t,
+  sstep = (a, b, x) => {
+    x = clamp((x - a) / (b - a), 0, 1);
+    return x * x * (3 - 2 * x);
+  };
+export let HALF = 6,
+  CITY = 0;
+export const STEP = 2;
+const PTS = [
+  [0, -120],
+  [0, 40],
+  [0, 200],
+  [0, 380],
+  [-10, 505],
+  [-62, 575],
+  [-138, 560],
+  [-176, 480],
+  [-195, 390],
+  [-245, 325],
+  [-330, 315],
+  [-430, 350],
+  [-580, 405],
+  [-730, 460],
+  [-860, 502],
+  [-950, 485],
+  [-1000, 405],
+  [-1035, 310],
+  [-1115, 245],
+  [-1230, 226],
+  [-1360, 232],
+  [-1490, 238],
+  [-1582, 185],
+  [-1600, 90],
+  [-1532, 12],
+  [-1410, -12],
+  [-1290, -4],
+  [-1150, 8],
+  [-1010, 22],
+  [-880, 32],
+  [-775, 5],
+  [-732, -88],
+  [-790, -182],
+  [-900, -218],
+  [-1030, -232],
+  [-1170, -246],
+  [-1310, -262],
+  [-1430, -312],
+  [-1482, -420],
+  [-1432, -532],
+  [-1310, -590],
+  [-1160, -602],
+  [-1000, -602],
+  [-840, -602],
+  [-690, -594],
+  [-582, -545],
+  [-520, -450],
+  [-435, -385],
+  [-330, -392],
+  [-240, -460],
+  [-150, -532],
+  [-62, -522],
+  [-10, -435],
+  [0, -300],
+];
+function rng(s) {
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+export { rng };
+const G2 = (() => {
+  const r = rng(77),
+    a = new Float32Array(65536);
+  for (let i = 0; i < 65536; i++) a[i] = r() * 2 - 1;
+  return a;
+})();
+export function noise(x, y) {
+  const X = Math.floor(x),
+    Y = Math.floor(y);
+  let u = x - X,
+    v = y - Y;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  const g = (i, j) => G2[(i & 255) + ((j & 255) << 8)];
+  return lerp(lerp(g(X, Y), g(X + 1, Y), u), lerp(g(X, Y + 1), g(X + 1, Y + 1), u), v);
+}
+const CV = ROUTE;
+let GR = null;
+export const lump = (x, z) => gridBase(x, z);
+function cityFine() {
+  const o = [],
+    n = CV.length,
+    add = (a, b) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        k = Math.max(1, Math.round(l));
+      for (let i = 0; i < k; i++) o.push([a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k]);
+    };
+  let cur = [0, -120];
+  for (let i = 0; i < n; i++) {
+    const p = CV[(i - 1 + n) % n],
+      v = CV[i],
+      q = CV[(i + 1) % n],
+      R = v[2];
+    const A = [p[0] - v[0], p[1] - v[1]],
+      B = [q[0] - v[0], q[1] - v[1]],
+      a = Math.hypot(...A),
+      b = Math.hypot(...B);
+    A[0] /= a;
+    A[1] /= a;
+    B[0] /= b;
+    B[1] /= b;
+    const th = Math.acos(clamp(A[0] * B[0] + A[1] * B[1], -1, 1)),
+      t = R / Math.tan(th / 2),
+      s0 = [v[0] + A[0] * t, v[1] + A[1] * t],
+      s1 = [v[0] + B[0] * t, v[1] + B[1] * t],
+      m = [A[0] + B[0], A[1] + B[1]],
+      ml = Math.hypot(...m),
+      cd = R / Math.sin(th / 2),
+      c = [v[0] + (m[0] / ml) * cd, v[1] + (m[1] / ml) * cd];
+    add(cur, s0);
+    let a0 = Math.atan2(s0[1] - c[1], s0[0] - c[0]),
+      a1 = Math.atan2(s1[1] - c[1], s1[0] - c[0]),
+      d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+    const k = Math.ceil(Math.abs(d) * R);
+    for (let j = 0; j < k; j++) {
+      const w = a0 + (d * j) / k;
+      o.push([c[0] + Math.cos(w) * R, c[1] + Math.sin(w) * R]);
+    }
+    cur = s1;
+  }
+  add(cur, [0, -120]);
+  return o;
+}
+const IN_ = 6.6,
+  OU = 7.6,
+  WA = 22,
+  SO = 62,
+  WO = 30;
+// срезки: вершина, за сколько метров до неё и после, по крыше или сквозь дом
+export const BRS = [
+  [0, 230, 430, 1],
+  [3, 190, 190, 0],
+  [5, 210, 430, 1],
+  [7, 180, 190, 0],
+  [9, 170, 250, 0],
+  [14, 170, 500, 0],
+  [16, 180, 480, 1],
+  [21, 170, 470, 0],
+  [26, 170, 345, 1],
+  [33, 150, 150, 0],
+  [38, 170, 190, 0],
+  [40, 200, 430, 0],
+  [43, 170, 190, 0],
+];
+export function buildTrack(map = 0) {
+  CITY = map;
+  HALF = map ? HW : 6;
+  const n = PTS.length,
+    fine = map ? cityFine() : [];
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  if (!map)
+    for (let i = 0; i < n; i++) {
+      const p = [-1, 0, 1, 2].map(k => PTS[(i + k + n) % n]);
+      for (let k = 0; k < 100; k++) {
+        const t = k / 100;
+        fine.push([cr(p[0][0], p[1][0], p[2][0], p[3][0], t), cr(p[0][1], p[1][1], p[2][1], p[3][1], t)]);
+      }
+    }
+  let L = 0;
+  const cum = [0];
+  for (let i = 0; i < fine.length; i++) {
+    const a = fine[i],
+      b = fine[(i + 1) % fine.length];
+    L += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    cum.push(L);
+  }
+  const N = Math.round(L / STEP),
+    ds = L / N;
+  const A = () => new Float32Array(N);
+  let x = A(),
+    z = A();
+  for (let i = 0, j = 0; i < N; i++) {
+    const s = i * ds;
+    while (cum[j + 1] < s) j++;
+    const t = (s - cum[j]) / (cum[j + 1] - cum[j]),
+      a = fine[j],
+      b = fine[(j + 1) % fine.length];
+    x[i] = lerp(a[0], b[0], t);
+    z[i] = lerp(a[1], b[1], t);
+  }
+  const blur = (a, w, it = 1) => {
+    for (let q = 0; q < it; q++) {
+      const b = A();
+      for (let i = 0; i < N; i++) {
+        let s = 0;
+        for (let k = -w; k <= w; k++) s += a[(i + k + N) % N];
+        b[i] = s / (2 * w + 1);
+      }
+      a = b;
+    }
+    return a;
+  };
+  x = blur(x, 5, 2);
+  z = blur(z, 5, 2);
+  const y = A(),
+    tx = A(),
+    tz = A(),
+    k = A(),
+    ty = A(),
+    hd = A();
+  for (let i = 0; i < N; i++) {
+    const u = (i / N) * Math.PI * 2;
+    y[i] = map ? 0 : 11 * Math.sin(u + 2.2) + 5.5 * Math.sin(2 * u + 0.4) + 3.2 * Math.sin(5 * u + 1) + 1.1 * Math.sin(11 * u);
+  }
+  const lift = A();
+  for (let i = 0; i < N; i++) {
+    const a = (i + 1) % N,
+      b = (i - 1 + N) % N;
+    let dx = x[a] - x[b],
+      dz = z[a] - z[b];
+    const l = Math.hypot(dx, dz);
+    tx[i] = dx / l;
+    tz[i] = dz / l;
+    ty[i] = (y[a] - y[b]) / l;
+    hd[i] = Math.atan2(dx, dz);
+  }
+  for (let i = 0; i < N; i++) {
+    let d = hd[(i + 1) % N] - hd[(i - 1 + N) % N];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    k[i] = d / (2 * ds);
+  } // + = влево (к +x)
+  const ks = blur(k, 6, 2),
+    kb = blur(k, 14, 2);
+  const vs = [];
+  if (map) {
+    for (const [px, pz] of CV) {
+      let b = 0,
+        bd = 1e9;
+      for (let i = 0; i < N; i++) {
+        const d = (x[i] - px) ** 2 + (z[i] - pz) ** 2;
+        if (d < bd) {
+          bd = d;
+          b = i;
+        }
+      }
+      vs.push(b * ds);
+    }
+    GR = buildCityMap({ x, z, tx, tz, k: ks, N, ds, vs, br: BRS });
+    y.set(GR.y);
+    for (let i = 0; i < N; i++) {
+      const a = (i + 1) % N,
+        b = (i - 1 + N) % N;
+      ty[i] = (y[a] - y[b]) / Math.hypot(x[a] - x[b], z[a] - z[b]);
+    }
+  }
+  // d>0 — влево: нормаль (tz,-tx)
+  const bank = A(),
+    wl = A(),
+    wr = A();
+  for (let i = 0; i < N; i++) {
+    bank[i] = clamp(-kb[i] * 5, -0.055, 0.055);
+    if (map) {
+      bank[i] = 0;
+      wl[i] = wr[i] = GR.wl[i];
+    } else {
+      wl[i] = 10.5 + 15 * sstep(0.004, 0.013, -kb[i]);
+      wr[i] = 10.5 + 15 * sstep(0.004, 0.013, kb[i]);
+    }
+  }
+  const T = { city: map, lift, N, ds, L: N * ds, x, y, z, tx, ty, tz, k: ks, hd, bank, wl: blur(wl, 12, 2), wr: blur(wr, 12, 2) };
+  if (map) {
+    T.gr = GR;
+    T.free = 1;
+    T.gy = GR.gy;
+    T.plat = GR.plat;
+    T.push = GR.push;
+    T.surf = GR.surf;
+    T.gate = [N * ds - 20, N * ds];
+    T.tun = [-9, -9];
+    T.via = [-9, -9];
+    T.vs = vs;
+    T.zAt = GR.zAt;
+    T.cps = [];
+    const inB = (s, p = 0) =>
+      GR.BR.find(b => {
+        let g = (s - b.s0 + T.L) % T.L;
+        return g < b.len + p || g > T.L - p;
+      });
+    T.inB = inB;
+    for (let s = 520; s < T.L - 300; s += 560) {
+      let q = s;
+      while (inB(q, 25)) q += 10;
+      if (q > T.L - 200) break;
+      const i = Math.round(q / ds) % N;
+      T.cps.push({ x: x[i], z: z[i], s: i * ds });
+    }
+    T.cps.push({ x: x[0], z: z[0], s: N * ds, fin: 1 });
+  }
+  T.inTun = s => {
+    if (!map) return false;
+    const q = ((s % T.L) + T.L) % T.L;
+    return (q > GR.TA && q < GR.TB) || !!GR.inGal(q);
+  };
+  // гоночная линия: релаксация упругой нити внутри полотна
+  let o = A();
+  const lim = HALF - 1.35;
+  for (const [st, it] of [
+    [8, 900],
+    [4, 700],
+    [2, 500],
+    [1, 300],
+  ])
+    for (let q = 0; q < it; q++)
+      for (let i = 0; i < N; i += 1) {
+        const a = (i - st * 4 + N) % N,
+          b = (i + st * 4) % N,
+          mx = (x[a] + tz[a] * o[a] + x[b] + tz[b] * o[b]) / 2,
+          mz = (z[a] - tx[a] * o[a] + z[b] - tx[b] * o[b]) / 2;
+        const w = (mx - x[i]) * tz[i] - (mz - z[i]) * tx[i];
+        o[i] = clamp(o[i] + (w - o[i]) * 0.5, -lim, lim);
+      }
+  o = blur(o, 6, 2);
+  if (map)
+    T.cor = vs
+      .map(q => {
+        const i = Math.round(q / ds) % N;
+        return { i, s: q, sg: Math.sign(ks[i]), k: Math.abs(ks[i]) };
+      })
+      .sort((a, b) => a.s - b.s);
+  T.line = o;
+  const lx = A(),
+    lz = A(),
+    lk = A();
+  for (let i = 0; i < N; i++) {
+    lx[i] = x[i] + tz[i] * o[i];
+    lz[i] = z[i] - tx[i] * o[i];
+  }
+  for (let i = 0; i < N; i++) {
+    const a = (i - 4 + N) % N,
+      b = (i + 4) % N,
+      x1 = lx[i] - lx[a],
+      z1 = lz[i] - lz[a],
+      x2 = lx[b] - lx[i],
+      z2 = lz[b] - lz[i];
+    lk[i] = (2 * (z1 * x2 - x1 * z2)) / (Math.hypot(x1, z1) * Math.hypot(x2, z2) * Math.hypot(x1 + x2, z1 + z2));
+  }
+  T.lk = blur(lk, 4, 2);
+  const v = A();
+  for (let i = 0; i < N; i++) {
+    const c = Math.abs(T.lk[i]) + 1e-5;
+    const mu = map ? 1.98 : 1.86,
+      q = (mu * DOWN) / MASS;
+    v[i] = c > q * 1.02 ? Math.min(88, Math.sqrt((mu * 9.81) / (c - q))) : 88;
+  }
+  for (let r = 0; r < 2; r++) {
+    for (let i = N - 1; i >= 0; i--) {
+      const j = (i + 1) % N,
+        u = v[j],
+        al = u * u * Math.abs(T.lk[i]),
+        g = 1.65 * (9.81 + (DOWN / MASS) * u * u),
+        a = Math.sqrt(Math.max(0, g * g - al * al)) * 0.86;
+      v[i] = Math.min(v[i], Math.sqrt(u * u + 2 * a * ds));
+    }
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N,
+        u = v[i],
+        a = Math.min(9.2, 430000 / MASS / Math.max(u, 8)) - (DRAG * u * u) / MASS;
+      v[j] = Math.min(v[j], Math.sqrt(u * u + 2 * Math.max(0, a) * ds));
+    }
+  }
+  T.v = v;
+  // то же без оглядки на слабый мотор: только повороты и торможение. По ней едут профи, их разгон считает их собственный мотор
+  {
+    const b = A();
+    for (let i = 0; i < N; i++) {
+      const c = Math.abs(T.lk[i]) + 1e-5,
+        mu = map ? 1.98 : 1.86,
+        q = (mu * DOWN) / MASS;
+      b[i] = c > q * 1.02 ? Math.min(90, Math.sqrt((mu * 9.81) / (c - q))) : 90;
+    }
+    for (let r = 0; r < 2; r++)
+      for (let i = N - 1; i >= 0; i--) {
+        const u = b[(i + 1) % N],
+          al = u * u * Math.abs(T.lk[i]),
+          g = 1.65 * (9.81 + (DOWN / MASS) * u * u);
+        b[i] = Math.min(b[i], Math.sqrt(u * u + 2 * Math.sqrt(Math.max(0, g * g - al * al)) * 0.86 * ds));
+      }
+    T.vb = b;
+  }
+  // с какой скоростью ещё успеешь затормозить перед поворотом
+  if (map) {
+    const q = A();
+    for (let i = 0; i < N; i++) {
+      const c = Math.abs(T.k[i]);
+      q[i] = c > 0.008 ? Math.min(99, Math.sqrt(21 / c)) : 99;
+    }
+    for (let k = 0; k < 2; k++) for (let i = N - 1; i >= 0; i--) q[i] = Math.min(q[i], Math.sqrt(q[(i + 1) % N] ** 2 + 2 * 13.5 * ds));
+    T.vb = q;
+  }
+  // трамплины: длинные прямые участки, где есть куда лететь
+  const zone = i => {
+    if (!map) return true;
+    const s = i * ds;
+    if (s > N * ds - 200 || s < 70 || T.inB(s, 30) || T.inB(s + 90, 20) || (/bridge/.test(T.zAt(i)) && 0)) return false;
+    for (let q = -4; q < 80; q += 4) if (T.inTun(s + q * ds)) return false;
+    for (const c of T.cps) if (Math.abs(c.s - s) < 24) return false;
+    return true;
+  };
+  T.ramps = [];
+  const ok = i => {
+    if (!zone(i)) return false;
+    for (let q = -16; q < 70; q++) if (Math.abs(T.k[(i + q + N) % N]) > 0.0026) return false;
+    return true;
+  };
+  // куда прилетишь, если с трамплина лететь прямо: дорога под машиной должна остаться дорогой, а до поворота ещё хватит места затормозить
+  const Wi = i => ((i % N) + N) % N,
+    fly = (i, d, Lr) => {
+      const j0 = Wi(i + Math.round(Lr / ds)),
+        x0 = x[j0] + tz[j0] * d,
+        z0 = z[j0] - tx[j0] * d;
+      for (let u = 0; u < 260; u += 6) {
+        const j = Wi(j0 + Math.round(u / ds)),
+          e = (x0 + tx[j0] * u - x[j]) * tz[j] - (z0 + tz[j0] * u - z[j]) * tx[j],
+          w = (e > 0 ? T.wl[j] : T.wr[j]) - (map ? 2.2 : 1.7);
+        if (Math.abs(e) > w) return u;
+      }
+      return 260;
+    },
+    LAND = map ? 205 : 150;
+  const safe = (i, d, Lr) => fly(i, d, Lr) >= LAND && (!T.vb || T.vb[Wi(i + Math.round((Lr + LAND - 20) / ds))] >= 62),
+    gap = (i, m) =>
+      T.ramps.every(r => {
+        const q = Math.abs(r.i - i);
+        return Math.min(q, N - q) > m;
+      });
+  for (let i = 130; i < N - 160; i++)
+    if (ok(i) && v[i] > 30 && gap(i, 110) && T.ramps.length < (map ? 12 : 9)) {
+      const n = T.ramps.length,
+        a = (n % 2 ? 1 : -1) * (map ? 3.4 : 1.5),
+        d = safe(i, a, 9.5) ? a : safe(i, -a, 9.5) ? -a : null;
+      if (d != null) T.ramps.push({ i, s: i * ds, d, w: 2.5, L: 9.5, h: 1.05 + 0.12 * (n % 3), t: 0, sg: 0 });
+    }
+  {
+    let n = 0;
+    for (let i = 70; i < N - 90; i++)
+      if (zone(i) && v[i] > 27 && gap(i, 84)) {
+        const flip = n % 3 == 2,
+          D = flip ? (map ? 5 : 3.0) : HALF - (map ? 2.7 : 1.75),
+          Lr = flip ? 8.5 : 10,
+          a = n % 2 ? 1 : -1,
+          sd = safe(i, a * D, Lr) ? a : safe(i, -a * D, Lr) ? -a : 0;
+        if (!sd) continue;
+        T.ramps.push(
+          flip
+            ? { i, s: i * ds, d: sd * D, w: 1.9, L: 8.5, h: 1.45, t: 2, sg: 0 }
+            : { i, s: i * ds, d: sd * D, w: 1.55, L: 10, h: 1.02, t: 1, sg: sd },
+        );
+        n++;
+      }
+    T.ramps.sort((a, b) => a.i - b.i);
+  }
+  if (map) T.dia = GR.BR.map(b => ({ b, pts: b.pts, L: b.L, s0: b.s0, s1: b.s0 + b.len, d0: 6 * b.sg, roof: b.roof, sg: b.sg }));
+  return T;
+}
+// высота трамплина в точке трассы
+export const rampH = (r, u, d) => r.h * Math.pow(u, 1.55) * (1 + (0.62 * r.sg * (d - r.d)) / r.w);
+export function rampAt(T, s, d) {
+  for (const r of T.ramps) {
+    const u = (s - r.s) / r.L;
+    if (u >= 0 && u <= 1 && Math.abs(d - r.d) < r.w + 0.35) return r;
+  }
+  return null;
+}
+export function ramp(T, s, d) {
+  const r = Math.abs(d) > HALF + 1 ? null : rampAt(T, s, d);
+  return r ? rampH(r, (s - r.s) / r.L, clamp(d, r.d - r.w, r.d + r.w)) : 0;
+}
+export const MASS = 1330,
+  DRAG = 0.78,
+  DOWN = 2.1;
+// рамка трассы в точке s
+export function frame(T, s, out = {}) {
+  s = ((s % T.L) + T.L) % T.L;
+  const f = s / T.ds,
+    i = Math.floor(f) % T.N,
+    j = (i + 1) % T.N,
+    t = f - Math.floor(f);
+  let a = T.x;
+  out.x = a[i] + (a[j] - a[i]) * t;
+  a = T.y;
+  out.y = a[i] + (a[j] - a[i]) * t;
+  a = T.z;
+  out.z = a[i] + (a[j] - a[i]) * t;
+  a = T.tx;
+  out.tx = a[i] + (a[j] - a[i]) * t;
+  a = T.ty;
+  out.ty = a[i] + (a[j] - a[i]) * t;
+  a = T.tz;
+  out.tz = a[i] + (a[j] - a[i]) * t;
+  a = T.bank;
+  out.bank = a[i] + (a[j] - a[i]) * t;
+  a = T.wl;
+  out.wl = a[i] + (a[j] - a[i]) * t;
+  a = T.wr;
+  out.wr = a[i] + (a[j] - a[i]) * t;
+  a = T.k;
+  out.k = a[i] + (a[j] - a[i]) * t;
+  a = T.line;
+  out.line = a[i] + (a[j] - a[i]) * t;
+  a = T.v;
+  out.v = a[i] + (a[j] - a[i]) * t;
+  const l = Math.hypot(out.tx, out.tz);
+  out.tx /= l;
+  out.tz /= l;
+  out.i = i;
+  out.s = s;
+  return out;
+}
+export function locate(T, x, z, hint) {
+  let b = -1,
+    bd = 1e9;
+  const r = hint == null ? T.N : 30,
+    h = hint == null ? 0 : Math.floor(hint / T.ds);
+  for (let q = -r; q <= r; q++) {
+    const i = (((h + q) % T.N) + T.N) % T.N,
+      dx = x - T.x[i],
+      dz = z - T.z[i],
+      d = dx * dx + dz * dz;
+    if (d < bd) {
+      bd = d;
+      b = i;
+    }
+  }
+  const dx = x - T.x[b],
+    dz = z - T.z[b];
+  return { s: (((b * T.ds + dx * T.tx[b] + dz * T.tz[b]) % T.L) + T.L) % T.L, d: dx * T.tz[b] - dz * T.tx[b], i: b };
+}
+export function surface(T, f, d) {
+  const a = Math.abs(d);
+  if (a < HALF + 0.15) return 0;
+  const w = d > 0 ? f.wl : f.wr;
+  if (T.city) return a < HALF + 0.5 ? 1 : 0;
+  if (a < HALF + 1.25 && kerbAt(T, f.i, d > 0 ? 1 : -1)) return 1;
+  if (w > 17 && a > HALF + 3 && a < w - 1.5) return 3;
+  return 2;
+}
+export function kerbAt(T, i, side) {
+  return T.k[i] * side > 0.0042 || T.k[(i - 22 + T.N) % T.N] * -side > 0.0062 || T.k[(i + 22) % T.N] * -side > 0.0062;
+}
+export function groundY(f, d) {
+  if (CITY) return GR.gy(f.x + f.tz * d, f.z - f.tx * d);
+  const y = f.y + f.bank * clamp(d, -9, 9),
+    w = d > 0 ? f.wl : f.wr,
+    a = Math.abs(d);
+  // за оградой леса дорога плавно переходит в склон, как и нарисованная обочина
+  return a > w && OUT ? lerp(y, OUT(f.x + f.tz * d, f.z - f.tx * d), sstep(w, w + 9, a)) : y;
+}
+let OUT = null;
+export const outside = f => (OUT = f);
+
+const GEAR = [0, 3.1, 2.18, 1.64, 1.29, 1.05, 0.88, 0.75],
+  FINAL = 4.55,
+  RW = 0.362,
+  LF = 1.56,
+  LR = 1.415,
+  WB = LF + LR,
+  IZ = 1950,
+  HCG = 0.43,
+  G = 9.81;
+export const REDLINE = 8300;
+const TQ = r => {
+  const x = r / 1000;
+  return x < 1
+    ? 300
+    : x < 3
+      ? lerp(330, 520, (x - 1) / 2)
+      : x < 6.2
+        ? lerp(520, 640, (x - 3) / 3.2)
+        : x < 8.3
+          ? lerp(640, 560, (x - 6.2) / 2.1)
+          : 0;
+};
+const WX = [0.94, -0.94, 0.93, -0.93],
+  WZ = [LF, LF, -LR, -LR],
+  FS = [(MASS * G * LR) / WB / 2, (MASS * G * LR) / WB / 2, (MASS * G * LF) / WB / 2, (MASS * G * LF) / WB / 2];
+const MU = [2.2, 2.05, 1.52, 1.15],
+  ROLL = [60, 75, 150, 420];
+const AB = [0.088, 0.088, 0.094, 0.094],
+  SB = 0.095,
+  MC = 1.42,
+  MB = Math.tan(Math.PI / 2 / MC); // углы и скольжения, на которых шина держит лучше всего
+const KS = [52e3, 52e3, 60e3, 60e3],
+  CB = [3900, 3900, 4300, 4300],
+  CR = [6200, 6200, 6800, 6800],
+  ARB = [21e3, 13e3];
+// высота покрытия под колесом: поребрик ребристый, трава и гравий в кочках
+function relief(T, f, d, s, su) {
+  if (su === 1 && CITY) return 0.02 * Math.sin(s * 3.1);
+  if (su === 1) {
+    const a = Math.abs(d) - HALF;
+    return 0.014 + 0.06 * clamp(a / 0.75, 0, 1) + 0.011 * Math.sin(s * 11.4);
+  }
+  if (su === 2) return noise(s * 0.55, d * 0.6) * 0.03 + noise(s * 1.7, d) * 0.012;
+  if (su === 3) return -0.02 + noise(s * 0.8, d * 0.9) * 0.034;
+  return noise(s * 0.35, d * 0.4) * 0.0035 + noise(s * 1.9, d * 1.3) * 0.0016;
+}
+const EM = {};
+export class Car {
+  constructor(T) {
+    this.T = T;
+    Object.assign(this, {
+      x: 0,
+      z: 0,
+      yaw: 0,
+      vx: 0,
+      vz: 0,
+      r: 0,
+      steer: 0,
+      thr: 0,
+      brk: 0,
+      gear: 1,
+      rpm: 1100,
+      shiftT: 0,
+      s: 0,
+      d: 0,
+      dist: 0,
+      surf: [0, 0],
+      slipR: 0,
+      slipF: 0,
+      spin: 0,
+      ax: 0,
+      ay: 0,
+      hit: 0,
+      speed: 0,
+      tc: true,
+      f: frame(T, 0),
+      pitch: 0,
+      roll: 0,
+      pv: 0,
+      rv: 0,
+      heave: 0,
+      hv: 0,
+      bump: 0,
+      pop: 0,
+      lift: 0,
+      nos: 1,
+      nosOn: false,
+      dmg: 0,
+      ghost: 0,
+      wr: null,
+      wrT: 0,
+      scr: 0,
+      power: 1,
+      aero: 1,
+      drag: 1,
+      gripK: 1,
+      off: 1,
+      alt: 0,
+      va: 0,
+      gh: 0,
+      air: 0,
+      rp: 0,
+      nosM: 0,
+      wd: 1,
+      hw: 1.05,
+      hl: 2.35,
+      rl: 0,
+      fp: 0,
+      tr: null,
+      did: null,
+    });
+    this.om = [0, 0, 0, 0];
+    this.wy = [0, 0, 0, 0];
+    this.ws = [0, 0, 0, 0];
+    this.load = FS.slice();
+    this.sl = [0, 0, 0, 0];
+    this.kap = [0, 0, 0, 0];
+  }
+  place(s, d) {
+    const f = frame(this.T, s, this.f);
+    this.s = f.s;
+    this.dist = s;
+    this.d = d;
+    this.x = f.x + f.tz * d;
+    this.z = f.z - f.tx * d;
+    this.yaw = Math.atan2(f.tx, f.tz);
+    this.vx =
+      this.vz =
+      this.r =
+      this.steer =
+      this.pitch =
+      this.roll =
+      this.heave =
+      this.pv =
+      this.rv =
+      this.hv =
+      this.ax =
+      this.ay =
+      this.spin =
+      this.speed =
+        0;
+    this.om.fill(0);
+    this.wy.fill(0);
+    this.gear = 1;
+    this.rpm = 1100;
+    this.pop = 0;
+    this.wr = null;
+    this.nosOn = false;
+    this.nosM = this.nx = 0;
+    this.scr = 0;
+    this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
+    this.tr = this.did = this.rk = null;
+    this.ry_ = 0;
+    this.ds = this.da = this.dx = this.slide = this.dl = this.mt = this.as = this.tier = this.mz = this.cu = 0;
+    this.br = null;
+    if (this.T.free) {
+      const n = this.T.cps.length,
+        lp = Math.floor(s / this.T.L);
+      let k = 0;
+      const q = s - lp * this.T.L;
+      while (k < n - 1 && this.T.cps[k].s <= q) k++;
+      this.cp = Math.max(0, s < 0 ? 0 : lp * n + k);
+      if (s < 0) this.cp = 0;
+    }
+  }
+  // ввод: st [-1 вправо..1 влево], th, br, hb
+  step(dt, I) {
+    if (this.icy > 0) this.icy -= dt;
+    if (this.emp > 0) {
+      this.emp -= dt;
+      I = Object.assign(EM, I);
+      I.th = 0;
+      I.nos = 0;
+      I.st = I.st * 0.45;
+    }
+    const T = this.T,
+      f = this.f,
+      sy = Math.sin(this.yaw),
+      cy = Math.cos(this.yaw);
+    let u = this.vx * sy + this.vz * cy,
+      w = this.vx * cy - this.vz * sy; // u вперёд, w влево
+    const sp = Math.hypot(u, w),
+      help = this.tc,
+      DF = DOWN * this.aero * u * Math.abs(u),
+      offK = T.free ? 0.92 : this.off; // в городе off занято: там лежит расстояние до середины дороги
+    // руль: чем быстрее едешь, тем меньше угол; помощник чуть доворачивает в занос
+    const beta = sp > 5 && u > 0 ? Math.atan2(w, u) : 0,
+      mg = 2.06 * this.gripK * (this.wet || 1) * (this.ws[0] > 1 ? offK : 1) * (MU[this.ws[0]] / MU[0]) * (G + DF / MASS),
+      grip = (WB * mg) / Math.max(sp * sp, 70),
+      tk = this.me ? lerp(1, Math.min(0.98, (this.turnK || 0.6) * 0.55 + 0.5), sstep(9, 24, sp)) : 1,
+      lim =
+        this.me && tk < 1
+          ? clamp(
+              Math.min(
+                (grip * 0.95 + 0.088) * (1 - 0.25 * this.brk),
+                (WB * mg * tk * (1 + 0.35 * this.brk)) / Math.max(sp * sp, 40) + 0.01,
+              ),
+              0.022,
+              0.56,
+            )
+          : clamp((grip * 0.95 + 0.088) * (1 - 0.25 * this.brk), 0.08, 0.56);
+    const dr = clamp(Math.abs(beta) * 4 - 0.55, 0, 1),
+      mx = lerp(lim, Math.max(lim, 0.5), dr);
+    let tgt = clamp(I.st * mx + (help ? 0.82 : 0.7) * beta + (help ? clamp(-this.r * 0.012 * dr, -0.05, 0.05) : 0), -0.6, 0.6);
+    if (sp > 6 && u > 3) {
+      const av = Math.atan2(w + this.r * LF, u),
+        k = AB[0] * (help ? 1.25 : 1.45);
+      tgt = clamp(clamp(tgt, av - k, av + k), -0.6, 0.6);
+    }
+    const back = Math.abs(tgt) < Math.abs(this.steer) ? 1.7 : 1,
+      rate = (I.fast ? 7 : this.me ? 4.3 * (this.sens || 1) : 4.4) * back * (0.1 + mx) * (1 + dr) * dt * 1.55;
+    this.steer += clamp(tgt - this.steer, -rate, rate);
+    this.thr += clamp(I.th - this.thr, -10 * dt, 5.5 * dt);
+    this.brk += clamp(I.br - this.brk, -12 * dt, 7 * dt);
+    const rev = this.gear < 0;
+    let th = this.thr,
+      br = this.brk;
+    if (rev) {
+      [th, br] = [br, th];
+    }
+    if (I.hold) {
+      this.vx = this.vz = this.r = 0;
+      u = w = 0;
+      const t = 1100 + th * 5600 + (th > 0.9 ? Math.sin((this.rt = (this.rt || 0) + dt) * 34) * 320 : 0);
+      this.rpm += (t - this.rpm) * Math.min(1, dt * 7);
+      this.susp(dt, 0, 0, 0);
+      this.speed = 0;
+      this.relocate();
+      return;
+    }
+    this.ab = 0;
+    // двигатель и коробка: крутящий момент идёт на задние колёса через блокировку
+    const wr = (this.om[2] + this.om[3]) / 2,
+      ratio = rev ? -3.2 : GEAR[this.gear],
+      tot = ratio * FINAL;
+    const wrpm = Math.abs(wr * tot) * 9.549;
+    this.shiftT = Math.max(0, this.shiftT - dt);
+    const low = this.gear === 1 || rev;
+    const eng = low ? Math.max(wrpm, 1100 + th * 3900 * (1 - sstep(4, 15, sp))) : wrpm;
+    this.rpm += (clamp(eng, 1000, REDLINE + 150) - this.rpm) * Math.min(1, dt * (this.shiftT > 0 ? 17 : 30));
+    let Te = 0;
+    if (this.shiftT <= 0) {
+      Te = TQ(this.rpm) * th * 0.9 * this.power * (1 - 0.28 * this.dmg);
+      if (wrpm > REDLINE) Te = -120;
+      else if (th < 0.04 && sp > 2) Te = -(26 + this.rpm * 0.0115);
+    }
+    if (rev) Te = Math.max(Te, 0) * (u < -13 ? 0 : u > -6 ? 0.95 : 0.7);
+    const vrpm = (Math.abs(u) / RW) * Math.abs(tot) * 9.549;
+    if (!rev && this.shiftT <= 0) {
+      if (this.rpm > REDLINE - 170 && vrpm > REDLINE - 1500 && this.gear < 7) this.shift(1);
+      else if (
+        this.gear > 1 &&
+        vrpm < (th > 0.6 ? 5000 : br > 0.3 ? 5400 : 4100) &&
+        (Math.abs(u) / RW) * GEAR[this.gear - 1] * FINAL * 9.549 < REDLINE - 1100
+      )
+        this.shift(-1);
+    }
+    if (sp < 2.8 && I.br > 0.5 && I.th < 0.1 && this.gear > 0) {
+      this.gear = -1;
+      this.shiftT = 0;
+    } else if (rev && this.thr > 0.1 && u > -1.5) this.gear = 1;
+    if (this.lt != null && this.lt > 0.75 && I.th < 0.1 && this.rpm > 5600 && sp > 12) this.pop = Math.max(this.pop, 0.75);
+    this.lt += (I.th - (this.lt ?? 0)) * Math.min(1, dt * 9);
+    if (!(this.lt >= 0)) this.lt = 0;
+    // шины
+    let Fx = 0,
+      Fy = 0,
+      M = 0,
+      kr = 0;
+    const cs = Math.cos(this.steer),
+      sn = Math.sin(this.steer);
+    const diff = clamp((this.om[2] - this.om[3]) * 95, -900, 900) * (0.35 + 0.65 * th);
+    let cut = 1;
+    if (help) {
+      const k = Math.max(this.kap[2], this.kap[3]) * Math.sign(tot),
+        a = Math.abs(this.sl[2] + this.sl[3]) * 0.5;
+      cut =
+        clamp(1 - (k - SB * 0.85) * 9, 0.06, 1) *
+        clamp(1.45 - a / 0.26, 0.35, 1) *
+        (1 - 0.86 * Math.min(1, Math.abs(I.st)) * clamp(Math.abs(this.ay) / (mg * 0.5) - 0.12, 0, 1) * (sp < 65 ? 1 : 0.6));
+    } else cut = clamp(1.5 - (Math.max(this.kap[2], this.kap[3]) * Math.sign(tot)) / (SB * 3), 0.25, 1);
+    for (let i = 0; i < 4; i++) {
+      const fr = i < 2;
+      const vyb = w + this.r * WZ[i],
+        vxb = u - this.r * WX[i];
+      const vx = fr ? vxb * cs + vyb * sn : vxb,
+        vy = fr ? vyb * cs - vxb * sn : vyb;
+      const su = this.ws[i],
+        N = this.air > 0.04 ? 0 : this.load[i],
+        ref = Math.max(Math.abs(vx), 3.2);
+      const mu =
+          MU[su] * (this.icy > 0 ? 0.34 : 1) * this.gripK * (this.wet || 1) * (su > 1 ? offK : 1) * (1 - 0.055 * (N / FS[i] - 1)),
+        R = RW;
+      let k = (this.om[i] * R - vx) / ref,
+        al = Math.atan2(vy, ref);
+      this.kap[i] = k;
+      this.sl[i] = al;
+      let Tb = br * (fr ? 3900 : 1950) * (this.brkK || 1);
+      if (help && k * Math.sign(vx || 1) < -SB * 1.1 && Math.abs(vx) > 3) Tb *= clamp(1 - (Math.abs(k) - SB * 1.1) * 9, 0.05, 1);
+      if (I.hb && !fr) Tb = 5200;
+      let Td = 0;
+      if (!fr) Td = Te * tot * 0.5 * (Te > 0 ? cut : 1) + (i == 2 ? -diff : diff);
+      const loose = su > 1 ? 1.35 : 1,
+        sx = k / (SB * loose),
+        syy = Math.tan(al) / (AB[i] * loose),
+        q = Math.hypot(sx, syy) + 1e-6,
+        D = mu * N * Math.sin(MC * Math.atan(MB * q));
+      let fx = (D * sx) / q,
+        fy = (-D * syy) / q;
+      // вращение колеса, неявный шаг для устойчивости
+      const Iw = fr ? 1.25 : 1.35 + 0.085 * tot * tot * (this.shiftT > 0 ? 0.1 : 0.5),
+        dk = ((((mu * N * MC * MB) / (SB * loose)) * R) / ref) * (q < 1 ? 1 : 0.25);
+      let o = this.om[i];
+      const tq = Td - R * fx,
+        on = o + (tq * dt) / (Iw + dt * R * dk);
+      const bt = (Tb * dt) / (Iw + dt * R * dk * 0.35);
+      o = Math.abs(on) < bt ? 0 : on - Math.sign(on) * bt;
+      this.om[i] = o;
+      fx = clamp(fx + dk * (o - this.om[i]) * 0, -mu * N, mu * N);
+      if (sp < 1.2) fy *= sp / 1.2 + 0.05;
+      const rl =
+        (((ROLL[su] / (su > 1 ? offK : 1)) * N) / FS[i]) *
+        Math.sign(vx) *
+        Math.min(1, Math.abs(vx) / 2) *
+        0.5 *
+        (su > 1 ? 1 + sp * 0.012 : 1);
+      fx -= rl;
+      const X = fr ? fx * cs - fy * sn : fx,
+        Yy = fr ? fx * sn + fy * cs : fy;
+      Fx += X;
+      Fy += Yy;
+      M += Yy * WZ[i] - X * WX[i];
+      if (!fr) kr += k * 0.5;
+    }
+    // нитро: держишь кнопку, тянет ровно. Два быстрых нажатия: двойное, само дожигает весь запас, вдвое резвее
+    if (I.nos === 2 && !this.nx && this.nos > 0.28 && !rev) {
+      this.nx = 1;
+      this.nxF = this.nos > 0.96 ? 2 : 1;
+    }
+    if (this.nx && (this.nos <= 0 || rev || I.br > 0.45)) this.nx = 0;
+    this.nosOn = !!this.nx || (!!I.nos && this.nos > 0 && !rev && th > 0.1 && (this.nosOn || this.nos > 0.05));
+    this.nosM = this.nosOn ? (this.nx ? 2 : 1) : 0;
+    if (this.nosOn) {
+      const x = this.nx;
+      this.nos = Math.max(0, this.nos - dt * (x ? 0.58 : 0.36) * (this.nosK || 1));
+      Fx += MASS * (this.nosP || 1) * (x ? 15 : 9.4) * (this.ws[2] > 1 ? 0.5 : 1) * (x ? 1 - sstep(116, 140, u) : 1 - sstep(102, 124, u));
+    } else this.nos = Math.min(1, this.nos + dt * (0.006 + (this.ds && sp > 12 && this.air < 0.05 ? 0.032 : 0)));
+    const rel = this.yaw - Math.atan2(f.tx, f.tz),
+      gs = -f.ty * MASS * G;
+    Fx += -DRAG * this.drag * u * Math.abs(u) + gs * Math.cos(rel) - f.bank * MASS * G * Math.sin(rel) * 0.0;
+    Fy += -DRAG * w * Math.abs(w) * 1.5 - gs * Math.sin(rel) * -1 * -1;
+    // курсовая устойчивость: лёгкая, не мешает заносить
+    const cap = (mg * 1.03 * tk) / Math.max(sp, 5),
+      rk = ((u * Math.tan(this.steer - (help ? 0 : 0))) / WB) * (1 / (1 + sp * sp * 0.0006));
+    let rd = clamp(rk, -cap, cap);
+    if (help && !I.hb && u > 4) {
+      rd = lerp(rd, I.st * Math.min(cap, (Math.abs(u) * Math.tan(0.5)) / WB), 0.72 * (1 - dr * 0.5));
+      const gone = clamp(Math.abs(beta) * 3.4 - 0.42, 0, 1);
+      rd = lerp(rd, rd * 0.35 - beta * -1.6, gone * (I.st * beta > 0 ? 0.25 : 0.75));
+    }
+    const Ky = help ? (I.hb ? 350 : 9800) : 3600;
+    if (this.air < 0.05)
+      M -=
+        (this.r - rd) * Ky * Math.min(1, sp / 9) * (this.ws[2] > 1 ? 0.9 : 1) + this.r * (help && !I.hb ? 300 : 1300) * Math.min(1, sp / 8);
+    this.r += (M / IZ) * dt;
+    if (sp < 3.5) {
+      const kk = 1 - sp / 3.5;
+      this.r = lerp(this.r, (u * Math.tan(this.steer)) / WB, kk * 0.35);
+      w *= 1 - kk * Math.min(1, dt * 18);
+    }
+    let ax = Fx / MASS,
+      ay = Fy / MASS;
+    // занос: пробел с рулём срывает корму, дальше машина держит угол и сама идёт по дуге, пока держишь руль
+    if (this.me) {
+      const st = I.st,
+        gr = this.air < 0.05 && this.alt < 9;
+      if (I.hb && Math.abs(st) > 0.25 && u > 9 && gr && !this.ds) {
+        this.ds = Math.sign(st);
+        this.da = Math.max(0.02, -beta * this.ds);
+        this.dt0 = 0;
+      }
+      if (this.ds) {
+        const d = this.ds,
+          in_ = clamp(st * d, -1, 1);
+        this.dt0 += dt;
+        this.dx = in_ < 0.12 && !I.hb ? (this.dx || 0) + dt : 0;
+        const live = this.dx < 0.1 && sp > 7.5 && gr,
+          A = live ? (I.hb ? 0.82 : 0.64) * (0.55 + 0.45 * Math.max(0, in_)) * (this.driftA || 1) : 0;
+        this.da += clamp(A - this.da, -(in_ < -0.3 ? 3.6 : 2.3) * dt, 3.0 * dt);
+        if (gr && in_ < -0.3 && this.da < 0.13 && sp > 11 && this.dt0 > 0.35) {
+          this.ds = -d;
+          this.da = 0.1;
+          this.dt0 = 0;
+          this.dx = 0;
+        } else if (!gr || (!live && this.da < 0.07) || u < 3 || (this.scr > 4 && this.dt0 > 0.3 && Math.abs(beta) > 1.1)) {
+          this.ds = 0;
+          this.dn = 0.35;
+        } else {
+          const w8 = Math.min(1, this.da / 0.22),
+            aL =
+              21 *
+              (this.driftK || 1) *
+              Math.min(1.15, this.gripK / 1.08) *
+              (this.wet || 1) *
+              (this.ws[2] > 1 ? 0.7 : 1) *
+              w8 *
+              (live ? 0.42 + 0.58 * Math.max(0, in_) : 0.45) *
+              (1 + sp * sp * 0.00022),
+            om = Math.min(1.75, aL / Math.max(sp, 6)),
+            aa = om * sp * d,
+            al = Math.max(0, ax) * 0.62 - (I.hb ? 5.2 : 1.2) * Math.min(1, sp / 12) - br * 9 - (this.nosOn ? 0 : sp * sp * 0.0011);
+          ax = (al * u) / sp - (aa * w) / sp;
+          ay = (al * w) / sp + (aa * u) / sp;
+          const rd2 = om * d + (beta + d * this.da) * 7;
+          this.r += (rd2 - this.r) * Math.min(1, dt * 10);
+          this.slide = this.da;
+        }
+      } else {
+        this.slide = 0;
+        if (this.dn > 0) this.dn -= dt;
+      }
+    }
+    if (this.me && help && T.free && !this.ds && !I.hb && sp > 9 && u > 0 && this.air < 0.05 && Math.abs(beta) < 0.35) {
+      const h = Math.atan2(this.vx, this.vz);
+      let e = Math.atan2(f.tx, f.tz) - h;
+      e = Math.atan2(Math.sin(e), Math.cos(e));
+      if (Math.abs(e) < 0.6) {
+        const q = 1 - Math.min(1, Math.abs(I.st) * 1.6),
+          kf = (this.br ? this.br.k : f.k) * sp,
+          ed = Math.abs(this.d) > HALF - 1.6 && !this.br ? -Math.sign(this.d) * 0.1 : 0,
+          hp = this.hlp ?? 1,
+          o = (I.st * kf > 0 ? 0.34 : I.st ? 0 : 0.5) * hp;
+        let a = clamp(kf * o + (e * 1.25 + ed) * q * q * hp, -0.75, 0.75) * Math.min(1, sp / 22);
+        this.as = (this.as || 0) + (a - (this.as || 0)) * Math.min(1, dt * 6);
+      } else this.as = (this.as || 0) * (1 - Math.min(1, dt * 8));
+      const w8 = this.as * dt,
+        c = Math.cos(w8),
+        n = Math.sin(w8),
+        U0 = u;
+      this.yaw += w8;
+      {
+        const S = Math.sin(this.yaw),
+          C = Math.cos(this.yaw);
+        const vX = this.vx * c + this.vz * n,
+          vZ = this.vz * c - this.vx * n;
+        this.vx = vX;
+        this.vz = vZ;
+      }
+    }
+    // выход из длинного заноса даёт короткий рывок
+    if (this.me) {
+      if (this.ds) {
+        this.dl = (this.dl || 0) + dt * (0.6 + Math.min(1.1, this.da * 1.2));
+        this.tier = this.dl > 2.7 ? 3 : this.dl > 1.5 ? 2 : this.dl > 0.7 ? 1 : 0;
+      } else if (this.dl) {
+        if (this.tier && sp > 12 && this.air < 0.05) {
+          this.mt = [0, 0.55, 1, 1.6][this.tier];
+          this.mk = [0, 7, 9, 11][this.tier];
+          this.mz = this.tier;
+          this.pop = 1;
+        }
+        this.dl = 0;
+        this.tier = 0;
+      }
+      if (this.mt > 0) {
+        this.mt -= dt;
+        if (!this.ds) ax += (this.mk || 8) * (1 - sstep(64, 84, u));
+      }
+      if (this.cu > 0 && th > 0.5) ax += this.cu * (1 - sstep(84, 102, u));
+      else if (this.cu < 0 && u > 38) ax += this.cu;
+      if (this.br && this.br.boost && sp > 8) ax += 5 * (1 - sstep(66, 82, u));
+    }
+    if (sp < 0.7 && th < 0.05 && (br > 0.2 || !rev)) {
+      u *= 1 - Math.min(1, dt * 20);
+      ax = 0;
+    }
+    u += ax * dt;
+    w += ay * dt;
+    this.ax += (ax - this.ax) * Math.min(1, dt * 24);
+    this.ay += (ay - this.ay) * Math.min(1, dt * 24);
+    {
+      const S = Math.sin(this.yaw),
+        C = Math.cos(this.yaw);
+      this.vx = u * S + w * C;
+      this.vz = u * C - w * S;
+    }
+    this.yaw += this.r * dt;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    this.speed = u;
+    const a = Math.min(1, sp / 8);
+    this.slipF = (Math.abs(this.sl[0]) + Math.abs(this.sl[1])) * 0.5 * a;
+    this.slipR = (Math.abs(this.sl[2]) + Math.abs(this.sl[3])) * 0.5 * a;
+    this.spin += (clamp((Math.abs(kr) - SB * 1.2) * 2.2, 0, 1.2) * (kr * Math.sign(tot) > 0 ? 1 : 0) - this.spin) * Math.min(1, dt * 14);
+    this.lock = (I.hb && sp > 3 ? 1 : 0) + (sp > 4 && Math.min(this.kap[0], this.kap[1]) < -0.3 ? 1 : 0);
+    // срезка: машину мягко держит по её оси, на крыше и в полёте сильнее
+    if (T.free && this.me && this.br && this.speed > 9) {
+      const q = this.br,
+        h = Math.atan2(this.vx, this.vz);
+      let e = q.h - h;
+      e = Math.atan2(Math.sin(e), Math.cos(e));
+      if (Math.abs(e) < 0.9) {
+        const up = this.alt > 0.2 || this.air > 0.05,
+          hp = this.hlp ?? 1,
+          k = (up ? 0.55 : 0.4) * hp,
+          w =
+            clamp(
+              q.k * this.speed * (0.22 + 0.5 * hp) + (e * 2.4 - clamp(q.e * 0.05, -0.35, 0.35)) * k + I.st * (up ? 0.42 : 0.22),
+              -1.3,
+              1.3,
+            ) * dt,
+          c = Math.cos(w),
+          n = Math.sin(w),
+          X = this.vx * c + this.vz * n;
+        this.vz = this.vz * c - this.vx * n;
+        this.vx = X;
+        this.yaw += w;
+      }
+    }
+    this.dia = this.br ? 1 : 0;
+    this.relocate();
+    this.fly(dt);
+    if (T.free && this.air > 0.05) {
+      const a = I.st * 0.22 * dt;
+      this.yaw += a;
+      const c = Math.cos(a),
+        n = Math.sin(a),
+        X = this.vx * c + this.vz * n;
+      this.vz = this.vz * c - this.vx * n;
+      this.vx = X;
+      this.r *= 1 - dt * 2.5;
+    }
+    if (this.air > 0.05 && sp > 8 && !T.free) {
+      const h = Math.atan2(f.tx, f.tz),
+        q = Math.atan2(this.vx, this.vz);
+      let e = h - clamp(this.d * 0.02, -0.14, 0.14) - q;
+      e = Math.atan2(Math.sin(e), Math.cos(e));
+      if (Math.abs(e) < 1.2) {
+        const a = (f.k * sp * (help ? 0.95 : 0.6) + e * (help ? 1.6 : 0.6) + I.st * 0.12) * dt,
+          c = Math.cos(a),
+          n = Math.sin(a),
+          X = this.vx * c + this.vz * n,
+          Z = this.vz * c - this.vx * n;
+        this.vx = X;
+        this.vz = Z;
+        this.yaw += a;
+        this.r *= 1 - dt * 2.5;
+      }
+    }
+    this.susp(dt, this.ax, this.ay, DF);
+    this.walls();
+  }
+  // прыжки: высота над полотном, вертикальная скорость, приземление
+  under(o = 0) {
+    const T = this.T,
+      g = ramp(T, this.s + o * (this.fwd || 0), this.d + o * (this.lat || 0));
+    if (!T.free) return g;
+    const p = T.plat(this.x + Math.sin(this.yaw) * o, this.z + Math.cos(this.yaw) * o, this.alt);
+    return g > p && g <= this.alt + 1.2 ? g : p;
+  }
+  fly(dt) {
+    const T = this.T,
+      q0 = rampAt(T, this.s, this.d),
+      g = this.under(0);
+    if (q0 && !(T.free && Math.abs(this.d) > HALF + 1)) this.rk = q0;
+    const v = T.free ? Math.hypot(this.vx, this.vz) : Math.max(0, this.speed * (this.fwd || 0));
+    if (T.free && this.air < 0.03 && this.alt > g && this.alt - g < v * 0.3 * dt + 0.012 && this.va <= 0.6 && g > 0) {
+      this.va = clamp((g - this.gh) / dt, -v * 0.34, 0);
+      this.alt = g;
+    }
+    const vg = clamp((g - this.gh) / dt, -1, v * 0.34 + 1);
+    this.va -= 9.81 * 1.12 * dt;
+    this.alt += this.va * dt;
+    if (T.free && this.alt > 4.2) {
+      const c = T.gr.ceil(this.x, this.z);
+      if (this.alt > c) {
+        this.alt += (c - this.alt) * Math.min(1, dt * 30);
+        if (this.alt > c + 0.25) this.alt = c + 0.25;
+        if (this.va > -1) this.va = -1;
+      }
+    }
+    if (this.alt <= g) {
+      if (this.tr) {
+        this.did = this.tr.t > this.tr.T * 0.8 ? this.tr : null;
+        this.tr = null;
+      }
+      this.rl = this.fp = 0;
+      if (this.air > 0.18) {
+        this.land = Math.max(0, vg - this.va);
+        this.airT = this.air;
+        // у соперников своя подвеска: bv, by
+        if (this.hv != null) {
+          this.hv -= Math.min(2.4, this.land * 0.26);
+          this.pv += clamp(this.rp * 2, -0.4, 0.4);
+        }
+      }
+      this.alt = g;
+      this.va = g > this.gh ? Math.min(this.nosOn ? 12 : 9.4, Math.max(vg, 0)) : Math.max(0, Math.min(this.va, 0));
+      this.air = 0;
+      const sl = g > 0 ? -Math.atan(((this.under(1.2) || g) - (this.under(-1.2) || g)) / 2.4) : 0;
+      this.rp += (sl - this.rp) * Math.min(1, dt * 14);
+      this.rpe = this.rp - sl;
+      this.cl = 0;
+    } else {
+      if (!this.air) {
+        const k = this.rk,
+          G1 = 9.81 * 1.12,
+          Tf = (this.va + Math.sqrt(Math.max(0, this.va * this.va + 2 * G1 * this.alt))) / G1;
+        if (k && k.t && Tf > 0.8) this.tr = { k: k.t, sg: k.sg, n: k.t == 1 && Tf > 2.02 ? 2 : 1, T: Tf, t: 0 };
+        this.rk = null;
+      }
+      this.air += dt;
+      if (this.tr) {
+        const q = this.tr,
+          p = clamp((q.t += dt) / (q.T * 0.97), 0, 1),
+          e = p + Math.sin(p * Math.PI * 2 - Math.PI) * 0 - 0.09 * Math.sin(p * Math.PI * 2),
+          a = e * Math.PI * 2 * q.n;
+        if (q.k == 1) this.rl = a * q.sg;
+        else this.fp = a;
+      }
+      const tr = clamp(-this.va * 0.028, -0.24, 0.2);
+      this.rp += (tr - this.rp) * Math.min(1, dt * 1.8);
+      this.rpe = this.rp;
+      this.cl = this.alt - g;
+    }
+    this.gh = g;
+  }
+  // пружины, амортизаторы и стабилизаторы на каждом колесе
+  susp(dt, ax, ay, DF) {
+    const T = this.T,
+      f = this.f,
+      rel = this.yaw - Math.atan2(f.tx, f.tz),
+      c = Math.cos(rel),
+      n = Math.sin(rel);
+    let S = 0,
+      P = 0,
+      R = 0,
+      b = 0;
+    const sp = Math.abs(this.speed);
+    const ar = [this.roll * WX[0] * ARB[0], this.roll * WX[2] * ARB[1]];
+    for (let i = 0; i < 4; i++) {
+      const d = this.d + WX[i] * c + WZ[i] * n,
+        s = this.s + WZ[i] * c - WX[i] * n;
+      const su = T.free
+        ? this.alt > 1
+          ? 0
+          : T.surf(
+              this.x + WX[i] * Math.cos(this.yaw) + WZ[i] * Math.sin(this.yaw),
+              this.z - WX[i] * Math.sin(this.yaw) + WZ[i] * Math.cos(this.yaw),
+            )
+        : surface(T, f, d);
+      this.ws[i] = su;
+      const g = this.air > 0.05 ? -0.075 : relief(T, f, d, s, su),
+        og = this.wy[i];
+      const y = og + (g - og) * Math.min(1, dt * 60);
+      const gv = (y - og) / dt;
+      this.wy[i] = y;
+      const h = this.heave - WZ[i] * this.pitch + WX[i] * this.roll,
+        hv = this.hv - WZ[i] * this.pv + WX[i] * this.rv,
+        comp = y - h,
+        cv = clamp(gv - hv, -3, 3);
+      let F = FS[i] + KS[i] * comp + (cv > 0 ? CB[i] : CR[i]) * cv - (WX[i] > 0 ? 1 : -1) * ar[i < 2 ? 0 : 1];
+      if (comp > 0.055) F += (comp - 0.055) * 3e5;
+      F = clamp(F, 0, 16000);
+      if (this.air > 0.05) F = FS[i] + KS[i] * (-h - 0.0) * 0.8 - CB[i] * hv;
+      this.load[i] = F;
+      S += F;
+      P += F * WZ[i];
+      R += F * WX[i];
+      if (su) b += su == 1 ? 0.5 : 0.8;
+    }
+    this.surf[0] = Math.max(this.ws[0], this.ws[1]);
+    this.surf[1] = Math.max(this.ws[2], this.ws[3]);
+    this.bump = Math.min(1, b * 0.5) * Math.min(1, sp / 18);
+    this.hv += ((S - MASS * G - DF) / MASS) * dt;
+    this.pv += ((-P - MASS * ax * HCG - DF * 0.04) / 1750) * dt;
+    this.ry_ = (this.ry_ || 0) + (15.5 * Math.tanh(ay / 16) - (this.ry_ || 0)) * Math.min(1, dt * 13);
+    this.rv += ((R + MASS * this.ry_ * HCG * (this.stf || 1)) / 560 - this.rv * 3.2) * dt;
+    this.heave = clamp(this.heave + this.hv * dt, -0.098, 0.11);
+    this.pitch = clamp(this.pitch + this.pv * dt, -0.07, 0.07);
+    this.roll = clamp(this.roll + this.rv * dt, -0.085, 0.085);
+  }
+  leg() {
+    const T = this.T,
+      L = T.L,
+      C = T.cps,
+      n = C.length,
+      lap = Math.floor(this.cp / n),
+      k = this.cp % n,
+      D1 = lap * L + C[k].s,
+      G = T.gr,
+      q = G.onB(this.x, this.z);
+    let D,
+      f = this.f,
+      b = null;
+    const m = G.loc(this.x, this.z),
+      ma = m.a,
+      mi = m.i,
+      mu = m.u,
+      md = m.d;
+    if (q && (ma > HALF + 1.5 || (this.br && ma > HALF - 3 && q.a < q.b.w))) {
+      b = q.b;
+      let s = b.s0 + b.len * clamp(q.u / b.L, 0, 1);
+      D = s + L * Math.round((this.dist - s) / L);
+      const t = b.pts[q.k].t,
+        k2 = Math.min(b.n - 1, q.k + 4),
+        k1 = Math.max(0, q.k - 4),
+        A = b.pts[k1].t,
+        B = b.pts[k2].t;
+      const h = Math.atan2(t[0], t[1]),
+        dh = Math.atan2(B[0], B[1]) - Math.atan2(A[0], A[1]);
+      const o = this.br || {};
+      o.b = b;
+      o.u = q.u;
+      o.e = q.e;
+      o.h = h;
+      o.k = Math.atan2(Math.sin(dh), Math.cos(dh)) / ((k2 - k1) * b.st);
+      o.boost = q.u > b.ua - 4 && q.u < b.ub - 20;
+      this.br = o;
+      this.dist = Math.min(D, D1 - 1);
+      this.s = ((s % L) + L) % L;
+      frame(T, this.s, f);
+      f.tx = t[0];
+      f.tz = t[1];
+      f.x = b.pts[q.k][0];
+      f.z = b.pts[q.k][1];
+      f.k = o.k;
+      this.d = q.e + (q.e >= 0 ? 1 : -1) * (HALF + 2);
+      this.off = q.a;
+    } else {
+      this.br = null;
+      if (ma < 1e8) {
+        const s = mi * T.ds + mu;
+        D = s + L * Math.round((this.dist - s) / L);
+        this.off = ma;
+      } else {
+        D = this.dist;
+        this.off = 99;
+      }
+      const c = C[k],
+        R = Math.hypot(this.x - c.x, this.z - c.z);
+      if ((R < 34 && (!c.fin || D >= D1)) || (D > D1 && D < D1 + 90 && !c.fin)) {
+        this.cp++;
+        this.cpn = this.cp;
+      } else D = Math.min(D, D1 - (c.fin ? 0.02 : 1));
+      this.dist = D;
+      this.s = (((mi * T.ds + mu) % L) + L) % L;
+      this.d = ma < 1e8 ? md : this.d;
+      frame(T, this.s, f);
+    }
+    const e = 2.4,
+      h0 = G.base(this.x + f.tx * e, this.z + f.tz * e),
+      h1 = G.base(this.x - f.tx * e, this.z - f.tz * e);
+    f.ty = clamp((h0 - h1) / (2 * e), -0.14, 0.14);
+    f.bank = 0;
+    this.fwd = Math.cos(this.yaw) * f.tz + Math.sin(this.yaw) * f.tx;
+    this.lat = Math.sin(this.yaw) * f.tz - Math.cos(this.yaw) * f.tx;
+  }
+  relocate() {
+    if (this.T.free && this.me) return this.leg();
+    const T = this.T,
+      l = locate(T, this.x, this.z, this.s);
+    let q = l.s - this.s;
+    if (q > T.L / 2) q -= T.L;
+    if (q < -T.L / 2) q += T.L;
+    this.dist += q;
+    this.s = l.s;
+    this.d = l.d;
+    frame(T, l.s, this.f);
+    this.fwd = Math.cos(this.yaw) * this.f.tz + Math.sin(this.yaw) * this.f.tx;
+  }
+  hitWall(nx, nz, pen) {
+    this.scr = Math.hypot(this.vx, this.vz);
+    this.sx = this.x - nx * 1.1;
+    this.sz = this.z - nz * 1.1;
+    this.x += nx * pen;
+    this.z += nz * pen;
+    const vn = this.vx * nx + this.vz * nz;
+    if (vn < 0) {
+      const J = -vn * (vn < -9 ? 1.18 : 1.03);
+      this.vx += nx * J;
+      this.vz += nz * J;
+      const k = 1 - Math.min(0.08, -vn * 0.004);
+      this.vx *= k;
+      this.vz *= k;
+      if (-vn > this.hit) {
+        this.hit = -vn;
+        this.hx = this.x - nx * 1.1;
+        this.hz = this.z - nz * 1.1;
+        this.hnx = nx;
+        this.hnz = nz;
+      }
+      const sp = Math.hypot(this.vx, this.vz);
+      if (sp > 4) {
+        const hd = Math.atan2(this.vx, this.vz);
+        let e = hd - this.yaw;
+        e = Math.atan2(Math.sin(e), Math.cos(e));
+        if (Math.abs(e) < 1.4) {
+          this.yaw += e * 0.085;
+          this.r = this.r * 0.86 + clamp(e * 3.2, -2.2, 2.2) * 0.12;
+          this.ds = 0;
+        }
+      }
+    }
+  }
+  // машина для стен: три круга по длине и четыре угла бамперов, чтобы нос и крылья не торчали сквозь ограждение
+  hull() {
+    if (this.hu_ && this.hu_.f === this.fL) return this.hu_;
+    const F = this.fL || 2.3,
+      B = this.rL || -2.3,
+      w = this.hw - 0.04,
+      q = 0.24,
+      x = Math.max(0.5, Math.min(w, this.nW || w) - q);
+    const L = [
+      [0, Math.min(F - w, (1.42 * F) / 2.3), w],
+      [0, -0.05, w],
+      [0, Math.max(B + w, (-1.42 * -B) / 2.3), w],
+      [x, F - q, q],
+      [-x, F - q, q],
+      [x, B + q, q],
+      [-x, B + q, q],
+    ];
+    L.f = this.fL;
+    return (this.hu_ = L);
+  }
+  solids() {
+    const T = this.T,
+      s = Math.sin(this.yaw),
+      c = Math.cos(this.yaw);
+    for (const [a, o, r] of this.hull()) {
+      const X = this.x + s * o + c * a,
+        Z = this.z + c * o - s * a,
+        p = T.rim ? T.rim(this, X, Z, r) : T.push(X, Z, r, this.alt);
+      if (p) {
+        this.hitWall(p[0], p[1], p[2]);
+        if (o) {
+          const l = p[0] * c - p[1] * s,
+            m = l * o - (p[0] * s + p[1] * c) * a;
+          this.r += clamp(m * 0.1 * Math.min(8, Math.hypot(this.vx, this.vz)), -0.5, 0.5) * 0.12;
+        }
+        this.wall = 1;
+      }
+    }
+    T.box?.(this);
+  }
+  walls() {
+    if (this.T.free) return this.solids();
+    const f = this.f;
+    const w = this.d > 0 ? f.wl : f.wr,
+      sg = this.d > 0 ? 1 : -1,
+      q = Math.abs(Math.sin(this.yaw) * f.tz - Math.cos(this.yaw) * f.tx),
+      ext = this.hw * Math.sqrt(Math.max(0, 1 - q * q)) + this.hl * q + 0.03,
+      pen = Math.abs(this.d) + ext - (w - 0.07);
+    // ограду могло выбить: тогда держит не она, а склон за ней
+    if ((pen > 0 || this.oS) && this.gap()) return T_box(this);
+    if (pen > 0) {
+      const nx = -f.tz * sg,
+        nz = f.tx * sg;
+      this.scr = Math.hypot(this.vx, this.vz);
+      this.sx = this.x - nx * 1.1;
+      this.sz = this.z - nz * 1.1;
+      this.x += nx * pen;
+      this.z += nz * pen;
+      const vn = this.vx * nx + this.vz * nz;
+      if (vn < 0) {
+        const J = -vn * 1.28;
+        this.vx += nx * J;
+        this.vz += nz * J;
+        const k = 1 - Math.min(0.12, -vn * 0.012);
+        this.vx *= k;
+        this.vz *= k;
+        if (-vn > this.hit) {
+          this.hit = -vn;
+          this.hx = this.x - nx * 1.1;
+          this.hz = this.z - nz * 1.1;
+          this.hnx = nx;
+          this.hnz = nz;
+        }
+        const hd = Math.atan2(f.tx, f.tz);
+        let e = hd - this.yaw;
+        e = Math.atan2(Math.sin(e), Math.cos(e));
+        if (Math.abs(e) < 1.3) this.r += clamp(e * -vn * 0.35, -1.6, 1.6);
+        this.wall = sg;
+      }
+    }
+    T_box(this);
+  }
+  // край без городской карты: true, если на пути машины ограды уже нет
+  gap() {
+    const T = this.T;
+    if (!T.rim) return false;
+    const s = Math.sin(this.yaw),
+      c = Math.cos(this.yaw),
+      out = this.oS;
+    let hold = 0;
+    for (const [a, o, r] of this.hull()) {
+      const p = T.rim(this, this.x + s * o + c * a, this.z + c * o - s * a, r);
+      if (!p) continue;
+      if (!out) hold = 1;
+      else {
+        this.hitWall(p[0], p[1], p[2]);
+        this.wall = 1;
+      }
+    }
+    return !hold;
+  }
+  crash(vy, spin) {
+    this.wr = new Tumble(this.T, this, vy, spin);
+    this.wrT = 0;
+    this.nosOn = false;
+    this.nosM = this.nx = 0;
+    this.alt = this.air = this.rp = this.va = this.rl = this.fp = 0;
+    this.tr = null;
+    this.thr = this.brk = 0;
+  }
+  stepWreck(dt) {
+    const b = this.wr;
+    b.step(dt);
+    this.x = b.p[0];
+    this.z = b.p[2];
+    this.vx = b.v[0];
+    this.vz = b.v[2];
+    this.relocate();
+    this.speed = Math.hypot(b.v[0], b.v[2]);
+    this.wrT += dt;
+    for (let i = 0; i < 4; i++) this.om[i] *= 1 - dt * 0.8;
+    this.rpm += (900 - this.rpm) * dt * 3;
+    this.surf[0] = this.surf[1] = 0;
+    this.slipR = this.slipF = this.spin = this.lock = 0;
+  }
+  shift(k) {
+    const g = this.gear + k;
+    if (g < 1 || g > 7 || this.shiftT > 0) return;
+    this.gear = g;
+    this.shiftT = (k > 0 ? 0.075 : 0.1) * (this.shK || 1);
+    this.shifted = k;
+    if (k > 0 && this.thr > 0.6) this.pop = 1;
+    else if (k < 0 && this.rpm > 4300) this.pop = 0.65;
+  }
+}
+const T_box = c => c.T.box?.(c);
+// автопилот на полной физике (после финиша и в меню)
+export function pilot(c, I = {}, pace = 0.96, off = 0) {
+  const T = c.T,
+    la = 7 + c.speed * 0.42,
+    f = frame(T, c.s + la, pilot.f || (pilot.f = {})),
+    o = clamp(f.line + off, -HALF + 1.6, HALF - 1.6),
+    dx = f.x + f.tz * o - c.x,
+    dz = f.z - f.tx * o - c.z;
+  let e = Math.atan2(dx, dz) - c.yaw;
+  e = Math.atan2(Math.sin(e), Math.cos(e));
+  const need = Math.atan((2 * WB * Math.sin(e)) / Math.hypot(dx, dz)),
+    sp = Math.max(c.speed, 1),
+    mg = 2.06 * (9.81 + (DOWN / MASS) * sp * sp),
+    mx = clamp(((WB * mg) / Math.max(sp * sp, 70)) * 0.95 + 0.088, 0.085, 0.56);
+  I.st = clamp((need * 1.3 - c.r * 0.02) / mx, -1, 1);
+  I.fast = 1;
+  const i = Math.floor((c.s + c.speed * 0.1) / T.ds) % T.N,
+    v = T.v[i] * pace;
+  const er = v - c.speed;
+  I.th = er > 0 ? clamp(er * 0.6, 0, 1) : 0;
+  I.br = er < -0.6 ? clamp(-er * 0.35, 0, 1) : 0;
+  I.hb = 0;
+  return I;
+}
+// соперник: движение по линии с обгонами
+export class Rival {
+  constructor(T, skill, seed) {
+    this.T = T;
+    this.skill = skill;
+    this.f = {};
+    this.wy = [0, 0, 0, 0];
+    this.R = rng(seed);
+    Object.assign(this, {
+      s: 0,
+      d: 0,
+      dist: 0,
+      v: 0,
+      dv: 0,
+      side: 0,
+      sideT: 0,
+      yaw: 0,
+      ys: 0,
+      wheel: 0,
+      ax: 0,
+      ay: 0,
+      pitch: 0,
+      roll: 0,
+      heave: 0,
+      steer: 0,
+      brk: 0,
+      bv: 0,
+      by: 0,
+      pop: 0,
+      dmg: 0,
+      ghost: 0,
+      wr: null,
+      wrT: 0,
+      nosOn: false,
+      nosM: 0,
+      nosT: 0,
+      alt: 0,
+      va: 0,
+      gh: 0,
+      air: 0,
+      rp: 0,
+      nosC: 4 + (seed % 11),
+      speed: 0,
+      gear: 1,
+      rpm: 1100,
+      ph: seed % 10,
+      surf: [0, 0],
+      slipR: 0,
+      vx: 0,
+      vz: 0,
+      react: 0.12 + (seed % 7) * 0.035,
+      hit: 0,
+      f2: {},
+      rl: 0,
+      fp: 0,
+      tr: null,
+      did: null,
+      ram: 0,
+      agg: 0,
+      block: 0,
+      dodge: 0,
+      band: 0,
+      hunt: false,
+      cool: 0,
+    });
+  }
+  place(s, d) {
+    this.dist = s;
+    this.d = d;
+    this.side = 0;
+    this.v = this.dv = this.bv = this.by = this.ys = 0;
+    frame(this.T, s, this.f);
+    this.s = this.f.s;
+    this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
+    this.tr = null;
+    this.pose();
+  }
+  pose() {
+    const f = this.f;
+    this.x = f.x + f.tz * this.d;
+    this.z = f.z - f.tx * this.d;
+  }
+  crash(vy, spin) {
+    this.wr = new Tumble(this.T, this, vy, spin);
+    this.wrT = 0;
+    this.nosOn = false;
+    this.pop = 0;
+    this.brk = 0;
+  }
+  stepWreck(dt) {
+    const T = this.T,
+      b = this.wr;
+    b.step(dt);
+    this.wrT += dt;
+    this.x = b.p[0];
+    this.z = b.p[2];
+    const l = locate(T, this.x, this.z, this.s);
+    let q = l.s - this.s;
+    if (q > T.L / 2) q -= T.L;
+    if (q < -T.L / 2) q += T.L;
+    this.dist += q;
+    this.s = l.s;
+    this.d = l.d;
+    frame(T, l.s, this.f);
+    this.speed = this.v = Math.hypot(b.v[0], b.v[2]);
+    this.vx = b.v[0];
+    this.vz = b.v[2];
+    if (this.wrT > 4.2) {
+      this.wr = null;
+      this.dmg = 0;
+      this.fixed = true;
+      this.ghost = 2;
+      const i = Math.floor(this.s / T.ds) % T.N;
+      this.place(this.dist, T.line[i]);
+      this.alt = this.air = this.va = this.rp = 0;
+      this.v = T.v[i] * 0.5;
+    }
+  }
+  // короткий путь через крышу: соперники тоже по нему летают
+  roof(dt, cars) {
+    const T = this.T,
+      r = this.rf,
+      P = r.D.pts,
+      v0 = Math.min(74, 40 + 30 * this.skill) + (this.nosOn ? 5 : 0);
+    this.v += clamp(v0 - this.v, -9 * dt, 7 * dt);
+    r.u += this.v * dt;
+    let k = r.k;
+    while (k < P.length - 2 && P[k + 1][2] < r.u) k++;
+    r.k = k;
+    const a = P[k],
+      b = P[k + 1],
+      w = clamp((r.u - a[2]) / (b[2] - a[2]), 0, 1),
+      x = lerp(a[0], b[0], w),
+      z = lerp(a[1], b[1], w),
+      yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
+    let e = yaw - this.yaw;
+    e = Math.atan2(Math.sin(e), Math.cos(e));
+    this.yaw += e * Math.min(1, dt * 9);
+    this.steer = clamp(e * 2, -0.4, 0.4);
+    const o = r.o * (1 - sstep(0.75, 1, r.u / r.D.L));
+    this.x = x + Math.cos(yaw) * o;
+    this.z = z - Math.sin(yaw) * o;
+    const g = T.plat(this.x, this.z, this.alt);
+    this.va -= 10.9 * dt;
+    this.alt = Math.min(this.alt + this.va * dt, T.gr.ceil(this.x, this.z));
+    if (this.alt <= g) {
+      this.va = clamp((g - (r.g ?? g)) / dt, -this.v * 0.2, this.v * 0.2);
+      this.alt = g;
+      this.air = 0;
+    } else this.air += dt;
+    r.g = g;
+    this.rp +=
+      ((this.air > 0.05 ? clamp(-this.va * 0.028, -0.24, 0.2) : -Math.atan2(this.va, Math.max(this.v, 5))) - this.rp) * Math.min(1, dt * 7);
+    this.roll = clamp(-e * 0.3, -0.06, 0.06);
+    this.dist = r.d0 + (r.D.s1 - r.D.s0) * clamp(r.u / r.D.L, 0, 1);
+    const f = this.f;
+    f.y = T.gy(this.x, this.z);
+    f.x = this.x;
+    f.z = this.z;
+    f.tx = Math.sin(yaw);
+    f.tz = Math.cos(yaw);
+    this.s = ((this.dist % T.L) + T.L) % T.L;
+    f.s = this.s;
+    f.i = Math.floor(this.s / T.ds) % T.N;
+    f.ty = f.bank = 0;
+    this.d = 0;
+    this.speed = this.v;
+    this.vx = f.tx * this.v;
+    this.vz = f.tz * this.v;
+    this.fwd = 1;
+    this.wheel += (this.v / RW) * dt;
+    this.brk = 0;
+    this.nosT -= dt;
+    this.nosOn = this.nosT > 0;
+    this.nosM = this.nosOn ? 1 : 0;
+    this.gear = clamp(1 + Math.floor(this.v / 13), 1, 7);
+    this.rpm = 3200 + ((this.v % 13) / 13) * 4600;
+    for (let i = 0; i < 4; i++) this.wy[i] = 0;
+    if (r.u >= r.D.L) {
+      this.rf = null;
+      const l = locate(T, this.x, this.z, r.D.s1);
+      frame(T, l.s, f);
+      this.s = l.s;
+      this.d = clamp(l.d, -HALF + 1, HALF - 1);
+      this.dv = this.dy = 0;
+    }
+  }
+  step(dt, go, cars, t) {
+    if (this.wr) {
+      this.rf = null;
+      return this.stepWreck(dt);
+    }
+    if (this.ghost > 0) this.ghost -= dt;
+    const T = this.T,
+      f = this.f;
+    if (this.rf) return this.roof(dt, cars);
+    if (T.dia && !this.hunt && go > this.react && this.air < 0.05)
+      for (const D of T.dia) {
+        let g = this.s - D.s0;
+        if (g >= 0 && g < this.v * dt * 1.5 + 0.2 && this.v > 18 && this.R() < 0.16 + 0.22 * this.skill) {
+          this.rf = { D, u: 0, k: 0, o: clamp(this.d - D.d0, -3, 3), d0: this.dist };
+          this.alt = this.va = 0;
+          return this.roof(dt, cars);
+        }
+      }
+    if (go > this.react) {
+      if (T.free && !this.hunt && (this.cgT = (this.cgT || 0) + dt * (this.iq ?? 0.5)) > (this.pro ? 7 : 15)) {
+        this.cgT = 0;
+        this.cg = Math.min(2, (this.cg ?? 1) + 1);
+      }
+      this.nosC -= dt;
+      if (this.nosT > 0) this.nosT -= dt;
+      else if (this.nosC < 0 && go > 4 && (!T.free || this.hunt || (this.cg ?? (this.cg = 1)) > 0)) {
+        const i = Math.floor(this.s / T.ds) % T.N;
+        const pq = cars.find(c => c.me),
+          lead = pq ? this.dist - pq.dist : 0;
+        if (T.free && !this.hunt && lead > 70 && this.cg < 2 && !(this.ev > 0)) {
+          this.nosC = 0.6;
+        } else if (this.ev > 0 || (Math.abs(T.lk[i]) < 0.002 && Math.abs(T.lk[(i + 40) % T.N]) < 0.003)) {
+          this.nosT = 1.6 + this.R();
+          this.n2 = this.cg > 1 && this.R() < 0.6 * (this.iq ?? 0);
+          if (T.free && !this.hunt) {
+            this.cg--;
+            this.nosC = 1.5 + this.R() * 3;
+          } else this.nosC = 11 + this.R() * 12;
+        } else this.nosC = 0.5;
+      }
+      this.nosOn = this.nosT > 0 && this.air < 0.05;
+      this.nosM = this.nosOn ? (this.n2 ? 2 : 1) : 0;
+      const i = Math.floor(this.s / T.ds) % T.N;
+      let cap = (this.pro ? lerp(T.v[i], T.vb[i], 0.8) : T.v[i]) * this.skill * (1 + 0.012 * Math.sin(t * 0.21 + this.ph * 3));
+      if (this.nosOn) cap += this.n2 ? 11 : 8;
+      if (this.emp > 0) {
+        this.emp -= dt;
+        cap *= 0.4;
+        this.nosT = 0;
+      }
+      if (this.hw_ > 0) cap *= 0.9;
+      let want = T.line[i] + this.side;
+      if (T.pk && !this.hunt) {
+        if ((this.pt = (this.pt || 0) - dt) < 0) {
+          this.pt = 0.4;
+          this.pq = null;
+          for (const e of T.pk) {
+            let g = e.s - this.s;
+            if (g < -T.L / 2) g += T.L;
+            if (g > 8 && g < 75 && !(e.off > 0) && Math.abs(e.d - this.d) < 7 && (e.i * 7 + ((this.ph * 3) | 0)) % 3) {
+              this.pq = e;
+              break;
+            }
+          }
+        }
+        const e = this.pq;
+        if (e) {
+          let g = e.s - this.s;
+          if (g < -T.L / 2) g += T.L;
+          if (g < 0 || e.off > 0) this.pq = null;
+          else want = lerp(want, e.d, 0.85);
+        }
+      }
+      if (T.ak && this.arm && this.arm.length < 3 && !this.hunt) {
+        if ((this.at_ = (this.at_ || 0) - dt) < 0) {
+          this.at_ = 0.3;
+          this.aq = null;
+          let bs = 9;
+          for (const e of T.ak()) {
+            if (e.off > 0 || this.rw === e.g) continue;
+            let g = e.s - this.s;
+            if (g < -T.L / 2) g += T.L;
+            if (g < 9 || g > 95) continue;
+            const q = Math.abs(e.d - this.d) + (((e.p * 7 + this.ph) | 0) % 3) * 1.5;
+            if (q < bs) {
+              bs = q;
+              this.aq = e;
+            }
+          }
+        }
+        const e = this.aq;
+        if (e) {
+          let g = e.s - this.s;
+          if (g < -T.L / 2) g += T.L;
+          if (g < 0 || e.off > 0) this.aq = null;
+          else want = lerp(want, e.d, 0.9);
+        }
+      }
+      const me = cars.find(c => c.me);
+      let pg = 1e9;
+      if (me) {
+        pg = me.dist - this.dist;
+        if (this.hunt) {
+          pg = me.s - this.s;
+          if (pg > T.L / 2) pg -= T.L;
+          if (pg < -T.L / 2) pg += T.L;
+        }
+        if (this.hunt) {
+          cap =
+            pg > 6
+              ? Math.min(me.speed + clamp(pg * 0.32, 3, 24), T.v[i] * 1.12 + 6)
+              : pg < -7
+                ? me.speed * 0.72
+                : me.speed + 1.5 + pg * 0.5;
+          this.cool -= dt;
+          if (Math.abs(pg) < 9 && this.cool < 0) this.ram = 0.8;
+          if (pg > 9) want = clamp(me.d, -5, 5) * 0.6 + T.line[i] * 0.4;
+          else want = me.d + (this.d >= me.d ? 1 : -1) * 3;
+        } else {
+          if (this.band && pg < -40) cap *= 1 - this.band * sstep(25, 190, -pg);
+          if (pg > (this.pro ? 25 : 70)) cap *= 1 + (this.cu ?? 0.075) * (this.pro ? sstep(20, 200, pg) : sstep(50, 300, pg));
+          if (this.agg && Math.abs(pg) < 3.5 && Math.abs(me.d - this.d) < 4.2 && go > 8 && this.cool < 0 && this.R() < dt * this.agg) {
+            this.ram = 0.7;
+            this.cool = 6;
+          }
+          this.cool -= dt;
+        }
+      }
+      if (me && !this.hunt && this.block && pg < -3.5 && pg > -20 && me.speed > this.v - 1 && Math.abs(T.lk[i]) < 0.012)
+        want = lerp(want, clamp(me.d, -HALF + 1.3, HALF - 1.3), this.block);
+      const ramming = this.ram > 0 && me;
+      if (ramming) this.ram -= dt;
+      // от летящего снаряда виляет
+      if (this.ev > 0) {
+        this.ev -= dt;
+        want = clamp(this.d + this.evs * 4.5, -HALF + 1.4, HALF - 1.4);
+        this.dodge = 0.3;
+      }
+      // кто впереди и где свободно: примеряет девять полос, считает время до каждой помехи и едет по лучшей
+      let block = null,
+        gap = 1e9;
+      const lim = HALF - 1.25,
+        wr = g => (g > T.L / 2 ? g - T.L : g < -T.L / 2 ? g + T.L : g),
+        solo = ramming || this.hunt;
+      for (const c of cars) {
+        if (c === this || c.ghost > 0 || (c.me && solo)) continue;
+        const g = wr(c.s - this.s);
+        if (!c.tr && g > 0 && g < 10 + this.v * 0.75 && Math.abs(c.d - this.d) < 2.3 && g < gap) {
+          gap = g;
+          block = c;
+        }
+        if (!c.tr && Math.abs(g) < 5.2 && Math.abs(c.d - this.d) < 3.2)
+          want += (this.d >= c.d ? 1 : -1) * (3.0 - Math.abs(c.d - this.d)) * 0.9;
+      }
+      if ((this.pT = (this.pT || 0) - dt) <= 0) {
+        this.pT = 0.09 + this.R() * 0.05;
+        const ob = this.ob || (this.ob = []);
+        ob.length = 0;
+        for (const c of cars) {
+          if (c === this || c.ghost > 0 || (c.me && solo)) continue;
+          const g = wr(c.s - this.s);
+          if (g < -5 || g > 16 + this.v * 2) continue;
+          ob.push([
+            g,
+            c.d,
+            (c.dv || 0) + (c.tr ? 0 : (c.bv || 0) * 0.3),
+            c.onc ? -(c.v || 0) : (c.speed ?? c.v ?? 0),
+            (c.hw || 1) + 1.2,
+            c.tr ? 14 : 11,
+          ]);
+        }
+        if (T.hzS)
+          for (const h of T.hzS) {
+            if (h.st) continue;
+            const g = wr(h.s - this.s);
+            if (g > -1 && g < 14 + this.v * 1.7) ob.push([g, h.d, 0, 0, h.r + 1.1, 13]);
+          }
+        if (T.haz)
+          for (const h of T.haz) {
+            if (h.c === this || h.s == null) continue;
+            const g = wr(h.s - this.s);
+            if (g < -1 || g > 14 + this.v * 1.7 || h.h * 0.999 > (this.iq ?? 0.6)) continue;
+            ob.push([g, h.d, 0, 0, h.r + 1.1, 16]);
+          }
+        if (ob.length) {
+          let best = want,
+            bc = 1e9;
+          const b0 = clamp(want, -lim, lim);
+          for (let q = -6; q <= 4; q++) {
+            const w = q == -6 ? b0 : q == -5 ? clamp(this.d, -lim, lim) : (lim * q) / 4;
+            let c = Math.abs(w - b0) * 0.55 + Math.abs(w - (this.pl ?? w)) * 0.35 + Math.abs(w - this.d) * 0.12;
+            for (const o of ob) {
+              const rel = this.v - o[3],
+                tt = Math.abs(o[0]) < 4.9 ? 0 : o[0] > 0 && rel > 0.5 ? (o[0] - 4.8) / rel : 9;
+              if (tt > 2.6) continue;
+              const dd = Math.abs(o[1] + o[2] * Math.min(tt, 0.7) - w) - o[4];
+              if (dd < 0) c += o[5] * (1 - tt / 2.8) + 3;
+              else if (dd < 0.5) c += 1;
+            }
+            if (c < bc) {
+              bc = c;
+              best = w;
+            }
+          }
+          this.pl = best;
+          let near = 9;
+          for (const o of ob) {
+            const rel = this.v - o[3];
+            if (o[0] > 0 && rel > 0.5 && Math.abs(o[1] - this.d) < o[4]) near = Math.min(near, (o[0] - 4.8) / rel);
+          }
+          if (Math.abs(best - this.d) > 1 && near < 1.5) this.dodge = 0.3;
+        } else this.pl = null;
+      }
+      if (this.pl != null && !ramming) want = this.pl;
+      if (block && gap < 6.5 && Math.abs(block.d - this.d) < 2) cap = Math.min(cap, block.speed - 1.2 + Math.max(0, gap - 5) * 0.9);
+      {
+        const j = T.ramps.find(q => {
+          let g = q.s - this.s;
+          if (g < -T.L / 2) g += T.L;
+          return q.t && g > -10 && g < 70;
+        });
+        if (j && (j.i * 7 + ((this.ph * 13) | 0)) % 10 > 1 && Math.abs(want - j.d) < j.w + (T.free ? 3 : 1.25)) want = j.d - Math.sign(j.d) * (j.w + (T.free ? 3.2 : 1.3));
+      }
+      if (ramming) want = me.d;
+      want = clamp(want, -HALF + 1.1 - (ramming ? 2 : 0), HALF - 1.1 + (ramming ? 2 : 0));
+      if (Math.abs(this.d) > HALF) cap *= 0.8;
+      const pw = (this.pw || 1) * (this.pro && me ? 1 + 0.3 * this.pro * sstep(30, 240, pg) : 1), // отстал от тебя: мотор на пределе
+        amax =
+          Math.min(8.6 * pw, (410000 * pw) / MASS / Math.max(this.v, 9)) -
+          (DRAG * this.v * this.v) / MASS -
+          f.ty * 9.81 +
+          (this.nosOn ? 4.5 : 0);
+      const e = cap - this.v;
+      const a = clamp(e * 3.2, -17, amax);
+      this.v = Math.max(0, this.v + a * dt);
+      this.ax += (a - this.ax) * Math.min(1, dt * 10);
+      this.brk = a < -3 ? 1 : 0;
+      if (this.dodge > 0) this.dodge -= dt;
+      const mv = Math.min(ramming ? 7.5 : this.dodge > 0 ? 6.5 : this.pro ? 4.4 : 3.4, this.v * (ramming || this.dodge > 0 ? 0.2 : 0.1));
+      const dd = clamp((want - this.d) * 1.7, -mv, mv);
+      this.dv += clamp(dd - this.dv, (ramming || this.dodge > 0 ? -24 : -9) * dt, (ramming || this.dodge > 0 ? 24 : 9) * dt);
+    } else this.v *= 1 - dt;
+    this.bv *= Math.exp(-dt * 2.2);
+    this.by += (-this.by * 14 - this.ys * 4.5) * dt;
+    this.ys += this.by * dt;
+    this.d += (this.dv + this.bv) * dt;
+    const w = (this.d > 0 ? f.wl : f.wr) - 1.24;
+    if (Math.abs(this.d) > w) {
+      T.rimR?.(this, Math.abs(this.dv + this.bv));
+      this.d = Math.sign(this.d) * w;
+      this.bv *= -0.3;
+      this.dv = 0;
+      this.v *= 0.97;
+    }
+    if (this.air > 0.05) this.dv *= 1 - dt;
+    const kq = 1 / (1 - clamp(f.k * this.d, -0.5, 0.5) * 1);
+    const adv = this.v * dt * kq;
+    this.dist += adv;
+    frame(T, this.s + adv, f);
+    this.s = f.s;
+    this.fwd = 1;
+    this.fly(dt);
+    const i = f.i,
+      lk = T.lk[i];
+    this.ay += (this.v * this.v * lk - this.ay) * Math.min(1, dt * 7);
+    const hv = Math.atan2(this.dv, Math.max(this.v, 6)) * 0.9;
+    this.yaw =
+      Math.atan2(f.tx, f.tz) +
+      hv +
+      clamp(-this.ay * 0.0022, -0.05, 0.05) +
+      this.ys +
+      (this.dy =
+        (this.dy || 0) +
+        (clamp(lk * this.v * this.v * 0.014 * (1 + 0.5 * Math.sin(this.ph * 5)), -0.42, 0.42) *
+          (Math.abs(lk) > 0.009 && this.v > 14 ? 1 : 0) -
+          (this.dy || 0)) *
+          Math.min(1, dt * 3.2));
+    this.steer = clamp(lk * 3.2 + (this.dv ? hv * 0.3 : 0) + this.ys * -0.6, -0.4, 0.4);
+    this.pose();
+    this.speed = this.v;
+    this.vx = Math.sin(this.yaw) * this.v + f.tz * this.bv;
+    this.vz = Math.cos(this.yaw) * this.v - f.tx * this.bv;
+    this.wheel += (this.v / RW) * dt;
+    this.wheelR = this.wheel;
+    const sp = Math.min(1, this.v / 20);
+    this.pitch += (-this.ax * 0.0026 + noise(this.dist * 0.9, this.ph) * 0.003 * sp - this.pitch) * Math.min(1, dt * 9);
+    this.roll += (this.ay * 0.0027 + noise(this.dist * 0.7, this.ph + 4) * 0.003 * sp - this.roll) * Math.min(1, dt * 8);
+    const vm = (this.v / RW) * FINAL * 9.549;
+    let g = this.gear;
+    if (vm * GEAR[g] > REDLINE - 200 && g < 7) {
+      g++;
+      if (this.R() < 0.7) this.pop = 1;
+    } else if (g > 1 && vm * GEAR[g] < 4700) {
+      g--;
+      if (this.R() < 0.5) this.pop = 0.6;
+    }
+    this.gear = g;
+    this.rpm = Math.max(1100, vm * GEAR[g]);
+    {
+      const m = (this.surf[0] = this.surf[1] = surface(T, f, this.d));
+      for (let i = 0; i < 4; i++) {
+        const d = this.d + (i % 2 ? -0.94 : 0.94),
+          q = relief(T, f, d, this.s + (i < 2 ? 1.57 : -1.4), surface(T, f, d));
+        this.wy[i] += (q - this.wy[i]) * Math.min(1, dt * 30);
+      }
+      this.heave = (this.wy[0] + this.wy[1] + this.wy[2] + this.wy[3]) * 0.18;
+    }
+    this.slipR = Math.abs(this.ys) + (this.bv ? Math.abs(this.bv) * 0.03 : 0);
+  }
+  push(dvLong, dvLat, spin) {
+    this.v = Math.max(0, this.v + dvLong);
+    this.bv += dvLat;
+    this.by += spin;
+  }
+}
+Rival.prototype.fly = Car.prototype.fly;
+Rival.prototype.under = Car.prototype.under;
+// столкновения машин: три круга на машину
+export function collide(P, rivals, ev = []) {
+  const o = [1.3, 0, -1.2],
+    R = 2.16;
+  let hit = 0;
+  const cs = c => {
+    const s = Math.sin(c.yaw),
+      k = Math.cos(c.yaw);
+    return o.map(q => [c.x + s * q, c.z + k * q, q]);
+  };
+  const A = cs(P);
+  for (const c of rivals) {
+    if (P.wr || P.ghost > 0 || c.ghost > 0 || Math.hypot(c.x - P.x, c.z - P.z) > 5) continue;
+    if (c.wr) {
+      const dx = P.x - c.x,
+        dz = P.z - c.z,
+        l = Math.hypot(dx, dz) || 1,
+        p = 2.3 - l;
+      if (p > 0 && c.wr.p[1] - c.wr.g < 1.6) {
+        const nx = dx / l,
+          nz = dz / l,
+          rv = (P.vx - c.vx) * nx + (P.vz - c.vz) * nz;
+        P.x += nx * p * 0.5;
+        P.z += nz * p * 0.5;
+        c.wr.p[0] -= nx * p * 0.5;
+        c.wr.p[2] -= nz * p * 0.5;
+        if (rv < 0) {
+          P.vx -= nx * rv * 0.35;
+          P.vz -= nz * rv * 0.35;
+          c.wr.v[0] += nx * rv * 0.8;
+          c.wr.v[2] += nz * rv * 0.8;
+          c.wr.v[1] += -rv * 0.1;
+          c.wr.w[1] += rv * 0.1;
+          ev.push({ c, rv: -rv * 0.5, x: P.x - nx * 1.1, z: P.z - nz * 1.1, nx, nz, wreck: 1 });
+        }
+      }
+      continue;
+    }
+    if (Math.abs((P.alt || 0) - (c.alt || 0)) > 1.25) continue;
+    const B = cs(c);
+    let bp = 0,
+      n = null;
+    for (const a of A)
+      for (const b of B) {
+        const dx = a[0] - b[0],
+          dz = a[1] - b[1],
+          l = Math.hypot(dx, dz),
+          p = R - l;
+        if (p > bp) {
+          bp = p;
+          // машины ровно в одной точке: направления нет, расталкиваем вбок
+          n = l > 1e-5 ? [dx / l, dz / l, a[2], b[2]] : [Math.cos(P.yaw), -Math.sin(P.yaw), a[2], b[2]];
+        }
+      }
+    if (n) {
+      P.x += n[0] * bp * 0.6;
+      P.z += n[1] * bp * 0.6;
+      const f = c.f,
+        nl = n[0] * f.tx + n[1] * f.tz,
+        nd = n[0] * f.tz - n[1] * f.tx;
+      c.d -= nd * bp * 0.4;
+      c.dist -= nl * bp * 0.4;
+      c.s = (((c.s - nl * bp * 0.4) % c.T.L) + c.T.L) % c.T.L;
+      const rv = (P.vx - c.vx) * n[0] + (P.vz - c.vz) * n[1],
+        mine = -(P.vx * n[0] + P.vz * n[1]),
+        his = c.vx * n[0] + c.vz * n[1],
+        top = (P.alt || 0) > 0.45 && P.va < -1.5;
+      if (rv < 0) {
+        const J = -rv * 0.62;
+        P.vx += n[0] * J;
+        P.vz += n[1] * J;
+        c.push(-nl * J * 0.9, -nd * J * 0.9, clamp(n[3] * nd * J * -0.25, -1.2, 1.2));
+        const cy = Math.cos(P.yaw),
+          sy = Math.sin(P.yaw);
+        P.r += clamp((n[0] * cy - n[1] * sy) * n[2] * J * 0.12, -0.7, 0.7);
+        hit = Math.max(hit, -rv);
+        ev.push({
+          c,
+          rv: -rv,
+          x: (P.x + c.x) / 2,
+          z: (P.z + c.z) / 2,
+          nx: n[0],
+          nz: n[1],
+          mine,
+          his,
+          top,
+          rear: n[3] < -0.5 && n[2] > 0.5,
+          ahead: n[2] < -0.5 && n[3] > 0.5,
+        });
+      }
+    }
+  }
+  for (let i = 0; i < rivals.length; i++)
+    for (let j = i + 1; j < rivals.length; j++) {
+      const a = rivals[i],
+        b = rivals[j];
+      if (a.wr || b.wr || a.ghost > 0 || b.ghost > 0) continue;
+      let g = a.s - b.s;
+      const L = a.T.L;
+      if (g > L / 2) g -= L;
+      if (g < -L / 2) g += L;
+      const e = a.d - b.d;
+      if (Math.abs(g) < 4.7 && Math.abs(e) < 2.25) {
+        const px = 4.7 - Math.abs(g),
+          pd = 2.25 - Math.abs(e);
+        if (pd < px * 1.4) {
+          const q = (e >= 0 ? 1 : -1) * pd * 0.25;
+          a.d += q;
+          b.d -= q;
+        } else {
+          const r = g > 0 ? b : a,
+            fr = g > 0 ? a : b;
+          r.v = Math.min(r.v, fr.v - 0.4);
+        }
+      }
+    }
+  return hit;
+}
+
+// разбитая машина: твёрдое тело с кувырками, ударами о землю и отбойник
+const HB = [1.02, 0.5, 2.12],
+  IB = [1 / 1.62, 1 / 1.9, 1 / 0.5],
+  CORN = [];
+for (const x of [-1, 1])
+  for (const y of [-1, 1])
+    for (const z of [-1, 1]) CORN.push([x * HB[0] * (y > 0 ? 0.72 : 1), y * HB[1] + (y > 0 ? -0.02 : 0), z * HB[2] * (y > 0 ? 0.42 : 1)]);
+CORN.push([0, 0.56, -0.1], [0, -0.45, 2.25], [0, -0.4, -2.25]);
+const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  dt3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const qrot = (q, v) => {
+  const [x, y, z, w] = q,
+    t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+  return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
+};
+export class Tumble {
+  constructor(T, c, vy, sp) {
+    this.T = T;
+    this.f = frame(T, c.s, {});
+    this.hint = c.s;
+    const f = this.f;
+    this.g = groundY(f, c.d);
+    this.p = [c.x, this.g + 0.56 + (c.alt || 0), c.z];
+    this.v = [c.vx, vy, c.vz];
+    const h = c.yaw / 2;
+    this.q = [0, Math.sin(h), 0, Math.cos(h)];
+    const F = [Math.sin(c.yaw), 0, Math.cos(c.yaw)],
+      L = [F[2], 0, -F[0]];
+    this.w = [F[0] * sp[0] + L[0] * sp[1], sp[2], F[2] * sp[0] + L[2] * sp[1]];
+    this.imp = 0;
+    this.ev = [];
+    this.o = !!c.oS && !!T.rimT; // разбился уже за оградой: назад через неё не проталкиваем
+  }
+  inv(a) {
+    const q = this.q,
+      l = qrot([-q[0], -q[1], -q[2], q[3]], a);
+    return qrot(q, [l[0] * IB[0], l[1] * IB[1], l[2] * IB[2]]);
+  }
+  hitP(r, n, pen, e, mu) {
+    const v = this.v,
+      w = this.w,
+      c = cr(w, r),
+      vp = [v[0] + c[0], v[1] + c[1], v[2] + c[2]],
+      vn = dt3(vp, n);
+    if (vn >= 0) return 0;
+    const rn = cr(r, n),
+      k = 1 + dt3(cr(this.inv(rn), r), n),
+      j = (-(1 + (vn < -1.2 ? e : 0)) * vn) / k;
+    const t = [vp[0] - n[0] * vn, vp[1] - n[1] * vn, vp[2] - n[2] * vn],
+      tl = Math.hypot(...t);
+    let J = [n[0] * j, n[1] * j, n[2] * j];
+    if (tl > 0.01) {
+      const u = t.map(x => x / tl),
+        ku = 1 + dt3(cr(this.inv(cr(r, u)), r), u),
+        jt = Math.min(tl / ku, mu * j);
+      J = J.map((x, i) => x - u[i] * jt);
+    }
+    for (let i = 0; i < 3; i++) v[i] += J[i];
+    const dw = this.inv(cr(r, J));
+    for (let i = 0; i < 3; i++) w[i] += dw[i];
+    return -vn;
+  }
+  step(DT) {
+    const n = Math.max(1, Math.ceil(DT * 240)),
+      dt = DT / n;
+    for (let s = 0; s < n; s++) {
+      this.v[1] -= 9.81 * dt;
+      const w = this.w,
+        q = this.q;
+      for (let i = 0; i < 3; i++) this.p[i] += this.v[i] * dt;
+      const a = [(w[0] * dt) / 2, (w[1] * dt) / 2, (w[2] * dt) / 2],
+        Q = [
+          q[0] + a[0] * q[3] + a[1] * q[2] - a[2] * q[1],
+          q[1] + a[1] * q[3] + a[2] * q[0] - a[0] * q[2],
+          q[2] + a[2] * q[3] + a[0] * q[1] - a[1] * q[0],
+          q[3] - a[0] * q[0] - a[1] * q[1] - a[2] * q[2],
+        ],
+        l = Math.hypot(...Q);
+      this.q = Q.map(x => x / l);
+      const L = locate(this.T, this.p[0], this.p[2], this.hint);
+      this.hint = L.s;
+      const f = frame(this.T, L.s, this.f);
+      const fr_ = this.T.free;
+      if (fr_) {
+        this.g = this.T.gy(this.p[0], this.p[2]);
+        const pl = this.T.plat(this.p[0], this.p[2], this.p[1] - this.g);
+        this.g += pl;
+        f.x = this.p[0];
+        f.z = this.p[2];
+        f.y = this.g;
+        f.ty = 0;
+        f.bank = 0;
+        f.wl = f.wr = 1e4;
+      }
+      let mp = 0,
+        rest = 0;
+      const N = [-(f.tx * f.ty + f.tz * f.bank), 1, -(f.tz * f.ty - f.tx * f.bank)],
+        nl = Math.hypot(...N);
+      for (let i = 0; i < 3; i++) N[i] /= nl;
+      if (!fr_) this.g = groundY(f, L.d);
+      for (const c of CORN) {
+        const r = qrot(this.q, c),
+          x = this.p[0] + r[0],
+          y = this.p[1] + r[1],
+          z = this.p[2] + r[2],
+          d = (x - f.x) * f.tz - (z - f.z) * f.tx,
+          al = (x - f.x) * f.tx + (z - f.z) * f.tz,
+          gy = f.y + al * f.ty + f.bank * clamp(d, -9, 9),
+          pen = gy - y;
+        if (pen > 0) {
+          rest++;
+          mp = Math.max(mp, pen);
+          const i = this.hitP(r, N, pen, 0.26, Math.abs(d) > HALF + 1 ? 0.62 : 0.42);
+          if (i > 2.2) this.ev.push([x, gy + 0.05, z, i, 0]);
+        }
+        if (this.o) {
+          const P = this.T.rimT(x, z);
+          if (P) {
+            this.p[0] += P[0] * P[2] * 0.1;
+            this.p[2] += P[1] * P[2] * 0.1;
+            this.hitP(r, [P[0], 0, P[1]], P[2], 0.2, 0.3);
+          }
+          continue;
+        }
+        if (fr_) {
+          const P = this.T.push(x, z, 0.05, Math.max(0, y - this.g) + (this.g - this.T.gy(this.p[0], this.p[2])));
+          if (P) {
+            this.p[0] += P[0] * P[2] * 0.5;
+            this.p[2] += P[1] * P[2] * 0.5;
+            const i = this.hitP(r, [P[0], 0, P[1]], P[2], 0.3, 0.3);
+            if (i > 2.2) this.ev.push([x, y, z, i, 1]);
+          }
+          continue;
+        }
+        const W = d > 0 ? f.wl : f.wr,
+          sg = d > 0 ? 1 : -1,
+          pw = Math.abs(d) - W - (this.T.ext ? this.T.ext[d > 0 ? 0 : 1][L.i] : 0);
+        if (pw > 0 && y - gy < 2.6) {
+          const nx = [-f.tz * sg, 0, f.tx * sg];
+          this.p[0] += nx[0] * pw * 0.5;
+          this.p[2] += nx[2] * pw * 0.5;
+          const i = this.hitP(r, nx, pw, 0.35, 0.3);
+          if (i > 2.2) this.ev.push([x, y, z, i, 1]);
+        }
+      }
+      if (fr_) {
+        const c = this.T.gr.ceil(this.p[0], this.p[2]) + 0.6;
+        if (this.p[1] - this.g > c) {
+          this.p[1] = this.g + c;
+          if (this.v[1] > 0) this.v[1] *= -0.3;
+        }
+      }
+      this.p[1] += mp * 0.35;
+      const damp = rest ? 1 - dt * (rest > 2 ? 2.4 : 0.9) : 1 - dt * 0.05;
+      for (let i = 0; i < 3; i++) this.w[i] *= damp;
+      if (rest > 2) {
+        this.v[0] *= 1 - dt * 0.5;
+        this.v[2] *= 1 - dt * 0.5;
+      }
+      // на носу или корме машина не стоит столбом: тяжесть валит её дальше
+      if (rest) {
+        const f = qrot(this.q, [0, 0, 1]),
+          k = Math.abs(f[1]);
+        if (k > 0.72 && Math.hypot(...this.w) < 3.2) {
+          const s_ = Math.sign(f[1]) || 1,
+            hx = -f[2] * s_,
+            hz = f[0] * s_,
+            hl = Math.hypot(hx, hz),
+            q = (dt * 9 * k) / (hl || 1);
+          if (hl > 1e-3) {
+            this.w[0] -= hx * q;
+            this.w[2] -= hz * q;
+          } else this.w[0] += dt * 9;
+        }
+      }
+      const wm = Math.hypot(...this.w);
+      if (wm > 11) this.w = this.w.map(x => (x * 11) / wm);
+    }
+  }
+}

@@ -1,0 +1,97 @@
+# Откуда взяты звуки и картинки
+
+Здесь только то, что добавлено вместе с поверхностями и ударами. Чужих записей и текстур в этой части нет.
+
+| Что | Где | Источник |
+|---|---|---|
+| Качение по асфальту, брусчатке, траве, гравию; визг и шорох шин; ветки изгороди | `game/foley.js`, имена `L_...` | Считается формулами при запуске игры. Записей нет |
+| Удары: отбойник, щит из листа, бетон, дерево, изгородь, витрина, посадка, стыки моста | `game/foley.js` | Считается формулами. Поверх звучат прежние слои из `game/assets/sfx.json` |
+| Эхо тоннеля и улицы | `game/foley.js`, `space()` | Считается формулами |
+| Голоса моторов | `game/sound.js`, таблица `ENG` | Считается формулами: порядок вспышек, длина труб, турбины |
+| Способности, взрывы, дождь, стекло, кнопки и награды | `game/assets/sfx.json` | Свои, считает `tools/sound/sfx.mjs`: толчки, шум, дуги, пламя, звон тел. Чужих записей нет |
+| Музыка: меню, мастерская, гонка в городе и в лесу, итоги | `game/assets/music` | Сочинена для этой игры и сыграна программой `tools/sound/music.mjs`, инструменты тоже из формул. Чужих записей, семплов и нот нет, разрешений ни у кого спрашивать не нужно |
+| Трещины, битум и масло на дороге | `game/assets/road_d.jpg` | Рисует `tools/models/road_detail.py`, рисунок свой |
+
+Если понадобится живая запись, брать только с лицензией CC0 (например, kenney.nl или раздел CC0 на freesound.org) и дописывать сюда автора и ссылку.
+
+# Эффекты
+
+| Что | Где | Источник |
+|---|---|---|
+| Огненные шары, `fx_fire.webp`, `fx_fire2.webp` | `game/assets` | [Explosion02HD и Explosion01](https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks), Unity Labs, статья Thomas Iché, лицензия CC0. Разложены на жар, плотность и свет, движение между кадрами посчитано отдельно (`*_v.webp`), сборка `docs/fx_tex.py` |
+| Клубы дыма, `fx_smoke.webp` | `game/assets` | WispySmoke01 и WispySmoke03, там же, CC0 |
+| Пламя, `flame.webp` | `game/assets` | было в игре раньше |
+| Молнии, ленты, искры, щит, волна, гроза, воронка, заслон, комета, свет, преломление воздуха, значки на дороге | `game/fxl.js`, `vfx.js`, `bfx.js`, `arms.js` | Считается формулами, код свой. Приёмы подсмотрены в разборах: слоистый взрыв [Battlefront II](https://simonschreibt.de/gat/battlefront-ii-layered-explosion/), поток между кадрами [Lorenzo HS](https://loronsodev.github.io/posts/explosion-fx), следы снарядов [Returnal](https://housemarque.com/news/2021/9/15/returnal-vfx-breakdown). Код оттуда не брали |
+
+# Машины
+
+Кузова и диски шести машин сделаны из чужих моделей со свободной лицензией. Все переработаны: собраны заново по панелям, упрощены, добавлены подкрылки, пол, салон, затенение, обвес (`tools/blender/real.py`, `rims.py`, `kit_real.py`). Копии взяты из открытого каталога [Objaverse](https://huggingface.co/datasets/allenai/objaverse), там у каждой указана лицензия CC BY 4.0.
+
+| В игре | Модель | Автор | Лицензия сейчас на Sketchfab |
+|---|---|---|---|
+| Lamborghini Countach | [2021 Lamborghini Countach LPI 800-4](https://sketchfab.com/3d-models/2021-lamborghini-countach-lpi-800-4-d76b94884432422b966d1a7f8815afb5) | Lexyc16 | CC BY-NC: **только не для продажи** (в каталоге была CC BY) |
+| Bugatti Veyron | [Bugatti Veyron 16.4](https://sketchfab.com/3d-models/bugatti-veyron-164-f5e9b76a11604276aacd468c8332f4ea) | Abdul.Hannan | CC BY |
+| McLaren 570S | [Mclaren 570S Coupè](https://sketchfab.com/3d-models/mclaren-570s-coupe-869feee8011d4803894318f6f0ddf2c6) | MMC Works | CC BY |
+| Koenigsegg Regera | [Koenigsegg Regera](https://sketchfab.com/3d-models/koenigsegg-regera-c4046d3ecd34406e91ce7b883076cc8d) | Savelliy 07 | CC BY |
+| Corvette Stingray | [Corvette Stingray](https://sketchfab.com/3d-models/corvette-stingray-edabade6d6074197ba73a52809e398a4) | Harri3D (harrisondorn) | CC BY |
+| Ferrari LaFerrari | LaFerrari 2013 | Ciasny | автор убрал страницу; в каталоге CC BY |
+
+Диск LaFerrari, шина, тормоза, водитель и весь обвес сделаны здесь. Моторы, багажники, подвеска, выпуск и днища всех шести машин (`game/assets/bay.json`) тоже свои: их строит формулами `tools/blender/bay.py`, чужих моделей там нет. У Bugatti сверху мотора остались детали самой модели Abdul.Hannan.
+
+Остальные машины сделаны из архива готовых моделей, который собрал владелец. Каждая упрощена, разложена на детали игры, получила ниши колёс, пол, изнанку крышек и свои ступени для дали (`tools/blender/blink.py`).
+
+<!-- новые машины: пишет blink_pack.py -->
+| В игре | Модель | Автор | Лицензия |
+|---|---|---|---|
+| BMW M3 E30 | [BMW M3 E30](https://sketchfab.com/3d-models/6d67d12a2abe4e119842f65e46fa2f67) | Artem P | CC BY 4.0 |
+| Ferrari F40 | [Ferrari F40 SDC](https://sketchfab.com/3d-models/eb4aaa86c5224f58b3c2123860edc107) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Nissan Skyline R34 | [Nissan Skyline](https://sketchfab.com/3d-models/aeed89c97d8e4c95b115875064aaa1fd) | soujagah | CC BY 4.0 |
+<!-- конец новых машин -->
+
+**Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
+
+# Картинка
+
+Чужих картинок и библиотек в обработке кадра нет, всё считают свои шейдеры (`game/gfx.js`, `game/sky.js`).
+
+| Что | Откуда |
+|---|---|
+| Раскладка весов для края тени 3 на 3 | по образцу [Shadows](https://github.com/TheRealMJP/Shadows), Matt Pettineo, лицензия MIT (`docs/mjp-shadows-LICENSE.txt`); способ описал [Ignacio Castaño](https://www.ludicon.com/castano/blog/articles/shadow-mapping-summary-part-1/) |
+| Затенение углов | своя запись по статье GTAO (Jorge Jimenez и др., 2016) |
+| Облака | своя запись по докладам Andrew Schneider (Guerrilla Games) о Horizon Zero Dawn |
+| Мокрый асфальт, лужи, круги от капель, водяная пыль, капли на объективе (`rain.js`) | своя запись. Приёмы описаны у Sébastien Lagarde ([Water drop](https://seblagarde.wordpress.com/2012/12/10/observe-rainy-world/)) и Lucas Bebber ([Rain & Water Effect](https://tympanus.net/codrops/2015/11/04/rain-water-effect-experiments/)), код и картинки оттуда не брали |
+| Рисунок брызг `fx_water.webp` | считает `tools/env/water.py`, свой |
+| Осколки и трещины (`shard.js`) | своя запись: осколок-пятиугольник со случайными углами, трещины лучами и кольцами от места удара |
+| Кривая яркости | своя запись по докладу Timothy Lottes (AMD, GDC 2016) |
+
+# Город и лес
+
+Чужих моделей, картинок и кода здесь нет.
+
+| Что | Где | Источник |
+|---|---|---|
+| Комнаты, лавки, товар у стекла, шторы | `game/assets/rooms.webp`, `front.webp` | Собраны и сняты в Blender: `tools/env/rooms.py`, фигуры и расстановка свои |
+| Вывески, афиши, двери, граффити | `game/assets/street.webp` | Рисует `tools/env/street.py`. Все названия выдуманы. Шрифты игры (OFL) и системные Georgia, Constantia, Palatino, Impact: в картинке только готовые буквы, сами шрифты не прикладываются |
+| Глубина комнат за окном | `game/facade.js` | Своя запись известного приёма: луч взгляда идёт сквозь коробку комнаты (Joost van Dongen, Interior Mapping, 2008). Три слоя «рама, шторы, комната» подсмотрены в [разборе Forza Horizon 4](https://www.gamedeveloper.com/design/game-tech-deep-dive-a-window-into-playground-games-latest-shader-development), код оттуда не брали |
+| Дома, крыши, скалы, горы, озёра | `houses.js`, `around.js`, `wild.js`, `block.js` | Считаются при загрузке, код свой |
+
+# Эмблемы способностей
+
+`game/assets/arms.webp` и `arms_big.webp` сняты в Blender: `bash tools/emblems/run.sh`. Формы, материалы, огонь и молнии свои, кроме двух моделей. Обе взяты из каталога [Objaverse](https://huggingface.co/datasets/allenai/objaverse), упрощены (`tools/emblems/src/pack.py`) и перекрашены.
+
+| Где | Модель | Автор | Лицензия |
+|---|---|---|---|
+| 15 Дракон, голова и челюсть | [Steel Dragon's head](https://sketchfab.com/3d-models/31ee92d9f2534808bb20fc45bf56f107) | Wawann | CC BY |
+| 9 Фантом, череп | [Human Male Skull](https://sketchfab.com/3d-models/f1eaaef50e5845c796d6834fd1b702e5) | Ruslan Gadzhiev | CC BY |
+
+# Знак, экран загрузки, значок программы
+
+Чужих картинок и шрифтов здесь нет.
+
+| Что | Где | Источник |
+|---|---|---|
+| Знак FIRELAP RACING | `game/assets/logo_*.webp` | Буквы нарисованы нами (`tools/logo/glyph.py`), чужого шрифта нет. Сняты в Blender (`sign.py`), свечение и бегущий огонь считает `logo.py` |
+| Обложка | `docs/cover/`, скрипты `tools/cover/` | Своя сцена в Blender, огонь своя симуляция. Машины Ferrari F40 и Nissan Skyline R34 из архива моделей, авторы указаны выше вместе с машинами; значок марки на решётке убран |
+| Экран загрузки | `game/assets/load_*.webp` | Та же сцена, разложена на слои `tools/logo/load.py`. Дождь и капли считает `wet.py` |
+| Снимки карточек меню | `game/assets/shots.webp` | Кадры самой игры: `check/shots.js`, цвет `tools/shots.py` |
+| Значок и окно установки | `installer/icon.ico`, `side.bmp`, `small.bmp` | `installer/icon.py` и `installer/art.py` из знака и обложки |

@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#0c0a24 url(shots/fin1_hud.png) center/cover;color:#fff;font:16px sans-serif">
+<div id="a" style="display:grid;grid-template-columns:repeat(8,220px);padding:10px"></div><div id="b" style="display:flex;gap:6px;padding:10px;background:#1a1838"></div><div id="c" style="display:flex;gap:6px;padding:10px"></div>
+<script type="module">
+import { tileURL, markURL } from '../game/tile.js';
+const H=['#ff9a1a','#ff2e7e','#2f8bff','#25e07a','#ff3b2e','#7fd8ff','#ffd21a','#8a6bff','#d43bff','#19f0c0','#ff7f2a','#9cf01f','#ff5a14','#1fe4ff','#4f7dff','#ff2ad0'];
+for(let k=0;k<16;k++){const i=new Image();i.src=tileURL(k,H[k]);a.append(i);const j=new Image(48,48);j.src=markURL(k,H[k]);b.append(j);const m=new Image(56,56);m.src=tileURL(k,H[k]);c.append(m)}
+for(const n of [1,2]){const m=new Image(120,120);m.src=tileURL(0,H[0],n);c.append(m)}
+</script>

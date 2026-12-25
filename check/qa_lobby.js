@@ -1,0 +1,8 @@
+// Комната с одним, двумя и тремя друзьями без сети: видно ли все машины между панелями. args: приставка
+(async () => {
+  const { g, $, w, say, bad, end, args } = (await import('./check/qa_lib.js')).qa(), N = g.NET, was = [N.R, N.code, N.F, N.host], A = [{ car: 12, nm: 'Константин' }, { car: 6, nm: 'Бобур' }, { car: 10, nm: 'Мария' }], V = new g.T.Vector3();
+  g.pickCar(11); for (let n = 1; n <= 3; n++) { document.getElementById('names').replaceChildren(); Object.assign(N, { R: { presence: async () => {} }, code: '4821', host: 1, F: A.slice(0, n).map((q, i) => ({ p: i + 1, slot: i, fp: { ...q, r: i % 2, n: q.nm } })) }); g.tabTo('home'); g.tabTo('net'); for (let i = 0, q = 0, c = ''; i < 90 && q < 4; i++) { await w(100); const k = g.cam.position.toArray().map(v => v.toFixed(1)).join(); q = k == c && i > 20 ? q + 1 : 0; c = k; } g.draw(); /* ждём, пока камера доедет */
+    const L = document.querySelector('.x-page[data-p=net] .x-wing.l').getBoundingClientRect().right, R = document.querySelector('.x-page[data-p=net] .x-wing.r').getBoundingClientRect().left; let a = 1e9, b = -1e9; for (const v of g.views()) if (v?.root?.visible && v.g) for (const x of [-0.95, 0.95]) for (const z of v.g.L) { V.set(x, 0.5, z).applyMatrix4(v.root.matrixWorld).project(g.cam); const X = (V.x * 0.5 + 0.5) * innerWidth; a = Math.min(a, X); b = Math.max(b, X); }
+    say(`друзей ${n}: машины от ${Math.round(a)} до ${Math.round(b)}, свободно от ${Math.round(L)} до ${Math.round(R)}`); if (a < L - innerWidth * 0.02 || b > R + innerWidth * 0.02) bad(`друзей ${n}: машина заходит под панель`); await snap(`check/shots/${args[0] || 'lob'}_${n}.png`); }
+  [N.R, N.code, N.F, N.host] = was; g.tabTo('home'); return end();
+})();

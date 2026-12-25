@@ -1,0 +1,1688 @@
+// Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
+import * as T from 'three';
+import { frame, locate, groundY, HALF } from './sim.js';
+import { glyphs } from './tile.js';
+export const ARMS = [
+  { n: 'Очередь', t: 'три выстрела вперёд, X бьёт веером назад', c: [2.6, 0.95, 0.1], h: '#ff9a1a' },
+  { n: 'Таран', t: 'сносит машину, X катит широкое ядро назад', c: [2.9, 0.2, 0.85], h: '#ff2e7e' },
+  { n: 'Разряд', t: 'догоняет на любом расстоянии, X бьёт двоих сзади', c: [0.14, 0.75, 2.9], h: '#2f8bff' },
+  { n: 'Аптечка', t: '+45 здоровья', c: [0.15, 2.2, 0.6], h: '#25e07a' },
+  { n: 'Мина', t: 'летит под колёса тому, кто впереди, X роняет сзади', c: [2.8, 0.2, 0.08], h: '#ff3b2e' },
+  { n: 'Щит', t: 'держит любой удар, X ещё и толкает задних', c: [0.75, 1.7, 2.4], h: '#7fd8ff' },
+  { n: 'Волна', t: 'отбрасывает всех вокруг, X бьёт далеко назад', c: [2.3, 1.65, 0.1], h: '#ffd21a' },
+  { n: 'Гроза', t: 'молнии перед лидером, X бьёт прямо за тобой', c: [0.75, 0.45, 2.8], h: '#8a6bff' },
+  { n: 'Воронка', t: 'засасывает всех и взрывается, X бросает назад', c: [1.9, 0.28, 2.7], h: '#d43bff' },
+  { n: 'Фантом', t: 'четыре секунды сквозь всё', c: [0.12, 2.2, 1.6], h: '#19f0c0' },
+  { n: 'Масло', t: 'лужи под колёса передним, X льёт за собой', c: [2.2, 1.25, 0.3], h: '#ffb84a' },
+  { n: 'Рой', t: 'шесть малых ракет, сами разбирают цели', c: [0.95, 2.4, 0.15], h: '#9cf01f' },
+  { n: 'Комета', t: 'три секунды летишь огнём и сносишь всех', c: [3.0, 0.85, 0.1], h: '#ff5a14' },
+  { n: 'Луч', t: 'жжёт всё впереди, X бьёт назад', c: [0.15, 1.9, 2.6], h: '#1fe4ff' },
+  { n: 'Сетка', t: 'электросетка поперёк дороги впереди, X ставит сзади', c: [0.35, 0.7, 3.0], h: '#4f7dff' },
+  { n: 'Дракон', t: 'летит вдоль дороги и сбивает по очереди до четырёх машин, X назад', c: [3.0, 0.22, 2.2], h: '#ff2ad0' },
+];
+// что чаще лежит на дороге
+const POOL = [15, 0, 0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11, 12, 12, 13, 13, 14, 14];
+const DODGE = [0.12, 0.35, 0.62, 0.82];
+// Знаки способностей рисует tile.js: лента из шестнадцати, вверх значит вперёд по ходу машины
+export const icons = glyphs;
+const V = new T.Vector3(),
+  F = {},
+  cl = (x, a, b) => (x < a ? a : x > b ? b : x),
+  wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const DM = [
+  // sp скорость, life сколько летит, h как резко доворачивает, r на каком расстоянии от машины считается попаданием
+  { sp: 146, life: 2.8, h: 3, r: 3.1 },
+  { sp: 90, life: 6.2, h: 4.2, r: 4.1 },
+  { sp: 108, life: 5.2, h: 5.8, r: 3.7 },
+];
+// соперники по уровням (новички, гонщики, профи, легенды): как резко их снаряд доворачивает на тебя, как часто выстрел точный, во сколько раз дальше видят
+const AIM = [0.42, 0.62, 0.9, 1],
+  SURE = [0, 0.2, 0.7, 0.86],
+  SEE = [1, 1.1, 1.7, 2.2],
+  // мина и сетка лежат, пока в них не попадут; чтобы трасса не превратилась в свалку, у каждого лежит не больше стольких, старая пропадает первой
+  KEEP = { mine: 8, wall: 3 },
+  FOREVER = 1e9;
+// своё не вредит: мина, лужа и сеть всегда помнят хозяина и пропускают его
+const OWN = 1e9;
+export class Arms {
+  constructor(scene, trk, U, hk) {
+    this.T = trk;
+    trk.ak = () => (this.on ? this.road : []); // соперники целятся только в то, что лежит на самой дороге
+    this.hk = hk;
+    this.items = [];
+    this.shots = [];
+    this.mines = [];
+    this.waves = [];
+    this.zones = [];
+    this.ice = [];
+    this.holes = [];
+    this.beams = [];
+    this.walls = [];
+    this.fly = [];
+    this.drg = [];
+    trk.haz = [];
+    this.on = true;
+    this.R = Math.random;
+    this.t = 0;
+    this.last = -9;
+    // ряды значков поперёк дороги, аптечки лежат отдельно, рядом с нитро
+    const L = trk.L,
+      far = (s, p = 26) =>
+        !trk.ramps.some(r => {
+          const g = s - r.s;
+          return g > -p && g < r.L + p + 34;
+        });
+    let n = 0;
+    for (let s = 230; s < L - 130; s += 250) {
+      let q = s;
+      for (let i = 0; i < 14 && !far(q); i++) q += 8;
+      if (q > L - 120) break;
+      const f = frame(trk, q, {}),
+        w = HALF * 0.56;
+      n++;
+      const row = n % 3 == 0 ? [-1] : n % 3 == 1 ? [-1, -1, -1] : [-1, -1];
+      row.forEach((k, i) => {
+        const d = row.length == 1 ? (n % 2 ? 1 : -1) * w * 0.8 : row.length == 2 ? (i ? 1 : -1) * w * 0.7 : (i - 1) * w;
+        this.items.push({
+          x: f.x + f.tz * d,
+          z: f.z - f.tx * d,
+          y: groundY(f, d) + 1.35,
+          s: q,
+          d,
+          k,
+          t: k < 0 ? 0 : k,
+          off: 0,
+          p: n * 1.7 + i,
+          g: n,
+          ox: 0,
+          oz: 0,
+        });
+      });
+    }
+    this.road = this.items.slice();
+    // короткие пути: по два ряда на каждом, на крышах тоже. h это высота настила, с нижнего этажа такую плитку не взять
+    for (const D of trk.dia || []) {
+      const b = D.b,
+        u0 = b.roof ? b.r1 + 12 : b.ua + 14,
+        u1 = b.roof ? b.r2 - 34 : b.ub - 22,
+        far_ = u1 - u0 > 90;
+      for (const u of far_ ? [u0 + (u1 - u0) * 0.22, u0 + (u1 - u0) * 0.8] : [(u0 + u1) / 2]) {
+        const i = Math.max(1, Math.min(b.pts.length - 2, Math.round(u / b.st))),
+          p = b.pts[i],
+          h = b.h(p[2]);
+        n++;
+        for (const e of [-1, 1]) {
+          const x = p[0] + p.t[1] * e * 2.7,
+            z = p[1] - p.t[0] * e * 2.7;
+          this.items.push({ x, z, y: trk.gy(x, z) + h + 1.35, h, s: (D.s0 + (D.s1 - D.s0) * (p[2] / b.L)) % L, d: D.d0, br: b, k: -1, t: 0, off: 0, p: n * 1.7 + e, g: n, ox: 0, oz: 0 });
+        }
+      }
+    }
+    const NI = 48,
+      g = new T.InstancedBufferGeometry(),
+      b = new T.PlaneGeometry(1, 1);
+    g.index = b.index;
+    g.attributes.position = b.attributes.position;
+    g.attributes.uv = b.attributes.uv;
+    this.ia = new T.InstancedBufferAttribute(new Float32Array(NI * 4), 4);
+    this.ib = new T.InstancedBufferAttribute(new Float32Array(NI * 4), 4);
+    g.setAttribute('a', this.ia);
+    g.setAttribute('b', this.ib);
+    g.instanceCount = 0;
+    this.NI = NI;
+    // Значок: светящаяся плитка из цветного стекла, как заряды у бампера, внутри живая эмблема из той же ленты, что и в приборах (hudgl.js).
+    // Плитка покачивается, видно её толщину; под ней пятно и тонкий столб света, поэтому её видно издалека
+    this.im = new T.Mesh(
+      g,
+      hk.fx.mat(
+        `attribute vec4 a,b;varying vec2 e;flat varying vec4 O;flat varying vec4 k;varying float vz;void main(){e=position.xy*2.*vec2(1.5,2.3)+vec2(0.,.75);k=b;O=a;vec4 p=viewMatrix*vec4(a.xyz,1.);p.xy+=e*a.w;vz=-p.z;gl_Position=projectionMatrix*p;}`,
+        `uniform sampler2D m;uniform vec4 gd;varying vec2 e;flat varying vec4 O;flat varying vec4 k;varying float vz;
+float rb(vec2 q,float b,float r){q=abs(q)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float LD;vec4 em(float row,float f,vec2 uv){if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec4(0.);float a0=floor(f),b0=mod(a0+1.,gd.x);uv.y=1.-uv.y;vec2 h=vec2(.006);uv=clamp(uv,h,1.-h);vec4 c=mix(textureLod(m,(vec2(mod(a0,gd.x),row)+uv)/gd.xy,LD),textureLod(m,(vec2(b0,row)+uv)/gd.xy,LD),fract(f));return vec4(pow(c.rgb,vec3(2.2)),c.a);}
+void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),ds=clamp((k.w-id)*1.02,0.,1.),ph=O.x*.31+O.z*.17;vec3 C=k.rgb/max(k.r,max(k.g,k.b));
+ LD=clamp(log2(200.*vz/(1.9*O.w*pxk)),0.,4.);float yw=.62*sin(t*1.25+ph),cy=cos(yw),sy=sin(yw);vec2 q=vec2(e.x/cy,e.y);float d=rb(q,.92,.25);float aa=2.4/max(O.w*pxk/vz,1.);float in_=smoothstep(aa,-aa,d);
+ /* торец: та же форма, сдвинутая вглубь */ float d2=rb(vec2((e.x+sy*.2)/cy,e.y),.92,.25);float sd=smoothstep(aa,-aa,d2)*(1.-in_);
+ vec3 o=vec3(0.);float A=0.;
+ float n=textureLod(nse,q*.16+vec2(t*.03,-t*.05)+ph,0.).r;vec3 g=C*(.03+.16*smoothstep(1.,-1.,q.y))+C*exp(-dot(q+vec2(0.,1.2),q+vec2(0.,1.2))*1.7)*.75+C*smoothstep(.45,.9,n)*.16;
+ float sh=smoothstep(.16,.0,abs(fract(t*.33+ph*.1)*3.6-1.8-(q.x*.7-q.y*.6)));g+=(C*.5+.5)*sh*.45;float ln=smoothstep(.075+aa,.045-aa,abs(d+.04));g=mix(g,mix(C,vec3(1.),.55)*1.7,ln);g+=C*exp(-abs(d)*12.)*.9;
+ o=g*in_;A=in_*mix(.72,1.,ln);o+=mix(C*.55,vec3(1.),.12)*sd*.9;A=max(A,sd*.9);
+ /* эмблема чуть впереди стекла */ vec2 uv=vec2((e.x-sy*.16)/mix(cy,1.,.35),e.y)/2.06+.5;float f=mod(t*16.+ph*7.,gd.x);vec4 c=vec4(0.);
+ if(id<.5){for(int i=0;i<3;i++){vec4 z=em(0.,mod(f+float(i)*5.,gd.x),(uv-.5-vec2(float(i-1)*.27,float(i-1)*.16))*1.55+.5);c=z+c*(1.-z.a);}}else c=em(id,f,uv);
+ o=o*(1.-c.a)+c.rgb*1.45;A=max(A,c.a);
+ if(ds>0.){float w=textureLod(nse,q*.42+ph,0.).r;float cut=ds*1.05;float hot=smoothstep(.14,.0,abs(w-cut))*in_;float on=step(cut,w);o*=on;A*=on;o+=mix(C,vec3(1.),.4)*hot*1.6;}
+ float gl=exp(-max(d,0.)*3.2)*(1.-in_);o+=C*gl*.42*(1.-ds);
+ float bm=exp(-e.x*e.x*26.)*smoothstep(3.0,.9,e.y)*smoothstep(-1.2,-.5,e.y)*(1.-A)*(1.-ds);o+=C*bm*.20*(.75+.25*sin(e.y*18.-t*5.));
+ float al=smoothstep(2.6,6.5,vz);/* у самой камеры плитка тает, чтобы не вставала во весь экран */if(max(A,max(o.r,max(o.g,o.b)))<.004)discard;gl_FragColor=vec4(o*al*mix(1.35,1.,A)*ek,A*al);}`,
+        {},
+        { m: { value: null }, gd: { value: new T.Vector4(1, 16, 0, 0) } },
+      ),
+    );
+    this.im.frustumCulled = false;
+    this.im.renderOrder = 19;
+    hk.fx.scene.add(this.im);
+  }
+  reset(on) {
+    this.on = on;
+    this.shots.length =
+      this.mines.length =
+      this.waves.length =
+      this.zones.length =
+      this.ice.length =
+      this.holes.length =
+      this.beams.length =
+      this.walls.length =
+      this.fly.length =
+      this.drg.length =
+        0;
+    this.T.haz.length = 0;
+    for (const e of this.items) {
+      e.off = 0;
+      e.on = 9;
+      if (e.k < 0) e.t = POOL[(this.R() * POOL.length) | 0];
+    }
+    for (const c of this.hk.cars()) {
+      c.arm = [];
+      c.fcd = (6 + this.R() * 6) * ((this.hk.lvl?.() ?? 1) > 1 ? 0.5 : 1);
+      c.rwT = c.mag = c.sct = c.emp = c.sh = c.shH = c.fan = c.icy = c.ics = c.ev = c.com = 0;
+    }
+    this.im.visible = on;
+    this.lock = null;
+    this.last = -9;
+    this.q = [];
+  }
+  give(c, k) {
+    if (k == 3) {
+      if (!(c.dmg > 0.02) && c.me) return false;
+      c.dmg = Math.max(0, (c.dmg || 0) - 0.45);
+      return true;
+    }
+    if (c.arm.length >= 3) return false;
+    c.arm.push(k);
+    return true;
+  }
+  // цель: ближе к прицелу важнее, чем ближе по расстоянию
+  aim(c, back = 0, maxD = 190, cone = 0.42) {
+    let best = null,
+      bs = 1e9;
+    const h = c.yaw + (back ? Math.PI : 0),
+      sx = Math.sin(h),
+      sz = Math.cos(h);
+    for (const o of this.hk.cars()) {
+      if (o === c || o.wr || o.out || o.hid || o.ghost > 0) continue;
+      const dx = o.x - c.x,
+        dz = o.z - c.z,
+        D = Math.hypot(dx, dz);
+      if (D > maxD || D < 3) continue;
+      const a = Math.acos(cl((dx * sx + dz * sz) / D, -1, 1));
+      if (a > cone + 6 / D) continue;
+      const s = D * (1 + a * 5);
+      if (s < bs) {
+        bs = s;
+        best = o;
+      }
+    }
+    return best;
+  }
+  // сколько метров по трассе до машины o, вперёд это плюс
+  gapTo(c, o) {
+    const L = this.T.L;
+    let g = (o.s || 0) - (c.s || 0);
+    if (g > L / 2) g -= L;
+    if (g < -L / 2) g += L;
+    return g;
+  }
+  drop(c, j = 0) {
+    if (!c.arm?.length || j >= c.arm.length) return -1;
+    const k = c.arm.splice(j, 1)[0];
+    if (!c.arm.includes(0)) c.mag = 0;
+    return k;
+  }
+  // цель под конкретный заряд: Очередь и Таран берут далеко, Разряд ищет ближайшего по трассе хоть за километр
+  tgt(c, k, back) {
+    const o = this.aim(c, back, [430, 520, 600][k], [0.46, 0.46, 0.55][k]);
+    if (o) return o;
+    const lim = [320, 650, 1e9][k];
+    let b = null,
+      bg = 1e9;
+    for (const q of this.hk.cars()) {
+      if (q === c || q.wr || q.out || q.hid || q.hunt || q.ghost > 0 || !isFinite(q.dist)) continue;
+      const g = (q.dist - c.dist) * (back ? -1 : 1);
+      if (g > 3 && g < bg && g < lim) {
+        bg = g;
+        b = q;
+      }
+    }
+    return b;
+  }
+  fire(c, back = 0, tg, j = 0) {
+    if (!this.on || !c.arm?.length || c.wr) return false;
+    if (c.me && c.arm[j] === 0 && c.sct > this.t) return false;
+    let k = c.arm[j];
+    if (c.me && k === 0) {
+      c.sct = this.t + 0.15;
+      c.mag = (c.mag || 3) - 1;
+      if (!c.mag) c.arm.splice(j, 1);
+    } else c.arm.splice(j, 1);
+    if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
+    let z = null;
+    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: i * 0.13, c, k, tg, back });
+    else if (k < 3) this.volley(c, k, tg, back);
+    else if (k == 7) z = this.storm(c, back);
+    else this.use(c, k, back, tg);
+    this.hk.shot(c, k, tg, back);
+    this.hk.sent?.(c, k, back, z);
+    return k + 1;
+  }
+  // то, что не летит в цель
+  use(c, k, back, tg, vis = 0) {
+    if (k == 11) {
+      // рой: разлетаются веером и делят цели
+      const h = c.yaw + (back ? Math.PI : 0),
+        L = this.hk
+          .cars()
+          .filter(o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0))
+          .map(o => {
+            const dx = o.x - c.x,
+              dz = o.z - c.z,
+              D = Math.hypot(dx, dz) || 1;
+            return [o, D, (dx * Math.sin(h) + dz * Math.cos(h)) / D];
+          })
+          .filter(q => q[1] < 520 && q[2] > 0.15)
+          .sort((a, b) => a[1] * (a[0].me ? 0.6 : 1) - b[1] * (b[0].me ? 0.6 : 1))
+          .slice(0, 3)
+          .map(q => q[0]);
+      for (let i = 0; i < 6; i++)
+        this.q.push({
+          t: i * 0.07,
+          c,
+          k: 0,
+          tg: L.length ? L[i % L.length] : null,
+          back,
+          vis,
+          o: {
+            vk: 11,
+            hm: 1.7,
+            dm: 0.62,
+            sz: 0.95,
+            l: 4.2,
+            up: 0.5 + Math.random() * 1.6,
+            dh: (i % 2 ? 1 : -1) * (0.22 + (i >> 1) * 0.22),
+          },
+        });
+      return;
+    }
+    if (k == 15) {
+      // дракон: вылетает из машины и идёт вдоль дороги от одного соперника к другому
+      const h = c.yaw + (back ? Math.PI : 0),
+        v0 = Math.max(0, c.vx * Math.sin(h) + c.vz * Math.cos(h)),
+        l = locate(this.T, c.x, c.z, c.s);
+      if (this.drg.length > 2) this.drg.shift();
+      this.drg.push({
+        c,
+        back,
+        vis,
+        x: c.x + Math.sin(h) * 2.6,
+        z: c.z + Math.cos(h) * 2.6,
+        y: this.hk.y(c) + 1.1,
+        h,
+        s: l.s,
+        ld: l.d,
+        bq: null,
+        v: v0 + 30,
+        vt: v0 * 0.35 + (back ? 62 : 104),
+        t: 0,
+        L: back ? 3.4 : 6,
+        tg: null,
+        did: new Set(),
+        tr: [],
+        ph: this.R() * 6,
+        n: 0,
+      });
+      return;
+    }
+    if (k == 12) {
+      c.com = c.me ? 4 : 3.4;
+      c.comT = null;
+      if (c.me) {
+        const v = Math.sin(c.yaw) * c.vx + Math.cos(c.yaw) * c.vz,
+          u = Math.max(0, Math.min(9, 104 - v));
+        c.vx += Math.sin(c.yaw) * u;
+        c.vz += Math.cos(c.yaw) * u;
+      }
+      c.comV = vis;
+      c.comD = new Set();
+      c.fcd = Math.max(c.fcd || 0, 2);
+      return;
+    }
+    if (k == 13) {
+      this.beams.push({ c, t: 0, L: 1.15, back, vis, tk: 0, len: 80 });
+      return;
+    }
+    if (k == 14) {
+      // сеть летит из машины и раскрывается поперёк дороги: вперёд под нос тому, кого догоняешь, назад сразу за кормой
+      const T_ = this.T,
+        v = Math.max(0, c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw)),
+        t0 = back ? 0.14 : 0.36;
+      tg = back ? null : tg || this.aim(c, 0, 170, 0.4);
+      const g = tg ? this.gapTo(c, tg) : 0,
+        far = back ? -7 : tg && g > 4 ? cl(g + (tg.speed || 0) * (t0 + 0.45) + 5, 34, 260) : v * 0.6 + 52,
+        s = (((c.s + far) % T_.L) + T_.L) % T_.L,
+        f = frame(T_, s, {}),
+        cut = this.onCut(c.x, c.z);
+      let d = cl(tg ? tg.d || 0 : c.d || 0, -HALF + 5, HALF - 5),
+        w = { c, vis, bk: back, t: -t0, t0, L: FOREVER, s, d, w: 6.8, own: OWN, did: new Set(), x: f.x + f.tz * d, z: f.z - f.tx * d, tx: f.tx, tz: f.tz };
+      if (cut) {
+        const q = cut.b,
+          i = Math.max(
+            0,
+            Math.min(
+              q.n,
+              cut.k +
+                Math.round((back ? -7 : v * 0.5 + 34) / q.st) *
+                  (q.pts[cut.k].t[0] * Math.sin(c.yaw) + q.pts[cut.k].t[1] * Math.cos(c.yaw) >= 0 ? 1 : -1),
+            ),
+          ),
+          g = q.pts[i];
+        Object.assign(w, { x: g[0], z: g[1], tx: g.t[0], tz: g.t[1], s: null });
+      }
+      w.y = T_.gy ? T_.gy(w.x, w.z) + (T_.plat ? T_.plat(w.x, w.z) : 0) : groundY(f, d);
+      // откуда летит: нос или корма машины (по этим точкам рисуется полёт)
+      w.x0 = c.x + Math.sin(c.yaw) * (back ? -2.2 : 2.2);
+      w.z0 = c.z + Math.cos(c.yaw) * (back ? -2.2 : 2.2);
+      w.y0 = this.hk.y(c) + 0.6;
+      this.walls.push(w);
+      this.trim(this.walls, KEEP.wall, 20);
+      return;
+    }
+    if (k == 8) {
+      const T_ = this.T,
+        v0 = Math.max(0, c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw)),
+        t0 = back ? 0.35 : 0.75;
+      tg = tg || this.aim(c, back, 240, 0.5);
+      let rng = back ? -26 : v0 * t0 + 58;
+      if (tg && tg !== c) {
+        let g = tg.s - c.s;
+        if (g > T_.L / 2) g -= T_.L;
+        if (g < -T_.L / 2) g += T_.L;
+        rng = back ? Math.max(-60, g + (tg.speed || 0) * (t0 + 0.5) - 6) : cl(g + (tg.speed || 0) * (t0 + 0.35), 34, 270);
+      }
+      if (this.holes.length > 2) this.holes.shift();
+      this.holes.push({
+        c,
+        s0: c.s,
+        s: c.s,
+        d0: c.d,
+        d1: cl(tg && tg !== c ? tg.d || 0 : c.d, -HALF + 4, HALF - 4),
+        d: c.d,
+        rng,
+        t0,
+        x: c.x,
+        y: this.hk.y(c),
+        z: c.z,
+        t: 0,
+        L: 2.7,
+        R: 31,
+        g: 0,
+        on: 0,
+        sw: this.R() < 0.5 ? -1 : 1,
+        did: new Set(),
+        h: this.R(),
+      });
+      return;
+    }
+    if (k == 9) {
+      c.fan = 4.5;
+      c.ghost = Math.max(c.ghost || 0, 4.5);
+      return;
+    }
+    if (k == 10) {
+      if (back) {
+        c.ics = 5;
+        c.icT = 0;
+        return;
+      }
+      const T_ = this.T,
+        v = Math.max(0, c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw));
+      tg = tg || this.aim(c, 0, 130, 0.35);
+      const g = tg ? this.gapTo(c, tg) : 0,
+        far = g > 4 ? cl(g + (tg.speed || 0) * 0.4 + 4, 20, 190) : v * 0.55 + 20,
+        d0 = g > 4 ? tg.d || 0 : c.d || 0;
+      for (let i = 0; i < 4; i++) {
+        const s = (((c.s + far + i * 11) % T_.L) + T_.L) % T_.L,
+          f = frame(T_, s, {}),
+          d = cl(d0 * (1 - i * 0.2) + (i % 2 ? 1.6 : -1.6), -HALF + 3, HALF - 3);
+        this.ice.push({
+          c,
+          x: f.x + f.tz * d,
+          z: f.z - f.tx * d,
+          y: groundY(f, d),
+          s: f.s,
+          d,
+          r: 4.3,
+          t: 0,
+          L: 9,
+          own: OWN,
+          did: new Set(),
+          a: this.R() * 6.3,
+          h: this.R(),
+        });
+      }
+      while (this.ice.length > 20) this.ice.shift();
+      return;
+    }
+    const sx = Math.sin(c.yaw),
+      sz = Math.cos(c.yaw),
+      y = this.hk.y(c);
+    if (k == 5) {
+      c.sh = back ? 4.5 : 6;
+      c.shT = 0;
+      c.shH = 0;
+      if (back) this.waves.push({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) });
+    } else if (k == 6)
+      this.waves.push({ c, bk: back ? 1 : 0, t: 0, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) });
+    else if (k == 4) {
+      const f = back ? -1 : 1,
+        v0 = Math.max(0, c.vx * sx + c.vz * sz);
+      let v = back ? v0 * 0.12 : v0 + 34,
+        ux = sx,
+        uz = sz;
+      // вперёд мина летит 0,9 с и падает под нос тому, кто впереди
+      tg = back ? null : tg || this.aim(c, 0, 130, 0.3);
+      if (tg) {
+        // место встречи считаем по дороге: на повороте соперник едет не прямо
+        const tv = tg.speed || 0,
+          TL = this.T.L,
+          cu = this.onCut(tg.x, tg.z),
+          q = frame(this.T, (((tg.s + tv * 0.92 + 7) % TL) + TL) % TL, {}),
+          px = (cu ? tg.x + (tg.vx || 0) * 0.92 + Math.sin(tg.yaw) * 7 : q.x + q.tz * (tg.d || 0)) - c.x,
+          pz = (cu ? tg.z + (tg.vz || 0) * 0.92 + Math.cos(tg.yaw) * 7 : q.z - q.tx * (tg.d || 0)) - c.z,
+          D = Math.hypot(px, pz) || 1;
+        if (tv >= 0) {
+          ux = px / D;
+          uz = pz / D;
+          v = cl(D / 0.9, v0 + 12, v0 + 130);
+        }
+      }
+      this.mines.push({
+        c,
+        x: c.x + sx * 3 * f,
+        z: c.z + sz * 3 * f,
+        y: y + 0.7,
+        s: c.s,
+        vx: ux * v,
+        vz: uz * v,
+        vy: back ? 1.2 : 4.6,
+        l: FOREVER,
+        a: back ? 0.3 : 0.12,
+        own: OWN,
+        r: this.R() * 6,
+        fl: 1,
+      });
+      this.trim(this.mines, KEEP.mine, 60);
+    }
+  }
+  // три столба молний: E перед лидером (если первый ты сам, то перед тобой: догоняющие въедут), X прямо за тобой
+  storm(c, back = 0) {
+    const L =
+        this.hk
+          .cars()
+          .filter(o => !o.out && !o.hid && !o.hunt)
+          .sort((a, b) => b.dist - a.dist)[0] || c,
+      T_ = this.T,
+      self = back,
+      L0 = back ? c : L,
+      Ld = locate(T_, L.x, L.z, L.s).d,
+      sg = this.R() < 0.5 ? 1 : -1,
+      z = [];
+    for (let i = 0; i < 3; i++) {
+      const s = self ? L0.s - 20 - i * 20 : L.s + Math.max(38, (L.speed || 0) * 1.5) + i * (16 + (L.speed || 0) * 0.34),
+        f = frame(T_, ((s % T_.L) + T_.L) % T_.L, {}),
+        d = cl((self ? 0 : Ld * [1, 0.7, 0.4][i]) + [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2, -HALF + 3, HALF - 3);
+      z.push(f.x + f.tz * d, f.z - f.tx * d, f.s, d);
+    }
+    this.addZones(c, z);
+    return z;
+  }
+  addZones(c, z) {
+    for (let i = 0; i + 3 < z.length; i += 4) {
+      const f = frame(this.T, z[i + 2], {});
+      this.zones.push({
+        c,
+        x: z[i],
+        z: z[i + 1],
+        y: groundY(f, z[i + 3]),
+        s: f.s,
+        d: z[i + 3],
+        r: 6.4,
+        t: -0.55 - i * 0.05,
+        L: 6.5,
+        did: new Set(),
+        p: this.R() * 9,
+      });
+    }
+    if (this.zones.length > 9) this.zones.splice(0, this.zones.length - 9);
+  }
+  // чужой выстрел в комнате: рисуем полёт, а попадание считает тот, кто стрелял; мины, волны и молнии каждый проверяет на себе
+  remote(c, k, back, z) {
+    if (!this.on) return;
+    if (k < 3) this.volley(c, k, this.tgt(c, k, back), back, 1);
+    else if (k == 7) this.addZones(c, z);
+    else if (k != 3 && k < ARMS.length) this.use(c, k, back, null, 1);
+    this.hk.shot(c, k, null, back);
+  }
+  blockd(c, k, x, y, z) {
+    c.shH = 1;
+    c.shP = [x, y, z]; // куда пришёлся удар: оттуда по щиту бежит круг
+    c.sh = Math.max(0.25, c.sh - 1.1);
+    this.boomFx(x, y, z, 5, 1);
+    this.hk.block(c, k);
+  }
+  // вперёд бьём точно, назад каждый снаряд ведёт себя по-своему: веер, широкое ядро, два разряда
+  volley(c, k, tg, back, vis = 0) {
+    if (!back) {
+      this.launch(c, k, tg, 0, vis);
+      return;
+    }
+    if (k == 0) {
+      for (const q of [-1, 0, 1]) {
+        const p = this.launch(c, 0, q ? null : tg, back, vis);
+        p.h += q * 0.075;
+        p.l = 1.25;
+        p.dm = 0.55;
+        p.sz = 0.8;
+      }
+      return;
+    }
+    if (k == 1) {
+      const p = this.launch(c, 1, tg, back, vis);
+      p.v *= 0.78;
+      p.rr = 3.5;
+      p.sz = 1.45;
+      return;
+    }
+    const p = this.launch(c, 2, tg, back, vis);
+    p.dm = 0.7;
+    let b = null,
+      bg = 1e9;
+    for (const o of this.hk.cars()) {
+      if (o === c || o === tg || o.wr || o.out || o.hid || o.ghost > 0) continue;
+      const dx = o.x - c.x,
+        dz = o.z - c.z,
+        D = Math.hypot(dx, dz);
+      if (D < bg && D < 240 && dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) < 0) {
+        bg = D;
+        b = o;
+      }
+    }
+    const q = this.launch(c, 2, b, back, vis);
+    q.dm = 0.7;
+    q.h += b ? 0 : 0.12;
+    q.sz = p.sz = 0.85;
+  }
+  // точка впереди снаряда на той дороге, по которой он летит: главная или короткий путь
+  onCut(x, z) {
+    const G = this.T.gr;
+    if (!G) return null;
+    const q = G.locB(x, z);
+    if (!q.b || q.a > q.b.w + 0.5) return null;
+    const r = { b: q.b, k: q.k, e: q.e };
+    return G.loc(x, z).a > HALF + 0.5 ? r : null;
+  }
+  path(P, back, n = 9) {
+    const t = this.lock;
+    if (!t) return [];
+    const h = P.yaw + (back ? Math.PI : 0),
+      l = locate(this.T, P.x, P.z, P.s),
+      p = { x: P.x + Math.sin(h) * 3, z: P.z + Math.cos(h) * 3, s: l.s, ld: l.d, h, bq: this.onCut(P.x, P.z)?.b || null },
+      o = [];
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d < 9) break;
+      const see = !this.T.gr?.see || this.T.gr.see(p.x, p.z, t.x, t.z, 0) >= 1,
+        w = see && d < 90 ? [t.x, t.z] : this.way(p, 22, t, F),
+        a = Math.atan2(w[0] - p.x, w[1] - p.z),
+        st = Math.min(9, d);
+      p.h = a;
+      p.x += Math.sin(a) * st;
+      p.z += Math.cos(a) * st;
+      const q = locate(this.T, p.x, p.z, p.s);
+      p.s = q.s;
+      p.ld = q.d;
+      o.push([p.x, p.z]);
+    }
+    return o;
+  }
+  way(p, look, tg, f0) {
+    const G = this.T.gr;
+    const dx = Math.sin(p.h),
+      dz = Math.cos(p.h);
+    if (G) {
+      const q = G.locB(p.x, p.z),
+        b = q.b,
+        ins = b && q.a < b.w + 1.5,
+        k = q.k,
+        e = q.e;
+      if (p.bq && (!ins || p.bq !== b || k < 2 || k > b.n - 2)) p.bq = null;
+      if (!p.bq && ins) {
+        if (G.loc(p.x, p.z).a > HALF + 0.5) p.bq = b;
+        else if (tg) {
+          const t = this.onCut(tg.x, tg.z);
+          if (t && t.b === b) p.bq = b;
+        }
+      }
+      if (p.bq) {
+        const t = b.pts[k].t,
+          s = t[0] * dx + t[1] * dz >= 0 ? 1 : -1,
+          g = b.pts[Math.max(0, Math.min(b.n, k + s * Math.round((look * 0.7) / b.st)))],
+          E = cl(e, -b.w + 2, b.w - 2) * 0.5;
+        return [g[0] + g.t[1] * E, g[1] - g.t[0] * E];
+      }
+    }
+    const f = frame(this.T, p.s, f0),
+      s = f.tx * dx + f.tz * dz >= 0 ? 1 : -1,
+      o = frame(this.T, (((p.s + s * look) % this.T.L) + this.T.L) % this.T.L, f0),
+      d = cl(p.ld * 0.7 + (tg ? tg.d || 0 : p.ld) * 0.3, -HALF + 2, HALF - 2);
+    return [o.x + o.tz * d, o.z - o.tx * d];
+  }
+  launch(c, k, tg, back, vis = 0) {
+    let h = c.yaw + (back ? Math.PI : 0);
+    if (c.me && tg) {
+      const D_ = DM[k],
+        dx = tg.x - c.x,
+        dz = tg.z - c.z,
+        d = Math.hypot(dx, dz),
+        t = Math.min(0.8, d / (D_.sp + 20));
+      if (d < 230) h += cl(wrap(Math.atan2(dx + ((tg.vx || 0) - c.vx) * t, dz + ((tg.vz || 0) - c.vz) * t) - h), -0.42, 0.42);
+    }
+    const lv = this.hk.lvl?.() ?? 1;
+    // профи тоже бьют с упреждением: туда, где цель окажется
+    if (!c.me && !vis && tg && lv > 1) {
+      const dx = tg.x - c.x,
+        dz = tg.z - c.z,
+        d = Math.hypot(dx, dz),
+        t = Math.min(0.8, d / (DM[k].sp + 20));
+      if (d < 230) h += cl(wrap(Math.atan2(dx + ((tg.vx || 0) - c.vx) * t, dz + ((tg.vz || 0) - c.vz) * t) - h), -0.4, 0.4);
+    }
+    const sx = Math.sin(h),
+      sz = Math.cos(h),
+      D = DM[k],
+      v0 = Math.max(0, c.vx * sx + c.vz * sz);
+    const b0 = back ? 0.3 : 2.9,
+      p_ = {
+        c,
+        k,
+        tg,
+        x: c.x + sx * b0,
+        z: c.z + sz * b0,
+        y: this.hk.y(c) + (back ? 1 : 0.62),
+        h,
+        v: v0 + D.sp * (c.me || vis ? 1.12 : 1),
+        s: c.s,
+        l: c.me || vis || (lv > 1 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 1 ? 1.4 : 1),
+        fr: k == 2 && tg && (c.me || vis || lv > 1) ? 1 : 0,
+        back,
+        win: c.me ? this.R() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : this.R() < SURE[lv] || null,
+        mz: this.R() < 0.5 ? -1 : 1,
+        tr: [],
+        ph: this.R() * 9,
+        vis,
+        hp: k == 1 ? 2 : 1,
+        rx: new Map(),
+      };
+    this.shots.push(p_);
+    return p_;
+  }
+  // цель соперника: профи видят дальше и охотнее бьют по тебе, если ты едешь впереди. back: смотрит назад
+  pick(c, k, back, maxD, cone, lv) {
+    const t = this.aim(c, back, maxD * SEE[lv], cone);
+    if (lv < 2) return t;
+    const m = this.hk.cars()[0];
+    if (!m.me || t === m || m.wr || m.out || m.hid || m.ghost > 0) return t;
+    const g = (m.dist - c.dist) * (back ? -1 : 1),
+      far = [260, 420, 1100][k] ?? maxD * SEE[lv];
+    if (!(g > 5) || g > far) return t;
+    // по прямой видно не всегда: Таран и Разряд сами идут по дороге, Очереди нужен прямой выстрел
+    if (k == 0 && Math.abs(wrap(Math.atan2(m.x - c.x, m.z - c.z) - c.yaw - (back ? Math.PI : 0))) > 0.3 + 8 / Math.max(g, 8)) return t;
+    if (!t) return m;
+    return g * (lv == 3 ? 0.4 : 0.55) < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
+  }
+  // лишнее старое убираем: не больше n на хозяина и lim всего
+  trim(L, n, lim) {
+    const c = L.at(-1)?.c;
+    let q = 0;
+    for (let i = L.length - 1; i >= 0; i--) if (L[i].c === c && ++q > n) L.splice(i, 1);
+    while (L.length > lim) L.shift();
+  }
+  // самые близкие к камере: рисуем и озвучиваем только их
+  near8(cam) {
+    if (this.walls.length < 9) return this.walls;
+    const d = w => (w.x - cam.x) ** 2 + (w.z - cam.z) ** 2;
+    return [...this.walls].sort((a, b) => d(a) - d(b)).slice(0, 8);
+  }
+  // соперник: защищается от летящего, бережёт щит, минирует под нос, цепляет лидера
+  think(c, dt) {
+    const hk = this.hk,
+      A = c.arm,
+      has = k => A.indexOf(k),
+      lv = hk.lvl?.() ?? 1,
+      iq = [0.35, 0.6, 0.82, 1][lv],
+      T_ = this.T,
+      cars = hk.cars();
+    let j;
+    const gp = o => {
+        let g = o.s - c.s;
+        if (g > T_.L / 2) g -= T_.L;
+        if (g < -T_.L / 2) g += T_.L;
+        return g;
+      },
+      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0);
+    // защита: щит, фантом или волна против снаряда, иначе рывок в сторону
+    for (const p of this.shots) {
+      if (p.tg !== c || p.c === c) continue;
+      const D = Math.hypot(p.x - c.x, p.z - c.z);
+      if (D > 42 || c.sh > 0 || c.ghost > 0) continue;
+      if (!p.rx.has(c)) p.rx.set(c, this.R() < DODGE[lv]);
+      if (!p.rx.get(c)) continue;
+      j = D < 30 ? has(5) : -1;
+      if (j < 0 && D < 26) j = has(9);
+      if (j < 0 && D < 15) j = has(6);
+      if (j >= 0) {
+        p.rx.set(c, false);
+        this.fire(c, 0, null, j);
+        return;
+      }
+      if (!(c.ev > 0) && has(5) < 0 && has(9) < 0 && has(6) < 0) {
+        c.ev = 0.75;
+        c.evs = c.d > 0 ? -1 : 1;
+        if (D < 24) p.rx.set(c, false);
+      }
+    }
+    if (c.fcd > 0 || c.emp > 0) return;
+    c.fcd = 0.22;
+    const ok = t => {
+        if (!t) return false;
+        if (t.me) {
+          if (this.t - this.last < hk.gap()) return false;
+          this.last = this.t;
+        }
+        return true;
+      },
+      next = () => {
+        c.fcd = hk.cool() * (0.55 + this.R() * 0.6);
+      },
+      L = cars.filter(o => !o.out && !o.hid).sort((a, b) => b.dist - a.dist),
+      place = L.indexOf(c);
+    // кто прямо за спиной, рядом и впереди
+    let tail = null,
+      side = 0;
+    for (const o of cars) {
+      if (!ok_(o)) continue;
+      const g = gp(o);
+      // на хвосте: профи замечает и дальше, и чуть сбоку, а тебя предпочитает остальным
+      if (g < -6 && g > (lv > 1 ? -62 : -38) && Math.abs(o.d - c.d) < (lv > 1 ? 5.5 : 3.4) && (!tail || (lv > 1 && o.me) || (g > gp(tail) && !(lv > 1 && tail.me)))) tail = o;
+      if (Math.hypot(o.x - c.x, o.z - c.z) < 9) side++;
+    }
+    for (j = 0; j < A.length; j++) {
+      const k = A[j];
+      // бьёт того, кто ближе: впереди или сзади; Разрядом достаёт далеко
+      if (k < 3) {
+        const f = this.pick(c, k, 0, [150, 175, 420][k], [0.4, 0.36, 0.6][k], lv),
+          b = this.pick(c, k, 1, [72, 80, 95][k], 0.36, lv),
+          D = o => Math.hypot(o.x - c.x, o.z - c.z);
+        let t = f,
+          bk = 0;
+        if (b && (!f || D(b) < D(f) * (b.me ? 0.85 : 0.6))) {
+          t = b;
+          bk = 1;
+        }
+        if (t && t.sh > 0 && this.R() < iq) {
+          t = t === f ? b : f;
+          bk = t && t === b ? 1 : 0;
+        }
+        if (t && t.sh > 0 && this.R() < iq) t = null;
+        if (ok(t)) {
+          this.fire(c, bk, t, j);
+          return next();
+        }
+      } else if (k == 11) {
+        const f = this.pick(c, 11, 0, 220, 0.6, lv),
+          b = f ? null : this.pick(c, 11, 1, 150, 0.6, lv),
+          t = f || b;
+        if (ok(t)) {
+          this.fire(c, f ? 0 : 1, t, j);
+          return next();
+        }
+      } else if (k == 15) {
+        const f = this.pick(c, 15, 0, 210, 0.6, lv),
+          b = f ? null : this.pick(c, 15, 1, 60, 0.5, lv),
+          t = f || b;
+        if (ok(t)) {
+          this.fire(c, f ? 0 : 1, t, j);
+          return next();
+        }
+      } else if (k == 12) {
+        if (place > 0 && this.R() < 0.12 + 0.2 * iq) {
+          this.fire(c, 0, null, j);
+          return next();
+        }
+      } else if (k == 13) {
+        const f = this.aim(c, 0, lv > 1 ? 76 : 62, lv > 1 ? 0.17 : 0.12),
+          b = f ? null : this.aim(c, 1, 50, 0.12),
+          t = f || b;
+        if (t && !(t.sh > 0) && ok(t)) {
+          this.fire(c, f ? 0 : 1, t, j);
+          return next();
+        }
+      } else if (k == 4 || k == 10 || k == 14) {
+        if (tail && this.R() < 0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) {
+          this.fire(c, 1, null, j);
+          return next();
+        }
+        // некому подложить сзади: бросает под нос тому, кто впереди
+        const t = tail ? null : this.aim(c, 0, 90, 0.2);
+        if (t && !(t.sh > 0) && this.R() < 0.12 + 0.2 * iq && ok(t)) {
+          this.fire(c, 0, t, j);
+          return next();
+        }
+      } else if (k == 6) {
+        if (side > (iq > 0.7 && L.length > 4 ? 1 : 0) || (side && this.R() < 0.3)) {
+          this.fire(c, 0, null, j);
+          return next();
+        }
+        if (tail && gp(tail) > -26 && this.R() < 0.35 * iq) {
+          this.fire(c, 1, null, j);
+          return next();
+        }
+      } else if (k == 7) {
+        if ((place > 0 || this.R() < 0.05) && this.R() < 0.16 + 0.2 * iq + (lv > 1 && L[0]?.me ? 0.08 : 0)) {
+          this.fire(c, 0, null, j);
+          return next();
+        }
+      } else if (k == 8) {
+        const t = this.pick(c, 8, 0, 115, 0.22, lv);
+        if (t && !(t.sh > 0) && gp(t) > 20 && ok(t)) {
+          this.fire(c, 0, t, j);
+          return next();
+        }
+        if (!t && tail && this.R() < 0.3 * iq && ok(tail)) {
+          this.fire(c, 1, tail, j);
+          return next();
+        }
+      } else if (k == 9) {
+        if ((c.dmg > 0.6 && this.R() < 0.1) || (side > 2 && this.R() < 0.1)) {
+          this.fire(c, 0, null, j);
+          return next();
+        }
+      } else if (k == 5 && c.dmg > 0.6 && this.R() < 0.08) {
+        this.fire(c, 0, null, j);
+        return next();
+      }
+    }
+    if (A.length >= 3 && this.R() < 0.025) {
+      const q = A.findIndex(k => k != 5 && k != 9);
+      if (q >= 0 && A[q] != 8) {
+        this.fire(c, A[q] == 4 || A[q] == 10 || A[q] == 14 ? 1 : 0, null, q);
+        next();
+      }
+    }
+  }
+  // мины, волны и молнии
+  rest(dt, cars) {
+    const T_ = this.T,
+      hk = this.hk,
+      free = c => !c.wr && !c.out && !c.hid && !(c.ghost > 0);
+    // комета: тяга вперёд и снос каждого, кого задел
+    for (const c of cars) {
+      if (!(c.com > 0)) continue;
+      c.com -= dt;
+      if (c.wr) {
+        c.com = 0;
+        continue;
+      }
+      const sx = Math.sin(c.yaw),
+        sz = Math.cos(c.yaw);
+      if (c.me) {
+        const v = c.vx * sx + c.vz * sz,
+          tg = this.aim(c, 0, 110, 0.5);
+        c.comT = tg;
+        const A_ = tg && !c.comD.has(tg) ? cl(((tg.vx || 0) * sx + (tg.vz || 0) * sz + 30 - v) * 5, 24, 62) : 24;
+        if (v < 112 && (c.alt || 0) < 1.5) {
+          c.vx += sx * A_ * dt;
+          c.vz += sz * A_ * dt;
+        }
+        if (tg && !c.comD.has(tg) && (c.alt || 0) < 1.5) {
+          const dx = tg.x - c.x,
+            dz = tg.z - c.z,
+            al = dx * sx + dz * sz,
+            la = dx * sz - dz * sx,
+            vl = c.vx * sz - c.vz * sx,
+            tv = (tg.vx || 0) * sz - (tg.vz || 0) * sx,
+            T = Math.max(0.35, al / Math.max(12, v - ((tg.vx || 0) * sx + (tg.vz || 0) * sz))),
+            w = cl(cl(la / T, -15, 15) + tv - vl, -34 * dt, 34 * dt);
+          c.vx += sz * w;
+          c.vz -= sx * w;
+        }
+      } else if (!c.isNet) c.v = Math.min(108, (c.v || 0) + 15 * dt);
+      if (c.comV) continue;
+      hk.civBeam?.(c.x + sx * 2.6, c.z + sz * 2.6, 2.4, c);
+      for (const o of cars) {
+        if (o === c || !free(o) || c.comD.has(o)) continue;
+        const dx = o.x - c.x,
+          dz = o.z - c.z,
+          D = Math.hypot(dx, dz);
+        if (D < 5.8 && Math.abs(hk.y(o) - hk.y(c)) < 2) {
+          c.comD.add(o);
+          if (o.sh > 0) {
+            this.blockd(o, 12, o.x, hk.y(o) + 0.7, o.z);
+            continue;
+          }
+          hk.hit(o, 1, c, { x: (o.x + c.x) / 2, y: hk.y(o) + 0.6, z: (o.z + c.z) / 2, h: Math.atan2(dx, dz), k: 1, vk: 12 });
+        }
+      }
+    }
+    // луч: короткая прожигающая линия, стены её останавливают
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i],
+        c = b.c;
+      b.t += dt;
+      if (b.t > b.L || c.wr) {
+        this.beams.splice(i, 1);
+        continue;
+      }
+      let h = c.yaw + (b.back ? Math.PI : 0);
+      const t = this.aim(c, b.back, 140, 0.26);
+      if (t) h += cl(wrap(Math.atan2(t.x - c.x, t.z - c.z) - h), -0.26, 0.26);
+      b.h = b.h == null ? h : b.h + wrap(h - b.h) * Math.min(1, dt * 14);
+      const sx = Math.sin(b.h),
+        sz = Math.cos(b.h),
+        x0 = c.x + sx * (b.back ? 0.3 : 2.4),
+        z0 = c.z + sz * (b.back ? 0.3 : 2.4);
+      let L = 6;
+      for (; L < 136; L += 3) if (T_.push && T_.push(x0 + sx * L, z0 + sz * L, 0.1, 0)) break;
+      b.x = x0;
+      b.z = z0;
+      b.y = hk.y(c) + (b.back ? 1 : 0.7);
+      b.len = L;
+      b.tk -= dt;
+      const go = !b.vis && b.tk <= 0;
+      if (go) {
+        b.tk = 0.2;
+        for (let q = 4; q < L; q += 5) hk.civBeam?.(x0 + sx * q, z0 + sz * q, 1.4, c);
+      }
+      for (const o of cars) {
+        if (o === c || !free(o)) continue;
+        const dx = o.x - x0,
+          dz = o.z - z0,
+          f = dx * sx + dz * sz;
+        if (f < 0 || f > L + 1 || Math.abs(dx * sz - dz * sx) > 2.3 || Math.abs(hk.y(o) - hk.y(c)) > 2.6) continue;
+        b.len = Math.min(b.len, f);
+        if (!go) continue;
+        if (o.sh > 0) {
+          this.blockd(o, 13, x0 + sx * f, b.y, z0 + sz * f);
+          continue;
+        }
+        hk.hit(o, 0, c, { x: x0 + sx * (f - 1), y: b.y, z: z0 + sz * (f - 1), h: b.h, k: 0, vk: 13, dm: 0.95 });
+      }
+    }
+    // дракон: ищет ближайшего по ходу, бьёт, летит к следующему
+    for (let i = this.drg.length - 1; i >= 0; i--) {
+      const d = this.drg[i];
+      d.t += dt;
+      if (d.t > d.L || d.did.size >= 4) {
+        // распадается с хвоста: рисунок доигрывает, пока точки не кончатся
+        d.end = 1;
+        for (let q = 0; q < 2; q++) d.tr.pop();
+        if (!d.tr.length) this.drg.splice(i, 1);
+        continue;
+      }
+      const l = locate(T_, d.x, d.z, d.s);
+      d.s = l.s;
+      d.ld = l.d;
+      const sx = Math.sin(d.h),
+        sz = Math.cos(d.h);
+      let b = null,
+        bg = 150;
+      for (const o of cars) {
+        if (o === d.c || d.did.has(o) || !free(o)) continue;
+        const dx = o.x - d.x,
+          dz = o.z - d.z,
+          D = Math.hypot(dx, dz) || 1;
+        if (D < bg && (dx * sx + dz * sz) / D > 0.25) {
+          bg = D;
+          b = o;
+        }
+      }
+      d.tg = b;
+      const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1),
+        w = see ? [b.x + (b.vx || 0) * (bg / 90), b.z + (b.vz || 0) * (bg / 90)] : this.way(d, 24, b, F),
+        e = wrap(Math.atan2(w[0] - d.x, w[1] - d.z) - d.h);
+      d.h += cl(e, -5.2 * dt, 5.2 * dt);
+      d.v += ((b ? Math.max(d.vt, (b.speed || 0) + 58) : d.vt) - d.v) * Math.min(1, dt * 3.2);
+      d.x += Math.sin(d.h) * d.v * dt;
+      d.z += Math.cos(d.h) * d.v * dt;
+      const g = T_.gy ? T_.gy(d.x, d.z) + (T_.plat ? T_.plat(d.x, d.z) : 0) : groundY(frame(T_, d.s, F), d.ld),
+        yt = b && bg < 26 ? hk.y(b) + 0.9 : g + 2.1 + Math.sin(d.t * 5 + d.ph) * 0.7;
+      d.y += (yt - d.y) * Math.min(1, dt * 7);
+      // голова виляет, тело повторяет её путь: точки хвоста через каждые 0,55 м
+      const sw = Math.sin(d.t * 8.5 + d.ph) * 1.15 * Math.min(1, d.t * 2) * (b && bg < 14 ? 0.25 : 1),
+        hx = d.x + Math.cos(d.h) * sw,
+        hz = d.z - Math.sin(d.h) * sw,
+        p0 = d.tr[0];
+      d.hx = hx;
+      d.hz = hz;
+      if (!p0) d.tr.push([hx, d.y, hz]);
+      else {
+        const L = Math.hypot(hx - p0[0], d.y - p0[1], hz - p0[2]),
+          n = Math.min(12, Math.floor(L / 0.55));
+        for (let q = 1; q <= n; q++) d.tr.unshift([p0[0] + ((hx - p0[0]) * q) / n, p0[1] + ((d.y - p0[1]) * q) / n, p0[2] + ((hz - p0[2]) * q) / n]);
+        if (d.tr.length > 34) d.tr.length = 34;
+      }
+      if (!d.vis) hk.civBeam?.(d.x, d.z, 2, d.c);
+      for (let q = this.shots.length - 1; q >= 0; q--) {
+        const p = this.shots[q];
+        if (p.c !== d.c && (p.x - d.x) ** 2 + (p.z - d.z) ** 2 < 14) p.l = 0;
+      }
+      if (d.vis) continue;
+      for (const o of cars) {
+        if (o === d.c || d.did.has(o) || !free(o)) continue;
+        const dx = o.x - d.x,
+          dz = o.z - d.z;
+        if (dx * dx + dz * dz > 13 || Math.abs(hk.y(o) + 0.9 - d.y) > 3) continue;
+        d.did.add(o);
+        if (o.sh > 0) {
+          this.blockd(o, 15, d.x, d.y, d.z);
+          d.t = d.L;
+          break;
+        }
+        hk.hit(o, 1, d.c, { x: o.x - Math.sin(d.h) * 1.6, y: hk.y(o) + 0.7, z: o.z - Math.cos(d.h) * 1.6, h: d.h, k: 1, vk: 15, dm: 0.62 });
+      }
+    }
+    // заслон: кто проехал сквозь, тот глохнет
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      const w = this.walls[i];
+      w.t += dt;
+      w.own -= dt;
+      if (w.t > w.L) {
+        this.walls.splice(i, 1);
+        continue;
+      }
+      if (w.t < 0.25) continue;
+      for (const o of cars) {
+        if ((o === w.c && w.own > 0) || !free(o) || w.did.has(o) || w.L < FOREVER) continue;
+        const dx = o.x - w.x,
+          dz = o.z - w.z,
+          a = dx * w.tx + dz * w.tz,
+          l = dx * w.tz - dz * w.tx;
+        if (Math.abs(a) > 1.6 + Math.abs(o.speed || 0) * dt || Math.abs(l) > w.w + 0.7 || Math.abs(hk.y(o) - w.y) > 2.6) continue;
+        w.did.add(o);
+        w.L = w.t + 0.55; // поймала: обвисает и пропадает
+        if (w.vis ? !o.me : o.isNet) continue; // чужую машину в комнате считает её хозяин, а сеть исчезает у всех
+        if (o.sh > 0) {
+          this.blockd(o, 14, o.x, w.y + 0.8, o.z);
+          continue;
+        }
+        hk.hit(o, 2, w.c, { x: o.x, y: w.y + 0.8, z: o.z, h: o.yaw + Math.PI, k: 2, vk: 14, dm: 0.65 });
+        if (o.me) {
+          o.vx *= 0.5;
+          o.vz *= 0.5;
+        } else o.v = (o.v || 0) * 0.55;
+      }
+    }
+    for (const c of cars) {
+      if (c.fan > 0 && (c.fan -= dt) <= 0) c.fan = 0;
+      if (c.ics > 0 && !c.wr && (c.icT -= dt) <= 0) {
+        c.ics--;
+        c.icT = 0.13;
+        const b = -3.4;
+        this.ice.push({
+          c,
+          x: c.x + Math.sin(c.yaw) * b,
+          z: c.z + Math.cos(c.yaw) * b,
+          y: hk.y(c),
+          s: (((c.s + b) % T_.L) + T_.L) % T_.L,
+          d: c.d,
+          r: 4.3,
+          t: 0,
+          L: 11,
+          own: OWN,
+          did: new Set(),
+          a: this.R() * 6.3,
+          h: this.R(),
+        });
+        if (this.ice.length > 20) this.ice.shift();
+      }
+    }
+    for (let i = this.ice.length - 1; i >= 0; i--) {
+      const z = this.ice[i];
+      z.t += dt;
+      z.own -= dt;
+      if (z.t > z.L) {
+        this.ice.splice(i, 1);
+        continue;
+      }
+      if (z.t < 0.15) continue;
+      hk.civIce?.(z);
+      for (const c of cars) {
+        if (!free(c) || (c === z.c && z.own > 0) || c.sh > 0 || Math.hypot(c.x - z.x, c.z - z.z) > z.r || Math.abs(hk.y(c) - z.y) > 1.2)
+          continue;
+        if (c.icy > 0.25 && c.me) c.icy = 1;
+        if (z.did.has(c) || c.icq > this.t) continue;
+        z.did.add(c);
+        c.icq = this.t + 1.6;
+        hk.ice(c, z.c, z);
+      }
+    }
+    // воронка: летит вдоль дороги, раскрывается, тянет к себе и схлопывается взрывом
+    for (let i = this.holes.length - 1; i >= 0; i--) {
+      const z = this.holes[i];
+      z.t += dt;
+      if (!z.on) {
+        const u = Math.min(1, z.t / z.t0),
+          f = frame(T_, (((z.s0 + z.rng * u) % T_.L) + T_.L) % T_.L, {});
+        z.d = z.d0 + (z.d1 - z.d0) * u;
+        z.s = f.s;
+        z.x = f.x + f.tz * z.d;
+        z.z = f.z - f.tx * z.d;
+        z.y = groundY(f, z.d) + Math.sin(u * Math.PI) * 3.2;
+        if (u >= 1) {
+          z.on = 1;
+          z.t = 0;
+          z.y = groundY(f, z.d);
+          hk.holeOn(z);
+        }
+        continue;
+      }
+      z.g = Math.min(1, z.t / 0.28) * (z.t > z.L - 0.16 ? Math.max(0, (z.L - z.t) / 0.16) : 1);
+      if (z.t > z.L) {
+        this.holes.splice(i, 1);
+        hk.holeEnd(z);
+        continue;
+      }
+      hk.holeCars(z, dt);
+      for (const c of cars) {
+        if (c === z.c || !free(c) || c.sh > 0) continue;
+        const dx = z.x - c.x,
+          dz = z.z - c.z,
+          D = Math.hypot(dx, dz) || 1;
+        if (D > z.R || Math.abs(hk.y(c) - z.y) > 5) continue;
+        hk.holePull(c, z, dt, dx / D, dz / D, D);
+        if (D < 3.4 && !z.did.has(c)) {
+          z.did.add(c);
+          hk.holeHit(c, z);
+        }
+      }
+    }
+    {
+      const H = T_.haz;
+      H.length = 0;
+      for (const m of this.mines) {
+        if (m.h == null) m.h = this.R();
+        if (!m.fl) {
+          if (m.d == null) m.d = locate(T_, m.x, m.z, m.s).d;
+          H.push({ s: m.s, d: m.d, r: 0.9, c: m.own > 0 ? m.c : null, h: m.h });
+        }
+      }
+      for (const z of this.zones) {
+        if (z.h == null) z.h = this.R() * 0.8;
+        H.push({ s: z.s, d: z.d, r: z.r, c: z.c, h: z.h });
+      }
+      for (const w of this.walls)
+        if (w.s != null) H.push({ s: w.s, d: w.d, r: w.w, c: w.own > 0 ? w.c : null, h: w.h_ ?? (w.h_ = this.R()) });
+      for (const z of this.holes) if (z.on) H.push({ s: z.s, d: z.d, r: 6, c: z.c, h: z.h * 0.9 });
+      for (const z of this.ice) H.push({ s: z.s, d: z.d, r: z.r, c: z.own > 0 ? z.c : null, h: z.h });
+    }
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const m = this.mines[i];
+      m.l -= dt;
+      m.a -= dt;
+      m.own -= dt;
+      m.r += dt * 2.4;
+      let bang = m.l <= 0,
+        who = null;
+      if (m.fl) {
+        m.x += m.vx * dt;
+        m.z += m.vz * dt;
+        m.vy -= 11 * dt;
+        m.y += m.vy * dt;
+        const l = locate(T_, m.x, m.z, m.s);
+        m.s = l.s;
+        const g =
+          (T_.gy
+            ? T_.gy(m.x, m.z) + (T_.plat ? T_.plat(m.x, m.z, Math.max(0, m.y - T_.gy(m.x, m.z))) : 0)
+            : groundY(frame(T_, l.s, F), l.d)) + 0.32;
+        if (m.y < g) {
+          m.y = g;
+          m.fl = 0;
+        }
+        if (T_.push && T_.push(m.x, m.z, 0.4, 0)) {
+          m.vx = m.vz = 0;
+        }
+      }
+      if (m.a <= 0)
+        for (const c of cars) {
+          if (!free(c) || (c === m.c && m.own > 0)) continue;
+          const dx = c.x - m.x,
+            dz = c.z - m.z,
+            fx = Math.sin(c.yaw),
+            fz = Math.cos(c.yaw),
+            q = cl(dx * fx + dz * fz, -1.9, 1.9),
+            ex = dx - fx * q,
+            ez = dz - fz * q;
+          if (ex * ex + ez * ez < 4.4 && Math.abs(hk.y(c) + 0.3 - m.y) < 1.5) {
+            who = c;
+            bang = true;
+            break;
+          }
+        }
+      // машины города мину не трогают: она ждёт гонщика
+      if (bang) {
+        this.mines.splice(i, 1);
+        if (m.l <= 0 && !who) {
+          this.boomFx(m.x, m.y, m.z, 4, 0.4);
+          continue;
+        }
+        this.boomFx(m.x, m.y + 0.4, m.z, 4, 1.3);
+        hk.mine(m);
+        if (who) {
+          if (who.sh > 0) this.blockd(who, 4, m.x, m.y + 0.5, m.z);
+          else hk.hit(who, 4, m.c, { x: m.x, y: m.y + 0.2, z: m.z, h: who.yaw, k: 4 });
+        }
+      }
+    }
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i];
+      w.t += dt;
+      const r = w.R * Math.min(1, 1 - Math.pow(1 - Math.min(1, w.t / 0.42), 2.4));
+      if (!w.c.wr) {
+        /* назад: кольцо упирается в твою машину и растёт за ней */ const o = w.bk ? r : 0;
+        w.x = w.c.x - Math.sin(w.c.yaw) * o;
+        w.z = w.c.z - Math.cos(w.c.yaw) * o;
+        w.y = hk.y(w.c);
+      }
+      w.r = r;
+      if (w.t > w.L) {
+        this.waves.splice(i, 1);
+        continue;
+      }
+      if (!w.bl) {
+        w.bl = 1;
+        hk.gust?.(w);
+      }
+      if (w.t > 0.44) continue;
+      for (const c of cars) {
+        if (w.did.has(c) || !free(c)) continue;
+        const dx = c.x - w.x,
+          dz = c.z - w.z,
+          D = Math.hypot(dx, dz) || 1;
+        if (D < r && Math.abs(hk.y(c) - w.y) < 3.5) {
+          w.did.add(c);
+          let ux = dx / D,
+            uz = dz / D;
+          if (w.bk) {
+            const ex = c.x - w.c.x,
+              ez = c.z - w.c.z,
+              E = Math.hypot(ex, ez) || 1;
+            ux = ex / E;
+            uz = ez / E;
+          }
+          if (c.sh > 0) this.blockd(c, 6, c.x - ux * 1.6, hk.y(c) + 0.7, c.z - uz * 1.6);
+          else hk.wave(c, w.c, ux, uz, 1 - (D / w.R) * 0.6);
+        }
+      }
+      for (let q = this.shots.length - 1; q >= 0; q--) {
+        const p = this.shots[q];
+        if (p.c !== w.c && Math.hypot(p.x - w.x, p.z - w.z) < r + 1) {
+          this.shots.splice(q, 1);
+          this.boomFx(p.x, p.y, p.z, p.k, 0.8);
+          if (w.c.me) hk.save?.(p);
+        }
+      }
+      for (let q = this.mines.length - 1; q >= 0; q--) {
+        const m = this.mines[q];
+        if (m.c !== w.c && Math.hypot(m.x - w.x, m.z - w.z) < r) {
+          this.mines.splice(q, 1);
+          this.boomFx(m.x, m.y + 0.4, m.z, 4, 1);
+          hk.mine(m);
+        }
+      }
+    }
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i],
+        was = z.t;
+      z.t += dt;
+      if (was < 0 && z.t >= 0) hk.strike(z);
+      if (z.t > z.L) {
+        this.zones.splice(i, 1);
+        continue;
+      }
+      if (z.t < 0 || z.t > z.L - 0.4) continue;
+      hk.civZone?.(z);
+      for (const c of cars) {
+        if (c === z.c || z.did.has(c) || !free(c)) continue;
+        if (Math.hypot(c.x - z.x, c.z - z.z) < z.r && Math.abs(hk.y(c) - z.y) < 6) {
+          z.did.add(c);
+          if (c.sh > 0) this.blockd(c, 7, c.x, hk.y(c) + 1, c.z);
+          else hk.hit(c, 7, z.c, { x: c.x, y: hk.y(c) + 0.7, z: c.z, h: c.yaw, k: 7 });
+        }
+      }
+    }
+  }
+  boomFx(x, y, z, k, n = 1, c = null) {
+    this.hk.pop?.(x, y, z, k, n, c);
+  }
+  update(dt, P, go) {
+    if (!this.on) return;
+    this.t += dt;
+    const T_ = this.T,
+      hk = this.hk,
+      cars = hk.cars();
+    for (let i = this.q.length - 1; i >= 0; i--) {
+      const q = this.q[i];
+      if ((q.t -= dt) <= 0) {
+        this.q.splice(i, 1);
+        if (!q.c.wr) {
+          const p = this.launch(q.c, q.k, q.tg, q.back, q.vis);
+          if (q.o) {
+            const { dh, ...o } = q.o;
+            Object.assign(p, o);
+            p.h += dh;
+            p.y += 0.4;
+          }
+          hk.shot(q.c, q.o ? -11 : -1, null, q.back);
+        }
+      }
+    }
+    // ближний к твоей линии значок чуть подаётся навстречу, остальные в ряду стоят
+    {
+      const go_ = go && !P.wr && !P.out && P.arm && P.arm.length < 3,
+        sx = Math.sin(P.yaw),
+        sz = Math.cos(P.yaw);
+      let b = null,
+        bl = 5.4;
+      if (go_)
+        for (const e of this.items) {
+          if (e.off > 0 || (P.rw === e.g && P.rwT > this.t) || Math.abs((P.alt || 0) - (e.h || 0)) > 3) continue;
+          const dx = e.x - P.x,
+            dz = e.z - P.z;
+          if (Math.abs(dx) > 34 || Math.abs(dz) > 34) continue;
+          const ah = dx * sx + dz * sz,
+            la = Math.abs(dx * sz - dz * sx);
+          if (ah > -2.5 && ah < 30 && la < bl) {
+            bl = la;
+            b = e;
+          }
+        }
+      for (const e of this.items) {
+        if (e !== b) {
+          if (e.ox || e.oz) {
+            const k = Math.max(0, 1 - dt * 5);
+            e.ox *= k;
+            e.oz *= k;
+            if (Math.abs(e.ox) + Math.abs(e.oz) < 0.02) e.ox = e.oz = 0;
+          }
+          continue;
+        }
+        const la = (e.x - P.x) * sz - (e.z - P.z) * sx,
+          m = Math.max(-3.3, Math.min(3.3, -la * 0.8)),
+          k = Math.min(1, dt * 7);
+        e.ox += (sz * m - e.ox) * k;
+        e.oz += (-sx * m - e.oz) * k;
+      }
+    }
+    // значков на трассе сотни, машин восемь: заранее берём только тех, кто может взять, и дальних отсекаем одним сравнением
+    const may = go ? cars.filter(c => !(c.wr || c.out || c.hid || c.hunt || !c.arm)) : null;
+    if (go)
+      for (const e of this.items) {
+        if (e.off > 0) {
+          if ((e.off -= dt) <= 0) {
+            e.on = 0;
+            if (e.k < 0) e.t = POOL[(this.R() * POOL.length) | 0];
+          }
+          continue;
+        }
+        for (let i = 0; i < may.length; i++) {
+          const c = may[i],
+            rx = e.x - c.x;
+          if (rx > 7 || rx < -7) continue; // значок сдвигается к игроку не дальше 3,3 м, берут его с трёх
+          if (c.wr || (c.rw === e.g && c.rwT > this.t)) continue;
+          const dx = e.x + (c.me ? e.ox : 0) - c.x,
+            dz = e.z + (c.me ? e.oz : 0) - c.z;
+          if (dx * dx + dz * dz < (c.me ? 8.4 : 7) && Math.abs((c.alt || 0) - (e.h || 0)) < 2.4) {
+            if (this.give(c, e.t)) {
+              /* из одного ряда берётся только один */ c.rw = e.g;
+              c.rwT = this.t + 4;
+              e.off = (e.t == 3 ? 9 : 6) / (this.dn || 1);
+              this.fly.push({ x: e.x + e.ox, y: e.y, z: e.z + e.oz, c, k: e.t, l: 0.24 });
+              this.hk.shatter?.(e.x + e.ox, e.y, e.z + e.oz, e.t);
+              hk.took(c, e.t, e);
+            } else if (c.me) hk.full?.(e.t);
+            break;
+          }
+        }
+      }
+    // соперники стреляют: чем выше уровень, тем чаще
+    if (go)
+      for (const c of cars) {
+        if (c.me || c.isNet || c.wr || c.out || c.hunt || !c.arm) continue;
+        /* пустым долго не ездит */ if (!c.arm.length) {
+          if ((c.rgT = (c.rgT ?? 3) - dt) < 0) {
+            const lv = hk.lvl?.() ?? 1;
+            c.rgT = [6.5, 3.6, 1.9, 1.2][lv] * (0.7 + this.R() * 0.6);
+            // ты уехал далеко вперёд: профи берут то, что достаёт издалека, и комету, чтобы догнать
+            const G = lv > 1 && P.dist - c.dist > 150 ? [1, 2, 2, 7, 11, 12, 12, 15] : [0, 0, 1, 1, 2, 2, 4, 6, 8, 10, 5, 11, 11, 12, 13, 13, 14, this.R() < 0.4 ? 15 : 1];
+            c.arm.push(G[(this.R() * G.length) | 0]);
+            c.fcd = Math.min(c.fcd, 0.6);
+          }
+          continue;
+        }
+        c.fcd -= dt;
+        this.think(c, dt);
+      }
+    for (const c of cars) {
+      if (c.sh > 0) {
+        c.sh -= dt;
+        c.shT = (c.shT || 0) + dt;
+      }
+      c.shH = Math.max(0, (c.shH || 0) - dt * 2.6);
+    }
+    this.rest(dt, cars);
+    let warn = 0;
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const p = this.shots[i];
+      if (!p) continue;
+      const D = DM[p.k];
+      p.l -= dt;
+      p.t0 = (p.t0 || 0) + dt;
+      let hx = null;
+      const tg = p.tg && !p.tg.wr && !p.tg.out && !(p.tg.ghost > 0) ? p.tg : null;
+      let ax, az;
+      const l = locate(T_, p.x, p.z, p.s);
+      p.s = l.s;
+      p.ld = l.d;
+      let rail = 0;
+      const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
+        blk = tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1,
+        wy_ = !tg || dT > 70 || blk || p.bq ? this.way(p, blk ? 18 : 26, tg, F) : null;
+      if (p.fr && !tg) {
+        p.fr = 0;
+        p.l = Math.min(p.l, 0.8);
+      }
+      if (p.fr && tg) {
+        const dx = tg.x - p.x,
+          dz = tg.z - p.z,
+          d = Math.hypot(dx, dz);
+        let g = ((((tg.s - p.s) * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L;
+        p.v += (Math.abs(tg.speed || 0) + 95 + Math.min(420, d * 0.3) - p.v) * Math.min(1, dt * 3);
+        if (d > 62 && g > 20 && !p.bq) {
+          rail = 1;
+          const f = frame(T_, (((p.s + p.v * dt * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L, {}),
+            q = cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
+          p.x = f.x + f.tz * q;
+          p.z = f.z - f.tx * q;
+          p.s = f.s;
+          p.h = Math.atan2(f.tx, f.tz) + (p.back ? Math.PI : 0);
+        } else if (!p.win && d < 13) {
+          p.fr = 0;
+          p.tg = null;
+          p.l = 0.55;
+        }
+      }
+      if (p.fr && !rail && tg) {
+        let dx = tg.x - p.x,
+          dz = tg.z - p.z;
+        if (p.bq && wy_ && dx * dx + dz * dz > 1600) {
+          dx = wy_[0] - p.x;
+          dz = wy_[1] - p.z;
+        }
+        const d = Math.hypot(dx, dz) || 1,
+          o = p.win ? 0 : 5.6 * p.mz,
+          h = Math.atan2(dx + (dz / d) * o, dz - (dx / d) * o);
+        p.h += cl(wrap(h - p.h), -9 * dt, 9 * dt);
+      } else if (rail) {
+      } else if (tg) {
+        const dx = tg.x - p.x,
+          dz = tg.z - p.z,
+          d = Math.hypot(dx, dz),
+          tt = Math.min(0.6, d / Math.max(p.v, 1));
+        ax = tg.x + (tg.vx || 0) * tt;
+        az = tg.z + (tg.vz || 0) * tt;
+        if (d > 70 || blk || (p.bq && d > 40)) {
+          const w = wy_ || this.way(p, 26, tg, F);
+          ax = w[0];
+          az = w[1];
+        }
+        if (tg.me && p.k) {
+          warn = Math.max(warn, 1 - d / 220);
+        }
+      } else if (wy_ && (p.k || p.t0 > 0.25)) {
+        ax = wy_[0];
+        az = wy_[1];
+      }
+      if (ax != null) {
+        const e = wrap(Math.atan2(ax - p.x, az - p.z) - p.h),
+          w =
+            D.h *
+            (p.hm || 1) *
+            (tg && tg.ds ? 0.7 : 1) * // в заносе увернуться легче
+            (tg && tg.me && !p.c?.me ? (p.c?.isNet ? 0.85 : AIM[hk.lvl?.() ?? 1]) : 1) *
+            Math.min(1, 0.35 + (p.t0 || 0) * (p.hm ? 2.2 : 4)) *
+            (p.bq ? 1.6 : 1);
+        p.h += cl(e, -w * dt, w * dt);
+      }
+      const n = Math.max(1, Math.ceil((p.v * dt) / 2.2));
+      let dead = p.l <= 0;
+      for (let q = 0; q < n && !dead && !rail; q++) {
+        p.x += (Math.sin(p.h) * p.v * dt) / n;
+        p.z += (Math.cos(p.h) * p.v * dt) / n;
+        for (const c of cars) {
+          if (c === p.c || c.wr || c.out || c.hid || c.ghost > 0) continue;
+          const dx = c.x - p.x,
+            dz = c.z - p.z,
+            a = Math.abs(this.hk.y(c) + 0.55 - p.y);
+          if (dx * dx + dz * dz < (p.rr || D.r) ** 2 && a < 2.3) {
+            hx = c;
+            dead = true;
+            break;
+          }
+        }
+        if (!dead && !(p.fr && p.win) && hk.civ?.(p)) {
+          dead = true;
+          hx = 'wall';
+        }
+        if (!dead && !(p.fr && p.win) && T_.push && T_.push(p.x, p.z, 0.25, 0)) {
+          dead = true;
+          hx = 'wall';
+        }
+      }
+      const gy = (T_.gy ? T_.gy(p.x, p.z) + (T_.plat ? T_.plat(p.x, p.z) : 0) + (p.up || 0) : groundY(frame(T_, p.s, F), l.d)) + 0.72,
+        ty = tg && Math.hypot(tg.x - p.x, tg.z - p.z) < 34 ? hk.y(tg) + 0.6 : gy;
+      p.y += (ty - p.y) * Math.min(1, dt * 9);
+      // снаряд гасит чужой снаряд и подрывает мину
+      if (!dead)
+        for (const o of this.shots)
+          if (o !== p && o.c !== p.c && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 9) {
+            dead = true;
+            o.hp--;
+            if (o.hp <= 0) o.l = 0;
+            break;
+          }
+      if (!dead)
+        for (let q = this.mines.length - 1; q >= 0; q--) {
+          const m = this.mines[q];
+          if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 < 5 && Math.abs(m.y - p.y) < 2) {
+            this.mines.splice(q, 1);
+            this.boomFx(m.x, m.y + 0.4, m.z, 4, 1);
+            hk.mine(m);
+            dead = true;
+            break;
+          }
+        }
+      p.tr.unshift([p.x, p.y, p.z]);
+      if (p.tr.length > (p.k ? 12 : 7)) p.tr.pop();
+      if (dead) {
+        this.shots.splice(i, 1);
+        this.boomFx(p.x, p.y, p.z, p.vk ?? p.k, hx ? 1 : 0.5);
+        if (hx && hx !== 'wall') {
+          if (hx.sh > 0) this.blockd(hx, p.k, p.x, p.y, p.z);
+          else if (!p.vis) hk.hit(hx, p.k, p.c, p);
+        } else hk.miss(p);
+      }
+    }
+    this.warn = warn;
+    for (const e of this.items) if (e.on < 1) e.on += dt;
+    for (let i = this.fly.length - 1; i >= 0; i--) if ((this.fly[i].l -= dt) <= 0) this.fly.splice(i, 1);
+    this.lock = P.wr
+      ? null
+      : P.arm?.length && (P.arm[0] < 3 || P.arm[0] == 11 || P.arm[0] == 13 || P.arm[0] == 15)
+        ? this.tgt(P, P.arm[0] < 3 ? P.arm[0] : 0, hk.back())
+        : P.arm?.[0] === 12
+          ? this.aim(P, 0, 110, 0.5)
+          : P.arm?.[0] === 8
+            ? this.aim(P, hk.back(), 240, 0.5)
+            : !hk.back() && (P.arm?.[0] === 14 || P.arm?.[0] === 4 || P.arm?.[0] === 10)
+              ? this.aim(P, 0, P.arm[0] === 14 ? 170 : 130, 0.35)
+              : null;
+  }
+  // лента эмблем общая с приборами: её ставит main.js, как только она прочитана
+  art(tex, cols, rows) {
+    const u = this.im.material.uniforms;
+    u.m.value = tex;
+    u.gd.value.set(cols, rows, 0, 0);
+  }
+  draw(cam) {
+    if (!this.on || !this.im.material.uniforms.m.value) return;
+    const A = this.ia.array,
+      B = this.ib.array;
+    let n = 0;
+    const cx = cam.position.x,
+      cz = cam.position.z,
+      near = this.hk.show?.() ? 34 : 0; // на показе сбитого и своей гибели плиток рядом с камерой нет
+    for (const e of this.items) {
+      if (e.off > 0 || n >= this.NI) continue;
+      const D = Math.abs(e.x - cx) + Math.abs(e.z - cz);
+      if (D > 330 || D < near) continue;
+      const c = ARMS[e.t].c,
+        k = Math.min(1, (330 - D) / 60);
+      const o = Math.min(1, e.on / 0.45) - 1,
+        po = e.on < 0.45 ? 1 + 2.7 * o * o * o + 1.7 * o * o : 1;
+      A.set([e.x + e.ox, e.y + 0.1 * Math.sin(this.t * 2.4 + e.p), e.z + e.oz, 1.04 * k * Math.max(0.01, po)], n * 4);
+      B.set([c[0], c[1], c[2], e.t], n * 4);
+      n++;
+    }
+    // забранный значок сжимается к машине и рассыпается
+    for (const q of this.fly) {
+      if (n >= this.NI) break;
+      const u = 1 - q.l / 0.24,
+        w = u * u,
+        c = ARMS[q.k].c;
+      A.set([q.x + (q.c.x - q.x) * w, q.y + (this.hk.y(q.c) + 0.9 - q.y) * w, q.z + (q.c.z - q.z) * w, 1.04 * (1 - 0.55 * w)], n * 4);
+      B.set([c[0], c[1], c[2], q.k + 0.02 + 0.95 * u], n * 4);
+      n++;
+    }
+    this.im.geometry.instanceCount = n;
+    this.im.visible = n > 0;
+    if (n) {
+      this.ia.needsUpdate = this.ib.needsUpdate = true;
+    }
+  }
+}

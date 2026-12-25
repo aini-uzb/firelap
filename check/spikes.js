@@ -1,0 +1,20 @@
+// Из чего состоят обычные и самые медленные кадры (мс процессора). args: "время суток;секунд". Запускать через check\fps.ps1 -Js spikes.js
+(async () => {
+  const g = __g, [tod, sec] = (window.__args || '3;8').split(';').map(Number), w = t => new Promise(q => setTimeout(q, t)), PF = g.PF, F = [], N = () => performance.now();
+  localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true));
+  window.__noin = 1; window.__auto = 0.95;
+  const NP = [], BY = [], rb = g.r.renderBufferDirect; g.r.renderBufferDirect = function (c, sc, ge, m, o, gr) { const n = g.r.info.programs.length; rb.call(this, c, sc, ge, m, o, gr); if (on && g.r.info.programs.length > n) { let p = o, w = ''; while (p) { w += '<' + (p.name || p.constructor.name); p = p.parent; } const q = o.material; BY.push(w + ' ' + q.type + ' ' + (q.customProgramCacheKey?.() || '').slice(0, 60) + ' map ' + !!q.map + ' at ' + q.alphaTest + ' a2c ' + q.alphaToCoverage + ' сторона ' + q.side + '/' + q.shadowSide + ' шт ' + o.count + ' цвет ' + !!o.instanceColor + ' атр ' + Object.keys(ge.attributes) + ' видели ' + BR_.includes(o)); } };
+  const BR_ = []; g.scene.traverse(o => BR_.push(o));
+  let c = {}, on = 0;
+  const wrap = (o, k, n) => { const f = o[k]; o[k] = function (...a) { const t = N(); try { return f.apply(this, a); } finally { c[typeof n == 'function' ? n(a) : n] = (c[typeof n == 'function' ? n(a) : n] || 0) + N() - t; } }; };
+  wrap(g.post, 'render', 'картинка'); wrap(g.r, 'render', a => (a[1] === g.cam ? 'мир' : a[0] === g.scene ? 'отражения' : 'обработка')); wrap(g.r.shadowMap, 'render', 'тени'); wrap(g.W, 'update', 'город'); wrap(g.AR, 'draw', 'оружие'); wrap(g.scene, 'updateMatrixWorld', 'места');
+  if (g.AR.update) wrap(g.AR, 'update', 'оружиеШаг'); if (g.PL?.update) wrap(g.PL, 'update', 'поток'); if (g.UI2?.tick) wrap(g.UI2, 'tick', 'меню');
+  if (g.PK) { wrap(g.PK, 'wide', 'средняя тень'); wrap(g.PK, 'view', 'список города'); } if (g.HU) wrap(g.HU, 'frame', 'приборы'); wrap(g.FXL, 'render', 'эффекты'); wrap(g.snd, 'update', 'звук'); if (g.VX) wrap(g.VX, 'update', 'эффектыШаг'); wrap(g.pv.constructor, 'work', 'вмятины');
+  const pr = [0, 0]; PF.frame = (raw, cpu) => { const pg = g.r.info.programs.length, tx = g.r.info.memory.textures, ge = g.r.info.memory.geometries; if (on && raw < 1) { if (F.length) F.at(-1).raw = raw * 1000; F.push({ raw: 0, cpu, // raw: сколько прошло до следующего кадра, то есть чего стоил именно этот
+    ...c, новое: (pg - pr[0]) + '/' + (tx - pr[1]) + '/' + (ge - pr[2]) }); for (const q of g.r.info.programs.slice(pr[0])) NP.push(q.cacheKey.slice(0, 230) + ' КТО ' + BY.join(' | ')); BY.length = 0; } pr[0] = pg; pr[1] = tx; pr[2] = ge; c = {}; };
+  g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 3; g.OPT.tod = tod; g.pickCar(0); g.start(); g.setCur(null); g.todSet(); for (let i = 0; i < 300; i++) g.advance(1 / 60); PF.start(0, 0); await w(1500);
+  on = 1; const e = N() + sec * 1000; let n = 0; while (N() < e) { await w(900); g.P.arm = [[0, 6, 11, 2, 1, 7, 12][n++ % 7]]; g.AR.fire(g.P, 0); } on = 0;
+  const K = ['raw', 'cpu', 'картинка', 'мир', 'тени', 'отражения', 'обработка', 'город', 'оружие', 'оружиеШаг', 'поток', 'места', 'средняя тень', 'список города', 'приборы', 'эффекты', 'эффектыШаг', 'звук', 'вмятины'], av = L => Object.fromEntries(K.map(k => [k, +(L.reduce((a, f) => a + (f[k] || 0), 0) / L.length).toFixed(1)]));
+  const S = [...F].sort((a, b) => a.cpu - b.cpu), m = Math.floor(S.length / 2);
+  return { ok: true, новые_программы: NP, кадров: F.length, обычные: av(S.slice(m - 20, m + 20)), медленные5: av(S.slice(-Math.ceil(S.length * 0.05))), самые_долгие: [...F].sort((a, b) => a.raw - b.raw).slice(-8).map(f => K.filter(k => f[k] > 0.3).map(k => k + ' ' + f[k].toFixed(1)).join(', ') + ' новое ' + f.новое), дольше20: F.filter(f => f.raw > 20).length, дольше25: F.filter(f => f.raw > 25).length, худшие: S.slice(-6).map(f => K.map(k => k + ' ' + (f[k] || 0).toFixed(1)).join(', ') + ' новое ' + f.новое) };
+})();

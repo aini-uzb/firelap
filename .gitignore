@@ -1,0 +1,19 @@
+windows/
+log.txt
+check/*.png
+check/result.txt
+check/shots/
+check/*.log
+check/*.txt
+__pycache__/
+check/.slot*
+check/.fps
+tools/blender/orig.npz
+tools/blender/out/
+tools/blender/wheels.npz
+tools/blender/rout/
+check/*.trace.json
+
+# сжатые поверхности города: собирает tools/tex/build.py
+game/assets/tex/
+runtime/windows.zip

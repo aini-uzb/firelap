@@ -1,0 +1,521 @@
+// Дуэль с другом: комната по коду, общие часы, машина друга по сети
+import { Rival, frame, clamp } from './sim.js';
+const now = () => performance.now(),
+  num = (v, d = 0) => (typeof v == 'number' && isFinite(v) ? v : d),
+  txt = v =>
+    String(v ?? '')
+      .replace(/[^\p{L}\p{N} _.-]/gu, '')
+      .trim()
+      .slice(0, 12);
+export const MAXF = 3; // друзей в комнате кроме тебя
+export class Net {
+  constructor(cb) {
+    this.cb = cb;
+    this.room = null;
+    this.R = null;
+    this.code = '';
+    this.host = false;
+    this.F = [];
+    this.hp = null;
+    this.go = 0;
+    this.on = false;
+    this.rdy = 0;
+    this.kn = 0;
+    this.err = '';
+    this.busy = false;
+  }
+  async open() {
+    if (this.room) return true;
+    const cl = window.claude;
+    if (!cl?.use) return false;
+    this.room = await Promise.race([cl.use('room'), new Promise(q => setTimeout(() => q(null), 20000))]).catch(() => null);
+    return !!this.room;
+  }
+  async enter(code) {
+    const R = await this.room.join('duel-' + code);
+    this.R = R;
+    this.code = code;
+    this.off = R.onPeers(
+      () => this.peers(),
+      () => this.drop('Связь с комнатой пропала'),
+    );
+    await R.presence({ v: 2, ...this.cb.me() });
+    return R;
+  }
+  me() {
+    return this.R?.peers().find(p => p.sameTab);
+  }
+  others() {
+    return (this.R?.peers() || []).filter(p => !p.sameTab && p.kind == 'viewer' && p.presence.v == 2);
+  }
+  wait(ms) {
+    return new Promise(q => setTimeout(q, ms));
+  }
+  async create() {
+    return this.run(async () => {
+      for (let i = 0; i < 6; i++) {
+        const c = String((1000 + Math.random() * 9000) | 0);
+        await this.enter(c);
+        await this.wait(1300);
+        if (this.others().length) {
+          await this.quit();
+          continue;
+        }
+        this.host = true;
+        await this.R.presence({ h: 1, g: [], set: this.cb.set() });
+        return;
+      }
+      throw { message: 'Не вышло создать комнату. Попробуй ещё раз' };
+    });
+  }
+  async join(code) {
+    if (!/^\d{4}$/.test(code)) {
+      this.err = 'Код состоит из четырёх цифр';
+      this.cb.ui();
+      return;
+    }
+    return this.run(async () => {
+      await this.enter(code);
+      let h = null;
+      for (let i = 0; i < 30 && !h; i++) {
+        await this.wait(200);
+        h = this.others().find(p => p.presence.h);
+      }
+      if (!h) {
+        await this.quit();
+        throw { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' };
+      }
+      let ok = 0;
+      for (let i = 0; i < 20 && !ok; i++) {
+        const g = this.others().find(p => p.peer == h.peer)?.presence.g;
+        if (Array.isArray(g)) {
+          if (g.includes(this.me()?.peer)) ok = 1;
+          else if (g.length >= MAXF) break;
+        }
+        if (!ok) await this.wait(200);
+      }
+      if (!ok) {
+        await this.quit();
+        throw { message: 'В этой комнате уже четверо' };
+      }
+      this.host = false;
+      this.hp = h.peer;
+      this.peers();
+      const m = h.presence.set?.map;
+      if (m != null && m != this.cb.map()) this.cb.remap(m ? 1 : 0, code);
+    });
+  }
+  async run(f) {
+    if (this.busy) return;
+    this.busy = true;
+    this.err = '';
+    this.cb.ui();
+    try {
+      if (this.R) await this.quit();
+      if (!(await this.open())) throw { message: 'Связь недоступна. Проверь интернет' };
+      await f();
+    } catch (e) {
+      const m = e?.message || '',
+        c = e?.code;
+      this.err = c == 'not_granted' || c == 'not_permitted' ? 'Нет доступа к комнатам' : c ? 'Связь не ответила. Попробуй ещё раз' : m;
+      if (this.R) await this.quit();
+    }
+    this.busy = false;
+    this.cb.ui();
+  }
+  async quit() {
+    const R = this.R;
+    this.R = null;
+    this.off?.();
+    for (const f of this.F) this.cb.left(f);
+    this.F = [];
+    this.hp = null;
+    this.rdy = 0;
+    this.go = 0;
+    this.on = false;
+    this.host = false;
+    this.code = '';
+    try {
+      await R?.leave();
+    } catch {}
+  }
+  drop(t) {
+    if (!this.R) return;
+    this.err = t;
+    const was = this.on;
+    const F = this.F;
+    this.R = null;
+    this.F = [];
+    this.hp = null;
+    this.on = false;
+    this.host = false;
+    this.code = '';
+    for (const f of F) {
+      if (was) this.cb.gone(f);
+      this.cb.left(f);
+    }
+    this.cb.ui();
+  }
+  // кто в комнате: список ведёт хозяин, остальные ему верят
+  peers() {
+    if (!this.R) return;
+    const L = this.others(),
+      me = this.me()?.peer;
+    let ids;
+    if (this.host) {
+      ids = this.F.map(f => f.p);
+      let ch = 0;
+      for (const p of L)
+        if (!ids.includes(p.peer) && ids.length < MAXF && !p.presence.h) {
+          ids.push(p.peer);
+          ch = 1;
+        }
+      if (ch) this.R.presence({ g: ids }).catch(() => {});
+    } else {
+      const h = L.find(p => p.peer == this.hp);
+      if (!h && !this.hp) return;
+      const g = h && Array.isArray(h.presence.g) ? h.presence.g : this.F.map(f => f.p);
+      ids = [this.hp, ...g.filter(q => q != me && q != this.hp)].slice(0, MAXF);
+    }
+    for (const f of this.F.slice()) if (!ids.includes(f.p)) this.remove(f);
+    for (const id of ids)
+      if (!this.F.some(f => f.p == id)) {
+        const p = L.find(q => q.peer == id);
+        if (!p) continue;
+        const used = this.F.map(f => f.slot);
+        const f = {
+          p: id,
+          slot: [0, 1, 2].find(k => !used.includes(k)),
+          fp: p.presence,
+          dm: null,
+          dw: [],
+          ks: num(p.presence.k?.[0]),
+          lost: 0,
+          last: null,
+        };
+        this.F.push(f);
+        this.cb.joined(f);
+      }
+    for (const f of this.F) {
+      const p = L.find(q => q.peer == f.p);
+      if (p) {
+        f.lost = 0;
+        if (p.presence !== f.last) {
+          f.last = p.presence;
+          this.take(f, p.presence);
+        }
+      } else if (!f.lost) f.lost = now();
+    }
+  }
+  remove(f) {
+    this.F = this.F.filter(q => q !== f);
+    if (this.on) this.cb.gone(f);
+    this.cb.left(f);
+    if (this.host) this.R?.presence({ g: this.F.map(q => q.p) }).catch(() => {});
+    this.check();
+    this.cb.ui();
+  }
+  // часы: берём самую быструю доставку за последнее время
+  take(f, p) {
+    f.fp = p;
+    this.cb.pay?.(f, p);
+    {
+      const m = p.m;
+      if (Array.isArray(m) && num(m[0]) !== f.ms) {
+        const was = f.ms;
+        f.ms = num(m[0]);
+        if (was != null || this.on) this.cb.said?.(f, clamp(num(m[1]) | 0, 0, 5));
+      } else if (f.ms == null) f.ms = 0;
+    }
+    if (typeof p.t == 'number') {
+      f.dw.push(now() - p.t);
+      if (f.dw.length > 90) f.dw.shift();
+      f.dm = Math.min(...f.dw);
+    }
+    {
+      const A = p.a;
+      if (Array.isArray(A)) {
+        let m = f.as ?? -1;
+        for (const e of A.slice(-4))
+          if (Array.isArray(e) && num(e[0]) > m) {
+            m = num(e[0]);
+            const k = clamp(num(e[1]) | 0, 0, 15),
+              z = (Array.isArray(e[3]) ? e[3] : []).slice(0, 12).map(v => num(v));
+            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, e[2] ? 1 : 0, z);
+          }
+        f.as = m;
+      } else if (f.as == null) f.as = 0;
+    }
+    if (f.car && Array.isArray(p.s) && p.s.length > 16) f.car.snap(p.s, p.t);
+    const k = p.k;
+    if (Array.isArray(k) && num(k[0]) > f.ks) {
+      f.ks = num(k[0]);
+      if (this.on && k[1] === this.me()?.peer)
+        this.cb.kicked(clamp(num(k[2]), -30, 30), clamp(num(k[3]), -30, 30), clamp(num(k[4]) | 0, 0, 3), f);
+    }
+    const Q = p.q;
+    if (Array.isArray(Q)) {
+      let m = f.qs ?? null;
+      for (const e of Q.slice(-10))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          const nw = m != null;
+          m = num(e[0]);
+          if (nw && this.on && e[1] === this.me()?.peer)
+            this.cb.kicked(
+              clamp(num(e[2]), -30, 30),
+              clamp(num(e[3]), -30, 30),
+              clamp(num(e[4]) | 0, 0, 3),
+              f,
+              clamp(num(e[5]) | 0, 0, 15),
+              clamp(num(e[6], 1), 0, 2),
+            );
+        }
+      f.qs = m ?? 0;
+    } else if (f.qs == null) f.qs = 0;
+    // что друг сломал по дороге: столбы, деревья, ограда. У нас это падает так же
+    const Z = p.z;
+    if (Array.isArray(Z)) {
+      let m = f.zs ?? null;
+      const N = [];
+      for (const e of Z.slice(-16))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          if (m != null && this.on) N.push([num(e[1]), num(e[2]), clamp(num(e[3]), -90, 90), clamp(num(e[4]), -90, 90)]);
+          m = num(e[0]);
+        }
+      f.zs = m ?? 0;
+      if (N.length) this.cb.broke?.(N);
+    } else if (f.zs == null) f.zs = 0;
+    // друг ушёл в меню посреди гонки: его машина не стоит столбом посреди дороги
+    if (p.pl === 1) f.pl = 1;
+    else if (f.pl && this.on && this.cb.racing()) {
+      f.pl = 0;
+      this.cb.gone(f);
+    }
+    const g = p.go;
+    if (!this.host && f.p == this.hp && g && num(g.n) > this.go && f.dm != null) this.launch(num(g.n), num(g.at) + this.skew(f));
+    this.check();
+    this.cb.ui();
+  }
+  skew(f) {
+    const o = num(f.fp?.dm?.[this.me()?.peer], null);
+    return o == null ? f.dm : (f.dm - o) / 2;
+  }
+  name(f) {
+    return txt(f?.fp?.nm) || 'Друг';
+  }
+  get friend() {
+    return this.F[0]?.p || null;
+  }
+  ready(v = 1) {
+    this.rdy = v;
+    this.R?.presence({ r: v }).catch(() => {});
+    this.check();
+    this.cb.ui();
+  }
+  check() {
+    if (!this.host || !this.rdy || !this.F.length || this.F.some(f => !f.fp?.r) || (this.on && this.cb.racing())) return;
+    const at = now() + 900,
+      n = this.go + 1;
+    this.R.presence({ go: { n, at }, set: this.cb.set() }).catch(() => {});
+    this.launch(n, at);
+  }
+  launch(n, at) {
+    this.go = n;
+    if (!this.rdy && !this.host) return;
+    this.rdy = 0;
+    this.on = true;
+    this.t0 = at + 6100;
+    for (const f of this.F) {
+      f.ks = num(f.fp?.k?.[0]);
+      f.pl = 0; // в этой гонке его машины ещё не видели
+    }
+    this.R.presence({ r: 0, fin: null }).catch(() => {});
+    const h = this.F.find(f => f.p == this.hp);
+    this.cb.start(this.host ? this.cb.set() : h?.fp.set || {});
+  }
+  // место на старте одинаковое у всех: хозяин первый, дальше по списку
+  order() {
+    const me = this.me()?.peer;
+    if (this.host) return 0;
+    const h = this.F.find(f => f.p == this.hp),
+      g = h?.fp.g || [];
+    return 1 + Math.max(0, g.indexOf(me));
+  }
+  orderOf(f) {
+    if (f.p == this.hp) return 0;
+    const g = this.host ? this.F.map(q => q.p) : this.F.find(q => q.p == this.hp)?.fp.g || [];
+    return 1 + Math.max(0, g.indexOf(f.p));
+  }
+  // короткая фраза друзьям
+  say(i) {
+    this.sn = (this.sn || 0) + 1;
+    this.R?.presence({ m: [this.sn, i] }).catch(() => {});
+  }
+  arm(k, b, z) {
+    this.aq = (this.aq || []).slice(-3);
+    this.aq.push([(this.an = (this.an || 0) + 1), k, b ? 1 : 0, (z || []).map(v => +v.toFixed(1))]);
+    this.R?.presence({ a: this.aq }).catch(() => {});
+  }
+  // попадания идут очередью: несколько подряд не затирают друг друга
+  kick(f, vx, vz, big, kk = 1, dm = 1) {
+    this.kq = (this.kq || []).slice(-9);
+    this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2)]);
+    this.R?.presence({ q: this.kq }).catch(() => {});
+  }
+  // сломанное тоже идёт очередью: последние шестнадцать вещей
+  broke(L) {
+    this.zq = [...(this.zq || []), ...L.map(e => [(this.zn = (this.zn || 0) + 1), ...e.map(v => +v.toFixed(1))])].slice(-16);
+    this.R?.presence({ z: this.zq }).catch(() => {});
+  }
+  tick(P, racing) {
+    if (!this.R) return;
+    const t = now(),
+      o = {};
+    for (const f of this.F.slice())
+      if (f.lost && t - f.lost > 5000) {
+        if (!this.host && f.p == this.hp) {
+          this.drop('Хозяин закрыл комнату');
+          return;
+        }
+        this.remove(f);
+      }
+    if (racing && this.on) {
+      const w = P.wr,
+        a = v => +v.toFixed(3),
+        b = v => +v.toFixed(2);
+      o.s = [
+        b(P.x),
+        b(P.z),
+        a(P.yaw + (P.sp360 || 0)),
+        b(P.alt || 0),
+        b(P.vx),
+        b(P.vz),
+        b(P.dist),
+        b(P.d),
+        a(P.steer),
+        P.nosM | 0,
+        b(P.brk),
+        b(P.dmg),
+        a(P.rl || 0),
+        a(P.fp || 0),
+        a(P.rp || 0),
+        w ? (P.bigW ? 2 : 1) : 0,
+        P.ghost > 0 ? b(P.ghost) : 0,
+        a(P.r || 0),
+        P.sh > 0 ? b(P.sh) : 0,
+      ];
+      o.fin = P.fin == null ? null : a(P.fin);
+      o.pl = 1;
+    } else {
+      if (t - (this.lt || 0) < 400) return;
+      o.pl = 0;
+    }
+    this.lt = t;
+    o.t = Math.round(t * 10) / 10;
+    o.dm = {};
+    for (const f of this.F) if (f.dm != null) o.dm[f.p] = Math.round(f.dm * 10) / 10;
+    this.R.presence(o).catch(() => {});
+  }
+  since() {
+    return (now() - this.t0) / 1000;
+  }
+}
+// машина друга: снимки приходят около 30 раз в секунду, между ними движение досчитывается
+export class NetCar extends Rival {
+  constructor(T, net) {
+    super(T, 1, 3);
+    this.net = net;
+    /* net: запись друга */ this.isNet = 1;
+    this.S = null;
+    this.ex = this.ez = this.ea = 0;
+    this.band = this.agg = this.block = 0;
+  }
+  push() {}
+  snap(s, t) {
+    if (!s.every(v => typeof v == 'number' && isFinite(v)) || typeof t != 'number') return;
+    this.S = { s, t };
+  }
+  step(dt, go) {
+    const S = this.S,
+      n = this.net;
+    if (!S || n.dm == null) {
+      return;
+    }
+    const s = S.s,
+      age = clamp((now() - n.dm - S.t) / 1000 + 0.012, 0, 0.3),
+      T = this.T;
+    if (s[15] && !this.wr && !this.hidW) {
+      this.hidW = 1;
+      this.wreckNow = s[15] == 2 ? 2 : 1;
+    }
+    if (!s[15] && this.hidW) {
+      this.hidW = 0;
+      if (this.wr) {
+        this.wr = null;
+        this.fixed = true;
+      }
+      this.fresh = 1;
+    }
+    if (this.wr) {
+      this.wr.step(dt);
+      this.wrT += dt;
+      this.x = this.wr.p[0];
+      this.z = this.wr.p[2];
+      this.vx = this.wr.v[0];
+      this.vz = this.wr.v[2];
+      this.speed = this.v = Math.hypot(this.vx, this.vz);
+      this.dist = s[6];
+      return;
+    }
+    const yr = clamp(s[17], -3, 3),
+      yaw = s[2] + yr * age,
+      c = Math.cos(yr * age * 0.5),
+      q = Math.sin(yr * age * 0.5),
+      vx = s[4] * c + s[5] * q,
+      vz = s[5] * c - s[4] * q,
+      X = s[0] + vx * age,
+      Z = s[1] + vz * age;
+    // новая поправка вливается плавно, без рывков
+    const px = this.x + this.vx * dt,
+      pz = this.z + this.vz * dt,
+      far = Math.hypot(px - X, pz - Z);
+    const k = this.fresh || far > 14 ? 1 : 1 - Math.exp(-dt * 11);
+    this.fresh = 0;
+    this.x = px + (X - px) * k;
+    this.z = pz + (Z - pz) * k;
+    let e = yaw - this.yaw;
+    e = Math.atan2(Math.sin(e), Math.cos(e));
+    this.yaw += e * Math.min(1, k * 1.5);
+    this.vx = vx;
+    this.vz = vz;
+    const v = vx * Math.sin(this.yaw) + vz * Math.cos(this.yaw);
+    this.ax = 0;
+    this.speed = this.v = v;
+    this.alt = Math.max(0, this.alt + (s[3] - this.alt) * Math.min(1, k * 1.8));
+    this.va = 0;
+    this.air = this.alt > 0.12 ? 0.2 : 0;
+    this.steer = s[8];
+    this.nosM = s[9] | 0;
+    this.nosOn = s[9] > 0;
+    this.brk = s[10];
+    this.dmg = clamp(s[11], 0, 1);
+    this.rl = s[12];
+    this.fp = s[13];
+    this.rp = s[14];
+    this.ghost = s[16];
+    {
+      const q = num(s[18]);
+      if (q > 0 && !(this.sh > 0)) this.shT = 0;
+      this.sh = q;
+    }
+    this.r = yr;
+    this.dist = s[6] + v * age;
+    const f = frame(T, this.dist, this.f);
+    this.s = f.s;
+    this.d = (this.x - f.x) * f.tz - (this.z - f.z) * f.tx;
+    this.gear = clamp(1 + Math.floor(Math.abs(v) / 13), 1, 7);
+    this.rpm = 3200 + ((Math.abs(v) % 13) / 13) * 4600;
+    const F = n.fp?.fin;
+    this.fin = typeof F == 'number' ? F : null;
+  }
+}
