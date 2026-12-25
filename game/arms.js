@@ -506,6 +506,16 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           v = cl(D / 0.9, v0 + 12, v0 + 130);
         }
       }
+      let vy = 1.2;
+      if (!back) {
+        // на спуске и подъёме бросок такой же длины: высота земли там, где мина ляжет через 0,9 с
+        const T_ = this.T,
+          x = c.x + sx * 3 + ux * v * 0.9,
+          z = c.z + sz * 3 + uz * v * 0.9,
+          l = locate(T_, x, z, c.s + v * 0.9),
+          g = T_.gy ? T_.gy(x, z) : groundY(frame(T_, l.s, {}), l.d);
+        vy = cl((g + 0.32 - y - 0.7) / 0.9 + 4.95, -9, 13);
+      }
       this.mines.push({
         c,
         x: c.x + sx * 3 * f,
@@ -514,7 +524,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         s: c.s,
         vx: ux * v,
         vz: uz * v,
-        vy: back ? 1.2 : 4.6,
+        vy,
         l: FOREVER,
         a: back ? 0.3 : 0.12,
         own: OWN,

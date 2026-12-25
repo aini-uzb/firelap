@@ -1028,7 +1028,7 @@ async function boot() {
     $('load').style.opacity = 0;
     setTimeout(() => $('load').remove(), 900);
     if (go == null) hello();
-  } else FILM.once('intro').then(() => SC.boot()).then(hello); // первый запуск начинается с ролика
+  } else FILM.once('intro', { snd: 1 }).then(() => SC.boot()).then(hello); // первый запуск начинается с ролика
   window.ready = 1;
   // приехали за ступенью карьеры на другую карту: сразу на старт
   if (go != null && CAREER[+go] && wayOpen(+go) && (CAREER[+go].map | 0) == OPT.map) {
@@ -6916,7 +6916,7 @@ function ui() {
   setPost();
   paintUp(pv, CARS[OPT.car]);
   UX.SC = SC = initScene(sceneHooks());
-  UX.FILM = FILM = initFilm({ store });
+  UX.FILM = FILM = initFilm({ store, vol: () => OPT.vol, hush: b => snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus && !b ? OPT.vm : 0) });
   MENU = initMenu(UX);
   SC.bind(MENU);
   SHOP = initShop(UX, MENU);

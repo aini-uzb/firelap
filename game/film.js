@@ -11,13 +11,15 @@ export function initFilm(g) {
     e.stopImmediatePropagation();
     end?.();
   };
-  // k имя файла, o: { cap строка над названием, name крупно, sub ниже, logo знак игры в конце }
+  // k имя файла, o: { cap строка над названием, name крупно, sub ниже, snd со звуком }
+  // g: store, vol() громкость, hush(да/нет) приглушить музыку меню
   F.play = (k, o = {}) =>
     new Promise(ok => {
       if (F.on || calm) return ok(false);
       const v = el('video');
       v.src = 'assets/film/' + k + '.webm';
-      v.muted = true;
+      v.muted = !o.snd; // у вступления своя дорожка: музыка и голос
+      if (o.snd) (v.volume = Math.min(1, Math.max(0, g.vol())), g.hush(1));
       v.playsInline = true;
       box = el('div', '');
       box.id = 'film';
@@ -45,6 +47,7 @@ export function initFilm(g) {
         clearTimeout(dead);
         removeEventListener('keydown', skip, true);
         F.on = false;
+        if (o.snd) g.hush(0);
         const e = box;
         box = null;
         e.classList.add('out');
