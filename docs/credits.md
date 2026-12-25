@@ -74,6 +74,7 @@
 | Nissan Skyline R32 | [Nissan Skyline R32 GT-R](https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4) | Lexyc16 | CC BY 4.0 |
 | Porsche 911 RWB | [[FREE] Porsche 911 RWB (993)](https://sketchfab.com/3d-models/free-porsche-911-rwb-993-523206619f5f4234aea72dc9305bb11a) | GORDEYKOMARK | CC BY 4.0 |
 | Lamborghini Gallardo | [Lamborghini Gallardo 2010](https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56) | Artem P | CC BY 4.0 |
+| Nissan Skyline Kenmeri | [Nissan Skyline GT-R C110 Kenmeri '73](https://sketchfab.com/3d-models/1a950b81ee274a0eb8014bd84ba047f5) | Martin Trafas | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

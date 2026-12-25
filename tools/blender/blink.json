@@ -2322,5 +2322,96 @@
   ],
   "plate": 0.355,
   "ps": 0.8
+ },
+ "kenmeri": {
+  "file": "Nissan Skyline Kenmeri",
+  "wb": 2.61,
+  "mat": {
+   "Lights#0": "brake",
+   "Stickers#0": "plate",
+   "Stickers*": "trim",
+   "GT-R_Logo*": "gloss"
+  },
+  "fix": [
+   {
+    "m": "LampCover*",
+    "box": [
+     0,
+     1.1,
+     0.4,
+     0.9,
+     -2.8,
+     -1.5
+    ],
+    "to": "lensr"
+   }
+  ],
+  "name": "Nissan Skyline Kenmeri",
+  "brand": "Nissan",
+  "kind": "Классика",
+  "sub": "Первых таких сделали меньше двухсот. Рядная шестёрка поёт, корма любит погулять",
+  "st": [
+   72,
+   73,
+   72,
+   86,
+   50
+  ],
+  "ph": {
+   "power": 1.1,
+   "aero": 1.0,
+   "drag": 0.98,
+   "gripK": 0.99,
+   "off": 0.95,
+   "turnK": 0.72,
+   "driftK": 1.16,
+   "driftA": 1.12,
+   "tough": 1.02,
+   "ram": 0.95
+  },
+  "snd": "i6",
+  "pr": 15500,
+  "pl": "К 110 ГТ",
+  "cols": [
+   11910846,
+   9310228,
+   2050614,
+   15131850,
+   1513499
+  ],
+  "col": 11910846,
+  "flip": -1,
+  "stw": 0,
+  "own": 0,
+  "drv": [
+   0.36,
+   0.56,
+   -0.12
+  ],
+  "eye": [
+   0.36,
+   1.15,
+   -0.05
+  ],
+  "pipes": [
+   [
+    0.5,
+    0.235,
+    -2.25
+   ]
+  ],
+  "lipr": 0.045,
+  "nokit": [
+   "hd"
+  ],
+  "by": [
+   "Nissan Skyline GT-R C110 Kenmeri '73",
+   "Martin Trafas",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/1a950b81ee274a0eb8014bd84ba047f5"
+  ],
+  "plate": 0.415,
+  "ps": 1.1,
+  "pp": -2.272
  }
 }

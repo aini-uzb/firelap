@@ -544,7 +544,15 @@ def arches(P, H4, cfg):
         if not near.any(): continue
         t = np.zeros(len(q['I']), bool)
         t[near] = faces_in({**q, 'I': q['I'][near]}, f)
-        if t.any(): P[key] = {**q, 'I': q['I'][~t]}
+        if not t.any(): continue
+        P[key] = {**q, 'I': q['I'][~t]}
+        F = q['P'][q['I']]
+        big = t & (np.linalg.norm(F - np.roll(F, 1, 1), axis=2).max(1) > .04)
+        if m.startswith('paint') or not big.any() or set(q) != {'P', 'N', 'I'}: continue
+        # крупную грань накладки режем на мелкие: у колеса пропадает только узкая полоска, а не зубья по всей арке
+        g = real.refine({**q, 'I': q['I'][big]}, .02)
+        g = {**g, 'I': g['I'][~faces_in(g, f)]}
+        if len(g['I']): P[key] = merge([P[key], sub_(g, np.ones(len(g['I']), bool))])
     bp = cast_bvh([q for (k, m, _), q in P.items() if m in ('paint1', 'paint2', 'carbon', 'gloss', 'trim') and len(q['I'])])
     L_, AN = [], np.linspace(-.50, math.pi + .50, 33)
     for j, (x, z, R, w) in enumerate(H4):
@@ -668,7 +676,7 @@ def untyre(res, cfg):
     n = 0
     for key, q in list(res.items()):
         p = key.split('_')
-        if p[0] not in ('L0', 'L1') or len(p) != 3 or p[1][1:3] in ('sp', 'ty', 'dc', 'cl') or p[1][1:2] in ('k', 'y') or p[1] == 'Zst' or p[2] not in ('trim', 'gloss', 'chrome', 'carbon', 'accent', 'metal'): continue
+        if p[0] not in ('L0', 'L1') or len(p) != 3 or p[1][1:3] in ('sp', 'ty', 'dc', 'cl') or p[1][1:2] in ('k', 'y') or p[1] == 'Zst' or p[2] not in ('trim', 'gloss', 'chrome', 'carbon', 'accent', 'metal') and p[1:] != ['Zf', 'inner']: continue
         t = hit(q['P'][q['I']].astype('f8'))
         if not t.any(): continue
         F = q['P'][q['I'][t]]
