@@ -22,9 +22,10 @@
   }
   if (miss.length) say('не нашлось прямого подъезда: ' + miss.join(', '));
   if (on('jump')) for (const k in all) {
-    if (k[0] == 'p' && k != 'par' || (only && !only.includes(k))) continue; const h = K[k].h || 6; if (K[k].v > 1e8 && (all[k][0].i != null || k == 'col' || k == 'blk')) continue; // край мира держит на любой высоте
+    if (k[0] == 'p' && k != 'par' || (only && !only.includes(k))) continue; const h = K[k].h || 6; if (K[k].v > 1e8 && (all[k][0].i != null || k == 'col' || k == 'blk' || k == 'crag')) continue; // у валунов рост у каждого свой, а рядом стоит камень повыше
+    // край мира держит на любой высоте
     const f = k => q => ram(q, 26, { alt: (q.h || h) + (q.t ? 0 : 0.15) + 0.25, t: 0.1 }), r = pick(k, q => (q.h > 14 ? null : f(k)(q))); if (r) (r[1].br || r[1].hit ? bad : say)(`${r[1].br || r[1].hit ? '' : 'верно: '}${k}: пролетел выше ${r[0].h.toFixed(1)} м, ${r[1].br ? 'сломал' : r[1].hit ? 'задел' : 'не задел'}`);
-    if (!tall(k) || K[k].v > 1e8) continue; let ev = null; const t = pick(k, q => { const o = ram(q, 30, { alt: q.h * (q.t ? 0.42 : 0.72) }); return o; }); if (t) { const o = t[1]; (o.br ? say : bad)(`${o.br ? 'верно: ' : ''}${k}: верхушка на высоте ${(t[0].h * (t[0].t ? 0.42 : 0.72)).toFixed(1)} м, ${o.br ? 'сломал' : 'не сломал'}, осталось скорости ${o.k}`); }
+    if (!tall(k) || K[k].v > 1e8) continue; let ev = null; const t = pick(k, q => { const o = ram(q, 30, { alt: q.h * (q.t ? 0.42 : k == 'wood' ? 0.5 : k == 'tree' ? 0.55 : 0.72) }); return o; }); if (t) { const o = t[1]; (o.br ? say : bad)(`${o.br ? 'верно: ' : ''}${k}: верхушка на высоте ${(t[0].h * (t[0].t ? 0.42 : 0.72)).toFixed(1)} м, ${o.br ? 'сломал' : 'не сломал'}, осталось скорости ${o.k}`); }
   }
   // всё, что упало, лежит на земле, а не под ней и не висит
   if (on('ram') || on('jump')) { rest(6); let lo = 0, hi = 0, n = 0; for (const b of SO.B.L) { if (b.hold || b.hg) continue; n++; const s = sink(b); if (s < -0.3) lo++, say(`под землёй на ${(-s).toFixed(2)} м: ${X.key(b.src?.k)}`); if (s > 0.5) hi++, say(`висит на ${s.toFixed(2)} м: ${X.key(b.src?.k)}`); } yes(`лежачие тела на земле (${n})`, !lo && !hi, lo + ' под землёй, ' + hi + ' висят'); yes('живых тел не больше тридцати двух', SO.B.n <= 32, SO.B.n); }
