@@ -2686,5 +2686,63 @@
    1.03,
    -0.21
   ]
+ },
+ "cent": {
+  "file": "Lamborghini Centenario",
+  "wb": 2.7,
+  "mat": {
+   "Material": "gloss",
+   "CENTENARIO*": "gloss"
+  },
+  "wheel": {
+   "CRBN_JANTE*": "rim",
+   "TIRE32": "trim",
+   "material": "rim",
+   "Material.004": "trim"
+  },
+  "eng": "нет",
+  "name": "Lamborghini Centenario",
+  "brand": "Lamborghini",
+  "kind": "Гиперкар",
+  "sub": "Таких на весь мир сорок штук. Двенадцать цилиндров, карбон и ни капли скромности",
+  "st": [
+   95,
+   92,
+   84,
+   54,
+   46
+  ],
+  "ph": {
+   "power": 1.44,
+   "aero": 1.75,
+   "drag": 0.78,
+   "gripK": 1.1,
+   "off": 0.75,
+   "turnK": 0.78,
+   "driftK": 0.93,
+   "driftA": 0.92,
+   "tough": 1.12,
+   "ram": 1.02
+  },
+  "snd": "v12",
+  "pr": 36000,
+  "pl": "Л 100 СТ",
+  "cols": [
+   2764080,
+   15909376,
+   13421772,
+   10359848,
+   1862720
+  ],
+  "col": 2764080,
+  "by": [
+   "Lamborghini Centenario LP-770",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-lamborghini-centenario-lp-770-f70732dbd53c4c9daef0b9904d51dd5a"
+  ],
+  "lift": 0.03,
+  "plate": 0.685,
+  "ps": 0.6
  }
 }
