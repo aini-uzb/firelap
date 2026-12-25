@@ -261,6 +261,22 @@ def cabin(P):
     def top(x, z): h = b.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)), 1.5); g_ = gl.ray_cast(Vector((x, y0, z)), Vector((0, 1, 0)), 1.5); return (h[0][1] if h[0] is not None else 1.), g_[0] is not None and h[0] is not None and g_[3] < h[3] + .02
     zf = next((z for z in np.linspace(-.40, .12, 27) if sum(top(x * .52, z)[1] for x in np.linspace(-1, 1, 7)) > 3), .12)
     sheet([[(x * .52, min(top(x * .52, z)[0], hi - .03) - .018, z) for x in np.linspace(-1, 1, 7)] for z in np.linspace(-.72 if zf < -.2 else -.62, zf, 7)])
+# стойки по бокам лобового: изнутри от них у части моделей остаются одни обрывки накладок. Лист стоит там, где луч из середины салона между лобовым и боковым стеклом упирается в кузов
+    for s_ in (1, -1):
+        R_ = []
+        for y in np.linspace(.86, hi - .13, 9):
+            A_, D_ = np.radians(np.arange(8, 112, 1.5)), []
+            for t in A_:
+                d = Vector((s_ * math.sin(t), 0, math.cos(t))); h = b.ray_cast(Vector((0, y, .05)), d, 2.5); g_ = gl.ray_cast(Vector((0, y, .05)), d, 2.5); D_.append((h[3] if h[0] is not None else 9., g_[0] is not None and (h[0] is None or g_[3] < h[3] + .035)))
+            k = next((i for i in range(1, len(D_)) if D_[i - 1][1] and not D_[i][1]), None); e = None if k is None else next((i for i in range(k, len(D_)) if D_[i][1]), None)
+            if e is None or not 1 <= e - k <= 30: R_.append(None); continue
+            r0, r1 = min(D_[k - 1][0], D_[k][0]) - .02, min(D_[e - 1][0], D_[e][0]) - .02; R_.append([(s_ * math.sin(t) * r, y, .05 + math.cos(t) * r) for t, r in zip(np.linspace(A_[k] - .012, A_[e] - .012, 5), np.linspace(r0, r1, 5))])
+        k = 0
+        while k < len(R_):
+            e = k
+            while e < len(R_) and R_[e] is not None: e += 1
+            if e - k > 1: sheet(R_[k:e], (0, 1., -.2))
+            k = e + 1
     return merge(o)
 def panel(i, q, m):
     """к какой снимаемой панели относится кусок кузова"""
