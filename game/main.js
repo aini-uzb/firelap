@@ -20,6 +20,8 @@ import { rims, dress } from './kit.js';
 import { fits, BEST } from './parts.js';
 import { initUI2, wear, settle, bake, packSty, unpackSty } from './ui2.js';
 import { initMenu } from './menu.js';
+import { makeDriver, ROW } from './driver.js';
+import { glowLine } from './glow.js';
 import { initShop } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
@@ -188,6 +190,9 @@ let M = MODES[OPT.mode] || MODES[0],
   DONE = store.get('done', []),
   STARS = store.get('stars', {}),
   RUN = {};
+// уровень, рекорды и испытания дня: driver.js
+const DRV = makeDriver({ store, stat: () => STAT, done: () => DONE, stars: () => STARS, career: () => CAR_, map: () => OPT.map | 0, car: () => CARS[OPT.car].name, pay: n => pay(-n) });
+DRV.ROW = ROW;
 // машин стало шесть: в счёт «Коллекционера» идут только они, иначе старое сохранение останавливалось на снятых
 const rode = () => Object.keys(STAT.cs || {}).filter(i => CARS[i] && !CARS[i].off).length;
 if (STAT.cs) STAT.cars = rode();
@@ -2459,6 +2464,12 @@ function stat(k, v, max) {
       else if (st == 'race') toast(t[0], e ? 'Задание выполнено. Открыта краска: ' + e[0] : 'Задание выполнено, ' + DONE.length + ' из ' + TASKS.length);
     }
   });
+  const dq = DRV.hit(k);
+  if (dq) {
+    any = 1;
+    (RUN.got ||= []).push({ k: 'day', t: dq.t, s: 'Награда ' + dq.pay + ' ₽ ждёт в окне «Испытания дня»' });
+    if (st == 'race') toast(dq.t, 'Испытание дня выполнено');
+  }
   if (any || U.time.value - (stat.t || 0) > 3) {
     stat.t = U.time.value;
     store.set('stat', STAT);
@@ -4952,6 +4963,7 @@ function step(dt) {
       if (pb) {
         bestS = t;
         bestG = curG;
+        if (!CUR?.net) DRV.rec('lap', t);
         store.set(KB, t);
         store.set(
           KG,
@@ -5343,7 +5355,13 @@ function finish() {
     store.set('stars', STARS);
   }
   store.set('stat', STAT);
-  RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(RUN.got || [])];
+  if (!CUR?.net && !CUR?.train) {
+    // рекорды этой карты; время зависит от числа кругов, поэтому у каждого числа своё
+    if (/race|duel/.test(M.id)) P.fin && DRV.rec(M.id + LAPS(), P.fin);
+    else DRV.rec(M.id, { elim: RUN.place, smash: smk(), stunt: Math.round(RUN.score || 0), gates: RUN.gate, hunt: fin.s }[M.id]);
+  }
+  const up = DRV.grew();
+  RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(up ? [{ k: 'lvl', t: up.name + ', уровень ' + up.l, s: 'Награда ' + up.pay.toLocaleString('ru') + ' ₽', n: up.l }] : []), ...(RUN.got || [])];
   $('msg').style.opacity = 0;
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);
   else SC.finish({ big: win ? '1' : pl ? pl[1] : fin.t, small: win ? fin.t : pl ? 'место' : fin.s ? 'Звёзд: ' + fin.s + ' из 3' : 'Без звёзд', kind: fin.kind });
@@ -5537,7 +5555,7 @@ function pause() {
     ['res', 'Продолжить', 'main', 'play'],
     ['again', 'Заново', '', 'again'],
     ['snd', '', '', 'snd'],
-    ['pbook', 'Справочник', '', 'book'],
+    ['pbook', 'Арсенал', '', 'book'],
     ['pset', 'Настройки', '', 'set'],
     ['pph', 'Фото', '', 'pho'],
     ['tomenu', 'В меню', '', 'home'],
@@ -5613,7 +5631,7 @@ const cc = { init: 0, yaw: 0, p: new T.Vector3(), l: new T.Vector3(), fov: 56, a
   v2 = new T.Vector3();
 // ракурс у каждого окна меню: угол, даль, высота, вдоль машины, куда смотрит, насколько машина выше середины кадра, покачивание
 const MCAM = {
-    home: [0.52, 8.6, 1.0, 0, 0.6, 0.05, 0.1, -0.17], // машина справа, слева мозаика плиток
+    home: [0.5, 9.4, 0.95, -0.35, 0.95, 0.03, 0.07, -0.015], // машина посередине в огненном кольце: слева имя и старт, справа плитки
     way: [0.3, 8.6, 0.75, 0, 0.6, 0.12, 0.07],
     mode: [-0.66, 8.9, 1.05, 0, 0.6, 0.12, 0.08],
     net: [0.42, 7.6, 1.15, 0, 0.6, 0.04, 0.12],
@@ -6350,35 +6368,6 @@ function draw() {
 // ---------- приборы
 let HU = null,
   hudT = 0;
-function mapPath(x, w, lw, col, pad = 22) {
-  let a = 1e9,
-    b = -1e9,
-    c = 1e9,
-    d = -1e9;
-  for (let i = 0; i < trk.N; i++) {
-    a = Math.min(a, trk.x[i]);
-    b = Math.max(b, trk.x[i]);
-    c = Math.min(c, trk.z[i]);
-    d = Math.max(d, trk.z[i]);
-  }
-  const k = (w - pad * 2) / Math.max(b - a, d - c),
-    ox = (w - (b - a) * k) / 2,
-    oy = (w - (d - c) * k) / 2;
-  const m = (X, Z) => [w - ox - (X - a) * k, w - oy - (Z - c) * k];
-  x.lineJoin = 'round';
-  x.lineWidth = lw;
-  x.strokeStyle = col;
-  x.beginPath();
-  for (let i = 0; i <= trk.N; i += 3) {
-    const p = m(trk.x[i % trk.N], trk.z[i % trk.N]);
-    i ? x.lineTo(...p) : x.moveTo(...p);
-  }
-  x.closePath();
-  x.stroke();
-  const s = m(trk.x[0] + 9 / k, trk.z[0]),
-    e = m(trk.x[0] - 9 / k, trk.z[0]);
-  return { m, s, e };
-}
 const save = () => store.set('opt2', OPT);
 // окна меню и мастерская рисуются в menu.js и shop.js, здесь только то, от чего зависит заезд
 let tab = 'home',
@@ -6522,21 +6511,39 @@ async function thumbsMake(only = []) {
   carUI();
 }
 // трасса на карточках карьеры и режимов: янтарные точки это трамплины
+// схема всей трассы тем же светом, что карта в гонке: короткие пути жёлтым, трамплины и старт чертой. Точки линии остаются в c.pts (доли от размера): по ним летают искры
 function trackMap(c) {
   const x = c.getContext('2d'),
-    q = mapPath(x, c.width, 11, '#eef2f0', 30);
-  for (const r of trk.ramps) {
-    x.fillStyle = '#ffb414';
-    x.beginPath();
-    x.arc(...q.m(trk.x[r.i], trk.z[r.i]), 9, 0, 7);
-    x.fill();
-  }
-  x.strokeStyle = '#ff3b2b';
-  x.lineWidth = 9;
-  x.beginPath();
-  x.moveTo(...q.s);
-  x.lineTo(...q.e);
-  x.stroke();
+    W = c.width,
+    pad = W * 0.07,
+    u = W / 19,
+    [a, b] = [Math.min(...trk.x), Math.max(...trk.x)],
+    [e, d] = [Math.min(...trk.z), Math.max(...trk.z)],
+    k = (W - pad * 2) / Math.max(b - a, d - e),
+    ox = (W - (b - a) * k) / 2,
+    oy = (W - (d - e) * k) / 2,
+    m = (X, Z) => [W - ox - (X - a) * k, W - oy - (Z - e) * k],
+    bar = (s, h, col, w) => {
+      const f = frame(trk, s, {});
+      x.strokeStyle = col;
+      x.lineWidth = w * u;
+      x.beginPath();
+      x.moveTo(...m(f.x + (f.tz * h) / k, f.z - (f.tx * h) / k));
+      x.lineTo(...m(f.x - (f.tz * h) / k, f.z + (f.tx * h) / k));
+      x.stroke();
+    };
+  if (trk.free && trk.gr?.BR)
+    for (const q of trk.gr.BR)
+      glowLine(x, x => {
+        for (let i = 0; i <= q.n; i += 4) x[i ? 'lineTo' : 'moveTo'](...m(q.pts[i][0], q.pts[i][1]));
+      }, u, 0.42, [255, 176, 0], '#ffe27a');
+  glowLine(x, x => {
+    for (let i = 0; i <= trk.N; i += 3) x[i ? 'lineTo' : 'moveTo'](...m(trk.x[i % trk.N], trk.z[i % trk.N]));
+    x.closePath();
+  }, u, 0.78);
+  for (const r of trk.ramps) bar(r.s, 0.42 * u, '#ff7cf4', 0.2);
+  bar(0, 0.95 * u, '#fff', 0.34);
+  c.pts = Array.from({ length: 60 }, (_, i) => m(trk.x[((i * trk.N) / 60) | 0], trk.z[((i * trk.N) / 60) | 0]).map(v => v / W));
 }
 function ui() {
   // одно окно в игру для настроек, меню и мастерской
@@ -6593,6 +6600,15 @@ function ui() {
     myName,
     wayOpen,
     tabTo,
+    drv: DRV,
+    time: fmt,
+    // сразу в заезд нужного режима: из испытаний дня
+    goMode(i) {
+      OPT.mode = i;
+      save();
+      headUI();
+      this.launch();
+    },
     head: headUI,
     fmt: FMT,
     map: trackMap,
@@ -6816,6 +6832,8 @@ function ui() {
   TUT = initTut(TG);
   BOOK = initBook({ calm, UIS: () => SC.UIS });
   ACC = initAccount({ calm, hint, save, cover: f => SC.cover(f, '', '', 9e3), no: () => snd.UIS.err() });
+  DRV.grew();
+  DRV.roll();
   const seen = store.get('seen2', 0);
   store.set('seen2', 1);
   tabTo('home');

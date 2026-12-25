@@ -32,7 +32,7 @@
     g.UI2.closeSets();
   }
   if (L.includes('how')) { $('xhow').click(); await w(500); await cap('how'); cut('как играть'); g.MENU && dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); out.push('Esc закрывает инструктаж: ' + $('how').hidden); }
-  if (L.includes('menu')) for (const t of ['home', 'way', 'mode', 'net', 'car', 'shop', 'task']) { g.tabTo(t); await w(900); await cap(t); cut(t); }
+  if (L.includes('menu')) for (const t of (window.__only || ['home', 'way', 'mode', 'map', 'day', 'rec', 'net', 'car', 'shop', 'arms', 'me', 'task'])) { g.tabTo(t); await w(900); await cap(t); cut(t); }
   if (L.includes('keys')) {
     // стрелки, Esc и рамка выбора
     const k = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: c, key: c, bubbles: true })); }, A = () => document.activeElement?.textContent.trim().slice(0, 26) || '-', go = c => { k(c); return A(); };
@@ -49,7 +49,7 @@
     g.UI2.openSets(); await w(200); k('Escape'); await w(200); out.push('настройки закрыты: ' + $('sets').hidden);
   }
   if (L.includes('photo')) {
-    g.tabTo('home'); $('xpho').click(); await w(700); await cap('photo'); cut('фото'); [...document.querySelectorAll('#photo button')].at(-1).click(); await w(300);
+    g.tabTo('home'); $('xpho').click(); await w(2600); await cap('photo'); cut('фото'); [...document.querySelectorAll('#photo button')].at(-1).click(); await w(300);
   }
   if (L.includes('tut')) {
     g.tabTo('home'); $('xhow').click(); await w(200); document.querySelector('#how .main').click(); run(10); await w(400); await cap('tut'); cut('обучение ' + !!$('tut') + ' ' + g.st);

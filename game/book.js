@@ -26,28 +26,19 @@ const B = [
 ];
 const pct = (v, m) => Math.min(1, Math.sqrt(v / m));
 
-export function initBook(g) {
-  const dlg = document.getElementById('book');
-  let cur = 0;
-  const G = el('div', 'x-glass'),
-    l = el('div', 'x-wing l'),
-    r = el('div', 'x-wing r'),
-    grid = el('div', 'x-arms'),
-    pane = el('div', 'x-pane x-arminfo');
-  const T = ARMS.map((a, k) => {
-    const b = el('button', 'x-key arm');
-    b.append(armArt(k, a.h));
-    b.setAttribute('aria-label', a.n);
-    b.onclick = () => pick(k);
-    b.onfocus = () => pick(k);
-    b.onpointerenter = () => pick(k);
+// Плитки всех способностей и рассказ о выбранной. Одно и то же стоит в справочнике на паузе и в окне «Арсенал»
+export function armBook(calm, flip) {
+  const grid = el('div', 'x-arms'),
+    pane = el('div', 'x-pane x-arminfo'),
+    A = { grid, pane, cur: 0 };
+  const T = (A.tiles = ARMS.map((a, k) => {
+    const b = key(a.n, () => A.pick(k), 'arm');
+    b.prepend(armArt(k, a.h));
+    b.onfocus = () => A.pick(k);
+    b.onpointerenter = () => A.pick(k);
     return b;
-  });
+  }));
   grid.append(...T);
-  l.append(el('h2', 'x-name', 'Справочник'), grid, key('Готово', () => close(), 'main x-done'));
-  r.append(pane);
-  G.append(l, r);
-  dlg.append(G);
   const bar = (n, t, v) => {
     const d = el('div', 'x-stat'),
       c = cells(20);
@@ -55,9 +46,9 @@ export function initBook(g) {
     d.append(el('span', '', n), el('b', '', t), c);
     return d;
   };
-  function pick(k) {
-    if (cur === k && pane.childNodes.length) return;
-    cur = k;
+  A.pick = (k, force) => {
+    if (A.cur === k && pane.childNodes.length && !force) return;
+    A.cur = k;
     const a = ARMS[k],
       b = B[k],
       big = el('div', 'x-armbig');
@@ -71,12 +62,26 @@ export function initBook(g) {
       return d;
     };
     pane.replaceChildren(big, el('h2', 'x-name', a.n), S, row('Вперёд', b.e, 'f'), row('Назад', b.x, 'b'), row(/^(Аптечка|Фантом|Щит)$/.test(a.n) ? 'Совет' : 'Защита', b.s, 's'));
-    if (!g.calm) {
+    if (!calm) {
       big.animate([{ scale: 0.6, opacity: 0 }, {}], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
       [...pane.children].slice(1).forEach((e, i) => e.animate([{ translate: '3rem 0', opacity: 0 }, {}], { duration: 200, delay: 20 + i * 22, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'backwards' }));
     }
-    if (!dlg.hidden) g.UIS()?.page?.(0);
-  }
+    if (!force) flip?.();
+  };
+  return A;
+}
+
+export function initBook(g) {
+  const dlg = document.getElementById('book'),
+    G = el('div', 'x-glass'),
+    l = el('div', 'x-wing l'),
+    r = el('div', 'x-wing r'),
+    A = armBook(g.calm, () => !dlg.hidden && g.UIS()?.page?.(0)),
+    T = A.tiles;
+  l.append(el('h2', 'x-name', 'Арсенал'), A.grid, key('Готово', () => close(), 'main x-done'));
+  r.append(A.pane);
+  G.append(l, r);
+  dlg.append(G);
   const close = () => {
     dlg.hidden = true;
     g.UIS()?.close?.();
@@ -84,9 +89,8 @@ export function initBook(g) {
   const api = {
     open(k) {
       dlg.hidden = false;
-      pane.replaceChildren();
-      pick(k ?? cur);
-      T[cur].focus({ preventScroll: true });
+      A.pick(k ?? A.cur, 1);
+      T[A.cur].focus({ preventScroll: true });
       g.UIS()?.open?.();
       if (!g.calm) T.forEach((e, i) => e.animate([{ translate: '-4rem 0', opacity: 0 }, {}], { duration: 260, delay: (i % 4) * 22 + (i >> 2) * 34, easing: 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
     },

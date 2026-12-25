@@ -13,7 +13,7 @@
       if (st) R.left = 0.02; else { R.lives = 1; g.P.ghost = 0; g.crashMe(0, 0, 1); } run(8, () => g.st == 'finish'); run(4); await w(400); yes('итоги на экране', vis('over')); cut(`итоги ${z}, наград ${n}`, $('over')); await snap(`check/shots/qb_${W}_${n}.png`);
     }
     g.start(); run(6); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await still(); cut('пауза ' + z, $('over')); $('tomenu').click(); await w(200);
-    for (const t of ['home', 'way', 'mode', 'net', 'car', 'shop', 'task']) { g.tabTo(t); await w(500); await still(); cut(`${t} ${z}`, $('menu')); }
+    for (const t of ['home', 'way', 'mode', 'map', 'day', 'rec', 'net', 'car', 'shop', 'arms', 'me', 'task']) { g.tabTo(t); await w(500); await still(); cut(`${t} ${z}`, $('menu')); await snap(`check/shots/qp_${W}_${t}.png`); }
     for (let i = 0; i < 6; i++) { g.UI2.openSets(); document.querySelectorAll('#sets .x-wing.l .x-key[aria-pressed]')[i].click(); await w(250); cut(`настройки ${i} ${z}`, $('sets')); } g.UI2.closeSets(); g.UX.how(); await w(400); cut('как играть ' + z, $('how')); g.UX.howClose(); g.tabTo('home');
   }
   return end();

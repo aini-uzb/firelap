@@ -1,0 +1,258 @@
+// Окна меню вокруг гонщика и заезда: «Гонщик», «Рекорды», «Трасса», «Испытания дня», «Арсенал». Счёт в driver.js, вид в fire.css
+import { el, key, seg, cells, rub, many, calm, group, Pick } from './glass.js';
+import { TASKS, CAREER, MODES } from './modes.js';
+import { armBook } from './book.js';
+import { dial } from './glow.js';
+
+// карты: номер в сохранении, имя, о чём, номер снимка (SHOTS в menu.js)
+export const MAPS = [
+  { id: 0, n: 'Город', s: 'Проспекты, набережная, крыши и дома насквозь', k: 22 },
+  { id: 1, n: 'Лес', s: 'Холмы, озёра, туман и длинные прямые', k: 23 },
+];
+const n0 = v => Math.round(v || 0).toLocaleString('ru'),
+  tm = v => {
+    const m = Math.floor(v / 60),
+      s = (v - m * 60).toFixed(2).padStart(5, '0').replace('.', ',');
+    return m + ':' + s;
+  },
+  clock = s => {
+    const h = Math.floor(s / 3600),
+      m = Math.floor((s % 3600) / 60);
+    return h ? h + ' ч ' + m + ' мин' : m + ' мин';
+  };
+
+// g игра, K из меню: page, shot, facts, main, open, note
+export function initPages(g, K) {
+  const { OPT } = g,
+    A = {},
+    grid = t => K.page(t).appendChild(el('div', 'x-grid'));
+
+  // ---------- гонщик: уровень слева, числа справа
+  const G = grid('me'),
+    who = el('div', 'x-cell who');
+  const cell = (v, t, c = '', u = '') => {
+    const d = el('div', 'x-cell ' + c),
+      b = el('b', '', v);
+    if (u) b.append(el('small', '', u));
+    d.append(b, el('span', '', t));
+    return d;
+  };
+  const link = (t, d, to, k) => {
+    const b = key(t, () => K.open(to), 'go2');
+    b.append(el('span', 'x-d', d));
+    b.prepend(K.shot(k));
+    return b;
+  };
+  A.me = () => {
+    const s = g.stat(),
+      L = g.drv.level(),
+      gau = el('div', 'x-gau'),
+      cv = el('canvas'),
+      st = Object.values(g.career()).reduce((a, b) => a + (+b || 0), 0),
+      cars = g.LIVE.filter(c => g.has(g.CARS.indexOf(c))).length;
+    // уровень на шкале, как скорость в гонке: полный круг, и уровень вырос
+    gau.append(cv, el('b', '', L.l), el('span', '', L.name));
+    dial(cv, L.a / L.b, 11.6);
+    who.replaceChildren(
+      gau,
+      el('h2', 'x-name', g.acc() || g.myName() || 'Гонщик'),
+      el('p', 'x-text', 'До уровня ' + (L.l + 1) + ' осталось ' + n0(L.b - L.a) + ' ' + many(L.b - L.a, 'очко', 'очка', 'очков') + ' опыта'),
+      K.facts([
+        ['Карьера', Object.keys(g.career()).length + ' из ' + CAREER.length],
+        ['Звёзды карьеры', st + ' из ' + CAREER.length * 3],
+        ['Задания', g.done().length + ' из ' + TASKS.length],
+        ['Машины', cars + ' из ' + g.LIVE.length],
+      ]),
+      key(g.acc() ? 'Сменить аккаунт' : 'Войти в аккаунт', () => g.account(), ''),
+    );
+    G.replaceChildren(
+      who,
+      cell(n0(s.win), many(s.win || 0, 'победа', 'победы', 'побед') + ' в гонках', 'hot'),
+      cell(n0(s.kill), 'соперников выбито'),
+      cell(n0(s.arm), 'попаданий оружием'),
+      cell(n0(s.top), 'самая большая скорость', '', 'км/ч'),
+      cell(n0(s.jump), many(s.jump || 0, 'прыжок', 'прыжка', 'прыжков') + ' с трамплина'),
+      cell((s.air || 0).toFixed(1).replace('.', ','), 'самый долгий полёт', '', 'с'),
+      cell(n0((s.barrel || 0) + (s.flip || 0)), 'бочек и сальто'),
+      cell(n0(s.drift), 'лучший занос за заезд', '', 'м'),
+      cell(n0(s.near), 'обгонов вплотную'),
+      cell(n0(s.tram), 'машин сбито из потока'),
+      cell(n0(s.prop), 'предметов разбито'),
+      cell(n0(s.blk), 'ударов отбито'),
+      link('Задания', g.done().length + ' из ' + TASKS.length + ', за них дают краски', 'task', 13),
+      link('Рекорды', 'Лучшее время и очки на каждой карте', 'rec', 5),
+    );
+  };
+
+  // ---------- рекорды
+  const R = grid('rec'),
+    tab2 = el('div', 'x-tab2'),
+    side = el('div', 'x-pane');
+  R.append(tab2, side);
+  let recM = OPT.map | 0;
+  A.rec = () => {
+    const m = g.drv.recs(recM),
+      row = (n, t, q, v) => {
+        const d = el('div', q ? '' : 'no');
+        d.append(el('b', '', n), el('span', '', t), el('em', '', q ? v(q) : 'пусто'), el('span', '', q?.c || ''));
+        return d;
+      },
+      head = el('div', 'h');
+    head.append(el('span', '', 'Заезд'), el('span', '', 'За что'), el('span', '', 'Рекорд'), el('span', '', 'Машина'));
+    const L = [head, row('Быстрый круг', 'Лучшее время круга без срезов', m.lap, q => tm(q.v))];
+    for (const id of ['race', 'duel']) {
+      const N = Object.keys(m).filter(k => k.startsWith(id)).map(k => +k.slice(id.length)).sort((a, b) => a - b),
+        name = MODES.find(q => q.id == id).n;
+      for (const n of N.length ? N : [1]) L.push(row(name, 'Время, ' + n + ' ' + many(n, 'круг', 'круга', 'кругов'), m[id + n], q => tm(q.v)));
+    }
+    L.push(
+      row('На вылет', 'Лучшее место', m.elim, q => q.v + '-е'),
+      row('Погром', 'Очки за две минуты', m.smash, q => n0(q.v)),
+      row('Трюки', 'Очки за две минуты', m.stunt, q => n0(q.v)),
+      row('Ворота', 'Сколько ворот пройдено', m.gates, q => n0(q.v)),
+      row('Погоня', 'Сколько попыток сберёг из трёх', m.hunt, q => n0(q.v)),
+    );
+    tab2.replaceChildren(...L);
+    const s = K.shot(MAPS[recM].k, 'x-place'),
+      s2 = g.stat();
+    s.append(el('b', '', MAPS[recM].n));
+    side.replaceChildren(
+      s,
+      seg(MAPS.map(q => [q.id, q.n]), recM, v => {
+        recM = v;
+        A.rec();
+        side.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+      }, 'two'),
+      K.facts([
+        ['Скорость', n0(s2.top) + ' км/ч'],
+        ['Полёт', (s2.air || 0).toFixed(1).replace('.', ',') + ' с'],
+        ['Занос за заезд', n0(s2.drift) + ' м'],
+        ['Выбито за заезд', n0(s2.rkill)],
+      ]),
+    );
+    side.querySelector('.x-seg').style.margin = '1.4rem 0 1rem';
+  };
+
+  // ---------- трасса: карта и условия свободного заезда
+  const W = grid('map'),
+    set = el('div', 'x-pane x-set');
+  let sel = OPT.map | 0;
+  const posters = MAPS.map(m => {
+    const b = el('button', 'x-mapc');
+    b.append(K.shot(m.k), el('b', '', m.n), el('span', '', m.s));
+    if (m.id == OPT.map) {
+      const c = el('canvas', 'x-map');
+      c.width = c.height = 480;
+      g.map(c);
+      b.append(c);
+    }
+    return b;
+  });
+  const wrap = el('div', 'x-maps');
+  W.append(wrap, set);
+  const Dmap = new Pick(wrap, {
+    grid: 1,
+    on: i => {
+      sel = i;
+      A.map();
+    },
+    act: () => document.getElementById('xgo').click(),
+  });
+  Dmap.set(posters, sel);
+  const row = (t, k, L) =>
+    group(
+      t,
+      seg(L, OPT[k], v => {
+        OPT[k] = v;
+        g.save();
+        g.apply(k);
+        const i = [...set.querySelectorAll('button')].indexOf(document.activeElement);
+        A.map();
+        if (i >= 0) set.querySelectorAll('button')[i]?.focus({ preventScroll: true });
+      }),
+    );
+  A.map = () => {
+    set.replaceChildren(
+      el('h3', '', 'Условия'),
+      row('Время суток', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]),
+      row('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]),
+      row('Круги', 'laps', [[1, '1'], [2, '2'], [3, '3'], [5, '5']]),
+      row('Соперников', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),
+      row('Как они ездят', 'lvl', [[0, 'Новички'], [1, 'Гонщики'], [2, 'Профи'], [3, 'Легенды']]),
+      row('Нитро на дороге', 'pk', [[0, 'Нет'], [1, 'Обычно'], [2, 'Много']]),
+      el('p', 'x-text', 'Это для свободных заездов. В карьере у каждой ступени свои условия'),
+    );
+    const m = MODES[OPT.mode] || MODES[0];
+    if (sel == OPT.map) K.main(m.id == 'race' ? 'Гонка' : m.n, true, '');
+    else
+      K.main('Поехали: ' + MAPS[sel].n, true, 'Игра загрузит карту заново, это до минуты', () => {
+        OPT.map = MAPS[sel].id;
+        g.save();
+        location.reload();
+      });
+  };
+  A.mapBack = () => {
+    // ушли, не переехав: в следующий раз выбрана та карта, что загружена
+    sel = OPT.map | 0;
+    Dmap.go(sel, 1, 1);
+  };
+
+  // ---------- испытания дня
+  const Y = grid('day'),
+    left = el('p', 'x-text');
+  const take = i => {
+    const n = g.drv.claim(i);
+    if (!n) return;
+    g.SC.UIS.buy('car');
+    g.upUI();
+    K.note('Получено ' + rub(n));
+    A.day();
+    if (!calm) Y.children[i].animate([{ scale: 0.94 }, { scale: 1.03, offset: 0.5 }, {}], { duration: 320, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+    Y.children[i + 1]?.querySelector('button')?.focus({ preventScroll: true });
+  };
+  A.day = () => {
+    const T = g.drv.today(),
+      q7 = g.drv.row();
+    Y.replaceChildren(
+      ...T.map(t => {
+        const d = el('div', 'x-day' + (t.got ? ' ok' : '')),
+          e = el('em'),
+          c = cells(60);
+        c.put(t.v / t.n);
+        e.append(el('span', '', t.got ? 'Награда получена' : t.ok ? 'Готово' : n0(t.v) + ' из ' + t.n), el('span', '', rub(t.pay)));
+        const b = t.got ? null : t.ok ? key('Забрать ' + rub(t.pay), () => take(t.i), 'main mid') : key(t.mn, () => (g.goMode(t.mode), 0), 'mid');
+        d.append(K.shot(t.shot), el('b', '', t.t), el('span', '', t.s), e, c, ...(b ? [b] : []));
+        return d;
+      }),
+    );
+    const p = el('div', 'x-pane'),
+      r = el('div', 'x-row7'),
+      pay = g.drv.ROW[Math.min(6, q7.today ? q7.n - 1 : q7.n)];
+    for (let i = 0; i < 7; i++) r.append(el('i', i < q7.n ? 'y' : i == q7.n && !q7.today ? 'n' : '', i + 1));
+    left.textContent = 'Новые испытания через ' + clock(g.drv.left());
+    p.append(
+      el('h3', '', 'Дни подряд'),
+      el('p', 'x-text', q7.today ? 'Сегодня всё сделано. Приходи завтра, премия растёт' : 'Сделай все три и забери награды: сверху дадут ' + rub(pay)),
+      r,
+      K.facts(g.drv.ROW.map((v, i) => ['День ' + (i + 1), rub(v)])),
+      left,
+    );
+    left.style.marginTop = '1.2rem';
+    Y.append(p);
+  };
+  setInterval(() => K.tab() == 'day' && (left.textContent = 'Новые испытания через ' + clock(g.drv.left())), 2e4);
+
+  // ---------- арсенал: то же, что справочник на паузе, только окном меню
+  let book = null;
+  A.arms = () => {
+    if (!book) {
+      book = armBook(calm, () => K.tab() == 'arms' && g.SC.UIS.page?.(0));
+      const p = K.page('arms');
+      p.querySelector('.x-wing.l').append(book.grid);
+      p.querySelector('.x-wing.r').append(book.pane);
+    }
+    book.pick(book.cur, 1);
+  };
+  A.Dmap = Dmap;
+  return A;
+}

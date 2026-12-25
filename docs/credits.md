@@ -93,5 +93,7 @@
 | Знак FIRELAP RACING | `game/assets/logo_*.webp` | Буквы нарисованы нами (`tools/logo/glyph.py`), чужого шрифта нет. Сняты в Blender (`sign.py`), свечение и бегущий огонь считает `logo.py` |
 | Обложка | `docs/cover/`, скрипты `tools/cover/` | Своя сцена в Blender, огонь своя симуляция. Машины Ferrari F40 и Nissan Skyline R34 из архива моделей, авторы указаны выше вместе с машинами; значок марки на решётке убран |
 | Экран загрузки | `game/assets/load_*.webp` | Та же сцена, разложена на слои `tools/logo/load.py`. Дождь и капли считает `wet.py` |
-| Снимки карточек меню | `game/assets/shots.webp` | Кадры самой игры: `check/shots.js`, цвет `tools/shots.py` |
+| Снимки карточек меню | `game/assets/tiles/*.webp` | Кадры самой игры: `check/shots.js`, цвет `tools/shots.py` |
+| Буквы меню Sofia Sans Extra Condensed | `game/assets/fonts/fire*.woff2` | [Google Fonts](https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed), OFL, `OFL-sofia-extra.txt` |
+| Буквы меню Onest | `game/assets/fonts/onest.woff2` | [Google Fonts](https://fonts.google.com/specimen/Onest), OFL, `OFL-onest.txt` |
 | Значок и окно установки | `installer/icon.ico`, `side.bmp`, `small.bmp` | `installer/icon.py` и `installer/art.py` из знака и обложки |
