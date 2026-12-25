@@ -1,0 +1,113 @@
+﻿МОДЕЛИ МАШИН ИЗ BLINK RACE
+
+Формат GLB: открывается в Blender (Файл > Импорт > glTF 2.0), Windows 3D и на сайте gltf-viewer.donmccurdy.com.
+Лицензия CC BY 4.0, если не написано другое: использовать и менять можно, автора указывать обязательно.
+Марки машин принадлежат их владельцам: для публичного выпуска нужно их разрешение.
+
+=== 1 В игре ===
+Afsona EV.glb: «Afsona, Modern Electric Hyper Car», автор gbarzu, CC BY 4.0, https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1
+Audi e-tron GT.glb: «Audi e-Tron GT - made with Blender», автор gbarzu, CC BY 4.0, https://sketchfab.com/3d-models/a48a8c4ac4474c47b8ddf5bba754db40
+Audi R8.glb: «Audi R8», автор wallon, CC BY 4.0, https://sketchfab.com/3d-models/audi-r8-e17e438f076f4427a58d93aa779edaed
+Audi RS5.glb: «Audi RS5», автор WillisChiejina, CC BY 4.0, https://sketchfab.com/3d-models/75d636ab26b1423ca61ffd0fd758fd0a
+BMW 1M.glb: «BMW 1M (BMW benchmark)», автор Mike Pan, CC0, https://www.blender.org/download/demo-files/
+BMW M2.glb: «BMW M2», автор Manuel Contento, CC BY 4.0, https://sketchfab.com/3d-models/394feedd0a0742c595917c7b0f6edcad
+BMW M3 E30.glb: «BMW M3 E30», автор Artem P, CC BY 4.0, https://sketchfab.com/3d-models/6d67d12a2abe4e119842f65e46fa2f67
+BMW M4.glb: «BMW G82 M4», автор vecarz, CC BY 4.0, https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7
+BMW M6.glb: «BMW M6», автор tyrant monkey, CC0, https://www.blendswap.com/blend/3557
+BMW M8.glb: «Bmw 8 3D model», автор RADEONGAMER, CC BY 4.0, https://sketchfab.com/3d-models/b22f72e755ec4f3b8327c81c1fa24f05
+Bugatti Veyron.glb: «Bugatti Veyron 16.4 Super Sport», автор andikapratamaw, CC BY 4.0, https://sketchfab.com/3d-models/bugatti-veyron-164-super-sport-lowpoly-0ee4c65face949efa4500deb17c79150
+Chevrolet Camaro 1970.glb: «1970 Chevrolet Camaro Pro Touring», автор everhard, CC BY 4.0, https://sketchfab.com/3d-models/dfad2dbf7db0401bb4cad60f657ff765
+Chevrolet Camaro SDC.glb: «Camaro LS-DC™️», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386
+Chevrolet Corvette C7.glb: «Chevrolet Corvette (C7)», автор Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/2b509d1bce104224b147c81757f6f43a
+DeLorean DMC-12.glb: «Delorean (highpoly)», автор Cristianolop, CC BY 4.0, https://sketchfab.com/3d-models/18ecd0636aaa4373a903b76f9050c291
+Dodge Challenger.glb: «Dodge Challenger SRT», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa
+Dodge Challenger 1970.glb: «Dodge Challenger 1970», автор Artem P, CC BY 4.0, https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8
+Dodge Challenger SRT Demon.glb: «Dodge Challenger SRT DEMON SDC», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c
+Dodge Charger Widebody.glb: «Dodge Charger Scatpack Widebody», автор fvrenbld, CC BY 4.0, https://sketchfab.com/3d-models/dodge-charger-scatpack-widebody-1c24796a8a0f4e5baa8e9e349e9a2f6b
+Ferrari 348 TB.glb: «Ferrari 348TB», автор Artem P, CC BY 4.0, https://sketchfab.com/3d-models/6dacb03f644d49dcb86735b8a080ea6c
+Ferrari 488 Pista.glb: «2019 Ferrari 488 Pista», автор Ddiaz Design, CC BY 4.0, https://sketchfab.com/3d-models/2019-ferrari-488-pista-1d1344847d8540e9a6a7f21184ab7769
+Ferrari 488 Widebody.glb: «Ferrari 488 Pista Widebody», автор gg7747boyz, CC BY 4.0, https://sketchfab.com/3d-models/ferrari-488-pista-widebody-16c28f5b3ed24991ac3d1208f4a8bc1f
+Ferrari F40.glb: «Ferrari F40 SDC», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/eb4aaa86c5224f58b3c2123860edc107
+Ford Capri Group B.glb: «Ford Capri Group B», автор Tiaan.Pretorius, CC BY 4.0, https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9
+Ford Mustang.glb: «Ford Mustang ROUSH 2019», автор _the.render.box_, CC BY 4.0, https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80
+Honda Civic Type R 1998.glb: «Honda Civic Type R -98 (Free Asset)», автор tiedtke, CC BY 4.0, https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a
+Honda NSX 1990.glb: «Honda NSX 1990», автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d
+Hoonicorn V2.glb: «Hoonicorn V2 Rigged Blender», автор Speed12, CC BY 4.0, https://sketchfab.com/3d-models/hoonicorn-v2-rigged-blender-6d357b4c3fec4cee932d94de83333b40
+Khronos Concept.glb: «CarConcept», автор Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, CC BY 4.0, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Koenigsegg Agera RS.glb: «Koenigsegg Agera RS», автор RongstadJ, CC BY 4.0, https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13
+Koenigsegg Gemera.glb: «Koenigsegg Gemera LB⭐silhouette», автор gg7747boyz, CC BY 4.0, https://sketchfab.com/3d-models/koenigsegg-gemera-lbsilhouette-08e982b173164030905ebdef94e1436b
+Lamborghini Aventador SVJ.glb: «Lamborghini Aventador SVJ SDC», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/784e4656aca649cca55d6b18740a19b2
+Lamborghini Centenario.glb: «Lamborghini Centenario LP-770», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/free-lamborghini-centenario-lp-770-f70732dbd53c4c9daef0b9904d51dd5a
+Lamborghini Countach LPI 800-4.glb: «2021 Lamborghini Countach LPI 800-4», автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/d76b94884432422b966d1a7f8815afb5
+Lamborghini Gallardo.glb: «Lamborghini Gallardo 2010», автор Artem P, CC BY 4.0, https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56
+Lamborghini Huracan Falcon.glb: «Huracan Falcon™️», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/ac4bfe9c5e8d42fda5691f78e8931b95
+Lamborghini Terzo Millennio.glb: «( FREE ) Lamborghini Terzo Millennio», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/7ad3dffa9d344c3c978eafcc220cb709
+Lamborghini Urus.glb: «( FREE ) Lamborghini Urus - SDC Carbone Edition», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e
+Lamborghini V12 Vision.glb: «Lamborghini V12 Vision Gran Turismo», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/b1d2f1c3c147400db1bde06c5baa6199
+Lancia Delta Integrale.glb: «Lancia Delta HF Integrale evo 2», автор TARANTULA, CC BY 4.0, https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7
+Land Rover Defender 110.glb: «Land Rover Defender 110», автор meeww, CC BY 4.0, https://sketchfab.com/3d-models/5773ec04488b46148816b5f7a9f3f44f
+Mazda RX-7.glb: «Mazda RX-7», автор wallon, CC BY 4.0, https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2
+McLaren P1 GTR.glb: «Free McLaren P1 GTR», автор ALIEEEN, CC BY 4.0, https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39
+Mercedes A45 AMG.glb: «Mercedes-Benz A45 AMG 2018», автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/9482f251f9c34a6e91d7777db5934cfc
+Mercedes G63.glb: «Mercedes-Benz G63 AMG», автор pranav27, CC BY 4.0, https://sketchfab.com/3d-models/mercedes-benz-g-class-g63-amg-fa70ea228e5749c2b4951a895385b055
+Mercedes SL65 AMG Black.glb: «Mercedes Benz SL65 Amg», автор All-Wide, CC BY 4.0, https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c
+Mercedes-AMG GT.glb: «Mercedes Benz AMG GT», автор Yan Carvalho, CC BY 4.0, https://sketchfab.com/3d-models/mercedes-benz-amg-gt-661dcab94455463784651a3ebc63cfb9
+Mitsubishi Lancer Evo.glb: «Mitsubishi Lancer Evolution IX», автор Benit Kibabu, CC BY 4.0, https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b
+Nissan 240Z Rocket Bunny.glb: «Nissan 240z Rocket Bunny», автор danok98, CC BY 4.0, https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0
+Nissan 300ZX.glb: «Nissan Fairlady 300ZX (Z32) 1989», автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/8c04336a4ed84f6f836760db8256f9f0
+Nissan GT-R.glb: «Nissan Skyline GTR r35», автор Black Snow, CC BY 4.0, https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2
+Nissan GT-R Liberty Walk.glb: «Nissan GTR Liberty Walk 2019», автор David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/nissan-gtr-liberty-walk-2019-c13c252fe1204eb7be06afc703c3e678
+Nissan Silvia S14 Tokyo.glb: «Silvia TOKYO™️», автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/dfd2d5191b444f8789df3df18c6134c5
+Nissan Silvia S15.glb: «Nissan Silvia S15 Custom», автор Socksthecat, CC BY 4.0, https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9
+Nissan Skyline GT-R R32.glb: «Nissan Skyline R32 GT-R», автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4
+Nissan Skyline GT-R R34.glb: «Nissan Skyline», автор soujagah, CC BY 4.0, https://sketchfab.com/3d-models/aeed89c97d8e4c95b115875064aaa1fd
+Nissan Skyline Kenmeri.glb: «Nissan Skyline GT-R C110 Kenmeri '73», автор Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/1a950b81ee274a0eb8014bd84ba047f5
+Porsche 911 GT3.glb: «Porsche 911 GT3», автор ChevroletSS, CC BY 4.0, https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792
+Porsche 911 RWB.glb: «[FREE] Porsche 911 RWB (993)», автор GORDEYKOMARK, CC BY 4.0, https://sketchfab.com/3d-models/free-porsche-911-rwb-993-523206619f5f4234aea72dc9305bb11a
+Porsche 911 Turbo 1975.glb: «Porsche 911 (930) Turbo 1975», автор Karol Miklas, CC BY 4.0, https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e
+Rolls-Royce Ghost.glb: «Rolls Royce Ghost», автор kurojishi, CC BY 4.0, https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62
+Subaru Impreza WRX STI.glb: «Subaru Impreza WRX STi 2004 Custom», автор MAC ULT ARTS, CC BY 4.0, https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0
+Tesla Cybertruck.glb: «The Tesla Cybertruck», автор The Exceptionist, CC BY 4.0, https://sketchfab.com/3d-models/fb9ac6229f6d4b2aae553b141668ba2f
+Tesla Roadster.glb: «Tesla Roadster», автор Mona x Supercars, CC BY 4.0, https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb
+Toyota AE86.glb: «Toyota AE86 Black Limited Kouki», автор Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/80854ba302034431b517f523db328129
+Toyota Supra.glb: «Toyota Supra MK IV», автор Martin Trafas, CC BY 4.0, https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8
+Багги.glb: «Dune Buggy», автор yellingorange, CC BY 4.0, https://sketchfab.com/3d-models/dune-buggy-0c914465dcfa455b8cff170c6ed75d47
+Байк.glb: «SPY-HYPERSPORT», автор Amvall, CC BY 4.0, https://sketchfab.com/3d-models/spy-hypersport-158b48d550144451a59731720f63650a
+Хот-род пикап.glb: «Hot Rod Pickup», автор Fredrik Johansen, CC BY 4.0, https://sketchfab.com/3d-models/7b882dc2d7ed407689f8e851d5f8250f
+
+=== 2 Не вошли ===
+Скачаны, но в игру не взяты: слабое качество, повреждены или неясно, откуда взяты (есть признаки, что некоторые вытащены из других игр).
+Для своей игры или продажи их лучше не использовать.
+
+Subaru BRZ Varis.glb: автор Socksthecat, CC BY 4.0, https://sketchfab.com/3d-models/8fecd93279644ada9111c5bfa2226327
+Porsche 911 C4S 2020 Aerokit.glb: автор JK3Dstudios, CC BY 4.0, https://sketchfab.com/3d-models/ee69c474a1cc4085944cde4cb7ae87db
+2019 Chevrolet Corvette C8 Stingray.glb: автор Hari, CC BY 4.0, https://sketchfab.com/3d-models/790c40ccff6843eab0b7b4bd18421ff8
+19' Bugatti Chiron (Crxw Shinobi Collection).glb: автор Crxw, CC BY 4.0, https://sketchfab.com/3d-models/ec42872c0e974f0087af9fe113c34e67
+Tesla CyberTruck 66 Sahara-Sport SDC.glb: автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/58045e65735c4dc3871aa2f165c1bf19
+2017 Aston Martin DB11 5.2L Twin-Turbo V12.glb: автор Hari, CC BY 4.0, https://sketchfab.com/3d-models/936854ba7dde46f09a47d355d433808c
+Aston Martin.glb: автор Francesco Coldesina, CC BY 4.0, https://sketchfab.com/3d-models/1633d1972aa84b7891dc50cd6e83cd18
+LOTUS ÉLISE.glb: автор Stéphane Agullo, CC BY 4.0, https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd
+Mitsubishi Lancer Evolution IX.glb: автор Benit Kibabu, CC BY 4.0, https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b
+BMW F22 EUROFIGHTER.glb: автор autoNgraphic, CC BY 4.0, https://sketchfab.com/3d-models/d4ffe0df9066481fa028eb1e1348c4b0
+Ferrari 458 Italia.glb: автор vicent091036, CC BY 4.0, https://sketchfab.com/3d-models/57bf6cc56931426e87494f554df1dab6
+Ford GT.glb: автор nikhil123ghorpade, CC BY 4.0, https://sketchfab.com/3d-models/088be55d7d01465394350e989dd0e03c
+Toyota GR Supra.glb: автор thelightning, CC BY 4.0, https://sketchfab.com/3d-models/9231f2d5e71a43dd87603dc0b339d99d
+Mercedes-Benz 300 SL Gullwing.glb: автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/505241c829c540a4921533000736904e
+Corvette Stingray.glb: автор Harri3D, CC BY 4.0, https://sketchfab.com/3d-models/edabade6d6074197ba73a52809e398a4
+Lamborghini Huracan GT3 - Squadra Corse SDC.glb: автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/73a36cae82004672a024f83d409cf334
+LaFerrari 2013.glb: автор Ciasny, CC BY 4.0, https://sketchfab.com/3d-models/f94a48ce9200403f9b0d56a29a0661bf
+Lexus LC-500.glb: автор Socksthecat, CC BY 4.0, https://sketchfab.com/3d-models/3f6118da005a457a9ce6d737e5d1e37d
+BMW M3 Sedan topaz blue car.glb: автор stefrolland, CC BY 4.0, https://sketchfab.com/3d-models/981462d1149b48628fc3d8d993a3f959
+Ford Mustang Mach 1.glb: автор BaldGuyMartin, CC BY 4.0, https://sketchfab.com/3d-models/fd8d342bb5ad45a999c5908fa0311b58
+( FREE ) Monster Truck - Vehicle Off-Road.glb: автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/08d95dba4f1a45cd88504f52c440cf54
+Muscle Car Concept.glb: автор ViktorKom, CC BY 4.0, https://sketchfab.com/3d-models/aa5dbdc7d492478ababfd4d385b8339f
+Bugatti - La Voiture Noire.glb: автор SINNIK, CC BY 4.0, https://sketchfab.com/3d-models/b713f2e7c48842c194084cf42b0b7a5f
+Ferrari 330 P4.glb: автор Sunny, CC BY 4.0, https://sketchfab.com/3d-models/0c42a3e729114e71861d124ddfb270df
+Ford Mustang ROUSH 2019 - Stage 3.glb: автор _the.render.box_, CC BY 4.0, https://sketchfab.com/3d-models/c3be292e50774be98bac9de749579d80
+Lexus SC300 1993.glb: автор Lexyc16, CC BY 4.0, https://sketchfab.com/3d-models/2070ca6185464d8f9dd44a59e674392b
+McLaren Senna.glb: автор LiteBeet, CC BY 4.0, https://sketchfab.com/3d-models/42a67f79f3d64ba58c7746b6d48d0ab7
+2020 Lamborghini Sian FKP37 Texture Reupload.glb: автор Hari, CC BY 4.0, https://sketchfab.com/3d-models/f59fafa2f66841988cd35a089c3067ca
+Lamborghini Aventador SVJ SDC ( FREE ).glb: автор SDC PERFORMANCE™️, CC BY 4.0, https://sketchfab.com/3d-models/784e4656aca649cca55d6b18740a19b2
+Aston Martin Victor.glb: автор TechnoBeast, CC BY 4.0, https://sketchfab.com/3d-models/9cf10b56b7b947d28e5d429dbac04aa2
+Nissan 180sx v1.glb: автор autoNgraphic, CC BY 4.0, https://sketchfab.com/3d-models/b37cea6e8a864a2aa602934ddb0e6ff0
+Pagani Zonda C12.glb: автор jpo1703, CC BY 4.0, https://sketchfab.com/3d-models/de954b33bc8e4552903f98941ae41be2
