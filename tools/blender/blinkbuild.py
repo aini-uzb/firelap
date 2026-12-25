@@ -1308,6 +1308,8 @@ def glow(s, G):
         if o: G[('', to, 0)] = merge([G.get(('', to, 0)), *o])
         return n
     kinds = lambda front: {m for (c, m, j), q in G.items() if c != 'y' and len(q['I']) and (np.abs(q['P'][:, 2]) > 1.2).any() and ((q['P'][:, 2].mean() > 0) == front)}
+    for x, y, z, rr, *k in s.r.get('lamps', []): # лампы по записи, сразу обе стороны
+        for sx in (-1, 1): G[(k[0] if k else '', 'head', 0)] = merge([G.get((k[0] if k else '', 'head', 0)), disc(sx * x, y, z, rr)])
     if 'head' not in kinds(True): s.say('свои лампы фар не нашлись, поставлено', bulbs(s, G))
     if 'brake' not in kinds(False): s.say('свои огни стопов не нашлись, поставлено', put(('lensr',), False, 'brake', .94, .012))
 
