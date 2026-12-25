@@ -61,6 +61,10 @@
 | Lancia Delta Integrale | [Lancia Delta HF Integrale evo 2](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | TARANTULA | CC BY 4.0 |
 | Lamborghini Urus | [( FREE ) Lamborghini Urus - SDC Carbone Edition](https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Mercedes SL65 AMG Black | [Mercedes Benz SL65 Amg](https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c) | All-Wide | CC BY 4.0 |
+| Nissan GT-R R35 | [Nissan Skyline GTR r35](https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2) | Black Snow | CC BY 4.0 |
+| Nissan Silvia S15 | [Nissan Silvia S15 Custom](https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9) | Socksthecat | CC BY 4.0 |
+| Nissan 240Z Rocket Bunny | [Nissan 240z Rocket Bunny](https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0) | danok98 | CC BY 4.0 |
+| Porsche 911 GT3 RS | [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) | ChevroletSS | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

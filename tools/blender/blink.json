@@ -1301,5 +1301,282 @@
   "tint": {
    "matt*": "1c1d1f"
   }
+ },
+ "gtr": {
+  "file": "Nissan GT-R",
+  "wb": 2.78,
+  "name": "Nissan GT-R R35",
+  "brand": "Nissan",
+  "kind": "Спорткар",
+  "sub": "Полный привод и две турбины. Стартует так, что темнеет в глазах",
+  "st": [
+   87,
+   94,
+   78,
+   58,
+   58
+  ],
+  "ph": {
+   "power": 1.36,
+   "aero": 1.5,
+   "drag": 0.88,
+   "gripK": 1.1,
+   "off": 1.0,
+   "turnK": 0.74,
+   "driftK": 0.94,
+   "driftA": 0.92,
+   "tough": 0.95,
+   "ram": 1.15
+  },
+  "snd": "v6t",
+  "pr": 22000,
+  "pl": "Н 035 ГТ",
+  "cols": [
+   10910242,
+   9212054,
+   1184534,
+   10489880,
+   15000800
+  ],
+  "col": 10910242,
+  "by": [
+   "Nissan Skyline GTR r35",
+   "Black Snow",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2"
+  ],
+  "mat": {
+   "r35_signal_R_2017.001": "gloss",
+   "r35_lights": "chrome",
+   "r35_cf": "carbon",
+   "r35_badges#[1-9]*": "x"
+  },
+  "lift": 0.02,
+  "tuck": [
+   0.03,
+   0
+  ],
+  "nokit": [
+   "hd"
+  ],
+  "wheel": {
+   "r35_wheel_05a*": "rim",
+   "amdb11_misc_chrome.002": "trim"
+  },
+  "plate": 0.65,
+  "ps": 0.9,
+  "tint": {
+   "r35_plastic_grey": "26272a",
+   "r35_engines": "4c4e52"
+  }
+ },
+ "s15": {
+  "file": "Nissan Silvia S15",
+  "wb": 2.525,
+  "name": "Nissan Silvia S15",
+  "brand": "Nissan",
+  "kind": "Дрифт-кар",
+  "sub": "Рождена ехать боком. Газ в пол, руль навстречу, дым до горизонта",
+  "st": [
+   72,
+   76,
+   80,
+   98,
+   40
+  ],
+  "ph": {
+   "power": 1.12,
+   "aero": 1.3,
+   "drag": 0.96,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.8,
+   "driftK": 1.24,
+   "driftA": 1.22,
+   "tough": 1.1,
+   "ram": 0.9
+  },
+  "snd": "i4t",
+  "pr": 14500,
+  "pl": "С 015 ДР",
+  "cols": [
+   957596,
+   5905542,
+   15132386,
+   13161472,
+   1447964
+  ],
+  "col": 957596,
+  "by": [
+   "Nissan Silvia S15 Custom",
+   "Socksthecat",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-silvia-s15-custom-2c3481e502c24d818d23a5eb2be8dac9"
+  ],
+  "mat": {
+   "material_29": "carbon",
+   "DECK2": "carbon",
+   "material_36*": "brake",
+   "material_37*": "brake"
+  },
+  "cut": {
+   "by": 0.5
+  },
+  "fix": [
+   {
+    "o": "*DECK*",
+    "pan": "w"
+   },
+   {
+    "o": "*POSTS*",
+    "pan": "w"
+   }
+  ],
+  "wheel": {
+   "logo_1": "rim",
+   "logo_2": "rim",
+   "generic_*": "tyre"
+  },
+  "plate": 0.43,
+  "ps": 0.7
+ },
+ "z240": {
+  "file": "Nissan 240Z Rocket Bunny",
+  "wb": 2.305,
+  "name": "Nissan 240Z Rocket Bunny",
+  "brand": "Nissan",
+  "kind": "Классика",
+  "sub": "Старая школа с широкими крыльями. Лёгкая и звонкая, любит точную руку",
+  "st": [
+   68,
+   70,
+   80,
+   84,
+   38
+  ],
+  "ph": {
+   "power": 1.06,
+   "aero": 1.05,
+   "drag": 0.96,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.8,
+   "driftK": 1.14,
+   "driftA": 1.1,
+   "tough": 1.15,
+   "ram": 0.8
+  },
+  "snd": "i6",
+  "pr": 12500,
+  "pl": "Н 240 ЗЕ",
+  "cols": [
+   2050614,
+   13653007,
+   9310228,
+   14867656,
+   2369324
+  ],
+  "col": 2050614,
+  "by": [
+   "Nissan 240z Rocket Bunny",
+   "danok98",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/nissan-240z-rocket-bunny-2e8630e7c085464cb332cec0f5faaef0"
+  ],
+  "mat": {
+   "Material.032*": "trim",
+   "Material.024*": "paint1",
+   "Material.019*": "paint1",
+   "Material.020*": "paint1",
+   "Material.018*": "paint1",
+   "Material.034*": "paint1"
+  },
+  "lift": 0.03,
+  "wheel": {
+   "Material.030*": "tyre",
+   "Material.004*": "rim",
+   "Material.123": "trim",
+   "Material.001#[2-9]": "disc"
+  },
+  "plate": 0.64,
+  "ps": 0.62,
+  "tint": {
+   "Material.004*": "9a9da2"
+  }
+ },
+ "gt3": {
+  "file": "Porsche 911 GT3",
+  "wb": 2.457,
+  "name": "Porsche 911 GT3 RS",
+  "brand": "Porsche",
+  "kind": "Суперкар",
+  "sub": "Трековый снаряд без турбин. Держит дорогу, как приклеенный",
+  "st": [
+   86,
+   87,
+   95,
+   50,
+   44
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 2.0,
+   "drag": 0.84,
+   "gripK": 1.14,
+   "off": 0.75,
+   "turnK": 0.86,
+   "driftK": 0.9,
+   "driftA": 0.9,
+   "tough": 1.15,
+   "ram": 0.95
+  },
+  "snd": "f6",
+  "pr": 28000,
+  "pl": "П 911 РС",
+  "cols": [
+   14566408,
+   15000800,
+   1483594,
+   1513499,
+   2056112
+  ],
+  "col": 14566408,
+  "eng": "нет",
+  "by": [
+   "Porsche 911 GT3",
+   "ChevroletSS",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792"
+  ],
+  "mat": {
+   "EXT_Carpaint_Plastic.001": "trim",
+   "INT_Carpaint.004": "trim",
+   "EXT_Carpaint_Aluminium.001": "trim",
+   "EXT_Front_Light.001": "chrome"
+  },
+  "wheel": {
+   "EXT_Rim.004": "rim"
+  },
+  "stw": [
+   0.37,
+   0.85,
+   0.45
+  ],
+  "fix": [
+   {
+    "m": "EXT_Glass_light_EXT*",
+    "box": [
+     0.2,
+     1,
+     0.3,
+     1,
+     -2.6,
+     -1.6
+    ],
+    "to": "lensr"
+   }
+  ],
+  "plate": 0.5,
+  "ps": 0.9
  }
 }
