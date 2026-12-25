@@ -2269,5 +2269,58 @@
   ],
   "plate": 0.385,
   "ps": 0.75
+ },
+ "gall": {
+  "file": "Lamborghini Gallardo",
+  "wb": 2.56,
+  "mat": {
+   "grid#*": "trim",
+   "grid_back*": "inner",
+   "exhaust_grid*": "inner",
+   "light_glow_back*": "brake"
+  },
+  "name": "Lamborghini Gallardo",
+  "brand": "Lamborghini",
+  "kind": "Суперкар",
+  "sub": "Десять цилиндров за спиной орут на весь город. Цепкая, резкая, нервная",
+  "st": [
+   89,
+   90,
+   84,
+   58,
+   42
+  ],
+  "ph": {
+   "power": 1.34,
+   "aero": 1.5,
+   "drag": 0.82,
+   "gripK": 1.09,
+   "off": 0.8,
+   "turnK": 0.76,
+   "driftK": 0.95,
+   "driftA": 0.93,
+   "tough": 1.15,
+   "ram": 1.0
+  },
+  "snd": "v10",
+  "eng": "нет",
+  "pr": 25500,
+  "pl": "Г 520 ЛП",
+  "cols": [
+   15909376,
+   13421772,
+   1184274,
+   14176000,
+   3120144
+  ],
+  "col": 15909376,
+  "by": [
+   "Lamborghini Gallardo 2010",
+   "Artem P",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/ff0eb2242d0e42eb8b7034b4db639e56"
+  ],
+  "plate": 0.355,
+  "ps": 0.8
  }
 }
