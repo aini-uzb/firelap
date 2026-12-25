@@ -509,7 +509,7 @@ async function boot() {
   }
   const bayF = file('bay.json', 'bin').catch(() => null), // начинка машин: bay.js
     carF = file('cars.json', 'bin', 1),
-    treeF = file(TREES ? `trees${TREES}.bin` : 'treegeo.json', 'bin'),
+    treeF = TREES ? file(`trees${TREES}.bin`, 'raw') : file('treegeo.json', 'bin'),
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
@@ -7088,6 +7088,7 @@ function advance(dt) {
         fin: fin?.kind,
         map: CITY ? 'city' : 'wild',
         land: LAND,
+        sea: trk.land?.coast ? clamp(1 - (trk.land.coast(P.z) - P.x - 20) / 230, 0, 1) : 0,
       },
     );
     SC?.sound();

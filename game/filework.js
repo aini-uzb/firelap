@@ -26,6 +26,7 @@ self.onmessage = async ({ data: { id, p, how } }) => {
     let v,
       t = [];
     if (how == 'img') t = [(v = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))];
+    else if (how == 'raw') v = [{}, (t = [await b.arrayBuffer()])[0]]; // голые числа: деревья карт 3 и 4
     else {
       v = JSON.parse(await b.text());
       // упакованная двоичная часть: сама она отдельно, описание отдельно

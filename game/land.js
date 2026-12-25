@@ -318,7 +318,7 @@ export async function buildLand(trk, A, Q) {
     uM.value = tex(m, FW, FH, T.RGFormat, T.UnsignedByteType, 1);
   }
   await pause();
-  const MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS }, L);
+  const MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS }, L, TUN);
   // ---------- земля плитками. Соседние плитки разной густоты сходятся без щелей: к краю своего круга лишние точки сползают на места редкой сетки
   const TL = 160,
     CE = Q.lo ? [32, 16, 8, 4] : [64, 32, 16, 8, 4],

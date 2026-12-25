@@ -30,7 +30,7 @@ const LOOK = {
     w1: '.0060,.0130,.0100', w2: '.070,.062,.036', w0: '.0050,.0110,.0090', wh: '.30',
   },
 };
-export function landMats(A, D, F, L) {
+export function landMats(A, D, F, L, TUN = []) {
   const P = LOOK[D.look || 'les'],
     red = D.look == 'red',
     lay = layers(D.id, D.lay),
@@ -41,6 +41,8 @@ export function landMats(A, D, F, L) {
     SEA = D.sea.toFixed(2),
     H = HALF.toFixed(2),
     hs = { uF: F.uF, uM: F.uM, uK: F.uK, uCam: U.cam };
+  // в тоннеле дорога темнее, под лампами тёплые пятна (лампа каждые три секции, tunnel.js)
+  const TNL = TUN.length ? `{float tk=0.;${TUN.map(q => `tk=max(tk,smoothstep(${(q.s0 - 1).toFixed(1)},${(q.s0 + 16).toFixed(1)},vR.y)*smoothstep(${(q.s0 + q.len + 1).toFixed(1)},${(q.s0 + q.len - 16).toFixed(1)},vR.y));`).join('')}if(tk>0.){float lp=.5+.5*cos((vR.y)*.69813);tLp=tk*(.35+.65*lp)*exp(-pow(abs(abs(vR.x)-4.6),2.)*.05);diffuseColor.rgb*=1.-.45*tk;}}` : '';
   // ---------- слова, общие для земли и травы: из чего складывается цвет луга
   const MEAD = `vec3 meadC(vec2 p,vec3 n1,vec3 n2,out float dry){dry=smoothstep(.40,.70,n1.g*.6+n2.b*.4);vec3 g=mix(vec3(${P.g1}),vec3(${P.g2}),n2.g);g=mix(g,vec3(${P.g3}),dry*.72);return g*(.66+.50*n1.b+.22*n2.r);}
 `;
@@ -156,7 +158,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
   const START = `if(s<1.6&&s>=0.){vec2 q=floor(vec2(d*2.,s*2.));if(e<${(HALF - 0.3).toFixed(2)})w=max(w,mod(q.x+q.y,2.));}float bk=${L.toFixed(3)}-s;if(bk<84.&&bk>4.){float r=mod(bk-8.,9.),row=floor((bk-8.)/9.),sg=mod(row,2.)<.5?-1.:1.;float x=d-sg*2.5;if(bk>8.&&row<8.)w=max(w,max(lq(r,.2,.07,ps)*step(abs(x),1.25),step(r,2.)*step(.2,r)*max(lq(x,1.2,.06,pd),lq(x,-1.2,.06,pd))));}`;
   const WET = `float wet=uWet*mix(.72,1.,smoothstep(.46,.66,n2.b*.6+n1.r*.55));if(uRn.y>0.){float op=mix(.45,1.,openS(vW+vec3((n2.g-.5)*4.,1.6,(n2.r-.5)*4.)));wet*=op;rFi=op;rPu=pudl(n1,n2,aTr,smoothstep(${(HALF - 2.2).toFixed(2)},${(HALF - 0.2).toFixed(2)},e),FINE)*smoothstep(.3,.8,op);c*=1.-.12*op;if(dsV<60.)rQ=rip(vW.xz,sqrt(max(fwidth(vW.x),1e-4)*max(fwidth(vW.z),1e-4)))*mix(.10,.42,rPu)*rFi;}c*=1.-.40*wet;c*=1.-.40*rPu;`;
   const road = fx(new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0 }), {
-    key: RICH ? 'road3R' : 'road3L',
+    key: (RICH ? 'road3R' : 'road3L') + (TUN.length ? D.id : ''),
     u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tV: { value: A.gravel } }), tN: U.noiseT, tR: { value: A.roadD }, uWet: U.wet, uNight: U.night, ...rainU({}), ...cshU({}) },
     v: [
       ['#include <common>', '#include <common>\nattribute vec4 aR;varying vec4 vR;varying vec3 vW;'],
@@ -164,7 +166,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
     ],
     fp:
       (RICH ? 'uniform sampler2D tN;' : 'uniform sampler2D tA,tN;') +
-      'varying vec4 vR;varying vec3 vW;uniform float uWet,uNight;float rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
+      'varying vec4 vR;varying vec3 vW;uniform float uWet,uNight;float tLp=0.,rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
       RAINU +
       (LOW ? 'vec3 cshP;' : CSH) +
       (RICH ? BUMP + groundWords(D.id) + AXES + ASPHR : ASPH + 'float lq(float x,float c,float w,float p){return 1.-smoothstep(w,w+max(p*1.1,.012),abs(x-c));}') +
@@ -182,17 +184,17 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
  // край: трещины, обкрошенный асфальт, нанесённая земля
  {vec4 g=grC(${grav},P*.7,Px*.7,Py*.7);float q=e+(n2.g-.5)*.55+(g.a-.5)*.22,k=smoothstep(${(HALF - 0.12).toFixed(2)},${(HALF + 0.02).toFixed(2)},q),dt=smoothstep(${(HALF - 1.3).toFixed(2)},${(HALF - 0.1).toFixed(2)},q);c=mix(c,vec3(${P.dirt})*(.5+7.*a.g),dt*.34);if(k>0.){vec2 m;float h;vec3 v=shl(P,Px,Py,n2,m,h);c=mix(c,v,k);pN=mix(pN,m,k);aRg=mix(aRg,.95,k);aH-=.02*k;}}
  ${WET.replace('FINE', '1.-aHt*mix(.5,1.,aK_)')}
- rRf=clamp(mix(mix(.06,.30,uNight)*(.5+n2.g),1.,wet),0.,1.);if(uRn.y>0.)rRf=mix(mix(rRf*.6,.74,rFi),1.,rPu);diffuseColor.rgb=c;{float gz=pow(1.-clamp((cameraPosition.y-vW.y)/dsV,0.,1.),6.);aRg-=.10*gz*(1.-uWet);}rRg=clamp(aRg-.16*w*wear-.80*wet+.08*(n2.b-.5),.07,1.);if(uRn.y>0.)rRg=mix(max(rRg,mix(.5,.24,rFi)),.035,rPu);}`
+ rRf=clamp(mix(mix(.06,.30,uNight)*(.5+n2.g),1.,wet),0.,1.);if(uRn.y>0.)rRf=mix(mix(rRf*.6,.74,rFi),1.,rPu);diffuseColor.rgb=c;{float gz=pow(1.-clamp((cameraPosition.y-vW.y)/dsV,0.,1.),6.);aRg-=.10*gz*(1.-uWet);}rRg=clamp(aRg-.16*w*wear-.80*wet+.08*(n2.b-.5),.07,1.);if(uRn.y>0.)rRg=mix(max(rRg,mix(.5,.24,rFi)),.035,rPu);}${TNL}`
           : `#include <color_fragment>
 {cshP=vW;float d=vR.x,s=vR.y,e=abs(d),pd=fwidth(d),ps=fwidth(s);vec3 n1=texture2D(tN,vec2(d*.012,s*.0043)).rgb,n2=texture2D(tN,vec2(d,s)*.037).rgb,n3=texture2D(tN,vec2(d*.21,s*.0035)).rgb;float dsV=length(vViewPosition);
  vec3 c=asphalt(vec2(d,s),s,d,n1,n2,n3,vec2(vR.z,vR.w),3.7,0.,dsV)*.80,a=aA;float wear=smoothstep(.22,.52,n2.r*.55+a.r*.95),w=${LK};${START}c=mix(c,vec3(.62,.62,.6)*(.7+.5*a.r),w*wear*.92);
  float k=smoothstep(${(HALF - 0.12).toFixed(2)},${(HALF + 0.06).toFixed(2)},e+(n2.g-.5)*.5);if(k>0.){vec2 m;float h;c=mix(c,shl(vW.xz,vW.xz,vW.xz,n2,m,h),k);}
  ${WET.replace('FINE', 'a.g*3.+.3')}
- rRf=mix(mix(.06,.28,uNight),1.,wet);if(uRn.y>0.)rRf=mix(.74*rFi,1.,rPu);diffuseColor.rgb=c;rRg=clamp(aRg-.18*w+.1*(n2.b-.5),.38,1.);rRg=mix(rRg,.16,wet);if(uRn.y>0.)rRg=mix(max(rRg,.26),.035,rPu);}`,
+ rRf=mix(mix(.06,.28,uNight),1.,wet);if(uRn.y>0.)rRf=mix(.74*rFi,1.,rPu);diffuseColor.rgb=c;rRg=clamp(aRg-.18*w+.1*(n2.b-.5),.38,1.);rRg=mix(rRg,.16,wet);if(uRn.y>0.)rRg=mix(max(rRg,.26),.035,rPu);}${TNL}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=rRg;'],
       ['#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=mix(1.,.36,uWet);reflectedLight.directSpecular*=mix(1.,.5,uWet);' + PUDL],
-      ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=1.-rRf;'],
+      ['#include <opaque_fragment>', (TNL ? 'outgoingLight+=diffuseColor.rgb*vec3(3.2,2.2,1.25)*tLp;\n' : '') + '#include <opaque_fragment>\ngl_FragColor.a=1.-rRf;'],
       [
         '#include <normal_fragment_maps>',
         (RICH ? '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(pT*pN.x+pB*pN.y,0.)).xyz*(1.-.6*uWet*(1.-uRn.y)));normal=bmp(normal,aH,aK_,vViewPosition);' : '') +

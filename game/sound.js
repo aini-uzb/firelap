@@ -1066,6 +1066,12 @@ export class Sound {
     const r = typeof X.rain == 'number' ? X.rain : +this.rn || 0;
     this.rnS = (this.rnS || 0) + (r - (this.rnS || 0)) * 0.08;
     const v = this.rnS;
+    // прибой: тот же шум, но глухой, накатывает волнами. X.sea насколько близко вода, 0..1
+    if (X.sea > 0.01 && !X.tun) {
+      const t = this.ctx.currentTime,
+        w = Math.max(0, Math.sin(t * 0.83)) ** 2 + 0.6 * Math.max(0, Math.sin(t * 0.61 + 2)) ** 3;
+      this.hum('surf', 'rain', X.sea * (0.1 + 0.3 * w) * (k ? 1 : 0.6) * (inCar ? 0.5 : 1), { f: 340 + 900 * w, a: 0.35, to: this.bus });
+    }
     if (v < 0.01) return;
     const cov = X.tun ? 0.5 : 1;
     this.hum('rain', 'rain', 0.5 * Math.sqrt(v) * cov * (k ? 1 : 0.6) * (inCar ? 0.75 : 1), { f: X.tun ? 700 : inCar ? 2600 : v < 0.2 ? 1500 : 5000 + 14000 * v, a: 0.25, to: this.bus });
