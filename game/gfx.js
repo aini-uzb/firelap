@@ -124,6 +124,8 @@ export const [LITE, LOW] = (() => {
     return [false, false];
   }
 })();
+// настоящие поверхности города из сжатых картинок (tex.js, pave.js): только полный режим
+export const RICH = !LITE;
 // глубина карт теней в метрах: её знают шейдеры, поэтому менять только здесь
 export const SHD = { near: { half: LOW ? 34 : 46, far: 420 }, mid: { half: 130, far: 620 }, far: { far: 3600 } };
 const C = T.ShaderChunk;

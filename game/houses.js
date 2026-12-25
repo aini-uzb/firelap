@@ -1,10 +1,11 @@
 // Дома города: у каждого района свои виды стен, окон и крыш, первый этаж поделён на лавки со своей вывеской, входом и маркизой.
 // Стены рисует facade.js, накладные детали складываются в сетку квартала block.js. Случайность своя у каждого дома, по его месту: дом одинаков у всех игроков.
 import * as T from 'three';
-import { U, fx, LITE } from './gfx.js';
+import { U, fx, LITE, RICH } from './gfx.js';
+import { WALL, LW, wallU } from './tex.js';
 import { rng } from './sim.js';
 import { BUMP } from './surf.js';
-import { facadeMat } from './facade.js';
+import { facadeMat, CLADR } from './facade.js';
 import { Block, blockMat, K, part } from './block.js';
 import { SK } from './street_map.js';
 const { MAT, MET, PNT, GLS, LMP, PIC, TIL, CLO } = K;
@@ -55,6 +56,17 @@ const ZONE = {
   air: [['shed', [0xb8bec2, 0x7f98a8], 2], ['ribbon', CG, 2], ['metal', [0xc9cdd0, 0x9aa3a8], 2]],
   tech: [['metal', [0xd0d4d6, 0x5d666c, 0xa9b4ba], 3], ['ribbon', [0x9fb0b8, 0x6f8c98], 2], ['fins', CG, 1.5], ['grid', CD, 1.5], ['slats', [0xb8895a], 1]],
 };
+// настоящая поверхность стены (tex.js) и насколько дом запущен: 0 как вчера построен, 1 штукатурка сыплется
+const SKIN = {
+  classic: ['plas', 0.35], stone: ['ashl'], brick: ['brkd', 0, 'brko'], shutter: ['plas', 0.5], flats: ['stuc', 0.12], tiles: ['tile'], panel: ['cpan'], slab: ['ashl', 0, 'clay'],
+  deco: ['clay'], slats: ['wood'], metal: ['rust'], loft: ['brkd', 0, 'brko'], paint: ['brkp'], shed: ['prof'],
+};
+const skinOf = (name, seed, zn) => {
+  const q = SKIN[name] || ['rust'],
+    k = q[2] && (seed * 13.7) % 1 > 0.5 ? q[2] : q[0],
+    w = q[1] ? Math.min(0.9, q[1] * (zn == 'old' || zn == 'neon' || zn == 'works' ? 1.3 : zn == 'sea' || zn == 'vill' ? 0.55 : 0.8) * (0.3 + 1.3 * ((seed * 5.3) % 1))) : 0;
+  return LW[k] + w;
+};
 const FAR = [['curtain', CG, 3], ['fins', CG, 1], ['panel', C4, 2], ['flats', C4, 2], ['slab', C3, 2], ['classic', C1, 1.5], ['brick', C2, 1.5]];
 // что за вывески в районе: виды лавок, пусто — любые
 const TRADE = { old: [0, 0, 1, 2, 3, 5, 8, 6, 7], neon: [7, 7, 0, 0, 4, 2, 6, 5], down: [0, 3, 4, 10, 1, 3], biz: [0, 4, 10, 3, 1], shop: [3, 3, 4, 5, 9, 0, 2], sea: [0, 0, 1, 7, 9, 8, 10, 3], uni: [2, 2, 0, 1, 9, 4], stad: [9, 0, 5, 3], tech: [4, 4, 0, 10], sleep: [5, 5, 6, 1, 0, 8] };
@@ -67,6 +79,12 @@ const SHUT = part(388, 1772, 376, 84);
 const C0 = new T.Color(),
   mix = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t).getHex();
 
+// плоская крыша: рулонный ковёр с наплывами, у края отлив; бока накладок из той же штукатурки, что стена
+const TRIMR = `#include <color_fragment>
+ vec3 zA=vec3(-vTx.z,0.,vTx.x),tT=vTx,tB=zA;{float ds=length(vViewPosition);
+ if(vTn.y>.5&&min(vTs.x,vTs.z)>3.){vec2 q=vT.xz+vTs.zx,x=dFdx(q),y=dFdy(q);vec3 n=texture2D(tN,vTw.xz*.045).rgb,m=texture2D(tN,vTw.xz*.013).rgb;vec4 t=waC(${LW.btmn},q,x,y);vec2 b=vTs.xz*.5-abs(vT.xz);float ed=min(b.x,b.y);vec3 c=t.rgb*WM[${LW.btmn}]*mix(vec3(.105,.105,.110),vec3(.225,.215,.200),smoothstep(.3,.7,m.g))*(.72+.5*n.g);
+  if(ds<90.)wNm=waN(${LW.btmn},q,x,y);c*=1.-.45*exp(-max(ed-.5,0.)*1.6);c=mix(c,vec3(.040,.042,.046),smoothstep(.64,.70,n.b*.6+m.r*.45)*.55);diffuseColor.rgb=mix(c,diffuseColor.rgb,1.-step(.45,ed));}
+ else{vec2 q=abs(vTn.y)>.5?vT.xz:vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);q+=vTs.xz;vec2 x=dFdx(q),y=dFdy(q);if(abs(vTn.y)<.5){tT=abs(vTn.x)>.5?zA:vTx;tB=vec3(0.,1.,0.);}vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;vec4 t=waC(${LW.stuc},q,x,y);diffuseColor.rgb*=lu(t.rgb)*WI[${LW.stuc}]*(.80+.24*m.g+.12*n.r)*(1.-.20*smoothstep(.5,.8,n.r));}}`;
 export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
   const small = !Q.lo && !LITE,
     B = new Block(),
@@ -85,10 +103,10 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     return L.at(-1);
   };
   // стена с окнами: одна коробка
-  const wall = (x, y, z, ry, w, h, d, a, seed, lit, col) => {
+  const wall = (x, y, z, ry, w, h, d, a, seed, lit, col, sk = 0) => {
     const nf = Math.max(1, Math.round(h / a.fh)),
       bw = w / Math.max(1, Math.round(w / a.bw));
-    fac.push({ m: mt(x, y, z, ry, w, h, d), a: [a.st, seed, lit, 0], b: [bw, h / nf, a.wall || 0, a.r], c: a.w, d: [a.mul || 0, a.arc || 0, a.tr || 0, a.wh || a.pn || 0], col });
+    fac.push({ m: mt(x, y, z, ry, w, h, d), a: [a.st, seed, lit, sk], b: [bw, h / nf, a.wall || 0, a.r], c: a.w, d: [a.mul || 0, a.arc || 0, a.tr || 0, a.wh || a.pn || 0], col });
     return { nf, fh: h / nf, nb: Math.max(1, Math.round(w / a.bw)), bw };
   };
   // ---------- первый этаж: лавки
@@ -208,7 +226,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       a: [5, l.seed, 1, 15],
       b: [C0.set(col).r, gh, a.wall || 0, C0.g],
       c: [0.5, 0.2, 3, -1],
-      d: [0, 0, 0, C0.b],
+      d: [Math.floor(l.sk), 0, 0, C0.b],
       col,
     });
     // пояс над лавками
@@ -560,7 +578,8 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       seed = R() * 97,
       col = new T.Color(cs[(R() * cs.length) | 0]).offsetHSL((R() - 0.5) * 0.02, (R() - 0.5) * 0.06, (R() - 0.5) * 0.06).getHex(),
       lit = 0.25 + R() * 0.4,
-      l = { x, z, ry, w, d, h, y0, zn, seed, shop: o.shop, low: o.low };
+      sk = skinOf(name, seed, zn),
+      l = { x, z, ry, w, d, h, y0, zn, seed, sk, shop: o.shop, low: o.low };
     B.set(x, y0, z, ry);
     let y = y0 - 1.2,
       bh = h + 1.2,
@@ -586,7 +605,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       g0 = null;
     for (let t = 0; t < tiers; t++) {
       const th = t == tiers - 1 ? rem : rem * (0.52 + R() * 0.12),
-        g = wall(x, y, z, ry, ww, th, dd, a, seed + t, lit, col);
+        g = wall(x, y, z, ry, ww, th, dd, a, seed + t, lit, col, sk);
       if (!t) g0 = g;
       if (!t && !o.far && !o.inner) dress(l, R, a, g, y - y0, col);
       y += th;
@@ -640,23 +659,24 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     o.frustumCulled = false;
     add(o, 1, 1);
     const plain = fx(new T.MeshStandardMaterial({ roughness: 0.85 }), {
-        key: 'trim3',
-        u: { tN: U.noiseT },
-        vp: 'varying vec3 vT,vTn,vTw;flat varying vec3 vTs;',
+        key: RICH ? 'trimR' : 'trim3',
+        u: { ...(RICH ? wallU({}) : {}), tN: U.noiseT },
+        vp: 'varying vec3 vT,vTn,vTw;flat varying vec3 vTs;' + (RICH ? 'flat varying vec3 vTx;' : ''),
         v: [
           [
             '#include <begin_vertex>',
-            '#include <begin_vertex>\nvTs=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*vTs;vTn=normal;vTw=(instanceMatrix*vec4(position,1.)).xyz;',
+            '#include <begin_vertex>\nvTs=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vT=position*vTs;vTn=normal;vTw=(instanceMatrix*vec4(position,1.)).xyz;' + (RICH ? 'vTx=normalize(instanceMatrix[0].xyz);' : ''),
           ],
         ],
-        fp: 'uniform sampler2D tN;varying vec3 vT,vTn,vTw;flat varying vec3 vTs;',
+        fp: (RICH ? CLADR + 'flat varying vec3 vTx;' : '') + 'uniform sampler2D tN;varying vec3 vT,vTn,vTw;flat varying vec3 vTs;',
         f: [
           [
             '#include <color_fragment>',
-            `#include <color_fragment>
+            RICH ? TRIMR : `#include <color_fragment>
           if(vTn.y>.5&&min(vTs.x,vTs.z)>3.){vec3 n=texture2D(tN,vTw.xz*.045).rgb,m=texture2D(tN,vTw.xz*.013).rgb;vec2 b=vTs.xz*.5-abs(vT.xz);float ed=min(b.x,b.y);vec2 q=abs(fract(vT.xz/vec2(1.1,8.))-.5);vec3 c=mix(vec3(.10,.10,.105),vec3(.26,.25,.23),smoothstep(.3,.7,m.g))*(.72+.5*n.g);c*=1.-.3*step(.48,q.x)*(1.-smoothstep(.1,.5,fwidth(vT.x)));c=mix(c,vec3(.045),smoothstep(.62,.72,n.b*.6+m.r*.45)*.5);diffuseColor.rgb=mix(c,diffuseColor.rgb,1.-step(.45,ed));}
           else{vec2 q=vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;diffuseColor.rgb*=.80+.24*m.g+.12*n.r;}`,
           ],
+          ...(RICH ? [['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(dot(wNm,wNm)>1e-6)normal=normalize(normal+(viewMatrix*vec4(tT*wNm.x+tB*wNm.y,0.)).xyz);']] : []),
         ],
       }),
       t = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain, trim.length);
@@ -666,7 +686,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     });
     t.frustumCulled = false;
     add(t, 1, 1);
-    B.finish(add, cells, blockMat(A));
+    B.finish(add, cells, blockMat(A, 1, RICH));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
   return { building, finish, B, counts: () => ({ fac: fac.length, trim: trim.length }) };

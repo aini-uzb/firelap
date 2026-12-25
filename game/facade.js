@@ -4,7 +4,8 @@
 // У каждого дома: iA вид, зерно, доля горящих окон, комната лавки; iB ширина секции, высота этажа, стена, углубление; iC окно в секции: слева, снизу, справа, сверху;
 // iD переплёт, арка, ставни и наличник, оттенок. У первого этажа: iB.x, iB.w, iD.w цвет самого дома для боковых стен, iC дверь, цоколь, верх стекла, товар
 import * as T from 'three';
-import { U, fx, LOW } from './gfx.js';
+import { U, fx, LOW, RICH } from './gfx.js';
+import { WALL, LW, wallU } from './tex.js';
 import { SU } from './surf.js';
 // виды стен: 0 штукатурка, 1 кирпич, 2 камень блоками, 3 бетонные плиты, 4 металлические кассеты, 5 плитка, 6 рейки, 7 профлист
 // переплёты: 0 одно стекло, 1 две створки, 2 створки и фрамуга, 3 мелкая решётка, 4 три секции
@@ -17,6 +18,15 @@ float lodA(vec2 dx,vec2 dy){return max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))*419
 // q: точка проёма от 0 до 1, v: взгляд внутрь в долях комнаты, k: номер снимка, m: зеркально
 vec3 rom(vec2 q,vec3 v,float k,float m,vec2 dx,vec2 dy){vec3 iv=1./(abs(v)+1e-4);vec2 t2=vec2(v.x>0.?1.-q.x:q.x,v.y>0.?1.-q.y:q.y)*iv.xy;float t=min(iv.z,min(t2.x,t2.y));vec3 h=vec3(q,0.)+v*t;float s=1.15/(1.15+h.z);vec2 w=(h.xy-.5)*s+.5;if(m>.5)w.x=1.-w.x;
  vec3 c=textureLod(tRm,tl(k,w),lodA(dx*s,dy*s)).rgb;return c*mix(1.,.80,step(t2.x,min(iv.z,t2.y)));}`;
+// Настоящая кладка: цвет и наклон из слоя l (tex.js), краска дома поверх. То, что по цвету не похоже на саму стену (раствор, ржавчина, сколы), остаётся своим
+export const CLADR = WALL + `vec2 wNm=vec2(0.);float lu(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+vec3 tint(int l,vec3 c,vec3 t,float k){vec3 m=1./WM[l],g=t*WM[l];float a=max(lu(t),1e-3),dv=distance(t/a,m*WI[l]);g=mix(vec3(lu(g)),g,k);return mix(c*g,t*WI[l]*lu(c),smoothstep(.22,.62,dv));}`;
+const CLADF = `
+     vec3 cladR(int l,int w,vec3 c,vec2 p,vec2 g0,float seed,float pm,vec2 dx,vec2 dy){vec2 o=p+floor(vec2(fract(seed*3.71),fract(seed*7.13))*16.)*vec2(1.,.5);vec4 t=waC(l,o,dx,dy);c=tint(l,c,t.rgb,.85);fR=t.a;if(pm<.09)wNm=waN(l,o,dx,dy)*(1.-smoothstep(.05,.09,pm));
+      if(w==3){vec2 f=fract(vec2(g0.x,g0.y+.06));float lo=1.-smoothstep(.05,.25,pm),ln=bd(.010,.990,f.x,.005)*bd(.010,.990,f.y,.006);c*=mix(1.,mix(.42,.93+.14*h2(floor(vec2(g0.x,g0.y+.06))+seed),ln),lo);fH+=.02*ln*lo;}
+      else if(w==4){vec2 b=vec2(g0.x*2.,g0.y*2.),f=fract(b);float lo=1.-smoothstep(.05,.25,pm),ln=bd(.012,.988,f.x,.006)*bd(.012,.988,f.y,.008);c*=mix(1.,mix(.36,.92+.16*h2(floor(b)+seed),ln),lo);fH+=.012*ln*lo;fR=.40;fM=.35;}
+      else if(w==5)fR=min(fR,mix(.30,.6,fR));else if(w==7){fR=max(.34,fR*.85);fM=.25;}
+      return c;}`;
 // Лёгкий режим: те же дома, те же окна и цвета, но без просчёта комнат, штор и рельефа. За стеклом одна картинка без глубины, отражение неба одним чтением
 const LOWF = `#include <color_fragment>
      {vec3 base=diffuseColor.rgb;float st=vA.x,seed=vA.y;vec3 n=vN0;
@@ -51,8 +61,8 @@ const LOWF = `#include <color_fragment>
       diffuseColor.rgb=o;}}`;
 export function facadeMat(A) {
   return fx(new T.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }), {
-    key: LOW ? 'cfacL' : 'cfac7',
-    u: { tN: U.noiseT, tRm: { value: A.rooms }, tFr: { value: A.front }, uNight: U.night, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time },
+    key: LOW ? 'cfacL' : RICH ? 'cfacR' : 'cfac7',
+    u: { ...(RICH ? wallU({}) : {}), tN: U.noiseT, tRm: { value: A.rooms }, tFr: { value: A.front }, uNight: U.night, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time },
     vp: 'attribute vec4 iA,iB,iC,iD;varying vec3 vP,vN0,vE,vWp;flat varying vec3 vSc,vTw;flat varying vec4 vA,vB,vC,vD;',
     v: [
       [
@@ -64,6 +74,7 @@ export function facadeMat(A) {
     fp:
       `uniform vec4 uBr[${SU.uBr.value.length}],uBt[${SU.uBr.value.length}];uniform int uBc;uniform float uTm;` +
       'varying vec3 vP,vN0,vE,vWp;flat varying vec3 vSc,vTw;flat varying vec4 vA,vB,vC,vD;uniform sampler2D tN,tRm,tFr;uniform float uNight;float fR=.85,fM=0.,fH=0.,fB=0.,fS=1.;vec3 fE=vec3(0.);' +
+      (RICH ? CLADR : '') +
       'vec3 neo(float k){float p=h1(k*3.71+1.3);return p<.34?vec3(.02,.56,.88):p<.60?vec3(1.,.40,.07):p<.82?vec3(1.,.07,.16):vec3(.16,.22,1.);}'.replace('vec3 neo', RM + '\nvec3 neo') +
       `
      // расстояние до края проёма в метрах, внутри меньше нуля; r: высота арки
@@ -77,7 +88,7 @@ export function facadeMat(A) {
       else if(w==5){vec2 b=p/vec2(.30,.10);b.x+=.5*mod(floor(b.y),2.);f=fract(b);i=floor(b);lo=1.-smoothstep(.02,.07,pm);ln=bd(.03,.97,f.x,.02)*bd(.07,.93,f.y,.04);c*=mix(1.,mix(.66,.88+.24*h2(i),ln),lo);fH+=.004*ln*lo;fR=mix(.6,.34,ln);}
       else if(w==6){float x=p.x*5.5;f=vec2(fract(x));lo=1.-smoothstep(.03,.11,pm);ln=bd(.10,.90,f.x,.06);c*=mix(.80,mix(.30,.88+.24*h1(floor(x)+seed),ln),lo);fH+=.03*ln*lo;}
       else if(w==7){float x=abs(fract(p.x*3.2)-.5)*2.;lo=1.-smoothstep(.04,.14,pm);ln=smoothstep(.15,.6,x);c*=mix(.92,.76+.28*ln,lo);fH+=.03*ln*lo;fR=.5;fM=.25;}
-      return c;}`,
+      return c;}` + (RICH ? CLADF : ''),
     f: LOW
       ? [
           ['#include <color_fragment>', LOWF],
@@ -93,14 +104,14 @@ export function facadeMat(A) {
      if(abs(n.y)>.5){vec3 q=texture2D(tN,vWp.xz*.05).rgb;diffuseColor.rgb=mix(vec3(.12,.12,.12),vec3(.24,.235,.22),q.g)*(.7+.5*q.b);fR=.95;}
      else{bool X=abs(n.x)>.5;bool shop=st>4.5;float W=X?vSc.z:vSc.x;float sg=X?-n.x:n.z;float u=(X?vP.z:vP.x)*sg+W*.5,y=vP.y;vec3 e=normalize(vE);vec3 v=vec3((X?e.z:e.x)*sg,e.y,abs(X?e.x:e.z));
       vec3 sL=vec3(dot(uSun,vTw),uSun.y,dot(uSun,cross(vTw,vec3(0.,1.,0.))));// солнце относительно стены
-      vec2 dU=vec2(dFdx(u),dFdy(u)),dY=vec2(dFdx(y),dFdy(y));float pm=max(length(dU),length(dY));int wt=int(vB.z+.5);
+      vec2 dU=vec2(dFdx(u),dFdy(u)),dY=vec2(dFdx(y),dFdy(y));float pm=max(length(dU),length(dY));int wt=int(vB.z+.5);${RICH ? 'vec2 gx=vec2(dU.x,dY.x),gy=vec2(dU.y,dY.y);' : ''}
       vec3 nz=texture2D(tN,vec2(u,y)*.021+seed).rgb,n3=vec3(.5),n4=vec3(.5);bool far_=!shop&&pm>vB.x*.5;if(!far_){if(pm<.09)n3=texture2D(tN,vec2(u,y)*.13+seed*.7).rgb;if(!shop&&pm<.35)n4=texture2D(tN,vec2(u*.31+seed*3.,y*.035)).rgb;}
       vec3 wall=base;float tp=vSc.y-y,lodW=1.-smoothstep(.02,.12,pm);vec3 o;
       if(shop&&!(n.z>.5)){// бок первого этажа: глухая стена с цоколем
-       base=vec3(vB.x,vB.w,vD.w);wall=clad(wt,base,vec2(u,y),vec2(u,y)/vec2(3.,3.),vec2(3.),seed,pm);wall*=.62+.36*nz.g+.18*n3.r;wall=mix(wall,wall*vec3(.55,.53,.5),step(y,.7)*.6);o=wall;fB=lodW;}
+       base=vec3(vB.x,vB.w,vD.w);${RICH ? 'wall=cladR(int(vD.x+.01),wt,base,vec2(u,y),vec2(u,y)/3.,seed,pm,gx,gy);' : 'wall=clad(wt,base,vec2(u,y),vec2(u,y)/vec2(3.,3.),vec2(3.),seed,pm);'}wall*=.62+.36*nz.g+.18*n3.r;wall=mix(wall,wall*vec3(.55,.53,.5),step(y,.7)*.6);o=wall;fB=lodW;}
       else if(shop){// витрина: рама, дверь, цоколь, фриз; за стеклом лавка и товар
        float gb=vC.y,gt=vC.z,rec=.20,un=max(1.,floor(W/5.4+.5)),fw=.11;vec2 p=vec2(u,y)+v.xy/max(v.z,.06)*rec;float dx_=abs(u-vC.x*W);bool dr=dx_<.62;float b0=dr?.04:gb;
-       float in0=bd(.16,W-.16,u,pm)*bd(b0,gt,y,pm);wall=base*(.80+.30*n3.r);float mold=bd(.05,.10,abs(fract((y-gt)/.55)-.5),.02);fH+=.008*mold;wall*=.80+.25*mold;if(y<gb)wall*=.72+.40*bd(.06,.94,fract(u/1.1),.02);wall*=1.-.35*exp(-y*3.);o=wall;fR=.42;
+       float in0=bd(.16,W-.16,u,pm)*bd(b0,gt,y,pm);wall=base*(.80+.30*n3.r);${RICH ? `{vec4 t=waC(${LW.rust},vec2(u,y)+seed,gx,gy);wall*=mix(1.,clamp(lu(t.rgb)*WI[${LW.rust}],.3,1.7),.55);if(pm<.05)wNm=waN(${LW.rust},vec2(u,y)+seed,gx,gy)*.7;}` : ''}float mold=bd(.05,.10,abs(fract((y-gt)/.55)-.5),.02);fH+=.008*mold;wall*=.80+.25*mold;if(y<gb)wall*=.72+.40*bd(.06,.94,fract(u/1.1),.02);wall*=1.-.35*exp(-y*3.);o=wall;fR=.42;
        // рама: стойки через секцию, над дверью и окнами фрамуга
        float nb=floor(W/mix(1.9,2.7,vD.x)+.5),mx=abs(fract(p.x/W*nb)-.5)/nb*W;mx=abs(W/nb*.5-mx);float mul=1.-smoothstep(.028,.028+pm,mx);if(abs(p.x-vC.x*W)<.72)mul=1.-smoothstep(.035,.035+pm,min(abs(abs(p.x-vC.x*W)-.60),abs(p.x-vC.x*W)+(vD.y>.5?0.:9.)));
        float fr=gt-mix(.62,.0,step(vD.y,.5));mul=max(mul,1.-smoothstep(.025,.025+pm,abs(p.y-min(fr,2.55+.0*fr)))*step(.0,.5));vec2 ed=vec2(min(p.x-.16,W-.16-p.x),min(p.y-b0,gt-p.y));mul=max(mul,1.-smoothstep(.05,.05+pm,min(ed.x,ed.y)));
@@ -129,18 +140,19 @@ export function facadeMat(A) {
        float open=1.-smoothstep(-pm*.6,pm*.6,d);vec2 mp=m+v.xy/max(v.z,.05)*rec;float dp=win(mp,hs,r);
        bool glassT=st<.5;
        // стена
-       wall=clad(wt,base,vec2(u,y),g0,sz,seed,pm);
+       ${RICH ? 'int wl=int(vA.w+.004);float wo=fract(vA.w+.004);wall=cladR(wl,wt,base,vec2(u,y),g0,seed,pm,gx,gy);' : 'wall=clad(wt,base,vec2(u,y),g0,sz,seed,pm);'}
        if(st>1.5&&st<2.5&&vD.w>.5){float pn=step(.70,h1(floor(u/(bw*2.))+seed*3.));wall=mix(wall,wall*mix(vec3(.50,.26,.16),vec3(.22,.42,.52),step(.5,h1(seed*5.))),pn*.75);}
-       wall*=.66+.34*nz.g+.16*n3.r;fH+=(n3.g*.004)*(1.-lod);
+       wall*=.66+.34*nz.g+.16*n3.r;${RICH ? '' : 'fH+=(n3.g*.004)*(1.-lod);'}
        // выцветшая штукатурка, потёки под карнизом и подоконниками, грязь у земли
        {float pt=smoothstep(.62,.72,nz.r*.62+n3.g*.42);if(wt<3)wall=mix(wall,mix(wall*1.16,vec3(dot(wall,vec3(.33)))*vec3(1.02,.98,.92),.5),pt*.4);wall*=1.-.26*smoothstep(.45,.75,n4.r)*exp(-tp*.35);wall*=1.-.22*exp(-tp*2.4);wall=mix(wall,wall*vec3(.66,.63,.58),smoothstep(.35,.75,n4.g)*exp(-y*.30)*.7);}
+       ${RICH ? `if(wo>.02&&pm<.2){float cd=min(u,W-u),pk=nz.r*.55+n3.g*.30+n3.b*.22+.30*exp(-y*.55)+.16*exp(-tp*.9)+.20*(1.-smoothstep(.05,.5,cd)),th=mix(1.06,.70,wo),pl=smoothstep(th,th+.018+pm*.4,pk);if(pk>th-.05){float rim=smoothstep(th-.035,th,pk)*(1.-pl);vec2 o=vec2(u,y)+seed;vec4 t=waC(${LW.brko},o,gx,gy);vec3 bk=t.rgb*(.72+.5*nz.g);vec4 q=waC(${LW.peel},o*.7,gx*.7,gy*.7);bk=mix(bk,q.rgb*1.25,smoothstep(.55,.42,n3.r+.25*(pk-th)*6.));wall=mix(wall*mix(1.,1.18,rim),bk,pl);wall*=1.-.45*pl*(1.-smoothstep(th+.018,th+.05,pk));wNm=mix(wNm,waN(${LW.brko},o,gx,gy),pl);fR=mix(fR,.92,pl);fH-=.018*pl;}}` : ''}
        if(!glassT){float tr=(1.-smoothstep(.13,.13+pm,d))*step(0.,d);float un_=step(abs(m.x),hs.x+.05)*step(m.y,-hs.y);// наличник, подоконник, потёк под ним
         if(vD.z>.5){wall=mix(wall,mix(vec3(.62,.59,.53),wall*1.3,.35),tr*(1.-lod)*.9);fH+=.022*tr*(1.-lod);}
         float sy=m.y+hs.y,sill=bd(-.15,-.01,sy,pm)*step(abs(m.x),hs.x+.15);wall=mix(wall,vec3(.56,.54,.50),sill*(1.-lod)*.9);wall*=1.-.22*un_*exp((sy+.15)*1.7)*step(sy,-.15)*(1.-lod)*smoothstep(.3,.7,n4.b);
         // тень подоконника от солнца
         if(sL.z>.03){float L=.13*sL.y/sL.z,ox=-.13*sL.x/sL.z*clamp((-.15-sy)/max(L,.01),0.,1.);fS=1.-(1.-lod)*.9*bd(-.15-min(L,1.2),-.15,sy,.02+pm)*step(abs(m.x+ox),hs.x+.15);}
         // ставни по бокам
-        if(vD.z>1.5){float sx=abs(m.x)-hs.x-.04,sw=hs.x*.92,sh=bd(0.,sw,sx,pm)*step(abs(m.y),hs.y);vec3 sc=mix(vec3(.10,.22,.20),vec3(.22,.10,.07),step(.5,h1(seed*7.7)));sc=mix(sc,vec3(.16,.22,.30),step(.7,h1(seed*3.3)));sc*=.55+.6*step(.35,fract(m.y*11.))*(1.-smoothstep(.02,.06,pm))+.35*smoothstep(.02,.06,pm);sc*=1.-.5*(1.-bd(.05,sw-.05,sx,.02));wall=mix(wall,sc,sh*(1.-lod));fH+=.02*sh*(1.-lod);}}
+        if(vD.z>1.5){float sx=abs(m.x)-hs.x-.04,sw=hs.x*.92,sh=bd(0.,sw,sx,pm)*step(abs(m.y),hs.y);vec3 sc=mix(vec3(.10,.22,.20),vec3(.22,.10,.07),step(.5,h1(seed*7.7)));sc=mix(sc,vec3(.16,.22,.30),step(.7,h1(seed*3.3)));sc*=.55+.6*step(.35,fract(m.y*11.))*(1.-smoothstep(.02,.06,pm))+.35*smoothstep(.02,.06,pm);sc*=1.-.5*(1.-bd(.05,sw-.05,sx,.02));wall=mix(wall,sc,sh*(1.-lod));fH+=.02*sh*(1.-lod);${RICH ? 'wNm*=1.-sh;' : ''}}}
        o=wall;
        if(glassT){float sp=step(g0.y-c0.y,wr.y);vec3 sc=vD.z>.5?mix(vec3(.62,.62,.60),base,.4)*(.8+.3*n3.r):base*.40;o=mix(vD.w>.5?vec3(.50,.51,.52):vec3(.09,.10,.11),sc,sp);fR=mix(.40,.20,sp);fM=mix(.6,.40,sp);}
        if(open>.001){vec3 gc;
@@ -166,7 +178,7 @@ export function facadeMat(A) {
         float ao=(1.-.45*exp(-max(hs.y-m.y,0.)*6.)*(1.-lod))*(1.-.22*exp(-max(hs.x-abs(m.x),0.)*8.)*(1.-lod));o=mix(o,gc*ao,open);}
        // вдали окна сливаются в ровный тон, иначе рябит
        {vec2 cv=wr.zw-wr.xy;float ar=cv.x*cv.y;vec3 av=mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar);o=mix(o,av,lod);fR=mix(fR,.45,lod);fM=mix(fM,glassT?.45:0.,lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed)),lod);}
-       fB=(1.-smoothstep(.02,.16,px))*(1.-step(.001,open));}
+       fB=(1.-smoothstep(.02,.16,px))*(1.-step(.001,open));${RICH ? 'wNm*=glassT?0.:1.-open;' : ''}}
       // ночью низ стены освещён фонарями и вывесками, у части домов светится кромка крыши
       float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);
       diffuseColor.rgb=o;}}`,
@@ -174,7 +186,7 @@ export function facadeMat(A) {
       [
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-     {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(clamp(dFdx(fH),-.02,.02)*r1+clamp(dFdy(fH),-.02,.02)*r2);if(fB>.01)normal=normalize(abs(dt)*normal-gr*fB);}`,
+     {vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(clamp(dFdx(fH),-.02,.02)*r1+clamp(dFdy(fH),-.02,.02)*r2);if(fB>.01)normal=normalize(abs(dt)*normal-gr*fB);${RICH ? 'if(dot(wNm,wNm)>1e-6)normal=normalize(normal+(viewMatrix*vec4(vTw,0.)).xyz*wNm.x+(viewMatrix*vec4(0.,1.,0.,0.)).xyz*wNm.y);' : ''}}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(fR,.05,1.);'],
       ['#include <metalnessmap_fragment>', 'float metalnessFactor=fM;'],

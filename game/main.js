@@ -6,7 +6,8 @@ import { Vfx, Jolt } from './vfx.js';
 import { Signs } from './signs.js';
 import { Perf, GpuClock, LV, LVL, gpuKind, gpuName, gpuStart } from './perf.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { U, fx, Post, LITE, LOW, SHD, shadowRT } from './gfx.js';
+import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
+import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
@@ -161,6 +162,7 @@ let SO = null,
   RN = null, // погода: rain.js
   GS = null, // осколки: shard.js
   AIR = null,
+  TXR = null, // настоящие поверхности города: tex.js
   KC = null,
   DC = null,
   kcAt = -99,
@@ -498,6 +500,10 @@ async function boot() {
     treeF = file('treegeo.json', 'bin'),
     metaF = file('trees.json', 'json');
   for (const k in L) A[k] = tex(...L[k]);
+  // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
+  if (CITY && REAL) TXR = new Surfaces(r);
+  const txr = TXR?.start();
+  txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
   rest.catch(() => {}); // ошибку покажет ожидание ниже
   await tick();
@@ -582,6 +588,7 @@ async function boot() {
   bt('город просим');
   await tick();
   const [[, carB], [civM, civB], sfx] = await rest;
+  await txr;
   snd.pack = sfx[0];
   files.forEach(w => w.terminate());
   bt('файлы');
@@ -949,7 +956,10 @@ async function boot() {
     }
     BG.end = () => bt('всё готово');
     bt('список');
-    if (test) BG.now();
+    if (test) {
+      BG.now();
+      await TXR?.full(); // снимки и замеры сразу с чёткими поверхностями
+    }
   }
   bt('прогрев');
   carUI();
@@ -7126,6 +7136,7 @@ function loop(t) {
     }
   }
   if (!BG.done) BG.tick();
+  TXR?.tick(st == 'race' || st == 'grid' ? 1 << 20 : 5 << 20); // чёткие ступени поверхностей досылаются по кусочку
   if (document.hidden || !BG.done) PF.reset();
   else PF.frame(raw, cms, t);
 }
@@ -7146,6 +7157,9 @@ window.__g = {
   },
   PF,
   BG,
+  get TXR() {
+    return TXR;
+  },
   get PK() {
     return PK;
   },

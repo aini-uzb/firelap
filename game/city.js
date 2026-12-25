@@ -1,7 +1,9 @@
 // Город: улицы, дома с комнатами за стеклом, витрины, эстакада, тоннель, набережная
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, fx, LITE, LOW, RAINU, rainU, CSH, cshU } from './gfx.js';
+import { U, fx, LITE, LOW, RICH, RAINU, rainU, CSH, cshU } from './gfx.js';
+import { groundU, wallU } from './tex.js';
+import { PAVEG, ASPHR, ROADF, ROADN, BD2, WALKG, WALKF, WALKN, LANDG, LANDF, LANDN } from './pave.js';
 import { HALF, frame, groundY, noise, rng, clamp, lerp, sstep, rampH, lump } from './sim.js';
 import { HW, SW, RH, SEA, SEAX } from './grid.js';
 import { forest } from './world.js';
@@ -327,20 +329,20 @@ export async function buildCity(trk, A, Q) {
   }
   const RK = { old: 1, vill: 0, bridge: 2, bridge2: 2, port: 2, works: 2, hwy: 3, sea: 3, tunnel: 3, air: 2, stad: 3, tech: 3 };
   const mRoad = fx(
-    new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalMap: LOW ? null : A.asphaltN, normalScale: new T.Vector2(0.8, 0.8) }),
+    new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalMap: LOW || RICH ? null : A.asphaltN, normalScale: new T.Vector2(0.8, 0.8) }),
     {
-      u: { tA: { value: A.asphalt }, tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS },
-      key: 'croad11',
+      u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt } }), tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS },
+      key: RICH ? 'croadR' : 'croad11',
       v: [
         ['#include <common>', '#include <common>\nattribute vec3 aK;attribute vec2 aL;varying vec3 vW,vR;varying vec2 vL;'],
         ['#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vR=aK;vL=aL;'],
-        ['#include <uv_vertex>', LOW ? '' : 'vNormalMapUv=position.xz/1.5;'],
+        ['#include <uv_vertex>', LOW || RICH ? '' : 'vNormalMapUv=position.xz/1.5;'],
       ],
       fp:
-        'uniform sampler2D tA,tN;varying vec3 vW,vR;varying vec2 vL;float rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);vec3 rE=vec3(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
+        (RICH ? 'uniform sampler2D tN;' : 'uniform sampler2D tA,tN;') + 'varying vec3 vW,vR;varying vec2 vL;float rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);vec3 rE=vec3(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
         HASH +
         RAINU +
-        ASPH +
+        (RICH ? BUMP + PAVEG + BD2 + ASPHR : ASPH) +
         NEO +
         LAMP +
         (LOW ? '' : CSH) +
@@ -349,7 +351,7 @@ export async function buildCity(trk, A, Q) {
       f: [
         [
           '#include <color_fragment>',
-          `#include <color_fragment>
+          RICH ? ROADF : `#include <color_fragment>
      {vec2 P=vW.xz;float s=vR.x,d=vR.y,e=abs(d),dsV=length(vViewPosition);int kd=int(floor(vR.z+.5));
       vec3 n1=texture2D(tN,vec2(d*.012,s*.0043)).rgb,n2=texture2D(tN,P*.037).rgb,n3=texture2D(tN,vec2(d*.21,s*.0035)).rgb;vec3 c=asphalt(P,s,d,n1,n2,n3,vL,6.,0.,dsV),a=aA;
       if(kd==3)c*=vec3(.74,.75,.79);
@@ -378,14 +380,14 @@ export async function buildCity(trk, A, Q) {
         ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=1.-rRf;'],
         [
           '#include <normal_fragment_maps>',
-          LOW ? '{if(rFi>0.)normal=normalize(normalize(nonPerturbedNormal)+(viewMatrix*vec4(rQ.x,0.,rQ.y,0.)).xyz);}' : '{float ds=length(vViewPosition);vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;mapN.xy*=normalScale*(1.-smoothstep(4.,36.,ds)*.88)*smoothstep(.2,.6,rRg);normal=normalize(tbn*mapN);normal=bmp(normal,aH,aK_,vViewPosition);if(rFi>0.){vec3 up_=normalize(nonPerturbedNormal);normal=normalize(mix(normal,up_,max(rPu,.35*rFi)));normal=normalize(normal+(viewMatrix*vec4(rQ.x,0.,rQ.y,0.)).xyz);}}',
+          RICH ? ROADN : LOW ? '{if(rFi>0.)normal=normalize(normalize(nonPerturbedNormal)+(viewMatrix*vec4(rQ.x,0.,rQ.y,0.)).xyz);}' : '{float ds=length(vViewPosition);vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;mapN.xy*=normalScale*(1.-smoothstep(4.,36.,ds)*.88)*smoothstep(.2,.6,rRg);normal=normalize(tbn*mapN);normal=bmp(normal,aH,aK_,vViewPosition);if(rFi>0.){vec3 up_=normalize(nonPerturbedNormal);normal=normalize(mix(normal,up_,max(rPu,.35*rFi)));normal=normalize(normal+(viewMatrix*vec4(rQ.x,0.,rQ.y,0.)).xyz);}}',
         ],
       ],
     },
   );
   const mWalk = fx(new T.MeshStandardMaterial({ roughness: 0.85 }), {
-    u: { tA: { value: A.asphalt }, tN: U.noiseT, tG: { value: A.grass }, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS },
-    key: 'cwalk10',
+    u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tG: { value: A.grass } }), tN: U.noiseT, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS },
+    key: RICH ? 'cwalkR' : 'cwalk10',
     v: [
       ['#include <common>', '#include <common>\nattribute vec3 aK;varying vec3 vR,vW;'],
       ['#include <begin_vertex>', '#include <begin_vertex>\nvR=aK;vW=position;'],
@@ -395,18 +397,18 @@ export async function buildCity(trk, A, Q) {
       TRAIL +
       BUMP +
       RAINU +
-      'float wRf=0.,wOp=0.;uniform sampler2D tA,tN,tG;varying vec3 vR,vW;vec3 rE=vec3(0.);float wH=0.,wK=0.,wR=.86;float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
+      (RICH ? 'float wRf=0.,wOp=0.;uniform sampler2D tN;varying' : 'float wRf=0.,wOp=0.;uniform sampler2D tA,tN,tG;varying') + ' vec3 vR,vW;vec3 rE=vec3(0.);float wH=0.,wK=0.,wR=.86;float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
       HASH +
       NEO +
       LAMP +
       (LOW ? '' : CSH) +
       'uniform vec4 uRdT;' +
       LAMPS +
-      'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}',
+      (RICH ? WALKG : 'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}'),
     f: [
       [
         '#include <color_fragment>',
-        `{vec2 P=vW.xz;float d=abs(vR.y)-12.;vec3 a=texture2D(tA,P/1.5).rgb,n=texture2D(tN,P*.05).rgb,n2=texture2D(tN,P*.011).rgb;int kd=int(floor(vR.z+.5));vec3 c;float pxw=max(fwidth(P.x),fwidth(P.y));wK=1.-smoothstep(.006,.045,pxw);
+        RICH ? WALKF : `{vec2 P=vW.xz;float d=abs(vR.y)-12.;vec3 a=texture2D(tA,P/1.5).rgb,n=texture2D(tN,P*.05).rgb,n2=texture2D(tN,P*.011).rgb;int kd=int(floor(vR.z+.5));vec3 c;float pxw=max(fwidth(P.x),fwidth(P.y));wK=1.-smoothstep(.006,.045,pxw);
       if(kd==1){c=lawn(P,n,n2);wH=c.g*.028;float tr=trail(P);vec3 so=vec3(.105,.078,.050)*(.45+8.*a.g)*(.8+.4*n.b);wH-=.035*tr;wR=.96;c=mix(c,c*.62,smoothstep(.05,.45,tr));c=mix(c,so*.8,smoothstep(.45,.85,tr+(n.r-.5)*.3));c=mix(so*1.5,c,smoothstep(.35,.95,d+(n.r-.5)*.7+(a.g-.07)*2.));}
       else if(kd==2){vec2 q=vec2(vR.x,d)/vec2(1.9,.95);wR=.80;vec2 q0=q;q.x+=.5*mod(floor(q.y),2.);vec2 f=fract(q);float px=fwidth(q0.x)+fwidth(q0.y);float j=smoothstep(.0,.03,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));wH=.009*j+.002*h2(floor(q))*(f.x-.5);c=mix(vec3(.60,.52,.43),vec3(.66,.60,.52),h2(floor(q)))*.86*(.55+.7*a.g)*mix(.74,1.10,h2(floor(q)+5.7))*(1.-.10*smoothstep(.12,.0,min(min(f.x,1.-f.x)*2.,min(f.y,1.-f.y))))*mix(mix(.6,1.,j),1.,smoothstep(.2,.7,px));}
       else if(kd==3){c=vec3(.33,.325,.31)*(.5+.95*a.g)*(.8+.4*n.g);float jt=ln(fract(vR.x/4.)*4.,2.,.02);c*=1.-.5*jt;wH=-.009*jt;c*=1.-.22*smoothstep(.55,.72,n.r);}
@@ -417,12 +419,13 @@ export async function buildCity(trk, A, Q) {
       if(uRn.y>0.){wOp=openS(vW+vec3((n.g-.5)*1.5,1.2,(n.r-.5)*1.5));float pv=kd==1?0.:1.;float pu=pv*(1.-cb)*smoothstep(mix(.70,.56,uRn.y),mix(.74,.61,uRn.y),n.r*.6+n2.g*.4)*wOp;c*=1.-(.30+.12*pv)*wOp;c*=1.-.40*pu;wR=mix(wR,mix(.30,.75,1.-pv),wOp);wR=mix(wR,.05,pu);wK*=1.-pu;wRf=pv*wOp*mix(.42,1.,pu);wOp*=pv*mix(.12,.40,pu);}rE=c*vec3(1.,.72,.42)*lampS(vR.xy,vW)*uNight*3.6;{float uz=smoothstep(.12,.25,(fract(vR.z+.25)-.25)),q=vR.x/27.,k0=floor(q-.5),w0=smoothstep(.2,.8,fract(q-.5)),sd=vR.y>0.?91.:0.;rE+=c*mix(neo(k0+sd),neo(k0+1.+sd),w0)*uz*uNight*.62;}diffuseColor.rgb=c;}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(wR,.06,1.);'],
-      ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bmp(normal,wH,wK,vViewPosition);if(wOp>0.&&length(vViewPosition)<40.){vec2 q_=rip(vW.xz,sqrt(max(fwidth(vW.x),1e-4)*max(fwidth(vW.z),1e-4)))*wOp;normal=normalize(normal+(viewMatrix*vec4(q_.x,0.,q_.y,0.)).xyz);}'],
+      ['#include <normal_fragment_maps>', RICH ? WALKN : '#include <normal_fragment_maps>\nnormal=bmp(normal,wH,wK,vViewPosition);if(wOp>0.&&length(vViewPosition)<40.){vec2 q_=rip(vW.xz,sqrt(max(fwidth(vW.x),1e-4)*max(fwidth(vW.z),1e-4)))*wOp;normal=normalize(normal+(viewMatrix*vec4(q_.x,0.,q_.y,0.)).xyz);}'],
       ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=rE;'],
       ['#include <opaque_fragment>', '#include <opaque_fragment>\nif(uRn.y>0.)gl_FragColor.a=1.-wRf;'],
     ],
   });
-  const WK = { park: 1, forest: 1, vill: 1, hwy: 1, uni: 1, air: 3, sea: 2, port: 3, works: 3, bridge: 3, bridge2: 3, tunnel: 3 },
+  // 0 плиты, 1 газон, 2 набережная, 3 бетон; 4 гранит и 5 мелкая брусчатка есть только у настоящих поверхностей, прежние рисуют их плитами
+  const WK = { park: 1, forest: 1, vill: 1, hwy: 1, uni: 1, air: 3, sea: 2, port: 3, works: 3, bridge: 3, bridge2: 3, tunnel: 3, ...(RICH && { down: 4, biz: 4, tech: 4, shop: 4, old: 5, neon: 5 }) },
     CH = 120;
   for (let i0 = 0; i0 < N; i0 += CH) {
     const n = Math.min(CH, N - i0),
@@ -554,16 +557,17 @@ export async function buildCity(trk, A, Q) {
     g.setIndex(I);
     g.computeVertexNormals();
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95 }), {
-      key: 'cground6',
-      u: { tA: { value: A.asphalt }, tN: U.noiseT, tG: { value: A.grass } },
+      key: RICH ? 'cgroundR' : 'cground6',
+      u: { tA: { value: A.asphalt }, tN: U.noiseT, ...(RICH ? groundU({}) : { tG: { value: A.grass } }) },
       vp: 'attribute vec3 aK;varying vec3 vW,vK,vNn;',
       v: [['#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vK=aK;vNn=normal;']],
-      fp: 'uniform sampler2D tA,tN,tG;varying vec3 vW,vK,vNn;vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}',
+      fp: RICH ? 'uniform sampler2D tA,tN;varying vec3 vW,vK,vNn;' + LANDG : 'uniform sampler2D tA,tN,tG;varying vec3 vW,vK,vNn;vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}',
       f: [
         [
           '#include <color_fragment>',
-          `{vec2 p=vW.xz;vec3 n=texture2D(tN,p*.02).rgb,n2=texture2D(tN,p*.004).rgb;vec3 yd=mix(vec3(.15,.15,.155),vec3(.27,.255,.225),n.g)*(.6+.8*texture2D(tA,p*.2).r);vec3 g=lawn(p,texture2D(tN,p*.05).rgb,texture2D(tN,p*.011).rgb);vec3 rk=mix(vec3(.34,.31,.28),vec3(.46,.42,.36),n.r)*(.5+.9*texture2D(tA,vec2(p.x+p.y,vW.y*1.7)*.11).g);float gr=clamp(vK.x+smoothstep(.45,.6,n2.b)*.5,0.,1.);vec3 c=mix(yd,g,gr);c=mix(c,vec3(.62,.52,.37)*(.74+.34*n.g+.16*texture2D(tN,p*.31).r),smoothstep(-.35,-1.1,vK.x+(n2.r-.5)*.5));c=mix(c,rk,smoothstep(.86,.70,vNn.y+(n.b-.5)*.2));c=mix(c,vec3(.42,.38,.30)*(.6+.6*n.g),smoothstep(-1.6,-2.8,vW.y));diffuseColor.rgb=c;}`,
+          RICH ? LANDF : `{vec2 p=vW.xz;vec3 n=texture2D(tN,p*.02).rgb,n2=texture2D(tN,p*.004).rgb;vec3 yd=mix(vec3(.15,.15,.155),vec3(.27,.255,.225),n.g)*(.6+.8*texture2D(tA,p*.2).r);vec3 g=lawn(p,texture2D(tN,p*.05).rgb,texture2D(tN,p*.011).rgb);vec3 rk=mix(vec3(.34,.31,.28),vec3(.46,.42,.36),n.r)*(.5+.9*texture2D(tA,vec2(p.x+p.y,vW.y*1.7)*.11).g);float gr=clamp(vK.x+smoothstep(.45,.6,n2.b)*.5,0.,1.);vec3 c=mix(yd,g,gr);c=mix(c,vec3(.62,.52,.37)*(.74+.34*n.g+.16*texture2D(tN,p*.31).r),smoothstep(-.35,-1.1,vK.x+(n2.r-.5)*.5));c=mix(c,rk,smoothstep(.86,.70,vNn.y+(n.b-.5)*.2));c=mix(c,vec3(.42,.38,.30)*(.6+.6*n.g),smoothstep(-1.6,-2.8,vW.y));diffuseColor.rgb=c;}`,
         ],
+        ...(RICH ? [['#include <normal_fragment_maps>', LANDN]] : []),
       ],
     });
     add(new T.Mesh(g, m), 0, 1);

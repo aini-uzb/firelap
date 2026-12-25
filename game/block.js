@@ -2,6 +2,8 @@
 // Две сетки на квадрат: крупное видно издалека, мелкое только вблизи. Точка занимает 24 байта: место, наклон, цвет с видом поверхности, место на картинке улицы.
 import * as T from 'three';
 import { U, fx } from './gfx.js';
+import { LW, wallU } from './tex.js';
+import { CLADR } from './facade.js';
 import { BUMP } from './surf.js';
 import { SM } from './street_map.js';
 // вид поверхности, лежит в четвёртом байте цвета
@@ -23,6 +25,12 @@ export const K = {
   ROCK: 14, // камень, сверху мох
   BUSH: 15, // плотная зелень: грядки, стриженые кусты
 };
+// из чего сделано то, что красится как MAT: дробная часть вида. Видна только у настоящих поверхностей (tex.js)
+K.WOOD = 1 / 16; // доски
+K.BRK = 2 / 16; // кирпич
+K.CON = 3 / 16; // бетон с опалубкой
+K.STN = 4 / 16; // тёсаный камень
+K.SLT = 7 + 1 / 16; // сланцевая черепица, обычная TIL глиняная
 const S16 = 65535;
 class Buf {
   constructor() {
@@ -378,14 +386,19 @@ function many() {
   }
   return multi;
 }
+// настоящие поверхности накладных деталей: q метры по грани, sb дробная часть вида
+const RICHB = `int sb=int(vColor.a*255.+.5)&15;if(k==0||k==1||k==2||k==7||k==10){vec2 t2=normalize(vec2(-vBn.z,vBn.x)+1e-4);bool fl=an.y>.6;vec2 p=k==7?vec2(dot(vB.xz,t2),vB.y/max(length(vBn.xz),.25)):q;vec2 x=dFdx(p),y=dFdy(p);int L=k==7?(sb==9?${LW.slat}:${LW.rtil}):k==10?${LW.btmn}:k>0?${LW.rust}:sb==9?${LW.wood}:sb==10?${LW.brkd}:sb==11?${LW.clay}:sb==12?${LW.ashl}:${LW.stuc};
+         vec4 t=waC(L,p,x,y);if(k==0||k==7||k==10)c=tint(L,c,t.rgb,.8);else c=mix(c,tint(L,c,t.rgb,.8),k==1?.8:.45);if(D<60.){wNm=waN(L,p,x,y)*(k==7?1.3:k==1||k==2?.5:1.)*(1.-smoothstep(40.,60.,D));bT=fl&&k!=7?vec3(1.,0.,0.):vec3(t2.x,0.,t2.y);bB=fl&&k!=7?vec3(0.,0.,1.):normalize(cross(vBn,bT)*sign(cross(vBn,bT).y+1e-5));}
+         if(k==0){bR=sb==9?.72:.86;c*=.80+.26*n.g+.10*n.r;c*=1.-.26*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}else if(k==1){bR=.36+.25*n.r;bM=.7;}else if(k==2){bR=.45;bM=.15;c*=.9+.16*n.g;}else{bR=.80;c*=.80+.35*n.g;}}
+        else `;
 // lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу
-export function blockMat(A, lamps = 1) {
+export function blockMat(A, lamps = 1, rich = 0) {
   const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0}), {
-    key: 'block3',
-    u: { tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps } },
+    key: rich ? 'blockR' : 'block3',
+    u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps } },
     vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;',
     v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;']],
-    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP,
+    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP + (rich ? CLADR + 'vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
     f: [
       [
         '#include <color_fragment>',
@@ -399,7 +412,7 @@ export function blockMat(A, lamps = 1) {
        else if(k==12){float a_=abs(vBu.x-.5)*2.,r_=fract(vBu.y*17.-a_*1.3);if(D<120.&&a_>.10&&r_>.62)discard;c*=(.55+.6*a_)*(.75+.4*r_);bR=.6;bE=c*.0;}
        else{
         vec2 q=an.y>.6?vB.xz:vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);vec3 n=vec3(.5),s=vec3(.5);if(D<150.){n=texture2D(tN,q*.09).rgb;if(k==0)s=texture2D(tN,vec2(q.x*.33,q.y*.05)).rgb;}
-        if(k==0){c*=.78+.26*n.g+.14*n.r;c*=1.-.24*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}
+        ${rich ? RICHB : ''}if(k==0){c*=.78+.26*n.g+.14*n.r;c*=1.-.24*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}
         else if(k==1){bR=.38+.2*n.r;bM=.75;c*=.85+.3*n.g;c=mix(c,vec3(.11,.05,.025),smoothstep(.66,.80,n.b)*.5);}
         else if(k==2){bR=.45;bM=.15;c*=.88+.2*n.g;}
         else if(k==7){float r=vB.y/max(length(vBn.xz),.25)*3.4,f=fract(r),x=q.x*3.6+.5*mod(floor(r),2.),g=fract(x);float lo=1.-smoothstep(.12,.5,fwidth(r));c*=mix(1.,(.62+.5*smoothstep(0.,.25,f))*(.75+.35*sqrt(max(0.,1.-pow(abs(g-.5)*2.,2.))))*(.82+.36*fract(sin(dot(floor(vec2(x,r)),vec2(12.7,78.2)))*437.5)),lo);bH=(.02*f+.02*sqrt(max(0.,1.-pow(abs(g-.5)*2.,2.))))*lo;c*=.8+.35*n.g;bR=.75;}
@@ -414,7 +427,7 @@ export function blockMat(A, lamps = 1) {
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=bR;'],
       ['#include <metalnessmap_fragment>', 'float metalnessFactor=bM;'],
       ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=bE;'],
-      ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bH!=0.)normal=bmp(normal,bH,1.,vViewPosition);'],
+      ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bH!=0.)normal=bmp(normal,bH,1.,vViewPosition);' + (rich ? '\nif(dot(wNm,wNm)>1e-6)normal=normalize(normal+(viewMatrix*vec4(bT*wNm.x+bB*wNm.y,0.)).xyz);' : '')],
     ],
   });
   return m;
