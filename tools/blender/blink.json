@@ -2076,5 +2076,81 @@
   "rim": 11449273,
   "plate": 0.87,
   "ps": 0.95
+ },
+ "p1gtr": {
+  "file": "McLaren P1 GTR",
+  "wb": 2.67,
+  "livery": 1,
+  "mat": {
+   "main_body*": "paint1",
+   "wing*": "paint1",
+   "side_mirrors#*": "paint1",
+   "tail_light_light*": "brake",
+   "tail_light_inside": "brake",
+   "back_body_metal*": "trim"
+  },
+  "eng": "нет",
+  "name": "McLaren P1 GTR",
+  "brand": "McLaren",
+  "kind": "Гиперкар",
+  "sub": "Трековая версия, на дороги ей нельзя. Прилипает к асфальту и не любит бордюры",
+  "st": [
+   97,
+   95,
+   90,
+   42,
+   30
+  ],
+  "ph": {
+   "power": 1.52,
+   "aero": 2.35,
+   "drag": 0.72,
+   "gripK": 1.12,
+   "off": 0.6,
+   "turnK": 0.8,
+   "driftK": 0.86,
+   "driftA": 0.86,
+   "tough": 1.35,
+   "ram": 0.95
+  },
+  "snd": "v8t",
+  "pr": 40000,
+  "pl": "М 001 ГТ",
+  "cols": [
+   16764928
+  ],
+  "col": 16764928,
+  "pipes": [
+   [
+    -0.1,
+    0.55,
+    -2.35
+   ],
+   [
+    0.1,
+    0.55,
+    -2.35
+   ]
+  ],
+  "lipr": 0.06,
+  "plate": 0.33,
+  "ps": 0.6,
+  "by": [
+   "Free McLaren P1 GTR",
+   "ALIEEEN",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39"
+  ],
+  "fix": [
+   {
+    "m": "wing#*",
+    "pan": "w"
+   }
+  ],
+  "eye": [
+   0.36,
+   1.03,
+   0.09
+  ]
  }
 }

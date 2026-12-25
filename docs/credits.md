@@ -70,6 +70,7 @@
 | Dodge Challenger 1970 | [Dodge Challenger 1970](https://sketchfab.com/3d-models/915d29c2e6af4ef8a48a93337835f3c8) | Artem P | CC BY 4.0 |
 | Tesla Roadster | [Tesla Roadster](https://sketchfab.com/3d-models/tesla-roadster-6ad8555df20f4f56985de23a587998cb) | Mona x Supercars | CC BY 4.0 |
 | Rolls-Royce Ghost | [Rolls Royce Ghost](https://sketchfab.com/3d-models/1f614e803fc24946b83bdc2dd9926d62) | kurojishi | CC BY 4.0 |
+| McLaren P1 GTR | [Free McLaren P1 GTR](https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39) | ALIEEEN | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

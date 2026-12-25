@@ -1210,9 +1210,13 @@ export class CarView {
     this.strM = D({ color: suit, roughness: 0.25, clearcoat: 1 });
     if (!lod) this.pipM = D({ color: 0x9c8672, roughness: 0.24, metalness: 1, emissive: 0xff4a10, emissiveIntensity: 0 });
     // лист картинок новой машины: значки, приборы, надписи. Раскраска на весь кузов ложится прямо на краску
-    if (X?.tex && G.livery) this.p1.map = X.tex;
+    if (X?.tex && G.livery) {
+      this.p1.map = X.tex;
+      this.p1.color.setHex(0xffffff);
+      this.p1.color.setHex = () => this.p1.color; // цвет уже в рисунке: выбор краски и цвета соперников его не трогают
+    }
     const own = {
-      ...(X?.tex && !lod && !G.livery ? { tex: D({ map: X.tex, roughness: 0.42, metalness: 0.05, clearcoat: 0.4 }), texe: D({ color: 0x050505, emissive: 0xffffff, emissiveMap: X.tex, emissiveIntensity: 1.1, roughness: 0.4 }) } : {}),
+      ...(X?.tex && !lod ? { tex: D({ map: X.tex, roughness: 0.42, metalness: 0.05, clearcoat: 0.4 }), texe: D({ color: 0x050505, emissive: 0xffffff, emissiveMap: X.tex, emissiveIntensity: 1.1, roughness: 0.4 }) } : {}),
       glass: this.glM,
       ...(this.dsc ? { disc: this.dsc } : {}),
       ...(this.pipM ? { pipe: this.pipM } : {}),

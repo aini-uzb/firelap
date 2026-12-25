@@ -49,6 +49,7 @@ for i, r in REC.items():
     if s.get('pp') is not None and (s.get('plate'), s.get('ps')) != (r.get('plate', c.get('plate')), r.get('ps', c.get('ps'))): s.pop('pp') # номер переставили после сборки: игра найдёт место сама
     s['colx'], s['rimx'], s['rimR'] = hx(c['col']), hx([max(v, .012) for v in c.get('rimc', [.4, .4, .42])]), c.get('rimR', .25)
     s['calx'] = hx(c.get('calc', [.5, .02, .02]))
+    if r.get('livery'): s['livery'] = 1
     size[i] = s
     new.append({'id': i, **{k: r[k] for k in ('name', 'brand', 'kind', 'sub', 'st', 'ph', 'snd', 'pr', 'pl', 'col', 'col2', 'rim', 'cal', 'cols') if k in r}, 'by': r['by'][1:4]})
     cred.append((r['name'], *r['by']))
