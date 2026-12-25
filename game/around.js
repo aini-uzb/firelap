@@ -424,8 +424,8 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
       [G.TB, 1],
     ]) {
       over(s + o * 0.6, -0.15);
-      const st = 0xb3aa98,
-        cn = 0x9b968a;
+      const st = 0xaeaca6,
+        cn = 0x98989a;
       for (const e of [-1, 1]) {
         const X = (a, b) => (e > 0 ? [a, b] : [-b, -a]);
         B.box(...X(14.1, 50.1), -1.5, 17.5, -0.8, 0.8, cn, CON, 55);
@@ -436,10 +436,10 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
       }
       B.box(-14.1, 14.1, 7.9, 17.5, -0.8, 0.8, cn, CON, 59);
       B.box(-14.1, 14.1, 7.6, 8.6, -1.1, 1.1, st, STN, 60);
-      for (let q = -13.2; q < 14; q += 2.4) B.box(q, q + 0.24, 7.7, 8.72, -1.16, 1.16, 0xc3bba9, STN, 60);
+      for (let q = -13.2; q < 14; q += 2.4) B.box(q, q + 0.24, 7.7, 8.72, -1.16, 1.16, 0xbcb9b1, STN, 60);
       B.box(-51, 51, 17.3, 17.75, -1.05, 1.05, st, STN, 63);
-      B.box(-51, 51, 17.75, 18.4, -1.3, 1.3, 0xc3bba9, STN, 63);
-      B.box(-1.7, 1.7, 7.4, 9.9, -1.35, 1.35, 0xc3bba9, STN, 63); // замковый камень
+      B.box(-51, 51, 17.75, 18.4, -1.3, 1.3, 0xbcb9b1, STN, 63);
+      B.box(-1.5, 1.5, 7.62, 9.9, -1.35, 1.35, 0xbcb9b1, STN, 63); // замковый камень
     }
   // вышка аэропорта: гранёный ствол со швами, лестничные окна, галерея, стеклянная рубка, антенны
   if (tower) {

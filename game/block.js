@@ -397,7 +397,7 @@ function many() {
   return multi;
 }
 // настоящие поверхности накладных деталей: q метры по грани, sb дробная часть вида
-const RICHB = `int sb=int(vColor.a*255.+.5)&15;if(k==0||k==1||k==2||k==7||k==10){vec2 t2=normalize(vec2(-vBn.z,vBn.x)+1e-4);bool fl=an.y>.6;vec2 p=k==7?vec2(dot(vB.xz,t2),vB.y/max(length(vBn.xz),.25)):q;vec2 x=dFdx(p),y=dFdy(p);int L=k==7?(sb==9?${LW.slat}:${LW.rtil}):k==10?${LW.btmn}:k>0?${LW.rust}:sb==9?${LW.wood}:sb==10?${LW.brkd}:sb==11?${LW.clay}:sb==12?${LW.ashl}:${LW.stuc};
+const RICHB = `int sb=int(vColor.a*255.+.5)&15;if(k==0||k==1||k==2||k==7||k==10){vec2 t2=normalize(vec2(-vBn.z,vBn.x)+1e-4);bool fl=an.y>.6;vec2 p=k==7?vec2(dot(vB.xz,t2),vB.y/max(length(vBn.xz),.25)):q;vec2 x=dFdx(p),y=dFdy(p);int L=k==7?(sb==9?${LW.slat}:${LW.rtil}):k==10?${LW.btmn}:k>0?${LW.rust}:sb==9?${LW.wood}:sb==10?${LW.brkd}:sb==11&&vBn.y>-.5?${LW.clay}:sb==12&&vBn.y>-.5?${LW.ashl}:${LW.stuc};
          vec4 t=waC(L,p,x,y);if(k==0||k==7||k==10)c=tint(L,c,t.rgb,.8);else c=mix(c,tint(L,c,t.rgb,.8),k==1?.8:.45);if(D<60.){wNm=waN(L,p,x,y)*(k==7?1.3:k==1||k==2?.5:1.)*(1.-smoothstep(40.,60.,D));bT=fl&&k!=7?vec3(1.,0.,0.):vec3(t2.x,0.,t2.y);bB=fl&&k!=7?vec3(0.,0.,1.):normalize(cross(vBn,bT)*sign(cross(vBn,bT).y+1e-5));}
          if(k==0){bR=sb==9?.72:.86;c*=.80+.26*n.g+.10*n.r;c*=1.-.26*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}else if(k==1){bR=.36+.25*n.r;bM=.7;}else if(k==2){bR=.45;bM=.15;c*=.9+.16*n.g;}else{bR=.80;c*=.80+.35*n.g;}}
         else `;

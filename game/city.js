@@ -562,6 +562,36 @@ export async function buildCity(trk, A, Q) {
           if (!skip) I.push(...t);
         }
       }
+    // полный режим: насыпь за порталами тоннеля. Клетки земли у свода вырезаны, без неё над стеной дыра и край горы висит в воздухе
+    if (RICH)
+      for (const [s0, e] of [
+        [G.TA, 1],
+        [G.TB, -1],
+      ]) {
+        const nr = 13,
+          nc = 21,
+          o = P.length / 3;
+        for (let j = 0; j < nr; j++)
+          for (let c = 0; c < nc; c++) {
+            const i = WI(Math.round((s0 + e * (0.2 + j * 5)) / ds)),
+              d = (c / (nc - 1) - 0.5) * 116,
+              [x, z] = pt(i, d),
+              h = G.terr(x, z),
+              q = Math.min(1, Math.max(0, (Math.abs(d) - 49) / 8)),
+              u = Math.max(q, Math.max(0, (j - nr + 3) / 2)),
+              lm = landMask(zn(i), Math.abs(d), G.water(x, z));
+            P.push(x, lerp(Math.max(h + 0.15, G.y[i] + 17.2 - j * 0.25), h - 0.5, u), z);
+            K.push(1, lm[1], lm[0]);
+          }
+        for (let j = 0; j < nr - 1; j++)
+          for (let c = 0; c < nc - 1; c++) {
+            const k = o + j * nc + c,
+              A_ = [k, k + 1, k + nc],
+              C_ = [k + 1, k + nc + 1, k + nc],
+              up = (P[A_[1] * 3 + 2] - P[A_[0] * 3 + 2]) * (P[A_[2] * 3] - P[A_[0] * 3]) - (P[A_[1] * 3] - P[A_[0] * 3]) * (P[A_[2] * 3 + 2] - P[A_[0] * 3 + 2]) > 0;
+            I.push(...(up ? A_ : A_.reverse()), ...(up ? C_ : C_.reverse()));
+          }
+      }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
     g.setAttribute('aK', new T.Float32BufferAttribute(K, 3));
