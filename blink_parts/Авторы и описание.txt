@@ -1,0 +1,73 @@
+﻿ДЕТАЛИ, ОРУЖИЕ И МИР ИЗ BLINK RACE
+
+Картинка «Что внутри.jpg»: почти всё содержимое. Обвесы, воздухозаборники и дома показаны несколькими примерами.
+Формат GLB: открывается в Blender (Файл > Импорт > glTF 2.0), в «Просмотре 3D» Windows и на сайте gltf-viewer.donmccurdy.com.
+
+Папки 1, 2, 3 и 6 скачаны со Sketchfab, лицензия CC BY 4.0: использовать и менять можно, автора указывать обязательно.
+Папка 4 и трассы в папке 5 сделаны для игры с нуля. В трассах стоят скачанные деревья и дома, а земля, асфальт и скалы покрыты снимками Poly Haven: всё указано ниже.
+Названия и логотипы марок (BBS, Brabus, Rays, Thule и другие) принадлежат их владельцам: для публичного выпуска нужно их разрешение.
+
+
+=== 1 Детали (скачанные) ===
+Антикрылья/Набор спойлеров.glb: «Ultimate Car Spoiler Pack | Game-Ready», автор DevPoly3D, https://sketchfab.com/3d-models/ultimate-car-spoiler-pack-game-ready-61834dfc0ef444e8a41e10477dd5318c
+Антикрылья/Большое крыло Big Country.glb: «Big Country Labs Style Spoiler Wing», автор Socksthecat, https://sketchfab.com/3d-models/big-country-labs-style-spoiler-wing-a0e040a6c7aa40babe210e9e7637a846
+Антикрылья/Спойлеры Lancer Evo.glb: «Body kit Mitsubishi Lancer VI Spoiler», автор Oppenheimer, https://sketchfab.com/3d-models/body-kit-mitsubishi-lancer-vi-spoiler-d0946ffef98a4f50bb7db2142308dea5
+Антикрылья/Крыло GT.glb: «SPOILER || WING», автор VR DESIGNER, https://sketchfab.com/3d-models/spoiler-wing-37d3eba4ea864e4a9390750bd4c83583
+Диски/BBS RS16.glb: «BBS RS16 Tuner Car Wheel», автор Martin Trafas, https://sketchfab.com/3d-models/bbs-rs16-tuner-car-wheel-4e50d45e5ff04d00927a50c150e088c1
+Диски/Spoon SW388.glb: «Spoon SW388 (Low&High Poly)», автор Martin Trafas, https://sketchfab.com/3d-models/spoon-sw388-lowhigh-poly-069b86d4b4a2492e92eb3349805479f9
+Диски/Tuner золотой.glb: «Tuner Wheel», автор Martin Trafas, https://sketchfab.com/3d-models/tuner-wheel-8ea8e18f0c9a4044a694e2a03fc4beb1
+Диски/SDC Performance.glb: «(FREE) Wheels SDC - Pure Performance», автор SDC PERFORMANCE™️, https://sketchfab.com/3d-models/free-wheels-sdc-pure-performance-eebae2592aa94ffabc886694bb6d096c
+Диски/Work Emotion CR-Kai.glb: «Racing Wheel - Work Emotion CR-KAI», автор NERO, https://sketchfab.com/3d-models/racing-wheel-work-emotion-cr-kai-3025fa1677784df99abcf1cd2a30c5fa
+Диски/Rays TE037.glb: «RAYS TE037», автор dermaks, https://sketchfab.com/3d-models/rays-te037-e4ca99c55cec42b5940107b5c5ead0f6
+Диски/BBS LM.glb: «[FREE] BBS LM Gold Wheels - Low poly», автор WastingMyCars, https://sketchfab.com/3d-models/free-bbs-lm-gold-wheels-low-poly-3aac505aa9484d088204fabef6a8a4c2
+Диски/Brabus Monoblock M.glb: «BRABUS MONOBLOCK M», автор dermaks, https://sketchfab.com/3d-models/brabus-monoblock-m-a27f7cb1c38240869275ed5319573826
+Диски/Набор JDM (4 диска).glb: «Realistic JDM Rim Pack», автор Visthétique, https://sketchfab.com/3d-models/realistic-jdm-rim-pack-6c0fab94636e4c60b2c2f766fe7f477f
+Выхлоп/Трубы V8 из капота.glb: «V8 hood exhaust», автор sprzedam.opla, https://sketchfab.com/3d-models/v8-hood-exhaust-2c39f6e39e0b4a64827907a998627fcd
+Выхлоп/Двойная насадка.glb: «Dual Exhaust Tip - 3D Model», автор wojteX, https://sketchfab.com/3d-models/dual-exhaust-tip-3d-model-af9ed6bfdfd448828921d3e067a373c4
+На крышу/Багажник с лестницей.glb: «Roof Rack with Ladder», автор Italo Cassini, https://sketchfab.com/3d-models/roof-rack-with-ladder-a3adf86a4f4d4c51ad534ac39eaca6f0
+На крышу/Бокс Thule.glb: «THULE MOTION XL 800», автор ProtoTech Workbench, https://sketchfab.com/3d-models/thule-motion-xl-800-32331d6073bc409fb9329b42fb8e3bed
+На крышу/Полицейская мигалка.glb: «Unmarked Police Crown Vic Police Headlliner», автор Emmanual Robinson, Jr., https://sketchfab.com/3d-models/unmarked-police-crown-vic-police-headlliner-654bfa8a2ad948de9b09cc9d50b15c2b
+На крышу/Канистра.glb: «Jerry Can - Game Ready PBR», автор Billy Jackman, https://sketchfab.com/3d-models/jerry-can-game-ready-pbr-612cdbbed93242c0b158c01fe2b5ea34
+Кузов/Силовой бампер.glb: «Off Road Bumper», автор Nieve5677, https://sketchfab.com/3d-models/off-road-bumper-6c2cfc1033fb4a33b26e3b0ef9d5b984
+Кузов/Обвес Liberty Walk для Skyline R34.glb: «liberty walk body kit for gtr r34», автор Car guy, https://sketchfab.com/3d-models/liberty-walk-body-kit-for-gtr-r34-3eeecffda48045a99ada5830ed84a4e2
+Кузов/Баллон нитро.glb: «Car Nitro Bottle», автор ion.fbx, https://sketchfab.com/3d-models/car-nitro-bottle-653db48eeaf543f3abec580e5f59fdbc
+
+=== 2 Оружие и предметы (скачанные) ===
+В игре/Ракета.glb: «Sci-fi missile», автор robnewman76, https://sketchfab.com/3d-models/sci-fi-missile-1be9ec86a68d4657920fec178be1626c
+В игре/Мина.glb: «LandMine», автор leegoon73, https://sketchfab.com/3d-models/landmine-225d7087769344b08d38118ffc405e02
+В игре/Ящик с оружием.glb: «Sci-Fi crate / ammunition box (2)», автор ul1tka, https://sketchfab.com/3d-models/sci-fi-crate-ammunition-box-2-342efe4d70f94d37a4edd66a15c39502
+В игре/ЭМИ-граната.glb: «EMP Grenade Prototype», автор SchrisArt, https://sketchfab.com/3d-models/emp-grenade-prototype-d7800e1e2c974699bb5761d024ae83ae
+Запасные/Ракета Hi-Tech.glb: «Hi-Tech Missile», автор osmosikum, https://sketchfab.com/3d-models/hi-tech-missile-bfe1b0d32d3848ada6c598e8c94b55f9
+Запасные/Ракета Hasta.glb: «Hasta Missile», автор pocolov, https://sketchfab.com/3d-models/hasta-missile-dcc71b2bf0eb4ce78d0815abe14b39ae
+Запасные/Мина 2.glb: «Landmine», автор AdamKozakGrafika, https://sketchfab.com/3d-models/landmine-374bb13b716844ecba21a33e30ba1af5
+Запасные/Мина 3.glb: «Landmine», автор AdamKozakGrafika, https://sketchfab.com/3d-models/landmine-ccbf72c31f0f4b1fafaee274860cb0c3
+Запасные/Ящик 2.glb: «Sci-Fi crate / ammunition box (1)», автор ul1tka, https://sketchfab.com/3d-models/sci-fi-crate-ammunition-box-1-69fe3211493c4a4db26ad0c4e2e49a83
+Запасные/Ящик 3.glb: «Game Ready Sci-Fi Crate», автор jQueary, https://sketchfab.com/3d-models/game-ready-sci-fi-crate-d98deca6fc3341869fd6f86ba4813d29
+
+=== 3 Деревья и дома (скачанные) ===
+Набор деревьев.glb: «Low Poly Forest Tree Pack», автор 99.Miles, https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b
+Дома города.glb: «Low-poly City Buildings», автор smooth998, https://sketchfab.com/3d-models/low-poly-city-buildings-e0209ac5bb684d2d85e5ade96c92d2ff
+
+=== 6 Ещё 4 машины ===
+Mercedes G550.glb: «Mercedes Benz SUV-G550», автор AnirudhRao, https://sketchfab.com/3d-models/mercedes-benz-suv-g550-31ac73f5acc148ef8be99f0e0f0dda86
+Mercedes G63 Mansory.glb: «Mercedes G63 AMG Mansory», автор RADMATTER12, https://sketchfab.com/3d-models/mercedes-g63-amg-mansory-c92158ae4faf422e870319d0e92703ac
+Tesla Cybertruck (первый).glb: «Tesla Cybertruck», автор hashikemu, https://sketchfab.com/3d-models/tesla-cybertruck-657e71b3e2ad468196668e9c9df708fb
+Mitsubishi Lancer (первый).glb: «Mitsubishi lancer widebody MID POLY», автор memoov, https://sketchfab.com/3d-models/mitsubishi-lancer-widebody-mid-poly-5ac9868964044cf0aeaa1b52cdb7c5b9
+
+У дисков BBS RS16, Spoon SW388 и Tuner убраны подставка и отдельный логотип, остальное как у автора.
+
+=== 4 Сделано мной ===
+Антикрылья, выхлоп, лента с шипами: размеры в метрах, сетка гуще, чем в игре. Карбон с настоящей текстурой, цвет краски меняется в материале «Краска кузова».
+Карбоновый обвес и воздухозаборник: построены по форме кузова той машины, чьё имя в названии файла. Если ставить на исходную модель машины, деталь нужно совместить вручную: в архиве с машинами у каждой модели своё место и размер.
+Первая версия игры: машины и арена, нарисованные в Blender до смены игры. Рядом исходные файлы .blend.
+Ночной город: 20 домов с готовыми окнами и витринами, неоновые вывески. Красный каньон: валуны, арка, кактусы.
+
+=== 5 Трассы ===
+Целиком: дорога, поребрики, отбойники, трибуны, арки, деревья, горы и дома. Длина круга 4,1–4,5 км, размеры в метрах.
+Нет того, что игра рисует на ходу: живой травы, луж, тумана и неба. Небо лежит в папке 7.
+Деревья: «Low Poly Forest Tree Pack», автор 99.Miles, https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b
+Дома у «Лесного кольца»: «Low-poly City Buildings», автор smooth998, https://sketchfab.com/3d-models/low-poly-city-buildings-e0209ac5bb684d2d85e5ade96c92d2ff
+Форма «Лесного кольца» (Brands Hatch) и «Красного каньона» (Zandvoort): racetrack-database, TUMFTM, LGPL-3.0, https://github.com/TUMFTM/racetrack-database
+
+=== 7 Небо и текстуры ===
+Poly Haven, https://polyhaven.com, лицензия CC0: можно всё, автора указывать не обязательно.
