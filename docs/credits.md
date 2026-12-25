@@ -77,7 +77,22 @@
 
 # Город и лес
 
-Чужих моделей, картинок и кода здесь нет.
+Модели, вывески и код свои. Поверхности города (дорога, плитка, газон, стены, крыши) собраны из готовых материалов со свободной лицензией **CC0**: брать, менять и продавать можно, указывать автора не обязательно. Скачивает их `tools/tex/get.py`, большие куски без видимого повтора складывает `tools/tex/build.py`.
+
+| Где в городе | Набор | Источник |
+|---|---|---|
+| Асфальт | [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Asphalt 01](https://polyhaven.com/a/asphalt_01) | Poly Haven, CC0 |
+| Тротуары и площади | [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Granite Tile 04](https://polyhaven.com/a/granite_tile_04), [Pavement 03](https://polyhaven.com/a/pavement_03) | Poly Haven, CC0 |
+| Брусчатка старого города | [Patterned Cobblestone](https://polyhaven.com/a/patterned_cobblestone) | Poly Haven, CC0 |
+| Газон | [Grass 004](https://ambientcg.com/view?id=Grass004) | ambientCG, CC0 |
+| Земля, бетонные плиты дороги | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) | Poly Haven, CC0 |
+| Штукатурка | [Plastered Wall](https://polyhaven.com/a/plastered_wall), [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall), [Cracked Concrete Wall](https://polyhaven.com/a/cracked_concrete_wall) | Poly Haven, CC0 |
+| Кирпич | [Red Brick 03](https://polyhaven.com/a/red_brick_03), [Red Brick](https://polyhaven.com/a/red_brick), [Painted Brick](https://polyhaven.com/a/painted_brick) | Poly Haven, CC0 |
+| Камень, бетон, панели, плитка | [Sandstone Blocks 08](https://polyhaven.com/a/sandstone_blocks_08), [Concrete Layers 02](https://polyhaven.com/a/concrete_layers_02), [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008), [Long White Tiles](https://polyhaven.com/a/long_white_tiles) | Poly Haven, CC0 |
+| Железо и дерево | [Factory Wall](https://polyhaven.com/a/factory_wall), [Green Metal Rust](https://polyhaven.com/a/green_metal_rust), [Wood Planks](https://polyhaven.com/a/wood_planks) | Poly Haven, CC0 |
+| Крыши | [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Roof Slates 03](https://polyhaven.com/a/roof_slates_03), [Bitumen](https://polyhaven.com/a/bitumen) | Poly Haven, CC0 |
+
+Складывание куска без шва сделано по статье «Image Quilting» (Efros, Freeman, 2001), запись своя.
 
 | Что | Где | Источник |
 |---|---|---|

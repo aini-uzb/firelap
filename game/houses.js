@@ -8,7 +8,7 @@ import { BUMP } from './surf.js';
 import { facadeMat, CLADR } from './facade.js';
 import { Block, blockMat, K, part } from './block.js';
 import { SK } from './street_map.js';
-import { plan, dress as dressR, yard, mansard, turret, roofKit, crown } from './decor.js';
+import { plan, dress as dressR, yard, flank, mansard, turret, roofKit, crown } from './decor.js';
 const { MAT, MET, PNT, GLS, LMP, PIC, TIL, CLO } = K;
 // вид дома: стекло ли это (0) или стена с окнами (1 классика, 2 жильё, 3 камень и бетон, 4 завод), ширина секции, высота этажа, окно [слева, снизу, справа, сверху],
 // углубление, стена (facade.js), переплёт, арка 0..1, наличник 0 нет, 1 есть, 2 со ставнями, белые рамы, низ как у лавки
@@ -62,6 +62,15 @@ const SKIN = {
   classic: ['plas', 0.35], stone: ['ashl'], brick: ['brkd', 0, 'brko'], shutter: ['plas', 0.5], flats: ['stuc', 0.12], tiles: ['tile'], panel: ['cpan'], slab: ['ashl', 0, 'clay'],
   deco: ['clay'], slats: ['wood'], metal: ['rust'], loft: ['brkd', 0, 'brko'], paint: ['brkp'], shed: ['prof'],
 };
+// настоящий кирпич и железо сами цветные: краска поверх них спокойнее, иначе цех выходит огненным
+const CALM = { shed: 0.42, loft: 0.62, brick: 0.66, paint: 0.7, classic: 0.8, shutter: 0.8, flats: 0.85, tiles: 0.58, slats: 0.72 },
+  HS_ = {},
+  calm = (c, name) => {
+    const k = RICH ? CALM[name] : 0;
+    if (!k) return c;
+    c.getHSL(HS_);
+    return c.setHSL(HS_.h, HS_.s * k, HS_.l);
+  };
 const skinOf = (name, seed, zn) => {
   const q = SKIN[name] || ['rust'],
     k = q[2] && (seed * 13.7) % 1 > 0.5 ? q[2] : q[0],
@@ -273,7 +282,9 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
     B.box(-W / 2 - 0.22, W / 2 + 0.22, gh + 0.1, gh + 0.24, F - 0.2, F + 0.36, cc, MAT, 31);
     for (const e of [-1, 1]) B.box(...(e < 0 ? [-W / 2 - 0.2, -W / 2] : [W / 2, W / 2 + 0.2]), gh - 0.12, gh + 0.24, -d / 2 - 0.2, F, cc, MAT, 47);
     // боковая стена первого этажа: афиши, рисунок, служебная дверь. У низких пристроек проездов стена короткая, там им места нет
-    if (small && !l.low)
+    if (RICH && l.R2 && !l.low) {
+      for (const e of [-1, 1]) if (!lone || lone(...at(e * (W / 2 + 1.2), 0, 0).filter((_, i) => i != 1), l)) flank(B, l, rng(((l.seed * 7919) | 0) + 9 + e), e, W, d, gh, col, small);
+    } else if (small && !l.low)
       for (const e of [-1, 1]) {
         if (r2() < 0.45) continue;
         const X = e * (W / 2 + 0.02),
@@ -614,7 +625,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
       [name, cs] = pick(same.length ? same : L, R()),
       a = ARCH[name],
       seed = R() * 97,
-      col = new T.Color(cs[(R() * cs.length) | 0]).offsetHSL((R() - 0.5) * 0.02, (R() - 0.5) * 0.06, (R() - 0.5) * 0.06).getHex(),
+      col = calm(new T.Color(cs[(R() * cs.length) | 0]).offsetHSL((R() - 0.5) * 0.02, (R() - 0.5) * 0.06, (R() - 0.5) * 0.06), name).getHex(),
       lit = 0.25 + R() * 0.4,
       sk = skinOf(name, seed, zn),
       l = { x, z, ry, w, d, h, y0, zn, seed, sk, shop: o.shop, low: o.low };

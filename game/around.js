@@ -3,7 +3,8 @@
 import { rng } from './sim.js';
 import { K } from './block.js';
 import { SEA, SEAX } from './grid.js';
-const { MAT, MET, PNT, GLS, LMP, NEO, PIC, TIL, CLO, LAN } = K;
+import { RICH } from './gfx.js';
+const { MAT, MET, PNT, GLS, LMP, NEO, PIC, TIL, CLO, LAN, CON, STN, HOR } = K;
 const TAU = 6.28318;
 // где в старом городе встаёт собор: место нужно знать заранее, чтобы не застроить его кварталами
 export function domeAt({ G, WI, ds, pt, yw }) {
@@ -18,7 +19,7 @@ export function domeAt({ G, WI, ds, pt, yw }) {
   }
   return null;
 }
-export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome }) {
+export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
   const R = rng(2207),
     ds = trk.ds,
     L = trk.L,
@@ -415,6 +416,82 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome }) {
         C = out(x1, y1);
       for (const e of [0, 1]) e ? B.quad(x0, y0, 0, x1, y1, 0, C[0], C[1], 0, A[0], A[1], 0, 0x9a9488, MAT) : B.quad(x1, y1, 0, x0, y0, 0, A[0], A[1], 0, C[0], C[1], 0, 0x9a9488, MAT);
     }
+  }
+  // полный режим: портал из тёсаного камня, бетонные крылья с швами, карниз и перила поверху
+  if (RICH)
+    for (const [s, o] of [
+      [G.TA, -1],
+      [G.TB, 1],
+    ]) {
+      over(s + o * 0.6, -0.15);
+      const st = 0xb3aa98,
+        cn = 0x9b968a;
+      for (const e of [-1, 1]) {
+        const X = (a, b) => (e > 0 ? [a, b] : [-b, -a]);
+        B.box(...X(14.1, 50.1), -1.5, 17.5, -0.8, 0.8, cn, CON, 55);
+        B.box(...X(14.1, 15.5), -1.4, 18.6, -1.2, 1.2, st, STN, 55);
+        B.box(...X(13.9, 15.7), 18.6, 19.1, -1.4, 1.4, st, STN, 63);
+        B.box(...X(15.5, 50.1), -1.5, 1.1, -1.05, 1.05, 0x857f73, STN, 63);
+        for (let q = 21.5; q < 50; q += 6.4) B.box(...X(q, q + 0.7), 1.1, 17.3, -1, 1, st, CON, 51);
+      }
+      B.box(-14.1, 14.1, 7.9, 17.5, -0.8, 0.8, cn, CON, 59);
+      B.box(-14.1, 14.1, 7.6, 8.6, -1.1, 1.1, st, STN, 60);
+      for (let q = -13.2; q < 14; q += 2.4) B.box(q, q + 0.24, 7.7, 8.72, -1.16, 1.16, 0xc3bba9, STN, 60);
+      B.box(-51, 51, 17.3, 17.75, -1.05, 1.05, st, STN, 63);
+      B.box(-51, 51, 17.75, 18.4, -1.3, 1.3, 0xc3bba9, STN, 63);
+      B.box(-1.7, 1.7, 7.4, 9.9, -1.35, 1.35, 0xc3bba9, STN, 63); // замковый камень
+    }
+  // вышка аэропорта: гранёный ствол со швами, лестничные окна, галерея, стеклянная рубка, антенны
+  if (tower) {
+    B.set(tower[0], tower[1], tower[2], tower[3]);
+    const cn = 0xc9c4b8,
+      dk = 0x4a5056,
+      n = 12,
+      ring = (y0, y1, r0, r1, c, m) => B.cyl(0, 0, y0, y1, r0, r1, 24, c, m);
+    ring(-1, 4.2, 5.2, 5.2, 0xb1aa9c, STN);
+    ring(4.2, 4.6, 5.5, 5.5, dk, PNT);
+    B.box(-1.1, 1.1, 0, 2.9, 5.0, 5.5, dk, PNT, 63);
+    B.quad(-0.8, 0.05, 5.52, 0.8, 0.05, 5.52, 0.8, 2.6, 5.52, -0.8, 2.6, 5.52, 0xffffff, PIC, 'd2');
+    B.cyl(0, 0, 4.6, 33.4, 3.1, 2.2, n, cn, CON, 0);
+    for (let k = 0; k < n; k++) {
+      // рёбра по граням ствола
+      const a = (k / n) * TAU,
+        c = Math.cos(a),
+        q = Math.sin(a);
+      B.bar(c * 3.12, 4.6, q * 3.12, c * 2.22, 33.4, q * 2.22, 0.3, 0xcfcabe, PNT);
+    }
+    for (let y = 9.4; y < 33; y += 4.8) ring(y, y + 0.22, 3.2 - (y - 4.6) * 0.031, 3.2 - (y - 4.6) * 0.031, 0xcfcabe, PNT);
+    for (let k = 0; k < 6; k++)
+      for (const j of [1, 4, 7, 10]) {
+        const a = ((j + 0.5) / n) * TAU,
+          y = 6.2 + k * 4.8,
+          r = 3.04 - (y - 4.6) * 0.031,
+          c = Math.cos(a),
+          q = Math.sin(a);
+        for (const [k_, h, m, col] of [[0.5, 0.14, PNT, 0x7c7a74], [0.34, 0, GLS, 0x24343c]]) {
+          const R0 = r + (h ? 0 : 0.03);
+          B.quad(c * R0 - q * k_, y - h, q * R0 + c * k_, c * R0 + q * k_, y - h, q * R0 - c * k_, c * (R0 - 0.06) + q * k_, y + 1.9 + h, q * (R0 - 0.06) - c * k_, c * (R0 - 0.06) - q * k_, y + 1.9 + h, q * (R0 - 0.06) + c * k_, col, m);
+        }
+      }
+    ring(33.4, 36, 2.3, 5.4, 0xb9b4a8, CON);
+    ring(36, 37.1, 5.4, 5.4, 0xdad5c9, PNT);
+    ring(37.1, 37.35, 6.9, 6.9, dk, PNT);
+    B.cyl(0, 0, 37.35, 41.2, 4.7, 5.9, 16, 0x1f3a48, GLS, 0);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * TAU,
+        b = ((k + 1) / 16) * TAU,
+        c = Math.cos(a),
+        q = Math.sin(a);
+      B.bar(c * 4.74, 37.35, q * 4.74, c * 5.94, 41.2, q * 5.94, 0.13, 0xe2dfd6, PNT);
+      B.bar(c * 6.8, 37.35, q * 6.8, c * 6.8, 38.4, q * 6.8, 0.06, 0xb9bdc0, MET);
+      for (const y of [37.85, 38.4]) B.bar(c * 6.8, y, q * 6.8, Math.cos(b) * 6.8, y, Math.sin(b) * 6.8, 0.06, 0xb9bdc0, MET);
+    }
+    ring(41.2, 41.5, 6.5, 6.7, 0xdad5c9, PNT);
+    ring(41.5, 42.2, 6.7, 5.6, dk, PNT);
+    B.box(-1.7, 1.7, 42.2, 43.8, -1.4, 1.4, 0xb9b4a8, PNT, 63);
+    B.cyl(0, 0, 43.8, 44.6, 0.35, 0.35, 10, dk, MET);
+    B.box(-2.6, 2.6, 44.6, 45.3, -0.2, 0.2, 0xb3261e, PNT, 63); // локатор
+    for (const [x, z, h] of [[3.4, 2, 6], [-3.6, 1.2, 4.4], [0, -3.6, 9.6]]) B.bar(x, 42, z, x, 42.2 + h, z, 0.12, h > 9 ? 0xb3261e : 0x8a8e92, MET);
   }
   // ---------- тоннель: вентиляторы, лотки, указатели выхода, стрелки полос
   for (let s = G.TA + 24; s < G.TB - 10; s += 34) {

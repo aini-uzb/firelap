@@ -338,6 +338,65 @@ export function yard(B, l, R, a, w, d, col, tight) {
     B.lod(0);
   }
 }
+// ---------- бок первого этажа с лавками, если рядом нет соседа: цоколь, служебная дверь, окна с решётками, трубы, щиток, афиши. e: с какой стороны
+export function flank(B, l, R, e, W, d, gh, col, near) {
+  const lt = mix(col, 0xe9e2d4, 0.5),
+    dk = mix(col, 0x5d574e, 0.7),
+    X0 = W / 2 - 0.08,
+    // коробка на боку: u вдоль стены, p вынос
+    box = (u0, u1, y0, y1, p0, p1, c, m, f = 63) => B.box(...(e > 0 ? [X0 + p0, X0 + p1] : [-X0 - p1, -X0 - p0]), y0, y1, u0, u1, c, m, f),
+    quad = (u0, u1, y0, y1, p, c, m, pic) => {
+      const X = e * (X0 + p),
+        a = e > 0 ? u1 : u0,
+        b = e > 0 ? u0 : u1;
+      B.quad(X, y0, a, X, y0, b, X, y1, b, X, y1, a, c, m, pic);
+    };
+  B.lod(0);
+  box(-d / 2, d / 2, -0.2, 0.62, 0, 0.2, dk, STN, 63);
+  box(-d / 2, d / 2, 0.62, 0.72, 0, 0.24, lt, STN, 63);
+  const n = Math.max(1, Math.round((d - 1.6) / 3.1)),
+    st = (d - 1.6) / n,
+    door = (R() * n) | 0;
+  for (let i = 0; i < n; i++) {
+    const u = -d / 2 + 0.8 + (i + 0.5) * st,
+      k = R();
+    if (i == door) {
+      box(u - 0.86, u + 0.86, 0, 2.66, 0, 0.19, lt, STN, 63);
+      quad(u - 0.66, u + 0.66, 0.12, 2.44, 0.2, 0xffffff, PIC, 'd2');
+      box(u - 0.95, u + 0.95, -0.1, 0.12, 0.1, 0.72, 0xa39e92, CON, 63);
+      box(u - 1.05, u + 1.05, 2.78, 2.86, 0.1, 0.95, 0x3a3f43, PNT, 63);
+      if (near) {
+        B.lod(1);
+        box(u - 0.13, u + 0.13, 2.5, 2.62, 0.19, 0.3, 0xffd9a0, LMP);
+        for (const q of [-0.9, 0.9]) box(u + q - 0.03, u + q + 0.03, 2.3, 2.8, 0.18, 0.24, 0x3a3f43, PNT);
+        B.lod(0);
+      }
+    } else if (k < 0.62) {
+      // окно подсобки: рама, тёмное стекло, прутья
+      const y0 = 1.35,
+        y1 = Math.min(gh - 0.95, 2.95),
+        h = Math.min(0.75, st / 2 - 0.35);
+      box(u - h - 0.16, u + h + 0.16, y0 - 0.14, y1 + 0.16, 0, 0.15, lt, STN);
+      quad(u - h, u + h, y0, y1, 0.16, 0x3c4a52, GLC);
+      box(u - h - 0.22, u + h + 0.22, y0 - 0.24, y0 - 0.12, 0, 0.28, lt, STN);
+      B.lod(2);
+      quad(u - h - 0.02, u + h + 0.02, y0, y1, 0.24, IRON, BAR);
+      B.lod(0);
+    } else if (k < 0.8 && near) {
+      B.lod(1);
+      for (let c = 0; c < 2; c++) quad(u - 1.2 + c * 1.22, u - 0.06 + c * 1.22, 1.0, 2.82, 0.12, 0xe8e4dc, PIC, 'p' + ((R() * 8) | 0));
+      B.lod(0);
+    } else {
+      // щитки и вытяжка с коробом до карниза
+      box(u - 0.95, u - 0.25, 1.0, 2.1, 0.05, 0.36, 0x8b9294, PNT);
+      box(u + 0.2, u + 0.62, 1.25, 1.85, 0.05, 0.3, 0x9aa09c, PNT);
+      box(u - 0.62, u - 0.56, 2.1, gh - 0.12, 0.08, 0.16, 0x6d7378, PNT, 15);
+      box(u + 0.36, u + 0.8, 2.1, gh - 0.2, 0.05, 0.42, 0xa9adb0, MET, 63);
+    }
+  }
+  // водосточная труба по ближнему углу
+  B.cyl(e * (X0 + 0.2), d / 2 - 0.32, 0.25, gh - 0.1, 0.065, 0.065, 8, 0x6a6f72, PNT, 0);
+}
 // ---------- мансарда: крутой нижний скат со слуховыми окнами, пологий верх, желоб по краю
 export function mansard(B, l, R, y, w, d, col, g) {
   const o = 0.34,
@@ -416,11 +475,11 @@ export function turret(B, l, e, w, d, y1, g, y, col, R) {
     Z = d / 2 - 0.25,
     top = y + 1.6,
     lt = mix(col, 0xe9e2d4, 0.62),
-    c = [0x4c525a, 0x5b8272, 0x6e4a3e][(R() * 3) | 0];
+    c = [0x454b53, 0x525a58, 0x5d4238][(R() * 3) | 0]; // сланец, старая медь, тёмная черепица
   B.lod(0);
-  const cc = mix(col, 0x6b5a44, 0.22);
+  const cc = mix(col, 0xb9ab92, 0.35);
   B.cyl(X, Z, y1 - 1.5, y1, 0.25, r + 0.12, 14, lt, STN, 0);
-  B.cyl(X, Z, y1, top, r, r, 14, cc, MAT, 0);
+  B.cyl(X, Z, y1, top, r, r, 20, cc, STN, 0);
   for (let f = 0; f <= g.nf; f++) B.cyl(X, Z, y1 + f * g.fh - 0.1, y1 + f * g.fh + 0.12, r + 0.12, r + 0.12, 14, lt, STN);
   for (let f = 0; f < g.nf; f++)
     for (let k = -2; k <= 2; k++) {
@@ -443,8 +502,10 @@ export function turret(B, l, e, w, d, y1, g, y, col, R) {
       qd(r + 0.05, 0.32, y0 + (y2 - y0) * 0.66, y0 + (y2 - y0) * 0.66 + 0.05, 0xe6e2d8, PNT);
     }
   B.cyl(X, Z, top - 0.12, top + 0.14, r + 0.3, r + 0.34, 14, lt, STN);
-  B.cyl(X, Z, top + 0.14, top + 1.1, r + 0.36, r * 0.74, 14, c, c == 0x5b8272 ? PNT : SLT, 0);
-  B.cyl(X, Z, top + 1.1, top + 4.9, r * 0.74, 0.05, 14, c, c == 0x5b8272 ? PNT : SLT, 0);
+  B.cyl(X, Z, top - 0.42, top - 0.12, r + 0.02, r + 0.2, 20, lt, STN, 0);
+  B.cyl(X, Z, top + 0.14, top + 1.1, r + 0.36, r * 0.74, 20, c, SLT, 0);
+  B.cyl(X, Z, top + 1.1, top + 4.4, r * 0.74, 0.12, 20, c, SLT, 0);
+  B.cyl(X, Z, top + 4.36, top + 4.9, 0.2, 0.05, 8, 0x5f666a, PNT, 0);
   B.bar(X, top + 4.8, Z, X, top + 6, Z, 0.06, 0xb9974a, MET);
 }
 // ---------- чем заставлена плоская крыша кроме будки лифта: грибки, тарелки, фонари верхнего света, блоки с трубами, ограда

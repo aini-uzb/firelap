@@ -1749,7 +1749,7 @@ export async function buildCity(trk, A, Q) {
         col(B(30, 1, 2.4, 0, 8.2, 0), 0xb0a898).applyMatrix4(M),
       );
     }
-    add(new T.Mesh(mergeGeometries(p), VM), 1, 1);
+    if (!RICH) add(new T.Mesh(mergeGeometries(p), VM), 1, 1); // в полном режиме портал каменный, он в around.js
   }
   await pause();
   // ---------- порт: контейнеры и краны; заводы: трубы и баки; шоссе: ветряки
@@ -1886,6 +1886,7 @@ export async function buildCity(trk, A, Q) {
     }
     if (tw.length) add(new T.Mesh(mergeGeometries(tw), VM), 1, 1);
   }
+  let tower = null; // вышка аэропорта полного режима: [x, y, z, поворот], строит её around.js
   // ---------- ориентиры: стадион, аэропорт, колесо обозрения
   {
     const g = [],
@@ -2013,6 +2014,8 @@ export async function buildCity(trk, A, Q) {
       );
       put(B(4.06, 0.42, 24, 0, 0.55, 1), c, M);
       put(B(2.2, 0.6, 0.9, 0, 1.1, 16.0), 0x14181c, M);
+      // окна салона лежат по обводу
+      if (RICH) for (let k = 0; k < 17; k++) for (const e of [0.5, Math.PI - 0.5]) put(B(0.05, 0.36, 0.26, 2.0, 0, 0).rotateZ(e).translate(0, 0, -8 + k * 1.12), 0x1d2a33, M);
       for (const e of [-1, 1]) {
         wing(
           [
@@ -2072,7 +2075,10 @@ export async function buildCity(trk, A, Q) {
       put(B(44, 0.3, 44), 0x5a5c5e, at(s_));
     }
     const tw = spot('air', 14, 14, 54);
-    if (tw) {
+    if (tw && RICH) {
+      tower = tw;
+      roofs.red.push(mt(tw[0], tw[1] + 53, tw[2], 0, 1, 1, 1));
+    } else if (tw) {
       const M = at(tw);
       put(cy(2.2, 3.2, 34, 18, 0, 17, 0), 0xd9d6cc, M);
       put(cy(6.2, 4.2, 3, 18, 0, 35, 0), 0xc9c5bb, M);
@@ -2911,7 +2917,7 @@ export async function buildCity(trk, A, Q) {
   night(0);
   await pause();
   // всё накладное складывается последним, когда уже известно, что где стоит
-  const spans = around({ B: HS.B, trk, G, Q, LITE, WI, pt, yw, zn, dome });
+  const spans = around({ B: HS.B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower });
   HS.finish();
   // сколько свободного места за оградой: туда можно вылететь, если её снести. У домов, воды, мостов и тоннеля нисколько
   const room = [1, -1].map(sd => {
