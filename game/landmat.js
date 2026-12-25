@@ -41,7 +41,7 @@ export function landMats(A, D, F, L, TUN = []) {
       ? `float ty=-1e9;${F.mouths
           .map(
             m =>
-              `{vec2 r=vW.xz-vec2(${m[0].toFixed(1)},${m[2].toFixed(1)});if(dot(r,r)<1936.){ty=${(m[1] + 10.2).toFixed(1)};float u=dot(r,vec2(${m[3].toFixed(4)},${m[4].toFixed(4)})),d=dot(r,vec2(${m[4].toFixed(4)},${(-m[3]).toFixed(4)}));h0=vW.y-${m[1].toFixed(2)}-u*${m[7].toFixed(4)}-d*${m[8].toFixed(4)};if(u*${m[9].toFixed(1)}<12.&&u*${m[9].toFixed(1)}>-40.&&d<${m[5].toFixed(2)}&&d>-${m[6].toFixed(2)}&&h0>.4+abs(u)*.012&&h0<9.)discard;}}`,
+              `{vec2 r=vW.xz-vec2(${m[0].toFixed(1)},${m[2].toFixed(1)});if(dot(r,r)<1936.){ty=${(m[1] + 10.2).toFixed(1)};float u=dot(r,vec2(${m[3].toFixed(4)},${m[4].toFixed(4)})),d=dot(r,vec2(${m[4].toFixed(4)},${(-m[3]).toFixed(4)})),h0=vW.y-${m[1].toFixed(2)}-u*${m[7].toFixed(4)}-d*${m[8].toFixed(4)},q=u*${m[9].toFixed(1)},e=2.6;if(q<12.&&q>-40.&&d<${m[5].toFixed(2)}+e&&d>-${m[6].toFixed(2)}-e&&h0>.4+abs(u)*.012&&h0<9.)discard;}}`,
           )
           .join('')}if(ca<-1.5&&vR.w<.5&&vW.y<ty)discard;cut=ty>-1e8&&vW.y>ty-1.;`
       : '',

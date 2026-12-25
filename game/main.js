@@ -5234,7 +5234,7 @@ function street(e) {
     } else if (dead) crashMe(nx * 3, nz * 3, rv > 46 || big, c.k == 'B' ? 'автобус' : null);
     else {
       P.nos = Math.min(1, P.nos + 0.09);
-      trick(c.pol ? 'Прорвал заслон' : 'Таран', c.pol ? 300 : 120);
+      if (P.speed > 8) trick(c.pol ? 'Прорвал заслон' : 'Таран', c.pol ? 300 : 120); // стоящего задели: трюка нет
       if (c.pol) cash(150);
     }
   } else if (t == 'stomp') {
@@ -5250,7 +5250,7 @@ function street(e) {
     sparks((P.x + c.x) / 2, yOf(P) + 0.5, (P.z + c.z) / 2, P.vx, P.vz, 5, 3);
   } else if (t == 'near') {
     snd.play('near', 0.55, snd.near(c));
-    if (mine) {
+    if (mine && P.speed > 10) {
       P.nos = Math.min(1, P.nos + (c.onc ? 0.1 : 0.05));
       trick(c.onc ? 'Впритирку по встречке' : 'Впритирку', c.onc ? 250 : 120);
       cash(c.onc ? 25 : 10);

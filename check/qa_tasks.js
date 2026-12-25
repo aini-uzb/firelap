@@ -33,7 +33,7 @@
       run(26, () => { clear(); P.dmg = 0; top = Math.max(top, P.alt); let b = 0, bd = 1e9; for (let i = 0; i < Q.length; i++) { const d = Math.hypot(Q[i][0] - P.x, Q[i][1] - P.z); if (d < bd) { bd = d; b = i; } } near = Math.min(near, bd); let j = b; while (j < Q.length - 1 && Math.hypot(Q[j][0] - P.x, Q[j][1] - P.z) < 9 + P.speed * 0.4) j++; let e = Math.atan2(Q[j][0] - P.x, Q[j][1] - P.z) - P.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); off(); key.KeyW = P.speed < 46 ? 1 : 0; if (e > 0.03) key.KeyA = 1; if (e < -0.03) key.KeyD = 1; return b >= Q.length - 2; }); off(); key.KeyW = 1; run(2.5, () => clear());
       say(`${D.roof ? 'крыша' : 'дом'} ${Math.round(D.s0)}: высота ${top.toFixed(1)}, сквозь дом +${st('pass') - p0}, крыша +${st('roofn') - r0}${P.wr ? ', разбился' : ''}, от дороги ${Math.round(P.off)} м, проехал ${Math.round(P.dist - D.s0)} м`);
     }
-    yes('Сквозь стену: считается', st('pass') >= 1, st('pass')); yes('Лётчик: считается', st('roofn') >= 1, st('roofn'));
+    if (T.dia?.length) yes('Сквозь стену: считается', st('pass') >= 1, st('pass')); if (T.dia?.length) yes('Лётчик: считается', st('roofn') >= 1, st('roofn'));
     // скорость
     let bs = 0, bl = 0; { let i0 = 0; for (let i = 0, q = 0; i < T.N * 2; i++) { if (Math.abs(T.k[i % T.N]) < 0.002) { if (++q > bl) { bl = q; i0 = i - q; } } else q = 0; } bs = (i0 % T.N) * T.ds; }
     for (const c of [0, 6, 8, 10, 11, 12]) { g.pickCar(c); g.UX.retune(); go(7); at(bs, 0, 60); off(); key.KeyW = 1; key.ShiftLeft = 1; P.nos = 1; let v = 0; run(16, () => { clear(); v = Math.max(v, P.speed * 3.6); return !!P.wr; }); say(`${g.CARS[c].name}: ${Math.round(v)} км/ч без улучшений`); }
@@ -54,7 +54,7 @@
   }
   if (args[0] == 'road') {
     window.__auto = 0.98; g.OPT.tod = 2; g.OPT.tr = 3; go(0, 2); g.riv.forEach(c => (c.arm = [])); run(520, () => { g.riv.forEach(c => { c.arm = []; }); P.dmg = 0; return g.st == 'finish'; }); run(3);
-    say(`итог «${g.fin?.t}», аварий ${g.RUN.wrecks}`); yes('Ночной гонщик', done('Ночной гонщик')); if (!g.RUN.wrecks) yes('Чистый круг', done('Чистый круг')); if (g.fin?.t == 'Победа') yes('Первый', done('Первый'));
+    say(`итог «${g.fin?.t}», аварий ${g.RUN.wrecks}`); yes('Ночной гонщик', done('Ночной гонщик')); if (!g.RUN.wrecks && g.P.dist >= T.L * 0.98) yes('Чистый круг', done('Чистый круг')); if (g.fin?.t == 'Победа') yes('Первый', done('Первый'));
     say('за одну гонку: ' + ['near', 'tram', 'prop', 'dbl', 'jump', 'drift', 'top', 'heal'].map(k => k + ' ' + Math.round(st(k))).join(', ')); for (const [n, k] of [['Впритирку', 'near'], ['Уборщик', 'prop'], ['Полный бак', 'dbl']]) yes(n + ': растёт за гонку', st(k) >= 1, st(k));
     go(2); run(122, () => { P.dmg = 0; return g.st == 'finish'; }); yes('Каскадёр: машины из потока считаются', st('tram') >= 1, st('tram'));
   }
