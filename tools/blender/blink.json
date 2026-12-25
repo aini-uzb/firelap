@@ -161,5 +161,269 @@
     "to": "plate"
    }
   ]
+ },
+ "b1m": {
+  "file": "BMW 1M",
+  "wb": 2.66,
+  "name": "BMW 1M",
+  "brand": "BMW",
+  "kind": "Спорткар",
+  "sub": "Короткая и широкая, две турбины. В повороте вертлявая, хвост держит на газу",
+  "st": [
+   74,
+   78,
+   84,
+   80,
+   52
+  ],
+  "ph": {
+   "power": 1.12,
+   "aero": 1.15,
+   "drag": 0.94,
+   "gripK": 1.05,
+   "off": 1.0,
+   "turnK": 0.78,
+   "driftK": 1.14,
+   "driftA": 1.08,
+   "tough": 0.95
+  },
+  "snd": "i6t",
+  "pr": 13000,
+  "pl": "М 135 ТТ",
+  "cols": [
+   13784074,
+   15921904,
+   1316120,
+   2771596
+  ],
+  "col": 15658732,
+  "by": [
+   "BMW 1M (BMW benchmark)",
+   "Mike Pan",
+   "CC0",
+   "https://www.blender.org/download/demo-files/"
+  ],
+  "stw": 0,
+  "drv": [
+   0.42,
+   0.55,
+   -0.05
+  ],
+  "pipes": [
+   [
+    -0.39,
+    0.36,
+    -2.21
+   ],
+   [
+    0.39,
+    0.36,
+    -2.21
+   ],
+   [
+    -0.49,
+    0.36,
+    -2.18
+   ],
+   [
+    0.49,
+    0.36,
+    -2.18
+   ]
+  ],
+  "lipr": 0.04,
+  "fix": [
+   {
+    "o": "Platform",
+    "to": "trim"
+   }
+  ]
+ },
+ "m4": {
+  "file": "BMW M4",
+  "wb": 2.857,
+  "name": "BMW M4",
+  "brand": "BMW",
+  "kind": "Спорткар",
+  "sub": "Большие ноздри и злой турбомотор. Быстрая везде, просит твёрдой руки",
+  "st": [
+   85,
+   86,
+   76,
+   74,
+   56
+  ],
+  "ph": {
+   "power": 1.24,
+   "aero": 1.4,
+   "drag": 0.88,
+   "gripK": 1.05,
+   "off": 0.95,
+   "turnK": 0.7,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 0.95
+  },
+  "snd": "i6t",
+  "pr": 19000,
+  "pl": "М 482 АК",
+  "cols": [
+   13227541,
+   1728436,
+   15790318,
+   1052948,
+   11538968
+  ],
+  "mat": {
+   "*GrilleAlpha1D*": "trim",
+   "*InteriorA_Material1*": "accent",
+   "*BadgeD_Material1*": "trim",
+   "phong1": "brake"
+  },
+  "col": 14077968,
+  "by": [
+   "BMW G82 M4",
+   "vecarz",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7"
+  ],
+  "lift": 0.045,
+  "tuck": [
+   0.02,
+   0
+  ],
+  "fix": [
+   {
+    "m": "*M4CompetitionG82*",
+    "face": [
+     0.95,
+     1.055,
+     0.595,
+     0.625,
+     1.27,
+     1.4
+    ],
+    "to": "x"
+   }
+  ]
+ },
+ "m6": {
+  "file": "BMW M6",
+  "wb": 2.781,
+  "name": "BMW M6",
+  "brand": "BMW",
+  "kind": "Люкс",
+  "sub": "Тяжёлое купе с большим мотором. По прямой летит, в повороте помнит о весе",
+  "st": [
+   86,
+   82,
+   60,
+   64,
+   66
+  ],
+  "ph": {
+   "power": 1.24,
+   "aero": 1.25,
+   "drag": 0.86,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.62,
+   "driftK": 1.02,
+   "driftA": 0.98,
+   "tough": 0.88
+  },
+  "snd": "v10",
+  "pr": 17000,
+  "pl": "М 600 КУ",
+  "cols": [
+   1053206,
+   7999254,
+   12106946,
+   1454187
+  ],
+  "mat": {
+   "WindowSeal": "trim"
+  },
+  "col": 9048088,
+  "by": [
+   "BMW M6",
+   "tyrant monkey",
+   "CC0",
+   "https://www.blendswap.com/blend/3557"
+  ],
+  "plate": 0.465,
+  "ps": 0.9,
+  "fix": [
+   {
+    "m": "CarPaint",
+    "o": "mesh_00081",
+    "pan": "b"
+   }
+  ]
+ },
+ "m8": {
+  "file": "BMW M8",
+  "wb": 2.827,
+  "name": "BMW M8",
+  "brand": "BMW",
+  "kind": "Люкс",
+  "sub": "Шестьсот сил и полный привод. Тянет ровно и не боится удара",
+  "st": [
+   90,
+   90,
+   66,
+   60,
+   68
+  ],
+  "ph": {
+   "power": 1.32,
+   "aero": 1.4,
+   "drag": 0.82,
+   "gripK": 1.03,
+   "off": 1.0,
+   "turnK": 0.64,
+   "driftK": 0.98,
+   "driftA": 0.94,
+   "tough": 0.86
+  },
+  "snd": "v8t",
+  "pr": 22000,
+  "pl": "М 850 ВВ",
+  "cols": [
+   998702,
+   1776929,
+   9376024,
+   13159634,
+   2053568
+  ],
+  "mat": {
+   "vm_T3_024_backlight#0": "brake",
+   "vm_T3_024_backlight#1": "brake",
+   "vm_T3_024_backlight#8": "brake",
+   "vm_T3_024_backlight#9": "brake"
+  },
+  "wheel": {
+   "vm_T3_024_sidewall": "tyre"
+  },
+  "col": 1002037,
+  "by": [
+   "Bmw 8 3D model",
+   "RADEONGAMER",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/b22f72e755ec4f3b8327c81c1fa24f05"
+  ],
+  "pipes": [
+   [
+    -0.5,
+    0.36,
+    -2.5
+   ],
+   [
+    0.5,
+    0.36,
+    -2.5
+   ]
+  ],
+  "lipr": 0.05
  }
 }

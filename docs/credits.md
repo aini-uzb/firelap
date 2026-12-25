@@ -46,6 +46,10 @@
 | BMW M3 E30 | [BMW M3 E30](https://sketchfab.com/3d-models/6d67d12a2abe4e119842f65e46fa2f67) | Artem P | CC BY 4.0 |
 | Ferrari F40 | [Ferrari F40 SDC](https://sketchfab.com/3d-models/eb4aaa86c5224f58b3c2123860edc107) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Nissan Skyline R34 | [Nissan Skyline](https://sketchfab.com/3d-models/aeed89c97d8e4c95b115875064aaa1fd) | soujagah | CC BY 4.0 |
+| BMW 1M | [BMW 1M (BMW benchmark)](https://www.blender.org/download/demo-files/) | Mike Pan | CC0 |
+| BMW M4 | [BMW G82 M4](https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7) | vecarz | CC BY 4.0 |
+| BMW M6 | [BMW M6](https://www.blendswap.com/blend/3557) | tyrant monkey | CC0 |
+| BMW M8 | [Bmw 8 3D model](https://sketchfab.com/3d-models/b22f72e755ec4f3b8327c81c1fa24f05) | RADEONGAMER | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
