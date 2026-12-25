@@ -1035,5 +1035,271 @@
     "to": "head"
    }
   ]
+ },
+ "rx7": {
+  "file": "Mazda RX-7",
+  "wb": 2.425,
+  "name": "Mazda RX-7",
+  "brand": "Mazda",
+  "kind": "Спорткар",
+  "sub": "Роторный мотор визжит до небес. Нос лёгкий, хвост просится наружу",
+  "st": [
+   79,
+   80,
+   84,
+   82,
+   42
+  ],
+  "ph": {
+   "power": 1.16,
+   "aero": 1.2,
+   "drag": 0.9,
+   "gripK": 1.04,
+   "off": 0.9,
+   "turnK": 0.78,
+   "driftK": 1.12,
+   "driftA": 1.08,
+   "tough": 1.12,
+   "ram": 0.9
+  },
+  "snd": "rot",
+  "pr": 15000,
+  "pl": "М 013 РХ",
+  "cols": [
+   12062750,
+   15251456,
+   15132386,
+   1316120,
+   1327500
+  ],
+  "col": 12062750,
+  "by": [
+   "Mazda RX-7",
+   "wallon",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2"
+  ],
+  "wheel": {
+   "wheel#1": "tyre",
+   "wheel#2": "tyre"
+  },
+  "lift": 0.02,
+  "tuck": [
+   0.015,
+   0
+  ],
+  "mat": {
+   "Headlight_textures#0": "brake"
+  },
+  "plate": 0.47,
+  "ps": 0.8
+ },
+ "delta": {
+  "file": "Lancia Delta Integrale",
+  "wb": 2.48,
+  "name": "Lancia Delta Integrale",
+  "brand": "Lancia",
+  "kind": "Раллийная",
+  "sub": "Квадратная, злая, гребёт всеми четырьмя. На грязи чужих не ждёт",
+  "st": [
+   70,
+   80,
+   83,
+   64,
+   66
+  ],
+  "ph": {
+   "power": 1.1,
+   "aero": 1.1,
+   "drag": 1.02,
+   "gripK": 1.08,
+   "off": 1.35,
+   "turnK": 0.8,
+   "driftK": 0.98,
+   "driftA": 1.0,
+   "tough": 0.85,
+   "ram": 0.95
+  },
+  "snd": "i4t",
+  "pr": 14000,
+  "pl": "Л 016 ВЕ",
+  "cols": [
+   14725120,
+   10359320,
+   15263972,
+   1320526
+  ],
+  "col": 14725120,
+  "by": [
+   "Lancia Delta HF Integrale evo 2",
+   "TARANTULA",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7"
+  ],
+  "mat": {
+   "Alpha_mask*": "trim",
+   "Paint#2": "gloss",
+   "Number*": "plate"
+  },
+  "fix": [
+   {
+    "box": [
+     0,
+     0.15,
+     1.47,
+     2,
+     -1.2,
+     1
+    ],
+    "to": "x"
+   }
+  ],
+  "wheel": {
+   "Tire*": "tyre",
+   "rim_2*": "rim"
+  },
+  "plate": 0.8,
+  "ps": 0.95
+ },
+ "urus": {
+  "file": "Lamborghini Urus",
+  "wb": 3.003,
+  "name": "Lamborghini Urus",
+  "brand": "Lamborghini",
+  "kind": "Внедорожник",
+  "sub": "Самый быстрый из высоких. Давит массой и едет где угодно",
+  "st": [
+   84,
+   85,
+   60,
+   56,
+   86
+  ],
+  "ph": {
+   "power": 1.32,
+   "aero": 1.25,
+   "drag": 1.0,
+   "gripK": 1.0,
+   "off": 1.28,
+   "turnK": 0.6,
+   "driftK": 0.96,
+   "driftA": 0.96,
+   "tough": 0.74,
+   "ram": 1.5
+  },
+  "snd": "v8t",
+  "pr": 27000,
+  "pl": "У 650 РУ",
+  "cols": [
+   4869716,
+   14723072,
+   1316892,
+   14211284,
+   1789078
+  ],
+  "col": 4869716,
+  "col2": 14243339,
+  "by": [
+   "( FREE ) Lamborghini Urus - SDC Carbone Edition",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e"
+  ],
+  "mat": {
+   "Fond": "trim",
+   "Carbone*": "paint1",
+   "Orange": "paint2",
+   "BreaksRedPaint": "gloss",
+   "material": "trim"
+  },
+  "fix": [
+   {
+    "m": "Carbone*",
+    "box": [
+     0,
+     0.8,
+     0,
+     0.47,
+     -2.8,
+     -2.2
+    ],
+    "to": "trim"
+   }
+  ],
+  "plate": 0.8
+ },
+ "sl65": {
+  "file": "Mercedes SL65 AMG Black",
+  "wb": 2.56,
+  "name": "Mercedes SL65 AMG Black",
+  "brand": "Mercedes",
+  "kind": "Суперкар",
+  "sub": "Двенадцать цилиндров под капотом в полмашины. На прямой её не догнать",
+  "st": [
+   91,
+   88,
+   60,
+   74,
+   60
+  ],
+  "ph": {
+   "power": 1.4,
+   "aero": 1.4,
+   "drag": 0.86,
+   "gripK": 1.0,
+   "off": 0.9,
+   "turnK": 0.64,
+   "driftK": 1.06,
+   "driftA": 1.04,
+   "tough": 0.95,
+   "ram": 1.15
+  },
+  "snd": "v12",
+  "pr": 24000,
+  "pl": "М 065 СЛ",
+  "cols": [
+   15000800,
+   1513499,
+   9212568,
+   9310228
+  ],
+  "col": 15000800,
+  "by": [
+   "Mercedes Benz SL65 Amg",
+   "All-Wide",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c"
+  ],
+  "mat": {
+   "car_body_paint.002*": "trim",
+   "car_body_paint.001*": "gloss"
+  },
+  "wheel": {
+   "Circle.001_Circle.003Mat": "rim"
+  },
+  "fix": [
+   {
+    "m": "Chocofur*",
+    "box": [
+     0.3,
+     1.1,
+     0.4,
+     0.9,
+     -2.7,
+     -1.6
+    ],
+    "to": "lensr"
+   },
+   {
+    "m": "suspension*",
+    "to": "x"
+   }
+  ],
+  "lift": 0.02,
+  "plate": 0.66,
+  "nobay": 1,
+  "tint": {
+   "matt*": "1c1d1f"
+  }
  }
 }

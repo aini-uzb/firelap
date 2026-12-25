@@ -598,7 +598,7 @@ def arches(P, H4, cfg):
                 X = xi + (lp - .010 - xi) * t
                 h = bq.ray_cast(Vector((sg * X, R, z)) + d * (R * .72), d, .7)
                 lim = h[3] + R * .72 - .004 if h[0] is not None else 9.
-                rr = min(R + .055, lim)
+                rr = lim if t == 1 and lim < R + .17 else min(R + .055, lim) # у высокой арки край подкрылка доходит до крыла, иначе в щель видно улицу
                 row.append((sg * X, max(R + rr * math.sin(a), .10), z + rr * math.cos(a)))
             S.append(row)
         V = np.array(S).reshape(-1, 3)

@@ -57,6 +57,10 @@
 | Ford Mustang Roush | [Ford Mustang ROUSH 2019](https://sketchfab.com/3d-models/ford-mustang-roush-2019-stage-3-c3be292e50774be98bac9de749579d80) | _the.render.box_ | CC BY 4.0 |
 | Honda Civic Type R | [Honda Civic Type R -98 (Free Asset)](https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a) | tiedtke | CC BY 4.0 |
 | Honda NSX | [Honda NSX 1990](https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d) | Lexyc16 | CC BY 4.0 |
+| Mazda RX-7 | [Mazda RX-7](https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2) | wallon | CC BY 4.0 |
+| Lancia Delta Integrale | [Lancia Delta HF Integrale evo 2](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | TARANTULA | CC BY 4.0 |
+| Lamborghini Urus | [( FREE ) Lamborghini Urus - SDC Carbone Edition](https://sketchfab.com/3d-models/free-lamborghini-urus-sdc-carbone-edition-647849f2b10e42a39365a0f572968f5e) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Mercedes SL65 AMG Black | [Mercedes Benz SL65 Amg](https://sketchfab.com/3d-models/bbdbdbd140314d17a4177fd0dcad157c) | All-Wide | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
