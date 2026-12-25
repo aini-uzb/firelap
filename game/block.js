@@ -31,6 +31,14 @@ K.BRK = 2 / 16; // кирпич
 K.CON = 3 / 16; // бетон с опалубкой
 K.STN = 4 / 16; // тёсаный камень
 K.SLT = 7 + 1 / 16; // сланцевая черепица, обычная TIL глиняная
+// железо, сквозь которое видно: рисунок прутьев считает шейдер, поэтому решётка это одна плоскость. Только у настоящих поверхностей (RICH)
+K.BAR = 1 + 1 / 16; // прутья стоймя
+K.ORN = 1 + 2 / 16; // чугунное литьё: прутья, кольца, завитки
+K.HOR = 1 + 3 / 16; // трубы вдоль
+K.PERF = 1 + 4 / 16; // лист в дырочку
+K.NET = 1 + 5 / 16; // сетка-рабица
+K.GLC = 3 + 1 / 16; // стекло жилого окна: за ним тёмная комната и штора
+K.XBR = 1 + 6 / 16; // косая решётка
 const S16 = 65535;
 class Buf {
   constructor() {
@@ -308,9 +316,10 @@ export class Block {
     }
     return this;
   }
+  // слои (lod): 0 крупное с тенью, 1 мелочь вблизи, 2 решётки без тени, 3 крыши и шпили дальнего города: видны всегда
   // cells: сюда попадает [кусок, x, z, дальность, 0]; город по ним прячет далёкое, меняя visible
-  finish(add, cells, mat, far = [520, 140]) {
-    const L = [[], []];
+  finish(add, cells, mat, far = [520, 140, 300, 1e5]) {
+    const L = [[], [], [], []];
     for (const [k, b] of this.M) if (b.n) L[+k.slice(k.lastIndexOf(':') + 1)].push(b);
     this.M.clear();
     this.meshes = 0;
@@ -344,7 +353,7 @@ export class Block {
         const o = new T.Mesh(g, mat);
         if (P.length == 1) g.boundingSphere = R[0].b;
         else g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5);
-        add(o, l == 0, 1);
+        add(o, l == 0 || l == 3, 1);
         o.layers.set(2);
         return [o, R];
       };
@@ -391,6 +400,18 @@ const RICHB = `int sb=int(vColor.a*255.+.5)&15;if(k==0||k==1||k==2||k==7||k==10)
          vec4 t=waC(L,p,x,y);if(k==0||k==7||k==10)c=tint(L,c,t.rgb,.8);else c=mix(c,tint(L,c,t.rgb,.8),k==1?.8:.45);if(D<60.){wNm=waN(L,p,x,y)*(k==7?1.3:k==1||k==2?.5:1.)*(1.-smoothstep(40.,60.,D));bT=fl&&k!=7?vec3(1.,0.,0.):vec3(t2.x,0.,t2.y);bB=fl&&k!=7?vec3(0.,0.,1.):normalize(cross(vBn,bT)*sign(cross(vBn,bT).y+1e-5));}
          if(k==0){bR=sb==9?.72:.86;c*=.80+.26*n.g+.10*n.r;c*=1.-.26*smoothstep(.45,.75,s.g)*step(an.y,.6);if(vBn.y<-.5)c*=.6;}else if(k==1){bR=.36+.25*n.r;bM=.7;}else if(k==2){bR=.45;bM=.15;c*=.9+.16*n.g;}else{bR=.80;c*=.80+.35*n.g;}}
         else `;
+// решётки: доля точки, закрытая прутом. С alphaToCoverage вдали остаётся ровная полупрозрачность, а не рябь
+export const GRID = `float cvr(float f,float w,float p){return clamp((min(f+p*.5,w)-max(f-p*.5,-w))/p,0.,1.);}
+float rep(float x,float s,float w,float p){return mix(cvr(abs(fract(x/s)-.5)*s,w,p),2.*w/s,smoothstep(.45,.9,p/s));}
+float grille(int b,vec2 q,vec2 uv,vec2 p){float v=uv.y,pv=max(fwidth(v),1e-4),a=max(cvr(abs(v-.06),.022,pv),cvr(abs(v-.975),.025,pv));float d=max(p.x,p.y);
+ if(b==9)a=max(a,rep(q.x,.115,.0085,p.x));
+ else if(b==10){a=max(a,max(cvr(abs(v-.80),.018,pv),rep(q.x,.13,.0085,p.x)*step(v,.80)));vec2 c=vec2((fract(q.x/.13)-.5)*.13,(v-.885)*.95);a=max(a,cvr(abs(length(c)-.052),.010,d));c=vec2((fract(q.x/.52)-.5)*.52,(v-.43)*.95);float r=length(c);a=max(a,cvr(abs(r-.17),.012,d));a=max(a,cvr(abs(length(vec2(abs(c.x)-.075,c.y))-.07),.009,d));a=mix(a,.36,smoothstep(.05,.14,d));}
+ else if(b==11)a=max(rep(v,.18,.022,pv),rep(q.x,1.2,.02,p.x));
+ else if(b==12){vec2 c=fract(q/.045)-.5;a=mix(smoothstep(.24,.30,length(c)),.78,smoothstep(.008,.022,d));a=max(a,max(step(v,.05),step(.95,v)));}
+ else if(b==13){vec2 c=vec2(q.x+q.y,q.x-q.y)*.7071;a=max(rep(c.x,.055,.0022,d),rep(c.y,.055,.0022,d))*1.0;a=mix(a,.17,smoothstep(.02,.05,d));a=max(a,max(cvr(abs(v-.985),.012,pv),cvr(abs(v-.02),.012,pv)));}
+ else{vec2 c=vec2(q.x+q.y,q.x-q.y)*.7071;a=max(a,max(rep(c.x,.16,.008,d),rep(c.y,.16,.008,d)));}
+ return a;}
+`;
 // lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу
 export function blockMat(A, lamps = 1, rich = 0) {
   const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0}), {
@@ -398,17 +419,18 @@ export function blockMat(A, lamps = 1, rich = 0) {
     u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps } },
     vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;',
     v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;']],
-    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP + (rich ? CLADR + 'vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
+    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP + (rich ? CLADR + GRID + 'float bA=1.;vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
     f: [
       [
         '#include <color_fragment>',
         `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
-       if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;}
+       ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
+       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;}
        else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
        else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}
        else if(k==5){bE=c*(.9+4.6*uNight);bR=.4;}
        else if(k==11){bE=c*uNight*1.1;c*=.25;bR=.2;}
-       else if(k==3){bR=.07;bM=.35;}
+       else if(k==3){bR=.07;bM=.35;${rich ? `{float cx=dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4));vec3 q=texture2D(tN,vec2(cx*.11,vB.y*.043)).rgb;c*=.35+.55*q.g;if((int(vColor.a*255.+.5)&15)==9){vec2 ce=vec2(floor(cx/1.3),floor(vB.y/2.9+q.r*.0));float h=fract(sin(dot(ce,vec2(127.1,311.7)))*43758.5453),f=fract(cx/1.3),aw=max(fwidth(cx)/1.3,.004),cu=(1.-smoothstep(h*1.3-.25-aw,h*1.3-.25+aw,h>.5?f:1.-f))*step(D,160.);c=mix(c,mix(vec3(.42,.38,.31),vec3(.30,.34,.38),step(.6,fract(h*7.)))*(.70+.30*sin(cx*34.)*(1.-smoothstep(15.,45.,D))),cu*.75);bR=mix(.07,.2,cu);bE=vec3(1.,.72,.42)*.55*uNight*step(.62,fract(h*13.7))*mix(.6,1.,cu);}}` : ''}}
        else if(k==12){float a_=abs(vBu.x-.5)*2.,r_=fract(vBu.y*17.-a_*1.3);if(D<120.&&a_>.10&&r_>.62)discard;c*=(.55+.6*a_)*(.75+.4*r_);bR=.6;bE=c*.0;}
        else{
         vec2 q=an.y>.6?vB.xz:vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);vec3 n=vec3(.5),s=vec3(.5);if(D<150.){n=texture2D(tN,q*.09).rgb;if(k==0)s=texture2D(tN,vec2(q.x*.33,q.y*.05)).rgb;}
@@ -422,7 +444,7 @@ export function blockMat(A, lamps = 1, rich = 0) {
         else if(k==14){vec3 w=pow(an,vec3(4.));w/=w.x+w.y+w.z;vec3 g=texture2D(tN,vB.zy*.17).rgb*w.x+texture2D(tN,vB.xz*.17).rgb*w.y+texture2D(tN,vB.xy*.17).rgb*w.z;vec3 g2=texture2D(tN,vB.zy*vec2(.5,.9)).rgb*w.x+texture2D(tN,vB.xz*.5).rgb*w.y+texture2D(tN,vB.xy*vec2(.5,.9)).rgb*w.z;g2=mix(vec3(.5),g2,1.-.7*smoothstep(20.,90.,D));c*=(.50+.62*g.g)*(.70+.5*g2.r);c*=mix(1.,.62,smoothstep(.52,.62,g2.b)*.8);{float ly=vB.y*1.15+g.r*1.6+(vB.x+vB.z)*.05,ls=fract(ly),fa=1.-smoothstep(25.,90.,D);c*=mix(.95,.80+.34*smoothstep(.0,.55,ls),fa);bH=.10*ls*(1.-w.y);}c=mix(c,vec3(.055,.085,.022)*(.6+g2.g),smoothstep(.45,.85,vBn.y+(g.r-.5)*.9)*.85);bH=(bH*.5+g.g*.05)*(1.-smoothstep(5.,26.,D));bR=.95;}
         else if(k==10){vec2 e=abs(fract(vB.xz/vec2(1.05,7.))-.5);c*=.72+.4*n.g+.25*texture2D(tN,vB.xz*.7).r-.15;c*=1.-.25*step(.485,e.x)*step(D,60.);c=mix(c,c*.62,smoothstep(.55,.75,texture2D(tN,vB.xz*.021).b));bR=.93;}
        }
-       c*=1.-.25*uNight;bE+=c*vec3(1.,.70,.40)*uNight*uLm*.55*exp(-max(vB.y-3.,0.)/7.);diffuseColor.rgb=c;}`,
+       c*=1.-.25*uNight;bE+=c*vec3(1.,.70,.40)*uNight*uLm*.55*exp(-max(vB.y-3.,0.)/7.);diffuseColor.rgb=c;${rich ? 'diffuseColor.a=bA;' : ''}}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=bR;'],
       ['#include <metalnessmap_fragment>', 'float metalnessFactor=bM;'],
@@ -430,5 +452,6 @@ export function blockMat(A, lamps = 1, rich = 0) {
       ['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(bH!=0.)normal=bmp(normal,bH,1.,vViewPosition);' + (rich ? '\nif(dot(wNm,wNm)>1e-6)normal=normalize(normal+(viewMatrix*vec4(bT*wNm.x+bB*wNm.y,0.)).xyz);' : '')],
     ],
   });
+  if (rich) m.alphaToCoverage = true;
   return m;
 }

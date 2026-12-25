@@ -85,16 +85,17 @@ void scrape(inout vec3 c,float bare){for(int i=0;i<${NS};i++){if(i>=uSo)break;ve
  float v=e*(1.-smoothstep(k.y*.45,k.y,dy))*k.z,m=v*smoothstep(.40,.56,n),p=v*smoothstep(.50,.62,n2);c=mix(c,mix(c*.55,vec3(.46,.47,.48),bare),m*.85);c=mix(c,uSp[i],p*.80);sR=max(sR,m);sM=max(sM,m*bare*(1.-p));}}`;
 export const NOI = `float hz2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`;
 // материал любого ограждения. bare: 1 железо, 0 камень и дерево; f: чем покрыта поверхность
-export function fenceMat(p, { bare = 1, key = '', col = '', bump = 0 } = {}) {
+// u, vp, v, fp, nrm: добавки настоящих поверхностей (fence.js), у лёгкого режима пусто
+export function fenceMat(p, { bare = 1, key = '', col = '', bump = 0, u = null, vp = '', v = '', fp = '', nrm = '' } = {}) {
   const m = fx(new T.MeshStandardMaterial(p), {
     key: 'fence' + key + (p.side || 0) + (p.vertexColors ? 'v' : ''),
-    u: { uDt: SU.uDt, uDn: SU.uDn, uDc: SU.uDc, uSc: SU.uSc, uSk: SU.uSk, uSp: SU.uSp, uSo: SU.uSo, tNs: U.noiseT },
-    vp: '#ifndef USE_INSTANCING\nattribute vec4 aR;\n#endif\nvarying vec3 vOb;' + DENTV,
+    u: { uDt: SU.uDt, uDn: SU.uDn, uDc: SU.uDc, uSc: SU.uSc, uSk: SU.uSk, uSp: SU.uSp, uSo: SU.uSo, tNs: U.noiseT, ...u },
+    vp: '#ifndef USE_INSTANCING\nattribute vec4 aR;\n#endif\nvarying vec3 vOb;' + DENTV + vp,
     v: [
       ['#include <beginnormal_vertex>', DENTN],
-      ['#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=dO;vOb=position;\n#ifndef USE_INSTANCING\nvOb.y=aR.x;\n#endif'],
+      ['#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=dO;vOb=position;\n#ifndef USE_INSTANCING\nvOb.y=aR.x;\n#endif' + v],
     ],
-    fp: SCRF + BUMP + NOI + 'varying vec3 vOb;float fH=0.,fRo=0.;',
+    fp: SCRF + BUMP + NOI + 'varying vec3 vOb;float fH=0.,fRo=0.;' + fp,
     f: [
       [
         '#include <color_fragment>',
@@ -104,7 +105,7 @@ export function fenceMat(p, { bare = 1, key = '', col = '', bump = 0 } = {}) {
       ],
       ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(roughnessFactor+fRo,.36,sM),.05,1.);'],
       ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.85,sM);'],
-      ...(bump ? [['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bmp(normal,fH,1.,vViewPosition);']] : []),
+      ...(bump ? [['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bmp(normal,fH,1.,vViewPosition);' + nrm]] : []),
     ],
   });
   return m;

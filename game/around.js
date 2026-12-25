@@ -5,7 +5,20 @@ import { K } from './block.js';
 import { SEA, SEAX } from './grid.js';
 const { MAT, MET, PNT, GLS, LMP, NEO, PIC, TIL, CLO, LAN } = K;
 const TAU = 6.28318;
-export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn }) {
+// где в старом городе встаёт собор: место нужно знать заранее, чтобы не застроить его кварталами
+export function domeAt({ G, WI, ds, pt, yw }) {
+  const a = G.zs0('old'),
+    b = G.zs1('old');
+  for (let q = 0; q < 60; q++) {
+    const s = a + (b - a) * ((0.35 + q * 0.618) % 1),
+      d = (q % 2 ? 1 : -1) * (52 + (q % 7) * 8),
+      i = WI(Math.round(s / ds)),
+      p = pt(i, d);
+    if (G.loc(p[0], p[1]).a > G.wl[i] + 1 && G.locB(p[0], p[1]).a > 23 && G.free_(G.cor(p[0], p[1], 22, 30, yw(i)), 3)) return [s, d, p[0], p[1], i];
+  }
+  return null;
+}
+export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome }) {
   const R = rng(2207),
     ds = trk.ds,
     L = trk.L,
@@ -422,15 +435,8 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn }) {
   }
   // ---------- старый город: собор с куполом виден над крышами
   {
-    const a = G.zs0('old'),
-      b = G.zs1('old');
-    let done = 0;
-    for (let q = 0; q < 60 && !done; q++) {
-      const s = a + (b - a) * ((0.35 + q * 0.618) % 1),
-        d = (q % 2 ? 1 : -1) * (52 + (q % 7) * 8);
-      if (!ok(s, d, 22, 30, 3)) continue;
-      done = 1;
-      go(s, d);
+    if (dome) {
+      go(dome[0], dome[1]);
       const st = 0xe3d6bc,
         cu = 0x5f8f80;
       B.box(-10, 10, -2, 15, -15, 15, st, MAT, 55);

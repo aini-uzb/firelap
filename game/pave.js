@@ -1,6 +1,7 @@
 // Дорога, бордюр, тротуар и земля города из настоящих поверхностей (tex.js). Это куски шейдера: материалы собирает city.js, а лужи, фонари и следы у них общие с прежними.
 // Чтобы узор не повторялся на глазах: куски по три-четыре метра без заметных пятен, сверху тот же слой в другую крупность и под другим углом, и крупные пятна из общего шума
 import { GROUND, LG } from './tex.js';
+import { QUARF } from './quarter.js';
 const { asph, asp2, slab, gran, pave, cobl, lawn, soil, conc } = LG;
 // оси картинки в мире: где на дороге растёт первая и вторая координата. Нужны, чтобы наклон камня смотрел в верную сторону
 const AXES = `vec3 pT=vec3(1.,0.,0.),pB=vec3(0.,0.,1.);vec2 pN=vec2(0.);
@@ -90,11 +91,12 @@ export const WALKF = `{vec2 P=vW.xz;float d=abs(vR.y)-12.,dsV=length(vViewPositi
 export const WALKN = `#include <normal_fragment_maps>
 normal=normalize(normal+(viewMatrix*vec4(pT*pN.x+pB*pN.y,0.)).xyz);normal=bmp(normal,wH,wK,vViewPosition);if(wOp>0.&&length(vViewPosition)<40.){vec2 q_=rip(vW.xz,sqrt(max(fwidth(vW.x),1e-4)*max(fwidth(vW.z),1e-4)))*wOp;normal=normalize(normal+(viewMatrix*vec4(q_.x,0.,q_.y,0.)).xyz);}`;
 // ---------- земля вокруг: газон, утоптанная земля, асфальт дворов с трещинами, песок пляжа, скалы
-export const LANDG = PAVEG + LAWN;
+export const LANDG = PAVEG + LAWN + 'uniform float uNight;vec3 qE=vec3(0.);';
 export const LANDF = `{vec2 p=vW.xz,x=dFdx(p),y=dFdy(p);vec2 k2=vec2(p.x+p.y,vW.y*1.7)*.11,k2x=dFdx(k2),k2y=dFdy(k2);float ds=length(vViewPosition),h=.5;vec3 n=texture2D(tN,p*.02).rgb,n2=texture2D(tN,p*.004).rgb,n5=texture2D(tN,p*.05).rgb;float gr=clamp(vK.x+smoothstep(.45,.6,n2.b)*.5,0.,1.);vec3 c=vec3(0.);vec2 m=vec2(0.);
  vec3 g=lawnR(p,x,y,n5,texture2D(tN,p*.011).rgb,ds,h);m=pN;c=g;
  float so=smoothstep(.55,.66,n.r*.6+n2.g*.35+(.5-h)*.12)*.9;if(so>.01){vec4 q=grC(${soil},p,x,y);c=mix(c,vec3(.150,.120,.086)*q.rgb*GM[${soil}]*(.75+.5*n.b),so);if(ds<60.)m=mix(m,grN(${soil},p,x,y),so);}
  float yd=(1.-smoothstep(.30,.62,gr+(n.g-.5)*.5+(h-.5)*.15));if(yd>.01){vec4 q=grC(${asp2},p,x,y);vec3 k=vec3(.088,.088,.090)*lu(q.rgb)*GI[${asp2}]*(.62+.75*n.g);k=mix(k,vec3(.19,.175,.150)*q.rgb*GM[${asp2}],smoothstep(.55,.75,n.b+.2*(n5.r-.5))*.7);c=mix(c,k,yd);if(ds<60.)m=mix(m,grN(${asp2},p,x,y),yd);}
  float sa=smoothstep(-.35,-1.1,vK.x+(n2.r-.5)*.5);if(sa>.01){vec4 q=grC(${soil},R37*p*.6,R37*x*.6,R37*y*.6);c=mix(c,vec3(.60,.50,.355)*(.74+.34*n.g+.16*textureGrad(tN,p*.31,x*.31,y*.31).r)*mix(1.,lu(q.rgb)*GI[${soil}],.22),sa);m=mix(m,grN(${soil},p*.6,x*.6,y*.6)*.45,sa);}
- float rk=smoothstep(.86,.70,vNn.y+(n.b-.5)*.2);if(rk>.01){c=mix(c,mix(vec3(.34,.31,.28),vec3(.46,.42,.36),n.r)*(.5+.9*textureGrad(tA,k2,k2x,k2y).g),rk);m*=1.-rk;}c=mix(c,vec3(.42,.38,.30)*(.6+.6*n.g),smoothstep(-1.6,-2.8,vW.y));pN=m;diffuseColor.rgb=c;}`;
+ ${QUARF}
+ float rk=smoothstep(.86,.70,vNn.y+(n.b-.5)*.2);if(rk>.01){qE*=1.-rk;c=mix(c,mix(vec3(.34,.31,.28),vec3(.46,.42,.36),n.r)*(.5+.9*textureGrad(tA,k2,k2x,k2y).g),rk);m*=1.-rk;}c=mix(c,vec3(.42,.38,.30)*(.6+.6*n.g),smoothstep(-1.6,-2.8,vW.y));pN=m;diffuseColor.rgb=c;}`;
 export const LANDN = '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(pN.x,0.,pN.y,0.)).xyz);';

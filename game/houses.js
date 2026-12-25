@@ -8,6 +8,7 @@ import { BUMP } from './surf.js';
 import { facadeMat, CLADR } from './facade.js';
 import { Block, blockMat, K, part } from './block.js';
 import { SK } from './street_map.js';
+import { plan, dress as dressR, yard, mansard, turret, roofKit, crown } from './decor.js';
 const { MAT, MET, PNT, GLS, LMP, PIC, TIL, CLO } = K;
 // вид дома: стекло ли это (0) или стена с окнами (1 классика, 2 жильё, 3 камень и бетон, 4 завод), ширина секции, высота этажа, окно [слева, снизу, справа, сверху],
 // углубление, стена (facade.js), переплёт, арка 0..1, наличник 0 нет, 1 есть, 2 со ставнями, белые рамы, низ как у лавки
@@ -85,7 +86,7 @@ const TRIMR = `#include <color_fragment>
  if(vTn.y>.5&&min(vTs.x,vTs.z)>3.){vec2 q=vT.xz+vTs.zx,x=dFdx(q),y=dFdy(q);vec3 n=texture2D(tN,vTw.xz*.045).rgb,m=texture2D(tN,vTw.xz*.013).rgb;vec4 t=waC(${LW.btmn},q,x,y);vec2 b=vTs.xz*.5-abs(vT.xz);float ed=min(b.x,b.y);vec3 c=t.rgb*WM[${LW.btmn}]*mix(vec3(.105,.105,.110),vec3(.225,.215,.200),smoothstep(.3,.7,m.g))*(.72+.5*n.g);
   if(ds<90.)wNm=waN(${LW.btmn},q,x,y);c*=1.-.45*exp(-max(ed-.5,0.)*1.6);c=mix(c,vec3(.040,.042,.046),smoothstep(.64,.70,n.b*.6+m.r*.45)*.55);diffuseColor.rgb=mix(c,diffuseColor.rgb,1.-step(.45,ed));}
  else{vec2 q=abs(vTn.y)>.5?vT.xz:vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);q+=vTs.xz;vec2 x=dFdx(q),y=dFdy(q);if(abs(vTn.y)<.5){tT=abs(vTn.x)>.5?zA:vTx;tB=vec3(0.,1.,0.);}vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;vec4 t=waC(${LW.stuc},q,x,y);diffuseColor.rgb*=lu(t.rgb)*WI[${LW.stuc}]*(.80+.24*m.g+.12*n.r)*(1.-.20*smoothstep(.5,.8,n.r));}}`;
-export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
+export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone }) {
   const small = !Q.lo && !LITE,
     B = new Block(),
     fac = [],
@@ -106,7 +107,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
   const wall = (x, y, z, ry, w, h, d, a, seed, lit, col, sk = 0) => {
     const nf = Math.max(1, Math.round(h / a.fh)),
       bw = w / Math.max(1, Math.round(w / a.bw));
-    fac.push({ m: mt(x, y, z, ry, w, h, d), a: [a.st, seed, lit, sk], b: [bw, h / nf, a.wall || 0, a.r], c: a.w, d: [a.mul || 0, a.arc || 0, a.tr || 0, a.wh || a.pn || 0], col });
+    fac.push({ m: mt(x, y, z, ry, w, h, d), a: [a.st, seed, lit, sk], b: [bw, h / nf, (a.wall || 0) + (a.quo ? 0.3 : 0), a.r], c: a.w, d: [a.mul || 0, a.arc || 0, a.tr || 0, a.wh || a.pn || 0], col });
     return { nf, fh: h / nf, nb: Math.max(1, Math.round(w / a.bw)), bw };
   };
   // ---------- первый этаж: лавки
@@ -192,7 +193,15 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
             B.lod(0);
           }
           if (R() < (zn == 'old' || zn == 'sea' ? 0.62 : zn == 'neon' ? 0.4 : 0.34)) awning(m, q.w - 0.7, sy - sh - 0.08, F, AWN[(R() * AWN.length) | 0], R);
-          else if (small && r2() < 0.6) {
+          else if (RICH && l.R2() < 0.55) {
+            // короб рольставни над стеклом и направляющие по бокам; у части лавок ставню ещё не подняли до конца
+            const x0 = m - q.w / 2 + 0.2,
+              x1 = m + q.w / 2 - 0.2,
+              h = l.R2() < 0.3 ? 0.35 + l.R2() * 0.4 : 0;
+            B.box(x0, x1, gt + 0.02, gt + 0.27, F, F + 0.17, 0x6b7074, PNT, 31);
+            for (const X of [x0, x1 - 0.07]) B.box(X, X + 0.07, 0, gt + 0.02, F, F + 0.05, 0x565b5f, PNT, 19);
+            if (h) B.quad(x0 + 0.07, gt - h, F + 0.03, x1 - 0.07, gt - h, F + 0.03, x1 - 0.07, gt + 0.02, F + 0.03, x0 + 0.07, gt + 0.02, F + 0.03, 0x8d9296, PNT);
+          } else if (small && r2() < 0.6) {
             // фонарики над вывеской
             B.lod(1);
             for (let c = -1; c <= 1; c++) {
@@ -214,19 +223,47 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
           }
           if (l.bl.every(q => Math.abs(q - bx) > 1.2) && bx < w / 2) {
             l.bl.push(bx);
-            blade(bx, gh + 0.5 + R() * (l.h > 22 ? 3.5 : 0.8), F, (R() * 16) | 0, zn == 'neon' ? 1.25 + R() * 0.35 : 0.95);
+            blade(bx, gh + 0.5 + R() * (l.h > 22 ? 3.5 : 0.8), F + (l.out?.(bx, 0.5) || 0), (R() * 16) | 0, zn == 'neon' ? 1.25 + R() * 0.35 : 0.95);
           }
         }
       }
       u += q.w;
     });
+    // вывеска поперёк тротуара на кованом кронштейне
+    if (RICH && l.R2 && !l.low && /old|uni|vill|sea|mid/.test(zn))
+      for (const q of l.seg) {
+        const X = q[0] + 0.55 + l.R2() * 0.6;
+        if (l.R2() > (zn == 'old' ? 0.5 : 0.22) || l.bl.some(e => Math.abs(e - X) < 1.6) || X > w / 2 - 0.6) continue;
+        l.bl.push(X);
+        const z0 = F + 0.32,
+          L = 1.55,
+          y = gh + 0.42,
+          h = L / 4.92,
+          g = 's' + ((l.R2() * SK.length) | 0);
+        B.lod(0);
+        B.box(X - 0.03, X + 0.03, y, y + h, z0, z0 + L, 0x1b1d20, PNT, 60);
+        B.quad(X + 0.033, y, z0 + L, X + 0.033, y, z0, X + 0.033, y + h, z0, X + 0.033, y + h, z0 + L, 0xffffff, PIC, g);
+        B.quad(X - 0.033, y, z0, X - 0.033, y, z0 + L, X - 0.033, y + h, z0 + L, X - 0.033, y + h, z0, 0xffffff, PIC, g);
+        B.bar(X, y + h + 0.16, F - 0.1, X, y + h + 0.16, z0 + L + 0.06, 0.045, 0x1b1d20, PNT);
+        B.lod(1);
+        for (const e of [0.18, L - 0.18]) B.bar(X, y + h, z0 + e, X, y + h + 0.16, z0 + e, 0.02, 0x1b1d20, PNT);
+        B.bar(X, y + h + 0.78, F - 0.1, X, y + h + 0.18, z0 + 0.62, 0.035, 0x1b1d20, PNT);
+        for (let i = 0; i < 8; i++) {
+          const u = 0.6 + i * 0.7,
+            v = u + 0.7,
+            r = 0.15 * (1 - i * 0.07),
+            s = 0.15 * (1 - (i + 1) * 0.07);
+          B.bar(X, y + h + 0.34 + Math.sin(u) * r, z0 + 0.12 + Math.cos(u) * r, X, y + h + 0.34 + Math.sin(v) * s, z0 + 0.12 + Math.cos(v) * s, 0.02, 0x1b1d20, PNT);
+        }
+        B.lod(0);
+      }
     // за витринами одна коробка на весь дом: видны её бока и зад
     fac.push({
       m: mt(x, y0 - 0.15, z, ry, W - 0.04, gh + 0.13, d + 0.2),
       a: [5, l.seed, 1, 15],
-      b: [C0.set(col).r, gh, a.wall || 0, C0.g],
+      b: [C0.set(RICH && a.st == 0 ? mix(col, 0x5d5a55, 0.8) : col).r, gh, a.wall || 0, C0.g],
       c: [0.5, 0.2, 3, -1],
-      d: [Math.floor(l.sk), 0, 0, C0.b],
+      d: [RICH && a.st == 0 ? LW.ashl : Math.floor(l.sk), 0, 0, C0.b],
       col,
     });
     // пояс над лавками
@@ -544,6 +581,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       for (let q = -2; q <= 2; q++) for (const j of [-1, 1]) B.box(X + q * 1.2 - 0.06, X + q * 1.2 + 0.06, y + 2.42, y + 2.56, Z + j * 2.1 - 0.06, Z + j * 2.1 + 0.06, 0xffcf87, LMP, 59);
       for (const i of [-1, 1]) B.box(X + i * 2.7 - 0.4, X + i * 2.7 + 0.4, y, y + 0.55, Z - 3.1, Z - 2.4, 0x5a5048, MAT, 55).leaf(X + i * 2.7, y + 0.5, Z - 2.75, 0.75, 1.3, 0x3f6b2c, 3, i);
     }
+    if (RICH) roofKit(B, l, l.R2, a, y, w, d, put);
     if (l.h > 62) {
       B.bar(0, y, 0, 0, y + 9 + R() * 8, 0, 0.24, 0x8a8e92, MET);
       red.push(mt(...at(0, y + 17, 0), 0, 1, 1, 1));
@@ -559,7 +597,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
         B.bar(X, y, d / 2 - 3.6, X, yb + 1.6, d / 2 - 1.45, 0.11, 0x34393d, MET);
       }
       B.box(-bw / 2, bw / 2, yb - 2.95, yb - 2.85, d / 2 - 1.3, d / 2 - 0.5, 0x34393d, MET, 63);
-    } else if (l.shop && l.h >= 26 && R() < 0.3 && a.st != 2 && l.esc == null) boards.push([...at((R() - 0.5) * w * 0.2, 15 + R() * 6, l.d / 2 + 0.35), l.ry, 7, 9.5, (R() * 8) | 0]);
+    } else if (l.shop && l.h >= 26 && R() < 0.3 && a.st != 2 && l.esc == null) boards.push([...at((R() - 0.5) * w * 0.2, 15 + R() * 6, l.d / 2 + 0.35 + (l.sp || []).reduce((m, q) => Math.max(m, q.p), 0)), l.ry, 7, 9.5, (R() * 8) | 0]);
   }
   const at = (X, y, Z) => [B.x + B.c * X + B.s * Z, B.y + y, B.z - B.s * X + B.c * Z];
   // ---------- дом целиком
@@ -584,9 +622,19 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     let y = y0 - 1.2,
       bh = h + 1.2,
       gh = 0;
+    const rich = RICH && !o.far && !o.low,
+      R2 = (l.R2 = rng(((x * 131 + z * 57 + d * 313) | 0) >>> 0 || 3)); // отделка полного режима: свой счёт, чтобы сами дома у всех были одинаковы
+    for (let i = 0; i < 4; i++) R2();
     if (o.shop) {
       if (y0 - yl > 0.04) TR(x, yl - 1.2, z, ry, w + 0.26, y0 - yl + 1.25, d + 0.26, 0x77726a);
       gh = l.gh = o.low ? 4.6 : zn == 'old' || zn == 'sea' ? 4.3 : zn == 'down' || zn == 'biz' || zn == 'shop' ? 5 + R() * 0.7 : 4.6;
+      if (rich && !(h > 46 && a.st != 2)) {
+        const nb = Math.max(1, Math.round(w / a.bw)),
+          bw = w / nb,
+          sp = (l.sp = plan(a, name, nb, Math.max(1, Math.round((h - gh) / a.fh)), R2, zn, h));
+        // насколько стена выступает у точки X, с запасом e в стороны
+        l.out = (X, e = 0) => sp.reduce((m, q) => (X + e > q.a * bw - w / 2 && X - e < q.b * bw - w / 2 ? Math.max(m, q.p) : m), 0);
+      }
       shops(l, R, gh, a, col);
       if (o.low) {
         TR(x, y0 + 4.4, z, ry, w + 0.1, h - 4.3, d + 0.1, 0x3a4046);
@@ -594,7 +642,16 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       }
       y = y0 + gh;
       bh = h - gh;
-    } else l.gh = 0;
+    } else {
+      l.gh = 0;
+      if (rich && !(o.base < 0)) {
+        // дом без лавок стоит на цоколе, а не утоплен окнами в землю
+        TR(x, y0 - 2.4, z, ry, w + 0.16, 3.0, d + 0.16, mix(col, 0x6d675e, 0.65));
+        y = y0 + 0.55;
+        bh = h - 0.55;
+        yard(B, l, R2, a, w, d, col, !o.inner);
+      }
+    }
     // высокие дома уступами
     const slim = !(a.st == 2 && o.shop) && h > 46 && R() < 0.72,
       tiers = slim ? (h > 85 ? 3 : 2) : 1,
@@ -605,9 +662,33 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
       g0 = null;
     for (let t = 0; t < tiers; t++) {
       const th = t == tiers - 1 ? rem : rem * (0.52 + R() * 0.12),
-        g = wall(x, y, z, ry, ww, th, dd, a, seed + t, lit, col, sk);
+        g = wall(x, y, z, ry, ww, th, dd, rich && a.st == 1 && seed % 1 < 0.62 ? { ...a, quo: 1 } : a, seed + t, lit, col, sk);
       if (!t) g0 = g;
-      if (!t && !o.far && !o.inner) dress(l, R, a, g, y - y0, col);
+      if (rich) {
+        const sp = (!t && l.sp) || [],
+          Y1 = y - y0;
+        // выступы и эркеры: ещё одна коробка той же стены, окна в ней продолжают сетку дома
+        for (const q of sp) {
+          const n = q.b - q.a,
+            c = at(-ww / 2 + ((q.a + q.b) / 2) * g.bw, Y1 + q.f0 * g.fh, dd / 2 + q.p / 2 - 0.2);
+          wall(c[0], c[1], c[2], ry, n * g.bw, (q.f1 - q.f0) * g.fh, q.p + 0.4, a, seed + t, lit, col, sk);
+        }
+        if ((a.st == 4 || a === ARCH.brick) && !t && !o.inner && g.nf > 1 && R2() < (zn == 'neon' ? 0.75 : zn == 'old' || zn == 'works' ? 0.3 : 0.2))
+          for (let i = 0; i < 10; i++) {
+            const X = (R2() - 0.5) * (ww - 6);
+            if ((l.bl || []).some(e => Math.abs(e - X) < 2.3) || l.out?.(X, 2.3)) continue;
+            escape(X, dd / 2, Y1, g, small);
+            l.esc = X;
+            break;
+          }
+        const gs = { ...g, nb: Math.max(1, Math.round(dd / g.bw)) };
+        gs.bw = dd / gs.nb;
+        for (let k = 0; k < 4; k++) {
+          B.set(x, y0, z, ry + (k * Math.PI) / 2);
+          dressR(B, l, R2, a, name, { side: t ? k || 2 : k, w: k % 2 ? dd : ww, d: k % 2 ? ww : dd, y1: Y1, g: k % 2 ? gs : g, sp: k ? [] : sp }, col);
+        }
+        B.set(x, y0, z, ry);
+      } else if (!t && !o.far && !o.inner) dress(l, R, a, g, y - y0, col);
       y += th;
       rem -= th;
       TR(x, y - 0.3, z, ry, ww + cor * 2, 0.34, dd + cor * 2, a.st == 0 ? 0x2a2f35 : mix(col, 0xd6cdb9, 0.5), 1);
@@ -631,6 +712,16 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     }
     const steep = (zn == 'old' && a.st == 1 && R() < 0.72) || (zn == 'vill' && R() < 0.85) || (zn == 'uni' && !o.inner && R() < 0.4) || (zn == 'mid' && a === ARCH.classic && R() < 0.5);
     l.top = y - y0;
+    if (rich) {
+      const Y = y - y0 + 0.04;
+      // угловая башенка только там, где рядом нет другого дома
+      if (a.st == 1 && h < 34 && l.shop && /old|uni|mid|neon/.test(zn) && R2() < 0.3 && !(l.sp || []).some(q => !q.a || q.b >= g0.nb) && lone) {
+        const e = R2() < 0.5 ? -1 : 1;
+        if (lone(...at(e * (w / 2 + 0.6), 0, d / 2).filter((_, i) => i != 1), l) && !(l.bl || []).some(q => Math.abs(q - (e * w) / 2) < 2.4)) turret(B, l, e, w, d, l.gh + 0.02, g0, Y, col, R2);
+      }
+      if ((steep || (a.st == 1 && zn != 'sea')) && h < 34 && (R2() < 0.5 || !steep)) return mansard(B, l, R2, Y, ww, dd, col, g0), l;
+      if (h > 46 && a.st != 2 && R2() < 0.75) return crown(B, l, R2, a, Y, ww, dd, col), l;
+    }
     if (steep && h < 34) pitched(l, R, y - y0 + 0.04, ww, dd, col);
     else flat(l, R, y - y0 + 0.04, ww, dd, col, a);
     return l;
@@ -689,5 +780,5 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off }) {
     B.finish(add, cells, blockMat(A, 1, RICH));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
-  return { building, finish, B, counts: () => ({ fac: fac.length, trim: trim.length }) };
+  return { building, finish, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };
 }

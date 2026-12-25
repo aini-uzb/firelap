@@ -713,8 +713,12 @@ export function buildCityMap(o) {
     for (const c of cells(P)) for (const l of hash.get(c) || []) if (sat(P, l)) return false;
     return true;
   };
-  const add = (l, P) => {
+  // занять место: кварталы за трассой (quarter.js) встают после домов у дороги
+  const hold = P => {
     for (const c of cells(P)) (hash.get(c) || hash.set(c, []).get(c)).push(P);
+  };
+  const add = (l, P) => {
+    hold(P);
     lots.push(l);
   };
   // дом над срезкой: низ пустой
@@ -881,6 +885,7 @@ export function buildCityMap(o) {
     water,
     cor,
     free_,
+    hold,
   });
 }
 export const walk = (x, z) => CITY_.walk(x, z),
