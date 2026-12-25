@@ -141,7 +141,9 @@ export function initPages(g, K) {
   let sel = OPT.map | 0;
   const posters = MAPS.map(m => {
     const b = el('button', 'x-mapc');
-    b.append(K.shot(m.k), el('b', '', m.n), el('span', '', m.s));
+    const t = el('div', 'x-mt');
+    t.append(el('b', '', m.n), el('span', '', m.s));
+    b.append(K.shot(m.k), t);
     if (m.id == OPT.map) {
       const c = el('canvas', 'x-map');
       c.width = c.height = 480;

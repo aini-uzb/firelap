@@ -17,3 +17,4 @@ check/*.trace.json
 runtime/windows.zip
 game/assets/tex/*
 !game/assets/tex/scat.bc
+check/film/

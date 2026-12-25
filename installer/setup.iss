@@ -41,7 +41,7 @@ CloseApplicationsFilter=PolnyyKrug.exe
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 [Messages]
 WelcomeLabel1=FIRELAP RACING
-WelcomeLabel2=Гонки с оружием на настоящих суперкарах.%n%nНужна видеокарта и около 1,3 ГБ места. Игра откроется на весь экран.
+WelcomeLabel2=Гонки с оружием на настоящих суперкарах.%n%nНужна видеокарта и около 2 ГБ места. Игра откроется на весь экран.
 FinishedHeadingLabel=Готово
 [Files]
 Source: "..\windows\*"; DestDir: "{app}\windows"; Flags: recursesubdirs ignoreversion

@@ -1,0 +1,2 @@
+// Пишет tools/voice/make.py: сколько вариантов у каждой фразы
+export default {"m0": 2, "m1": 2, "m2": 2, "m3": 2, "boss": 2, "elim": 1, "smash": 1, "stunt": 1, "gates": 1, "hunt": 1, "duel": 1, "go": 4, "lead": 4, "lost": 3, "top3": 2, "tail": 2, "kill": 6, "kill2": 2, "kill3": 2, "dead": 4, "crash": 3, "dragon": 2, "fly": 3, "last": 2, "near1": 2, "near": 2, "win": 3, "photo": 1, "p2": 1, "p3": 1, "lose": 2, "out": 1, "rain": 1, "back": 2, "aim": 2, "nitro": 2, "low": 2, "idle": 3, "rec": 1};

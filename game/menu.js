@@ -1051,6 +1051,7 @@ export function initMenu(g) {
       modePick();
     }
     if (tab == 'way') {
+      if (chapOf(OPT.stage) >= 0 && chapOf(OPT.stage) != chap) M.way(); // ступень сменили не здесь: дорога той главы
       const k = CH[chap].indexOf(OPT.stage);
       if (k >= 0 && Dway.cur != k && g.wayOpen(CH[chap][Dway.cur])) Dway.go(k, 1, 1);
       wayPick(OPT.stage);

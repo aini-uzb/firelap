@@ -42,6 +42,7 @@ import { Rain, GRIP, PACE } from './rain.js';
 import { Shards } from './shard.js';
 import { Net, NetCar } from './net.js';
 import { Sound } from './sound.js';
+import { Voice } from './voice.js';
 import { carTone, toneOf } from './tone.js';
 import { Hud } from './hud.js';
 import { voices } from './ready.js';
@@ -100,6 +101,7 @@ const DEFS = {
   vs: 1,
   mus: 1,
   vm: 0.8,
+  vc: 1, // голос комментатора
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -410,6 +412,7 @@ let gl,
   trk,
   W,
   snd = new Sound(),
+  VO = new Voice(snd),
   P,
   riv = [],
   views = [],
@@ -3956,6 +3959,7 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k) {
   msgT = 0;
   $('msg').style.opacity = 0;
   snd.die();
+  VO?.dead(who || k != null);
   const cop = who && M.id == 'hunt';
   P.fxc = k != null && ARMS[k] ? ARMS[k].h : cop ? '#5b8cff' : who ? '#ff7a2e' : big ? '#ffa62e' : '#dff6ff';
   const D = $('dead');
@@ -6888,6 +6892,7 @@ function ui() {
     perf: perfInfo,
     apply(k) {
       if (/vol|mus|^v[esm]$/.test(k)) snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
+      if (k == 'vc') ((VO.vol = OPT.vc), VO.reset(), VO.say('go'));
       if (/bri|mbl|blm/.test(k)) setPost();
       if (k == 'tod' || k == 'wet') wetSet();
       if (k == 'rv') raceSub(), st == 'menu' && headUI();
@@ -6901,6 +6906,7 @@ function ui() {
   UI2 = initUI2(UX);
   bake.wait = () => st == 'menu' && !!window.ready;
   snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
+  VO.vol = OPT.vc ?? 1;
   setPost();
   paintUp(pv, CARS[OPT.car]);
   UX.SC = SC = initScene(sceneHooks());
@@ -7122,6 +7128,7 @@ function advance(dt) {
       },
     );
     SC?.sound();
+    VO.tick(dt, { st, P, riv, run: RUN, L: trk.L, laps: LAPS(), mode: M?.id, boss: !!CUR?.boss, map: OPT.map | 0, wet: RN.on, fin, busy: paused || !!KC });
   }
 }
 const GPU = gpuName(r.getContext()),
@@ -7277,6 +7284,9 @@ let dtS = 1 / 60,
   fpM = 0;
 window.__w = (v, k) => wear(v, k, UI2.styleOf(k));
 window.__g = {
+  get VO() {
+    return VO;
+  },
   ride,
   get SG() {
     return SG;

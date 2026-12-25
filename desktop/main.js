@@ -228,6 +228,12 @@ async function check(win, web, errs) {
           // сколько секунд процессора уже потратил каждый процесс: чужая работа на компьютере это число не портит. const m = await snap('use') → [['Tab', 12.3], ['GPU', 4.5], ...]
           const m = app.getAppMetrics().map(p => [p.type, p.cpu.cumulativeCPUUsage ?? 0]);
           await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r(' + JSON.stringify(m) + ')}0');
+        } else if (/^file:/.test(n)) { // дописать window.__raw (base64) в файл внутри check: так film.js отдаёт ролики
+          const f = path.resolve(CHECK, n.slice(5));
+          if (!f.startsWith(path.resolve(CHECK) + path.sep)) throw new Error('писать можно только в check');
+          fs.mkdirSync(path.dirname(f), { recursive: true });
+          fs.appendFileSync(f, Buffer.from(await web.executeJavaScript('{const r=window.__raw;window.__raw="";r}'), 'base64'));
+          await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r()}0');
         } else if (HAND.test(n)) {
           await hand(win, web, n);
           await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r()}0');
