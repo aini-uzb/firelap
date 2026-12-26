@@ -820,6 +820,8 @@ export function initScene(g) {
       return;
     }
     gf.hidden = false;
+    const nt = document.getElementById('xnote');
+    if (nt) nt.hidden = true;
     const e = el('div', 'gc'),
       r = el('div', 'gr'),
       t = el('div', 'gt');

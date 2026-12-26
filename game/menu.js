@@ -154,6 +154,7 @@ export function initMenu(g) {
       cashV = cashTo = to;
       e.textContent = rub(to);
     }
+    e.parentNode.classList.toggle('rich', to >= 1e6); // длинный счёт: вкладки чуть плотнее, имя гонщика целиком
   };
   const cashStep = dt => {
     const to = g.cash();
@@ -161,6 +162,7 @@ export function initMenu(g) {
     if (to !== cashTo) {
       cashFx(to - cashTo);
       cashTo = to;
+      $('xcash').parentNode.classList.toggle('rich', to >= 1e6);
     }
     if (cashV === to) return;
     cashV += (to - cashV) * Math.min(1, dt * 9);
@@ -172,6 +174,7 @@ export function initMenu(g) {
     const e = $('xnote');
     e.textContent = t;
     e.hidden = false;
+    e.style.top = $('gift')?.children.length ? '25rem' : ''; // наверху карточка награды: подпись ниже неё
     if (!calm) e.animate([{ translate: '0 -1.4rem', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.9,.2,1)' });
     clearTimeout(noteT);
     noteT = setTimeout(() => (e.hidden = true), 3400);

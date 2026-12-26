@@ -13,7 +13,7 @@
       H.deck.go(i, 1); H.flush(); const it = H.items[i], [c] = H.state(), before = JSON.stringify(sty()), k0 = g.CASH, ups = JSON.stringify(get('ups', {}));
       if (/undefined|NaN|null/.test($('xgo').textContent + it.name + g.pv.kk)) bad(`${l.n}, ${it.name}: ${$('xgo').textContent} ${g.pv.kk}`);
       if (c == 'buy') { paid++; const p = l.k == 'up' ? g.UX.upCost(g.UX.upOf(it.id)) : +(H.state()[1].replace(/\D/g, '')); total += p; if (!(p > 0)) bad(`${l.n}, ${it.name}: цена ${p}`); $('xgo').click(); if (g.CASH !== k0 || JSON.stringify(sty()) !== before || JSON.stringify(get('ups', {})) !== ups) bad(`${l.n}, ${it.name}: куплено без денег`); if (g.CASH < 0) bad('деньги ушли в минус'); }
-      else if (c == 'free' || c == 'own') { free++; $('xgo').click(); if (H.state()[0] != 'on') bad(`${l.n}, ${it.name}: бесплатное не встало`); if (JSON.stringify(saved().sty[id]?.[l.k] ?? null) !== JSON.stringify(it.id)) bad(`${l.n}, ${it.name}: не записалось`); if (g.CASH !== k0) bad('за бесплатное взяли деньги'); }
+      else if (c == 'free' || c == 'own') { free++; $('xgo').click(); if (H.state()[0] != 'on') bad(`${l.n}, ${it.name}: бесплатное не встало`); if (JSON.stringify(saved().sty[id]?.[l.k == 'liv' ? 'lk' : l.k] ?? null) !== JSON.stringify(it.id)) bad(`${l.n}, ${it.name}: не записалось`); if (g.CASH !== k0) bad('за бесплатное взяли деньги'); }
     }
     else if (vis('xcon')) { // пульт: нажимаем всё подряд
       const n = document.querySelectorAll('#xcon button').length; for (let i = 0; i < n; i++) { const b = document.querySelectorAll('#xcon button')[i]; if (!b || b.classList.contains('lock')) continue; b.click(); await w(5); if (/undefined|NaN/.test($('xcon').textContent)) bad(l.n + ': ' + $('xcon').textContent.slice(0, 60)); }

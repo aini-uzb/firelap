@@ -18,7 +18,7 @@
   const lamp = (a, R, c) => { const p = loc(g.pv.root, a); g.FXL.glow(p.x, p.y, p.z, R, c); }, nos = { all: () => (P.nx = 1, P.nos = 1) };
   const FILM = {
     city: { tod: 3, car: 'C', shots: {
-      wheel: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[2.3, 0.42, 2.3], [2.0, 0.4, 1.75]], [[0.6, 0.36, 1.2], [0.6, 0.36, 1.25]]], f: [34, 26], all: () => (g.pv.fire = 1.2), lit: () => { lamp([2.7, 1.3, 2.6], 3.4, [5, 4.4, 4.8]); lamp([1.9, 0.2, 0.1], 2, [4.4, 0.8, 4]); } },
+      wheel: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[2.3, 0.42, 2.3], [2.0, 0.4, 1.75]], [[0.6, 0.36, 1.2], [0.6, 0.36, 1.25]]], f: [34, 26], all: () => (g.pv.fire = 1.2), lit: () => { lamp([2.7, 1.3, 2.6], 4.4, [14, 12, 13]); lamp([1.9, 0.2, 0.1], 2.4, [12, 2.4, 10]); } },
       pipe: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[-1.3, 0.5, -4.1], [-0.4, 0.46, -3.5]], [[0.1, 0.5, -1.5], [0.1, 0.5, -1.5]]], f: [38, 32], all: i => { if (i % 9 < 5) g.pv.fire = 2.4; } },
       eyes: { s: 'neon:.2', grid: 1, t: 1.8, r: solo, car: [[[1.9, 0.55, 5.2], [0.9, 0.5, 3.6]], [[0.1, 0.6, 1.4], [0, 0.6, 1.4]]], f: [38, 30] },
       go: { s: 'neon:.25', t: 1.6, v: 4, r: pack, c: 'C', car: [[[-2.9, 0.4, -3.4], [-3.4, 0.6, -5.2]], [[0, 0.5, 0.4], [0, 0.6, 1]]], f: [58, 66], sh: 0.02, all: nos.all, off: 0 },
@@ -26,7 +26,7 @@
       nitro: { s: 'neon:.6', t: 1.5, v: 62, r: ahead, car: [[[0.9, 0.8, -4.6], [-0.7, 1.2, -6.4]], [[0, 0.9, 6], [0, 0.8, 8]]], f: [58, 84], sh: 0.035, all: nos.all },
       hit: { s: 'neon:.64', t: 2.2, v: 52, r: ahead, w: [[0, 1], [0.22, 1], [0.34, 0.16], [0.8, 0.2], [1, 1]], n: 0, orb: [0.5, 1.5], R: [9, 7.5], h: [1.3, 2.2], ly: 1.2, f: [52, 46], ev: { 18: () => boom(0, 8.5) } },
       pass: { s: 'bridge:.2', tod: 1, t: 1.4, v: 64, r: pack, fix: [66, 5.4, 0.7], f: [62, 40], sh: 0.03, all: nos.all },
-      jump: { s: 'r16', o: -50, t: 2.2, v: 62, r: solo, w: [[0, 1], [0.2, 1], [0.32, 0.2], [0.82, 0.2], [1, 1]], orb: [2.5, 0.6], R: [7.4, 6.2], h: [1.0, 0.7], ly: 0.7, f: [56, 48], ramp: 1 },
+      jump: { lk: [5, 3.4, 3], s: 'r16', o: -50, t: 2.2, v: 62, r: solo, w: [[0, 1], [0.2, 1], [0.32, 0.2], [0.82, 0.2], [1, 1]], orb: [2.5, 0.6], R: [7.4, 6.2], h: [1.0, 0.7], ly: 0.7, f: [56, 48], ramp: 1 },
       jump2: { s: 'r27', o: -50, t: 2.2, v: 62, r: solo, w: [[0, 1], [0.2, 1], [0.32, 0.2], [0.82, 0.2], [1, 1]], orb: [2.5, 0.6], R: [7.4, 6.2], h: [1.0, 0.7], ly: 0.7, f: [56, 48], ramp: 1 },
       jump3: { s: 'r5', o: -50, t: 2.2, v: 62, r: solo, w: [[0, 1], [0.2, 1], [0.32, 0.2], [0.82, 0.2], [1, 1]], orb: [-2.5, -0.6], R: [7.4, 6.2], h: [1.0, 0.7], ly: 0.7, f: [56, 48], ramp: 1 },
       gt3: { s: 'down:.55', tod: 1, c: 'gt3', t: 1, v: 50, r: solo, orb: [0.9, 0.35], R: [6.4, 5.2], h: [0.9, 0.7], ly: 0.55, f: [40, 36] },
@@ -82,7 +82,7 @@
       else if (s.fix) { p = X ||= at(c0 + s.fix[0], s.fix[1], s.fix[2]); l = o.position.clone(); l.y += 0.6; }
       else if (s.orb) { const y = Math.atan2(c.vx || Math.sin(c.yaw || 0), c.vz || Math.cos(c.yaw || 0)); X ??= y; const a = X + lp(s.orb, e), r = lp(s.R, e); l = o.position.clone(); l.y += s.ly ?? 0.6; p = o.position.clone(); p.x += Math.sin(a) * r; p.z += Math.cos(a) * r; p.y += lp(s.h, e); const h = at(c.s ?? P.s, 0, 0.35).y; if (!city) p.y = Math.max(p.y, g.W.hAt ? g.W.hAt(p.x, p.z) + 0.35 : h); }
       else { p = loc(o, mix(...s.car[0], e)); l = loc(o, mix(...s.car[1], e)); }
-      const a = (s.sh ?? 0.008) * 1; s.lit?.(i); if (tod == 3 && !s.lit && !s.road && s.n == null) { const y = P.yaw, X = o.position; const q = p.clone().sub(X).setY(0).normalize(); g.FXL.glow(X.x + q.x * 3.6, X.y + 1.9, X.z + q.z * 3.6, 5.2, [1.5, 1.25, 1.5]); } p.x += Math.sin(tm * 47) * a * 0.6; p.y += Math.sin(tm * 61) * a + Math.sin(tm * 23) * a * 0.7; l.y += Math.sin(tm * 53 + 1) * a * 0.8; l.x += Math.sin(tm * 41 + 2) * a * 0.8;
+      const a = (s.sh ?? 0.008) * 1; s.lit?.(i); if (tod == 3 && !s.lit && !s.road && s.n == null) { const y = P.yaw, X = o.position; const q = p.clone().sub(X).setY(0).normalize(); g.FXL.glow(X.x + q.x * 3.6, X.y + 1.9, X.z + q.z * 3.6, s.lk ? 7 : 5.2, (s.lk || [1.5, 1.25, 1.5])); } p.x += Math.sin(tm * 47) * a * 0.6; p.y += Math.sin(tm * 61) * a + Math.sin(tm * 23) * a * 0.7; l.y += Math.sin(tm * 53 + 1) * a * 0.8; l.x += Math.sin(tm * 41 + 2) * a * 0.8;
       cam.up.set(0, 1, 0); cam.position.copy(p); cam.lookAt(l); if (s.roll) cam.rotateZ(lp(s.roll, e)); cam.fov = f; cam.near = 0.08; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
       { const E = cam.matrixWorld.elements; g.W.update?.(cam.position, -E[8], -E[10]); }
       if (i == 0) g.post.first = true; g.draw(); if (i == 0) for (let k = 0; k < 5; k++) { g.post.first = k == 0; g.draw(); }

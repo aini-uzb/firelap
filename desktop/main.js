@@ -239,7 +239,10 @@ async function check(win, web, errs) {
           const f = path.resolve(CHECK, n.slice(5));
           if (!f.startsWith(path.resolve(CHECK) + path.sep)) throw new Error('писать можно только в check');
           fs.mkdirSync(path.dirname(f), { recursive: true });
-          fs.appendFileSync(f, Buffer.from(await web.executeJavaScript('{const r=window.__raw;window.__raw="";r}'), 'base64'));
+          const part = Buffer.from(await web.executeJavaScript('{const r=window.__raw;window.__raw="";r}'), 'base64');
+          for (let i = 0; ; i++) { // защитник Windows на миг запирает свежий файл
+            try { fs.appendFileSync(f, part); break; } catch (e) { if (i > 40) throw e; await new Promise(q => setTimeout(q, 150)); }
+          }
           await web.executeJavaScript('{const q=window.__snapQ;window.__snapQ=null;q.r()}0');
         } else if (HAND.test(n)) {
           await hand(win, web, n);

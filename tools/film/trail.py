@@ -124,10 +124,10 @@ def picture(to):
                     ks = sorted(L); j = ks[min(len(ks) - 1, int(u / 6))]; img = put(img, L[j][0], s * 0.82, ex, -110 * K, bl, al); img = put(img, mash[0], s * 0.92, -ex, 300 * K, bl, al)
                 else:
                     for q in L[1:]: img = put(img, q, 1, q[2] * u / FPS * 2.2, 0, 1, al * 0.55)
-                    img = put(img, L[0], s, ex, 0, bl, al)
+                    img = put(img, L[0], s, ex, 0 if kind == 'big' else 315 * K, bl, al)  # короткие фразы внизу: машину не закрывают
         if rg > 0.7:
             r = int(round(rg)); img = img.copy(); img[:, r:, 2] = img[:, :-r, 2].copy(); img[:, :-r, 0] = img[:, r:, 0].copy()
-        if fl > 0.02: img = cv2.addWeighted(img, 1, np.full_like(img, (255, 214, 240)), min(0.95, fl * 0.75), 0)
+        if fl > 0.02: img = cv2.addWeighted(img, 1, np.full_like(img, (255, 214, 240)), min(0.72, fl * 0.75), 0)
         # полосы кино: закрыты в начале и перед последним ударом, на ударе распахиваются
         h = 0.115 * H; o = h * (np.clip((8 - b) / 0.35, 0, 1) if b < 20 else np.clip((b - 52) / 0.8, 0, 1) if b < LOGO else np.clip(1 - (b - LOGO) / 0.35, 0, 1)); o = int(o)
         if o: img = img.copy(); img[:o] = 0; img[-o:] = 0

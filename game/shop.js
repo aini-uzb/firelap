@@ -446,9 +446,10 @@ export function initShop(g, MENU) {
       cap = '';
     if (sec == 'up') {
       const mx = g.upOf(up) >= UPM,
-        nx = mx ? now : g.ride(k => g.upOf(k) + (k == up ? 1 : 0), q);
-      cap = mx ? 'Всё вместе сейчас' : 'После покупки';
-      rows = RIDE.filter(r => (mx ? Math.abs(now[r[0]] / base[r[0]] - 1) > 1e-3 : Math.abs(nx[r[0]] - now[r[0]]) > 1e-4)).map(r => {
+        nx = mx ? now : g.ride(k => g.upOf(k) + (k == up ? 1 : 0), q),
+        z = mx ? g.ride(k => (k == up ? 0 : g.upOf(k)), q) : now; // на максимуме показываем, на что влияет эта деталь
+      cap = mx ? 'Сейчас' : 'После покупки';
+      rows = RIDE.filter(r => Math.abs(nx[r[0]] - z[r[0]]) > 1e-4).map(r => {
         const a = now[r[0]] / base[r[0]],
           b = nx[r[0]] / base[r[0]],
           d = b - a;
