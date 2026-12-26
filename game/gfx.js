@@ -43,6 +43,8 @@ export const U = {
   cb: { value: Array.from({ length: 6 }, () => new T.Vector4()) },
   cn: { value: 0 },
   hl: { value: new T.Vector4() }, // откуда светят свои фары; w: сила
+  lA: { value: Array.from({ length: 8 }, () => new T.Vector4()) }, // ближайшие горящие фонари: место от камеры и сила (ставит city.js); их ореол считается в воздухе, см. Post.air
+  lK: 0, // сила этого света, 0: фонарей нет, проход выключен
   rs: { value: null }, // что закрыто сверху: мосты, тоннель, навесы, кроны
   rm: { value: new T.Matrix4() },
 };
@@ -397,6 +399,16 @@ export class Post {
       `uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=textureLod(t,v+vec2(i,j)*px*1.33,0.).rgb*((i==0?2.:1.)*(j==0?2.:1.));gl_FragColor=vec4(s*.0625+textureLod(b,v,0.).rgb*k,1.);}`,
       { t: { value: null }, b: { value: null }, px: { value: new T.Vector2() }, k: { value: 1 } },
     );
+    // Ночью в воздухе светятся фонари: для каждого из восьми ближайших свет, рассеянный вдоль луча взгляда, считается готовой формулой (интеграл точечного источника),
+    // и обрывается там, где взгляд упёрся в дом или машину. Поэтому ореол глубокий, не просвечивает сквозь стены и не требует шагов по лучу
+    this.air = mk(
+      `uniform sampler2D dep;uniform mat4 iVP;uniform vec4 L[8];uniform vec3 cp;uniform float k;
+     void main(){vec4 w=iVP*vec4(vec3(v,textureLod(dep,v,0.).x)*2.-1.,1.);vec3 p=w.xyz/w.w-cp;float T=length(p);vec3 r=p/T;T=min(T,220.);float s=0.;
+      for(int i=0;i<8;i++){vec4 l=L[i];if(l.w<=0.)continue;float b=dot(l.xyz,r),h2=max(dot(l.xyz,l.xyz)-b*b,0.),h=sqrt(h2+.55),D=length(l.xyz);float a=(atan((T-b)/h)+atan(b/h))/h;
+       /* плафон светит вниз: над лампой воздух почти тёмный */float y=r.y*clamp(b,0.,T)-l.y;s+=a*l.w*mix(1.,.22,smoothstep(-.3,1.6,y))*exp(-D*.013)*smoothstep(1.5,7.,D);}
+      gl_FragColor=vec4(min(vec3(1.,.70,.40)*s*k,vec3(3.)),1.);}`,
+      { dep: { value: null }, iVP: { value: new T.Matrix4() }, L: U.lA, cp: { value: new T.Vector3() }, k: { value: 0 } },
+    );
     this.vl = new T.Vector3(); // цвет и сила света в воздухе, 0 выключен (main.js, todSet)
     // отражения на дороге: луч идёт по кадру от мокрого места, пока не упрётся в дом, машину или фонарь. Какая дорога блестит, сказано в прозрачности кадра
     this.ssr = mk(
@@ -685,16 +697,21 @@ export class Post {
       k.k.value = kk;
       f.shT.value = this.mips[i2][0].texture;
     }
-    if (this.vlR && this.vl.x > 0) {
-      const u = this.vol.uniforms,
+    const la = this.vl.x > 0 ? 0 : U.lK * U.night.value; // солнце и фонари вместе не бывают: проход один
+    if (this.vlR && (this.vl.x > 0 || la > 0.01)) {
+      const m = la ? this.air : this.vol,
+        u = m.uniforms,
         b = this.vlb.uniforms,
         [a, c] = this.vlR;
       u.dep.value = this.rt.depthTexture;
       u.iVP.value.copy(f.iVP.value);
       u.cp.value.setFromMatrixPosition(cam.matrixWorld);
-      u.gy.value = U.rdP.value.y;
-      u.cl.value.copy(this.vl);
-      this.pass(this.vol, a);
+      if (la) u.k.value = la * (0.032 + 0.03 * U.rn.value.x);
+      else {
+        u.gy.value = U.rdP.value.y;
+        u.cl.value.copy(this.vl);
+      }
+      this.pass(m, a);
       b.t.value = a.texture;
       b.b.value = f.sp.value.z > 0 ? f.shT.value : this.black;
       b.k.value = f.sp.value.z;

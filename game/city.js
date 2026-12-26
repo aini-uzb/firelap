@@ -1081,11 +1081,32 @@ export async function buildCity(trk, A, Q) {
       S.userData.halo = ho;
     }
     const at_ = new Map(lampP.map((m, i) => [m, i])),
-      dl = uL.uDl.value;
-    let dn = 0;
-    const dim = (k, off) => {
-      if (off) dl[dn++ % 6] = k;
-      else for (let i = 0; i < 6; i++) if (dl[i] === k) dl[i] = 1e6;
+      dl = uL.uDl.value,
+      dead = new Set(), // сбитые фонари: сколько угодно, а шейдер дороги знает шесть ближайших к камере
+      dim = (k, off) => {
+        if (off) dead.add(k);
+        else dead.delete(k);
+        lampT = 0;
+      },
+      byK = new Map(lampP.map(m => [m.k, V(5.6, 9.7, 0).applyMatrix4(m)]));
+    let lampT = 0;
+    // восемь ближайших горящих фонарей для света в воздухе (Post.air) и шесть ближайших погасших для пятен на дороге
+    S.userData.lamps = cam => {
+      const k0 = U.rdP.value.w / 40,
+        A = U.lA.value;
+      if (--lampT <= 0) {
+        lampT = 12;
+        const L = [...dead].sort((a, b) => Math.abs(a - k0) - Math.abs(b - k0));
+        for (let i = 0; i < 6; i++) dl[i] = L[i] ?? 1e6;
+      }
+      U.lK = 1;
+      const q0 = Math.round(k0);
+      for (let i = 0; i < 8; i++) {
+        const q = q0 + (i & 1 ? (i + 1) >> 1 : -(i >> 1)), // 0, 1, -1, 2, -2, 3, -3, 4
+          p = dead.has(q) ? null : byK.get(q);
+        if (p) A[i].set(p.x - cam.x, p.y - cam.y, p.z - cam.z, 1);
+        else A[i].w = 0;
+      }
     };
     for (const p of posts) {
       const i = at_.get(p.m);
@@ -2954,6 +2975,7 @@ export async function buildCity(trk, A, Q) {
     easy = 0; // не хватает скорости: без пучков травы и веток изгороди
   const update = (cam, dx, dz) => {
     upd(cam, dx, dz);
+    S.userData.lamps?.(cam);
     if (tk++ % 10 == 0) for (const [o, x, z, f, soft] of cells) o.visible = !(soft && easy) && Math.hypot(x - cam.x, z - cam.z) < f * farK + 90;
     const t = U.time.value,
       n = U.night.value;
