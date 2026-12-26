@@ -6846,6 +6846,7 @@ function driveStage(i) {
   location.reload();
 }
 function headUI() {
+  if (st != 'menu' && CUR?.net) return; // гонка с друзьями уже идёт: меню её настройки не трогает
   CUR = tab == 'way' ? CAREER[OPT.stage] : null;
   M = MODES[CF('mode')];
   MENU?.head();
