@@ -126,7 +126,7 @@ vec3 seaN(vec2 p,float t,float ds,float k){vec3 a=texture2D(tN,p*.028+t*vec2(.01
  vec2 o=a.rg*.50+b.gb*.46+c.br*.34+d.rg*.26*smoothstep(90.,15.,ds);return vec3(o.x,0.,o.y)*k*mix(1.,.40,smoothstep(80.,900.,ds));}
 vec3 seaC(vec2 p,float w,float t,float st,vec3 deep,vec3 shal,float ds){float n=texture2D(tN,p*.045+t*.004).g,m=texture2D(tN,p*.23-t*vec2(.010,.014)).r,q=texture2D(tN,p*.75+t*.011).b;vec3 c=mix(shal,deep,smoothstep(0.,22.,w));
  float ph=w*.42+t*.55+n*7.;float br=pow(.5+.5*sin(ph),9.)*smoothstep(17.,5.,w)*smoothstep(-1.,2.,w),ed=smoothstep(4.6,1.2,w+(n-.5)*3.+.8*sin(t*.55+n*7.));float cap=st*smoothstep(.60,.74,m*.6+n*.45)*smoothstep(8.,30.,w);
- wFo=clamp((br*1.1+ed)*smoothstep(.36,.60,m*.55+q*.5)+cap*smoothstep(.4,.6,q),0.,1.)*smoothstep(260.,120.,ds);return mix(c,vec3(.72,.76,.78),wFo);}
+ float eg=smoothstep(3.,.4,w+(n-.5)*2.4+.6*sin(t*.55+n*7.));wFo=clamp((br*1.1+ed)*smoothstep(.36-.36*eg,.60-.26*eg,m*.55+q*.5)+cap*smoothstep(.4,.6,q),0.,1.)*smoothstep(260.,120.,ds);return mix(c,vec3(.72,.76,.78),wFo);}
 `;
 // ---------- живая изгородь
 export function hedgeMat(A) {

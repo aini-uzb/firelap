@@ -6987,7 +6987,7 @@ function draw() {
     const f = FO.f;
     if (f && f.tx != null) {
       U.rdP.value.set(f.x, trk.gy ? trk.gy(f.x, f.z) : f.y, f.z, f.s);
-      U.rdT.value.set(f.tx, f.tz, 0, 0);
+      U.rdT.value.set(f.tx, f.tz, CITY ? 0 : trk.land.lamp ? 1 : 2, 0);
     }
   }
   W.update(cam.position, d3.x, d3.z);
@@ -7158,7 +7158,7 @@ function todSet() {
   setPost();
   // лампу не выключаем, а гасим: число ламп зашито в шейдеры, и смена пересобирала бы их все прямо в гонке
   spot.visible = true;
-  spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : 1.25); // в лесу фонарей нет, дорогу показывают только фары
+  spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : n == 2 && !trk.land.lamp ? 2.2 : 1.6); // на открытых картах фонарей нет: дорогу, обочину и деревья показывают только фары
   U.night.value = (w ? [CITY ? 0.42 : 0.2, 0.58, 1, 0.9] : [0, 0.42, 1, 0.86])[n]; // в дождь и днём горят фонари, витрины и вывески
   U.wet.value = w ? 0.95 : [0, 0.2, 0.68, 0.72][n];
   if (w) RN.amb.set(...Z.rn);
