@@ -7,7 +7,7 @@
   font-style: normal;
   font-display: block;
 }
-#hud, #dead, #kcT, #tut {
+#hud, #dead, #kcT, #tut, #names {
   --ink: #0c0a24;
   --glass: rgba(10, 7, 26, 0.74);
   --rim: rgba(150, 140, 255, 0.42);
@@ -32,44 +32,59 @@ body:is(.dead, .kc) #hud { transition: none; }
 .vz [hidden] { display: none; }
 .vz b, .vz em, .vz i { font-style: normal; }
 
-/* ---------- место: острый курсив, без плашек */
-.vz-pos { position: absolute; left: 3.4rem; top: 2.2rem; display: flex; align-items: flex-start; gap: 1.2rem; text-shadow: var(--sh); contain: layout style; }
+/* тень в верхних углах вместо плашек: буквы читаются и на небе, и на снегу. --sx отступ от краёв на широком мониторе (hud.js, size) */
+.vz-sc { position: absolute; left: 0; top: 0; width: calc(46rem + var(--sx, 0px)); height: 42rem; background: radial-gradient(farthest-side at 0 0, rgba(9, 5, 34, 0.78), rgba(9, 5, 34, 0.62) 40%, rgba(9, 5, 34, 0.4) 62%, rgba(9, 5, 34, 0.14) 82%, transparent); }
+.vz-sc.r { left: auto; right: 0; width: calc(46rem + var(--sx, 0px)); height: 21rem; background: radial-gradient(farthest-side at 100% 0, rgba(9, 5, 34, 0.7), rgba(9, 5, 34, 0.42) 42%, transparent); }
+
+/* ---------- место: острый курсив, без плашек. Под словами светящаяся линия: сколько заезда позади */
+.vz-pos { position: absolute; left: calc(3.4rem + var(--sx, 0px)); top: 2.4rem; display: flex; align-items: flex-start; gap: 1.2rem; text-shadow: var(--sh); contain: layout style; }
 .vz-pos b { font: 900 9.6rem/0.84 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.07em; font-variant-numeric: tabular-nums; padding-right: 0.1em; }
 .vz-pos.w b { font-size: 6rem; letter-spacing: -0.05em; }
-.vz-pos div { display: grid; gap: 0.7rem; white-space: nowrap; padding-top: 0.6rem; }
-.vz-pos span { font: 850 2.8rem/1 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.04em; }
-.vz-pos small { justify-self: start; padding: 0.35rem 1rem 0.4rem 0.9rem; font: italic 800 1.6rem/1 var(--c); color: #fff; background: rgba(140, 60, 255, 0.78); transform: skewX(-10deg); text-shadow: none; }
+.vz-pos div { display: grid; gap: 0.8rem; padding-top: 0.6rem; }
+.vz-pos span { font: 850 2.7rem/1 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.03em; white-space: nowrap; }
+.vz-pos small { font: italic 750 1.75rem/1 var(--c); color: #e3dcff; white-space: nowrap; }
+.vz-pos small.bad { color: #ff8b97; }
+.vz :is(.vz-pos, .vz-ti) u { display: block; width: 15rem; height: 0.36rem; border-radius: 1rem; background: rgba(214, 190, 255, 0.3); text-decoration: none; }
+.vz :is(.vz-pos, .vz-ti) u s { display: block; height: 100%; border-radius: 1rem; background: linear-gradient(180deg, #e7b8ff, #fff 45%, #d98aff); box-shadow: 0 0 1rem 0.12rem rgba(190, 70, 255, 0.9); transform-origin: 0 50%; text-decoration: none; }
 
-/* ---------- список: скошенные тёмные строки, твоя цветом машины */
-.vz-li { position: absolute; left: 3.4rem; top: 12.6rem; width: 23.6rem; display: grid; gap: 0.25rem; contain: layout style; transform: skewX(-8deg); }
-.vz-li div { display: grid; grid-template-columns: 1.7rem 0.45rem minmax(0, 1fr) auto; gap: 0.9rem; align-items: center; height: 2.8rem; padding: 0 1.2rem 0 0.8rem; background: linear-gradient(90deg, rgba(10, 7, 26, 0.78), rgba(10, 7, 26, 0.42)); }
-.vz-li div.gp { margin-top: 0.55rem; }
-.vz-li b { font: italic 850 1.7rem/1 var(--c); text-align: right; font-variant-numeric: tabular-nums; }
-.vz-li i { width: 0.45rem; height: 100%; }
-.vz-li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 750 1.75rem/1.3 var(--c); }
-.vz-li em { font: italic 700 1.55rem/1 var(--c); color: #d4cff5; font-variant-numeric: tabular-nums; }
-.vz-li .me { height: 3.3rem; margin-left: -0.5rem; margin-right: -0.9rem; color: #fff; background: linear-gradient(90deg, #ff3cf0 0 0.35rem, rgba(150, 60, 255, 0.92) 0.35rem, rgba(104, 34, 220, 0.62)); box-shadow: 0 0 1.4rem rgba(160, 60, 255, 0.5); }
-.vz-li .me em { color: #fff; }
-.vz-li .me i { background: transparent !important; }
-.vz-li .me span, .vz-li .me b { font-weight: 900; }
+/* ---------- список: лесенка почерком карты. Светящаяся линия, на ней точки машин в белом кольце, ты белой стрелкой. Соседи ярче, дальние тусклее */
+.vz-li { position: absolute; left: calc(2.6rem + var(--sx, 0px)); top: 12.6rem; width: 23.8rem; display: grid; gap: 0.2rem; contain: layout style; text-shadow: var(--sh); }
+.vz-li::before { content: ''; position: absolute; left: 0.7rem; top: 0.3rem; bottom: 0.3rem; width: 0.3rem; border-radius: 1rem; background: linear-gradient(transparent, #cf92ff 14%, #efdcff 50%, #cf92ff 86%, transparent); box-shadow: 0 0 1rem 0.16rem rgba(160, 60, 255, 0.6); opacity: 0.85; }
+.vz-li div { position: relative; display: grid; grid-template-columns: 1.7rem 1.7rem minmax(0, 1fr) auto; gap: 0.8rem; align-items: center; height: 2.7rem; padding: 0; }
+.vz-li div.gp { margin-top: 0.7rem; }
+.vz-li b { font: italic 800 1.6rem/1 var(--c); text-align: right; font-variant-numeric: tabular-nums; color: #cbc3ea; }
+.vz-li i { justify-self: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; box-shadow: 0 0 0 0.17rem #fff, 0 0 0.8rem 0.2rem rgba(12, 6, 40, 0.7); }
+.vz-li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 700 1.7rem/1.4 var(--c); color: #ddd7f5; }
+.vz-li em { font: italic 750 1.6rem/1 var(--c); color: #d6d0f2; font-variant-numeric: tabular-nums; }
+.vz-li .nx :is(b, span) { color: #fff; font-weight: 800; }
+.vz-li .nx em { color: #fff; font-weight: 850; font-size: 1.85rem; }
+.vz-li .bs span { color: #ffd766; }
+.vz-li .bs i { box-shadow: 0 0 0 0.17rem #ffd766, 0 0 1rem 0.3rem rgba(255, 170, 30, 0.75); }
+.vz-tag.bs span { color: #ffd766; }
+.vz-li .me::before { content: ''; position: absolute; inset: -0.9rem 0 -0.9rem -6rem; background: radial-gradient(11rem 2.1rem at 9.6rem 50%, rgba(170, 64, 255, 0.85), rgba(150, 50, 255, 0.36) 52%, transparent); }
+.vz-li .me > * { position: relative; }
+.vz-li .me :is(b, span) { color: #fff; font-weight: 900; font-size: 2.05rem; }
+.vz-li .me i { width: 1.5rem; height: 1.75rem; border-radius: 0; box-shadow: none; background: #fff; clip-path: polygon(50% 0, 98% 100%, 50% 74%, 2% 100%); }
 
-/* ---------- время */
-.vz-ti { position: absolute; right: 3.4rem; top: 2.4rem; display: flex; align-items: center; justify-content: flex-end; text-shadow: var(--sh); contain: layout style; }
-.vz-ti b { font: 850 4rem/1 Geologica, var(--c); font-variation-settings: var(--it); font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
-.vz-ti.hot b { color: #ff5a86; }
-.vz-ti em { order: -1; margin-right: 1.4rem; padding: 0.4rem 0.9rem 0.45rem; font: italic 850 2rem/1 var(--c); color: #fff; background: #e0123c; transform: skewX(-10deg); text-shadow: none; font-variant-numeric: tabular-nums; }
-.vz-ti em.up { background: #0fb455; }
-.vz-ti small { display: none; }
+/* ---------- время. Убывает: под ним тает линия */
+.vz-ti { position: absolute; right: calc(3.4rem + var(--sx, 0px)); top: 2.6rem; display: grid; grid-template-columns: auto auto; column-gap: 1.6rem; row-gap: 0.9rem; align-items: center; justify-items: end; text-shadow: var(--sh); contain: layout style; }
+.vz-ti b { grid-column: 2; font: 850 4.2rem/1 Geologica, var(--c); font-variation-settings: var(--it); font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
+.vz-ti.hot b { color: #ff6b84; }
+.vz-ti em { grid-column: 1; grid-row: 1; font: italic 850 2.1rem/1 var(--c); color: #ff8b9b; font-variant-numeric: tabular-nums; }
+.vz-ti em.up { color: #6dffae; }
+.vz .vz-ti u { grid-column: 1/-1; width: 17rem; }
+.vz .vz-ti u s { transform-origin: 100% 50%; }
+.vz .vz-ti.hot u s { background: #ffd9de; box-shadow: 0 0 1rem 0.14rem rgba(255, 50, 80, 0.95); }
 
-/* ---------- углы: слева линия дороги, растворяется к краям; справа тонкая шкала */
-.vz-map { left: 1.6rem; bottom: 1.2rem; width: 20rem; height: 20rem; -webkit-mask: radial-gradient(9.6rem 11.5rem at 50% 62%, #000 34%, transparent 96%); mask: radial-gradient(9.6rem 11.5rem at 50% 62%, #000 34%, transparent 96%); }
-.vz-gas { position: absolute; right: 1.8rem; bottom: 1.8rem; width: 25rem; height: 25rem; contain: strict; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.5), rgba(10, 8, 26, 0.26) 62%, rgba(10, 8, 26, 0)); }
+/* ---------- углы: слева линия дороги, растворяется к краям; справа тонкая шкала, в её просвете скорость */
+.vz-map { left: calc(1.6rem + var(--sx, 0px)); bottom: 1.2rem; width: 20rem; height: 20rem; -webkit-mask: radial-gradient(9.6rem 11.5rem at 50% 62%, #000 34%, transparent 96%); mask: radial-gradient(9.6rem 11.5rem at 50% 62%, #000 34%, transparent 96%); }
+.vz-gas { position: absolute; right: calc(1.8rem + var(--sx, 0px)); bottom: 1.4rem; width: 25rem; height: 25rem; contain: strict; background: radial-gradient(closest-side, rgba(10, 6, 32, 0.6), rgba(10, 6, 32, 0.34) 62%, rgba(10, 6, 32, 0)); }
 .vz-gas canvas { inset: 0; width: 100%; height: 100%; }
-.vz-gas b { position: absolute; right: 0.6rem; bottom: 1.4rem; white-space: nowrap; font: 900 7.6rem/0.82 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.07em; padding-right: 0.1em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2.2rem rgba(168, 64, 255, 0.85), 0 0.1rem 0.6rem rgba(20, 4, 60, 0.7); }
-.vz-gas b span { display: inline-block; transform-origin: 100% 70%; }
-.vz-gas small { position: absolute; left: 0; right: 0; bottom: 7.7rem; text-align: center; font: italic 850 1.5rem/1 var(--c); color: #d59bff; text-shadow: var(--sh); }
-.vz-gas i { position: absolute; left: 50%; top: 50%; width: 5.4rem; height: 5.4rem; margin: -2.7rem 0 0 -2.7rem; display: grid; place-items: center; font: 850 2.9rem/1 Geologica, var(--c); font-variation-settings: var(--it); border-radius: 50%; border: 0.16rem solid rgba(255, 255, 255, 0.85); background: rgba(10, 8, 26, 0.6); }
-.vz-gas i.hot { color: #fff; background: #b02cff; border-color: #f0d0ff; }
+.vz-gas b { position: absolute; left: 0; right: 0; bottom: 3.5rem; text-align: center; white-space: nowrap; font: 900 7rem/0.8 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.07em; font-variant-numeric: tabular-nums; text-shadow: 0 0 2.2rem rgba(168, 64, 255, 0.9), 0 0.1rem 0.6rem rgba(20, 4, 60, 0.8); }
+.vz-gas b span { display: inline-block; padding-right: 0.08em; }
+.vz-gas small { position: absolute; left: 0; right: 0; bottom: 1.2rem; text-align: center; font: italic 800 1.5rem/1 var(--c); color: #dcb0ff; text-shadow: var(--sh); }
+.vz-gas i { position: absolute; left: 50%; top: 50%; width: 5rem; height: 5rem; margin: -3.1rem 0 0 -2.5rem; display: grid; place-items: center; font: 850 2.8rem/1 Geologica, var(--c); font-variation-settings: var(--it); border-radius: 50%; box-shadow: inset 0 0 0 0.16rem rgba(255, 255, 255, 0.85), 0 0 1.2rem rgba(170, 70, 255, 0.5); background: rgba(10, 6, 32, 0.6); }
+.vz-gas i.hot { color: #fff; background: #b02cff; box-shadow: inset 0 0 0 0.16rem #f6deff, 0 0 2rem rgba(220, 80, 255, 0.95); }
 
 /* ---------- имена и здоровье над соперниками */
 .vz-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.25rem; transform-origin: 50% 100%; will-change: transform; }
@@ -87,52 +102,56 @@ body:is(.dead, .kc) #hud { transition: none; }
 .vz-tap { position: absolute; left: 0; top: 0; pointer-events: auto; }
 .vz-tap em { position: absolute; right: -1.2rem; top: -1.4rem; width: 4.4rem; height: 4.4rem; display: grid; place-items: center; font: 800 2.4rem/1 var(--c); }
 
-/* камера развёрнута */
-.vz-back { display: none; position: absolute; left: 50%; top: 2.4rem; height: 4.2rem; transform: translateX(-50%); align-items: center; padding: 0 2rem; background: var(--glass); clip-path: polygon(0.7rem 0, 100% 0, calc(100% - 0.7rem) 100%, 0 100%); font: italic 800 1.9rem/1 var(--c); }
-body.lb .vz-back { display: flex; }
-body.lb #hud#hud #turn { visibility: hidden; }
+/* друг в гонке: имя тем же почерком, под ним голубая линия */
+#names#names .rt { padding: 0 0.7rem 0.6rem; font: italic 800 1.65rem/1.1 var(--c); color: #fff; background: linear-gradient(90deg, transparent, #3cc6ff 25%, #fff 50%, #3cc6ff 75%, transparent) 0 100% / 100% 0.24rem no-repeat; border: 0; border-radius: 0; box-shadow: none; text-shadow: var(--sh); font-variant-numeric: tabular-nums; }
 
-/* ---------- сообщения сверху */
-#hud#hud :is(#turn, #msg, #toast) { left: 50%; bottom: auto; transform: translateX(-50%); background: var(--glass); border: 0; border-radius: 0; box-shadow: none; text-shadow: none; color: var(--w); white-space: nowrap; clip-path: polygon(0.8rem 0, 100% 0, calc(100% - 0.8rem) 100%, 0 100%); animation: none; }
-#hud#hud #turn { top: 2.4rem; height: 4.2rem; display: flex; align-items: center; font: italic 850 2.1rem/1 var(--c); padding: 0 2.2rem; font-variant-numeric: tabular-nums; }
-#hud#hud #turn.hot { background: #e0123c; }
-#hud#hud #turn.rf { color: #9adfff; }
-#hud#hud #turn.dr { border: 0 !important; color: var(--w); }
-#hud#hud #turn:is(.d2, .d3) { color: var(--amber); }
-#hud#hud #msg { position: absolute; top: 7.4rem; min-height: 4.8rem; max-width: 60vw; display: flex; align-items: center; gap: 1.2rem; font: 850 2.3rem/1 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.03em; padding: 0 2.6rem; transition: opacity 0.14s; }
-#hud#hud #msg small { font: italic 700 1.8rem/1 var(--c); letter-spacing: 0; color: var(--soft); margin: 0; display: inline; }
-#hud#hud #msg::before, #hud#hud #msg::after { content: none; }
-#hud#hud #toast { top: 2.4rem; height: 4.8rem; display: flex; align-items: center; gap: 1.2rem; padding: 0 2.6rem; background: linear-gradient(90deg, #ffd21a, #ff9a12); color: #1c0d00; opacity: 0; visibility: hidden; transform: translate(-50%, -8rem) scale(0.9); transition: transform 0.3s var(--pop), opacity 0.12s, visibility 0s 0.3s; }
-#hud#hud #toast.on { opacity: 1; visibility: visible; transition-delay: 0s; transform: translateX(-50%); }
-#hud#hud.ts #turn { visibility: hidden; }
-#hud#hud #toast b { font: 900 2.1rem/1 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.03em; }
-#hud#hud #toast span { font: italic 750 1.75rem/1 var(--c); }
+/* ---------- сообщения. Посередине сверху одна строка без плашки: мягкая тень и светящаяся линия, цвет линии говорит, хорошо это или плохо.
+   Подсказка дороги стоит там же и видна, только когда сообщения нет. Справа под временем одна или две мелкие. Порядок: RANK в hud.js */
+#hud#hud :is(#turn, #msg) { --t: #c06bff; --bg: 9, 5, 34; position: absolute; left: 50%; right: auto; top: 2.4rem; bottom: auto; transform: translateX(-50%); z-index: 1; min-height: 4.6rem; width: max-content; max-width: min(62rem, calc(100vw - 68rem - 2 * var(--hx, 0px))); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.1rem 1.2rem; margin: 0; padding: 0 1.4rem 0.7rem; background: none; border: 0; border-radius: 0; box-shadow: none; clip-path: none; animation: none; color: #fff; text-align: center; text-shadow: var(--sh); overflow: visible; opacity: 0; transition: opacity 0.16s; }
+#hud#hud :is(#turn, #msg)::before { content: ''; position: absolute; z-index: -1; inset: -2.6rem -8rem -2.2rem; width: auto; height: auto; transform: none; clip-path: none; border: 0; background: radial-gradient(closest-side, rgba(var(--bg), 0.82), rgba(var(--bg), 0.5) 55%, transparent); }
+#hud#hud :is(#turn, #msg)::after { content: ''; display: block; position: absolute; left: 4%; right: 4%; top: auto; bottom: 0; width: auto; height: 0.3rem; border-radius: 1rem; background: linear-gradient(90deg, transparent, var(--t) 22%, #fff 50%, var(--t) 78%, transparent); filter: drop-shadow(0 0 0.5rem var(--t)); }
+#hud#hud #msg { font: 850 2.9rem/1.15 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.03em; white-space: nowrap; }
+#hud#hud #msg small { display: block; margin: 0; font: italic 750 1.9rem/1.2 var(--c); letter-spacing: 0; color: #e3dcff; white-space: normal; text-wrap: balance; }
+#hud#hud #msg.bad { --t: #ff3350; --bg: 96, 4, 24; }
+#hud#hud #msg.warn { --t: #ffb020; }
+#hud#hud #msg.gold { --t: #ffd21a; }
+#hud#hud #msg.good { --t: #2ee67a; }
+#hud#hud #turn { font: italic 850 2.3rem/1 var(--c); white-space: nowrap; font-variant-numeric: tabular-nums; border: 0; }
+#hud#hud #turn::before { opacity: 0.8; }
+#hud#hud #turn.hot { --t: #ff3350; font-size: 2.8rem; }
+#hud#hud #turn.rf { --t: #3cc6ff; }
+#hud#hud #turn.d1 { --t: #ff5cf0; }
+#hud#hud #turn.d2 { --t: #ffc21a; color: #ffe08a; }
+#hud#hud #turn.d3 { --t: #ff7a1f; color: #ffc08a; }
+#hud#hud #toast { display: none; }
 
-/* лента справа */
-#hud#hud #feed { position: absolute; left: auto; right: 3.2rem; top: 8.6rem; bottom: auto; width: auto; max-width: 64rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.7rem/1 var(--c); text-align: right; }
-#hud#hud #feed div { height: 3.3rem; display: flex; align-items: center; gap: 0.7rem; padding: 0 1.4rem 0 1.8rem; background: linear-gradient(270deg, #a035ff 0 0.35rem, rgba(10, 7, 26, 0.78) 0.35rem, rgba(10, 7, 26, 0.44)); color: var(--w); border: 0; border-radius: 0; text-shadow: none; box-shadow: none; white-space: nowrap; clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%); animation: vzf 0.28s var(--pop); }
-#hud#hud #feed .r { color: #ff8f97; }
-#hud#hud #feed .g { color: #7dffac; }
-#hud#hud #feed .kl { gap: 0.9rem; }
-#hud#hud #feed .kl b { font: 850 1.8rem/1 Geologica, var(--c); letter-spacing: -0.02em; }
-#hud#hud #feed .kl.oth { height: 2.9rem; opacity: 0.8; background: rgba(10, 7, 26, 0.5); }
-#hud#hud #feed .kl.oth b { font: italic 650 1.5rem/1 var(--c); letter-spacing: 0; color: #cfc8ea; }
+/* справа под временем */
+#hud#hud #feed { position: absolute; left: auto; right: calc(3.4rem + var(--hx, 0px)); top: 9.4rem; bottom: auto; width: auto; max-width: 56rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.75rem/1 var(--c); text-align: right; }
+#hud#hud #feed div { --t: #c06bff; position: relative; height: 3.2rem; display: flex; align-items: center; gap: 0.8rem; margin: 0; padding: 0 1.4rem 0 5rem; background: radial-gradient(100% 96% at 100% 50%, rgba(9, 5, 34, 0.8), rgba(9, 5, 34, 0.5) 52%, transparent); color: #fff; border: 0; border-radius: 0; text-shadow: var(--sh); box-shadow: none; white-space: nowrap; clip-path: none; animation: vzf 0.24s var(--go); }
+#hud#hud #feed div::after { content: ''; position: absolute; right: 0; top: 12%; bottom: 12%; width: 0.3rem; border-radius: 1rem; background: linear-gradient(var(--t), #fff 50%, var(--t)); box-shadow: 0 0 0.9rem var(--t); }
+#hud#hud #feed .r { --t: #ff3350; color: #ffc4ca; }
+#hud#hud #feed .g { --t: #2ee67a; color: #c4ffdb; }
+#hud#hud #feed em { font: italic 850 1.75rem/1 var(--c); color: #fff; }
+#hud#hud #feed .kl { gap: 0.8rem; }
+#hud#hud #feed .kl b { font: 850 1.8rem/1.2 Geologica, var(--c); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 15rem; }
+#hud#hud #feed .kl.oth { --t: rgba(200, 190, 235, 0.5); height: 2.8rem; background: linear-gradient(270deg, rgba(9, 5, 34, 0.55), transparent); }
+#hud#hud #feed .kl.oth b { font: italic 650 1.5rem/1.2 var(--c); letter-spacing: 0; color: #cfc8ea; }
 #hud#hud #feed .kl.oth b:last-child { opacity: 0.6; text-decoration: line-through; }
-#hud#hud #feed .kl:is(.my, .die) { height: 5.2rem; padding: 0 1.6rem 0 2rem; }
-#hud#hud #feed .kl.my { background: linear-gradient(270deg, #2fe07f 0 0.5rem, rgba(6, 74, 38, 0.92) 0.5rem, rgba(8, 40, 26, 0.66)); }
-#hud#hud #feed .kl.die { background: linear-gradient(270deg, #ff2b3d 0 0.5rem, rgba(110, 8, 22, 0.94) 0.5rem, rgba(60, 6, 18, 0.7)); }
-#hud#hud #feed .kl.my b:first-child { color: #6dffae; }
-#hud#hud #feed .kl.die b:last-child { color: #ff8b95; }
+#hud#hud #feed .kl:is(.my, .die) { height: 5rem; }
+#hud#hud #feed .kl.my { --t: #2fe07f; background: radial-gradient(100% 86% at 100% 50%, rgba(4, 80, 38, 0.95), rgba(6, 54, 32, 0.7) 52%, transparent); }
+#hud#hud #feed .kl.die { --t: #ff2b3d; background: radial-gradient(100% 86% at 100% 50%, rgba(120, 8, 24, 0.95), rgba(76, 6, 20, 0.7) 52%, transparent); }
+#hud#hud #feed .kl.my :is(b:first-child, em) { color: #8dffbf; }
+#hud#hud #feed .kl.die b:last-child { color: #ff9ca5; }
 .duel { display: inline-flex; align-items: center; gap: 0.3rem; }
-.duel canvas { height: 4.4rem; width: auto; display: block; }
-/* сбитая машина лежит на крыше, выцветшая, поверх неё крест */
-.duel .z { transform: scaleY(-1) rotate(9deg); filter: grayscale(0.75) brightness(0.62) contrast(1.15); }
+.duel canvas { height: 3.9rem; width: auto; display: block; }
+/* сбитая машина лежит на крыше, выцветшая */
+.duel .z { transform: scaleY(-1) rotate(9deg); filter: grayscale(0.6) brightness(0.95); }
 .duel > i { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; }
 .duel > i s { width: 3.2rem; height: 3.2rem; background: center / contain no-repeat; }
 .duel > i:not(.w)::before { content: ''; width: 2.2rem; height: 2.2rem; background: #fff; clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); }
 .kl.oth .duel > i, .kl.oth .duel > i s { width: 2.4rem; height: 2.4rem; }
 .kl.oth .duel > i:not(.w)::before { width: 1.3rem; height: 1.3rem; background: #cfc8ea; }
-@keyframes vzf { from { opacity: 0; transform: translateX(6rem); } }
+@keyframes vzf { from { opacity: 0; transform: translateX(3rem); } }
 
 /* ---------- учебный заезд: одна карточка сверху. Клавиши показывает только она */
 body #tut { left: 50%; right: auto; top: 2.4rem; bottom: auto; transform: translateX(-50%); width: 62rem; max-width: calc(100vw - 62rem); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem 1.6rem; align-items: center; padding: 1.6rem 2rem 1.7rem; color: #fff; background: rgba(22, 17, 62, 0.74); border: 0; border-radius: 1.8rem; box-shadow: inset 0 0 0 0.12rem var(--rim); text-shadow: none; clip-path: none; animation: none; }
@@ -152,52 +171,61 @@ body #tut u s { border-radius: 0.5rem; background: linear-gradient(90deg, #18e0c
 body.t #tut { max-width: 70vw; }
 body.tr_ :is(.vz-pos, .vz-ti) { display: none; }
 
-/* ---------- «Ты сбил»: слева снизу, зелёное. «Тебя сбил»: справа снизу, красное */
+/* ---------- «Ты сбил»: слева снизу, зелёное. «Тебя сбил»: справа снизу, красное. Подложка тёмная, цвет только у ярлыка, стрелы и линии:
+   на сплошном красном машины и имена терялись */
 #kcT::before, #kcT::after { background: #07051a; box-shadow: none; }
-#dead { box-shadow: none; animation: none; background: radial-gradient(farthest-side at 100% 100%, rgba(40, 3, 14, 0.86), transparent) 100% 100% / 104rem 58rem no-repeat; }
+#kcT { --at: 0% 100%; }
+#dead { --at: 100% 100%; box-shadow: none; animation: none; background: none; }
+:is(#dead, #kcT) > .duel::before { content: ''; position: absolute; z-index: -1; left: -14rem; right: -14rem; top: -9rem; height: 60rem; background: radial-gradient(farthest-side at 50% 42%, rgba(8, 4, 28, 0.86), rgba(8, 4, 28, 0.62) 48%, transparent); }
+#dead.solo::after { content: ''; position: absolute; right: 0; bottom: 0; width: 70rem; height: 34rem; background: radial-gradient(farthest-side at 70% 70%, rgba(8, 4, 28, 0.8), transparent); }
 /* удар: края вспыхивают цветом оружия и гаснут */
-#dead::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, var(--wc), transparent 22%, transparent 78%, var(--wc)), linear-gradient(var(--wc), transparent 24%, transparent 76%, var(--wc)); animation: vzd 1.3s linear both; }
-@keyframes vzd { 0% { opacity: 0; } 5% { opacity: 0.85; } 100% { opacity: 0; } }
-:is(#dead, #kcT) > :is(em, b, small) { position: absolute; left: 6rem; right: auto; top: auto; margin: 0; width: auto; max-width: 78vw; text-align: left; text-transform: none; white-space: nowrap; opacity: 1; transform: none; background: none; border-radius: 0; color: #fff; z-index: 1; clip-path: none; animation: none; text-shadow: var(--sh) !important; }
+#dead::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, var(--wc), transparent 18%, transparent 82%, var(--wc)), linear-gradient(var(--wc), transparent 20%, transparent 80%, var(--wc)); animation: vzd 0.9s linear both; }
+@keyframes vzd { 0% { opacity: 0; } 6% { opacity: 0.6; } 100% { opacity: 0; } }
+:is(#dead, #kcT) > :is(em, b, small) { position: absolute; left: calc(6rem + var(--hx, 0px)); right: auto; top: auto; margin: 0; width: auto; max-width: 78vw; text-align: left; text-transform: none; white-space: nowrap; opacity: 1; transform: none; background: none; border-radius: 0; color: #fff; z-index: 2; clip-path: none; animation: none; text-shadow: var(--sh) !important; }
 :is(#dead, #kcT) > :is(em, b, small)::before, :is(#dead, #kcT) > :is(em, b, small)::after { content: none; }
-:is(#dead, #kcT) > em { bottom: calc(9vh + 14.4rem); height: 4.4rem; display: flex; align-items: center; padding: 0 2.4rem 0 1.8rem; font: 900 2.5rem/1 Geologica, var(--c); font-style: normal; font-variation-settings: var(--it); letter-spacing: -0.03em; color: #fff; background: var(--fx, var(--stop)); clip-path: polygon(0.8rem 0, 100% 0, calc(100% - 0.8rem) 100%, 0 100%); text-shadow: 0 0.1rem 0.5rem rgba(12, 8, 48, 0.45) !important; }
-:is(#dead, #kcT) > b, :is(#dead, #kcT) > b[data-t] { bottom: calc(9vh + 5.4rem); height: 8.6rem; display: flex; align-items: center; padding: 0 1rem 0 0; font: 900 7.8rem/1.1 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.06em; overflow: hidden; text-overflow: ellipsis; }
-:is(#dead, #kcT) > small { bottom: calc(9vh + 0.4rem); height: 5rem; display: flex; align-items: center; gap: 1rem; padding: 0; font: italic 750 2.3rem/1 var(--c); letter-spacing: 0; }
-:is(#dead, #kcT).ic > small::before { content: ''; width: 5rem; height: 5rem; margin-left: -0.6rem; background: var(--ic) center / contain no-repeat; }
-/* сколько осталось до возвращения: косая полоса наполняется цветом */
-#dead > u { position: absolute; left: 6rem; bottom: calc(9vh - 1.4rem); width: 32rem; height: 0.8rem; z-index: 1; overflow: hidden; background: rgba(255, 255, 255, 0.24); transform: skewX(-30deg); }
-#dead > u::before { content: ''; position: absolute; inset: 0; background: var(--fx, #fff); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); }
+:is(#dead, #kcT) > em { bottom: calc(8vh + 14.8rem); height: 4.2rem; display: flex; align-items: center; gap: 1.1rem; padding: 0; font: 900 2.9rem/1 Geologica, var(--c); font-style: normal; font-variation-settings: var(--it); letter-spacing: -0.03em; color: var(--fx, var(--stop)); }
+:is(#dead, #kcT) > b, :is(#dead, #kcT) > b[data-t] { bottom: calc(8vh + 6rem); height: 8.6rem; display: flex; align-items: center; padding: 0 1rem 0 0; font: 900 7.4rem/1.15 Geologica, var(--c); font-variation-settings: var(--it); letter-spacing: -0.06em; overflow: hidden; text-overflow: ellipsis; }
+:is(#dead, #kcT) > small { bottom: calc(8vh + 0.8rem); height: 5rem; display: flex; align-items: center; gap: 1rem; padding: 0; font: italic 750 2.2rem/1 var(--c); letter-spacing: 0; color: #e9e3ff; }
+:is(#dead, #kcT).ic > small::before { content: ''; width: 4.6rem; height: 4.6rem; margin-left: -0.4rem; background: var(--ic) center / contain no-repeat; }
+/* сколько осталось до возвращения: светящаяся линия */
+#dead > u { position: absolute; bottom: calc(8vh - 0.6rem); width: 34rem; height: 0.42rem; z-index: 2; border-radius: 1rem; background: rgba(255, 255, 255, 0.24); }
+#dead > u::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: linear-gradient(180deg, var(--fx, #fff), #fff 48%, var(--fx, #fff)); box-shadow: 0 0 1.1rem 0.14rem var(--fx, #fff); transform-origin: 100% 50%; transform: scaleX(var(--v, 0)); }
 @media (prefers-reduced-motion: no-preference) {
-  body.dead #dead > .duel, body.kc #kcT > .duel { animation: vzc 0.34s var(--pop) both; }
-  body.dead #dead > em, body.kc #kcT > em { animation: vzc 0.34s 0.06s var(--pop) both; }
-  body.dead #dead > b, body.kc #kcT > b { animation: vzc 0.36s 0.12s var(--pop) both; }
-  body.dead #dead > small, body.kc #kcT > small { animation: vzc 0.36s 0.18s var(--pop) both; }
+  body.dead #dead > .duel, body.kc #kcT > .duel { animation: vzc 0.3s var(--go) both; }
+  body.dead #dead > em, body.kc #kcT > em { animation: vzc 0.3s 0.05s var(--go) both; }
+  body.dead #dead > b, body.kc #kcT > b { animation: vzc 0.32s 0.09s var(--go) both; }
+  body.dead #dead > small, body.kc #kcT > small { animation: vzc 0.32s 0.13s var(--go) both; }
 }
-@keyframes vzc { from { transform: translateX(-9rem) scale(0.86); opacity: 0; } }
-/* пара машин над надписью: кто, чем, кого */
-:is(#dead, #kcT) > .duel { position: absolute; left: 5rem; right: auto; bottom: calc(9vh + 19.6rem); z-index: 1; gap: 0.6rem; margin: 0; opacity: 1; filter: drop-shadow(0 0.4rem 1.4rem rgba(4, 2, 16, 0.85)); }
-:is(#dead, #kcT) > .duel canvas { height: 9.4rem; }
-:is(#dead, #kcT) > .duel > i { width: 9rem; height: 7rem; }
+#kcT { --fr: -5rem; }
+#dead { --fr: 5rem; }
+@keyframes vzc { from { transform: translateX(var(--fr)); opacity: 0; } }
+/* пара машин над надписью: кто, чем, кого. Белый свет по краю держит их и на тёмном, и на огне */
+:is(#dead, #kcT) > .duel { position: absolute; left: calc(5rem + var(--hx, 0px)); right: auto; bottom: calc(8vh + 20rem); z-index: 1; gap: 0.6rem; margin: 0; opacity: 1; }
+:is(#dead, #kcT) > .duel canvas { position: static; inset: auto; width: auto; height: min(7.8rem, 10.9vh); margin: 0; opacity: 1; animation: none; }
+:is(#dead, #kcT) > .duel .a { filter: drop-shadow(0 0 0.14rem #fff) drop-shadow(0 0 0.14rem #fff) drop-shadow(0 0 1.2rem var(--fx)); }
+:is(#dead, #kcT) > .duel .z { filter: grayscale(0.55) brightness(1.1) drop-shadow(0 0 0.14rem rgba(255, 255, 255, 0.85)) drop-shadow(0 0 0.14rem rgba(255, 255, 255, 0.6)); }
+:is(#dead, #kcT) > .duel > i { width: min(7.6rem, 10.6vh); height: 6rem; }
 /* стрела от того, кто сбил, к тому, кого сбили; знак оружия поверх */
 :is(#dead, #kcT) > .duel > i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3.6rem; margin-top: -1.8rem; background: linear-gradient(90deg, transparent, var(--fx) 70%); clip-path: polygon(0 36%, 72% 36%, 72% 0, 100% 50%, 72% 100%, 72% 64%, 0 64%); }
 :is(#dead, #kcT) > .duel > i::before { content: none; }
-:is(#dead, #kcT) > .duel > i s { position: relative; z-index: 1; width: 6.4rem; height: 6.4rem; margin-right: 1.6rem; }
-#kcT > em { color: #03240f; text-shadow: none !important; }
-:is(#dead, #kcT) > em { gap: 1.1rem; }
+:is(#dead, #kcT) > .duel > i s { position: relative; z-index: 1; width: min(5.4rem, 7.5vh); height: min(5.4rem, 7.5vh); margin-right: 1.4rem; }
 :is(#dead, #kcT) > em::before { content: ''; width: 2.8rem; height: 2.8rem; background: currentColor; flex: none; }
 #kcT > em::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Cpath d='M12 1v7M12 16v7M1 12h7M16 12h7'/%3E%3C/svg%3E") center / contain no-repeat; }
 #dead > em::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1.500c-5.800 0-9.500 3.900-9.500 9 0 3.300 1.500 5.700 4 7v4.500h11V17.500c2.500-1.300 4-3.700 4-7 0-5.100-3.700-9-9.500-9zM8.300 9.200a2.300 2.300 0 110 4.600 2.300 2.300 0 010-4.600zm7.400 0a2.300 2.300 0 110 4.600 2.300 2.300 0 010-4.600zM12 14l1.300 2.600h-2.600z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:is(#dead, #kcT) > b { max-width: min(48rem, 46vw); }
+:is(#dead, #kcT).long > b, :is(#dead, #kcT).long > b[data-t] { font-size: 4.6rem; }
 #dead.solo > em::before { content: none; }
-#dead > :is(em, b, small), #dead > .duel { left: auto; right: 6rem; }
+#dead.solo > b, #dead.solo > b[data-t] { font-size: 4.6rem; height: 6rem; bottom: calc(8vh + 5.6rem); }
+#dead.solo > em { bottom: calc(8vh + 11.8rem); }
+#dead > :is(em, b, small, u), #dead > .duel { left: auto; right: calc(6rem + var(--hx, 0px)); }
 #dead > b { padding: 0 0 0 1rem; }
-#dead > u { left: auto; right: 6rem; }
 
 /* ---------- палец вместо клавиатуры и узкое окно: углы заняты кнопками */
 body.t .vz-map { display: none; }
 body.t .vz-gas { width: 12rem; height: 9rem; right: 0; bottom: auto; top: 7.8rem; border-radius: 0; background: none; }
 body.t .vz-gas :is(canvas, i) { display: none; }
-body.t .vz-gas b { top: 1rem; font-size: 4.6rem; }
-body.t .vz-gas small { top: 6rem; }
+body.t .vz-gas b { top: 1rem; bottom: auto; font-size: 4.6rem; }
+body.t .vz-gas small { top: 6rem; bottom: auto; }
 body.t .vz-li { display: none; }
 body.t #hud#hud #feed { top: 17.5rem; }
 @media (max-width: 860px) {
@@ -207,8 +235,7 @@ body.t #hud#hud #feed { top: 17.5rem; }
   .vz-map { display: none; }
   .vz-gas { transform: scale(0.7); transform-origin: 100% 100%; }
   .vz-pos b { font-size: 6rem; }
-  #hud#hud #turn { top: 11rem; }
-  #hud#hud #msg { top: 15rem; max-width: 94vw; }
+  #hud#hud :is(#turn, #msg) { top: 12rem; max-width: 94vw; }
   #hud#hud #feed { top: 18.5rem; }
   :is(#dead, #kcT) > b, :is(#dead, #kcT) > b[data-t] { font-size: 4.2rem; }
 }

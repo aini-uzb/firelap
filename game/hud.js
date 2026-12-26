@@ -65,14 +65,32 @@ const show = (e, on) => {
 };
 // способности, которыми целятся: снаряд и луч летят в того, кто в уголках
 const AIMED = [0, 1, 2, 4, 8, 10, 11, 12, 13, 14, 15];
-// места плиток у бампера: середина по ширине и высоте, сторона (в rem). Первая крупная слева, как в Blur
+// Низ экрана одной строкой под машиной: здоровье крылом влево, посередине изюминка и плитки, нитро крылом вправо, к шкале скорости.
+// Всё вместе ниже 0,889 высоты: туда низ машины не доходит, даже когда она стоит и камера ближе всего (мерит check/hudaudit.js).
+// Плитки: середина по ширине, сторона; нижний край у всех общий. Первая крупная слева, как в Blur
 const PLACE = [
-  [-7.4, 0, 9.6],
-  [2.0, -0.5, 6.4],
-  [9.4, -1.0, 6.4],
+  [-2.1, 7],
+  [4.9, 5.2],
+  [10.9, 5.2],
 ];
+const FOOT = 0.95, // от плиток до низа экрана
+  SIDE = 14.8, // отсюда начинаются крылья
+  WING = 25; // и не длиннее стольких
 // где в плитке Очереди стоят снаряды, когда их 1, 2 и 3 (доли стороны и размер)
 const SHOTS = [[], [[0, 0, 0.98]], [[-0.2, 0.05, 0.8], [0.2, -0.05, 0.8]], [[-0.27, 0.13, 0.66], [0, -0.03, 0.66], [0.27, -0.19, 0.66]]];
+
+// Сообщения. Посередине сверху всегда одна строка, справа под временем одна (или две, когда середина пуста): вместе не больше двух.
+// Важность: 5 опасность прямо сейчас, 4 куда ехать, 3 ход гонки, 2 что с машиной, 1 награда. Мелкое не перебивает важное, а ждёт или пропадает.
+// Второе число: сколько секунд готово ждать очереди
+const RANK = [
+  [/^(Впереди|Тебя берут|Берут в коробку|Шипы|Воронка!|Масло!|Мотор заглох|Кузов на исходе)/, 5, 0, 'bad'],
+  [/^(Разворачивайся|Стрелка ведёт|Застрял|Возврат|Тормози)/, 4, 0, 'warn'],
+  [/^(Последний круг|Личный рекорд|Все на финише|Три звезды|\d+$|.* вылетел$)/, 3, 3, 'gold'],
+  [/^(Поехали|Идеальный старт|Круг |\d+:\d)/, 3, 1.5, ''],
+  [/^(Щит выдержал|Ударная волна)/, 2, 0.6, 'good'],
+];
+// этого не говорим: полоса нитро и сама вспыхивает, а сбитого показывает строка с машинами
+const MUTE = /^(Нитро|Нитро в прыжке|Двойное нитро|Воздушный мешок)$/;
 
 export class Hud {
   constructor(g) {
@@ -84,32 +102,38 @@ export class Hud {
     this.gl.on = (...a) => g.AR?.art(...a);
     this.art();
 
-    // место
+    // мягкая тень под буквами в верхних углах: на небе и на снегу их иначе не прочесть
+    mk('i', 'vz-sc', R);
+    mk('i', 'vz-sc r', R);
+    // место; под кругом светящаяся линия: сколько заезда уже позади
     const p = (this.pos = mk('div', 'vz-pos', R));
     this.pb = mk('b', '', p, '1');
     const pt = mk('div', '', p);
     this.p1 = mk('span', '', pt);
     this.p2 = mk('small', '', pt);
-    // пять строк списка: первый, соседи и ты
+    this.pu = mk('s', '', mk('u', '', pt));
+    // пять строк списка: первый, соседи и ты. Лесенка тем же почерком, что карта: светящаяся линия, точки машин, ты белой стрелкой
     this.li = mk('div', 'vz-li', R);
     this.lr = Array.from({ length: 5 }, () => {
       const r = mk('div', '', this.li);
-      return { r, n: mk('b', '', r), c: mk('i', '', r), t: mk('span', '', r), g: mk('em', '', r) };
+      return { r, c: mk('i', '', r), n: mk('b', '', r), t: mk('span', '', r), g: mk('em', '', r) };
     });
     // время
     const t = (this.ti = mk('div', 'vz-ti', R));
     this.tc = mk('b', '', t, '0:00.000');
     this.td = mk('em', '', t);
-    this.tl = mk('small', '', t);
+    this.tu = mk('s', '', mk('u', '', t)); // сколько осталось, если время убывает
 
     // нижние углы: карта слева, скорость справа
     this.mc = mk('canvas', 'vz-map', R);
     const s = (this.sb = mk('div', 'vz-gas', R));
     this.gc = mk('canvas', '', s);
+    this.gr = mk('i', '', s, 'N');
+    mk('small', '', s, 'км/ч');
     const sb = mk('b', '', s);
     this.sv = mk('span', '', sb, '0');
-    mk('small', '', s, 'км/ч');
-    this.gr = mk('i', '', s, 'N');
+    // размер букв сменили в настройках: рисунки пересчитываются под него
+    if (window.ResizeObserver) new ResizeObserver(() => Math.abs((parseFloat(getComputedStyle(document.documentElement).fontSize) || 10) - this.u) > 0.01 && this.size()).observe(s);
 
     // имена и здоровье над соперниками
     this.tg = Array.from({ length: 5 }, () => {
@@ -138,7 +162,7 @@ export class Hud {
     this.br = []; // лопнувшие плитки
     this.it = []; // плитки: { k, x, y, s, … }
     this.ak = '';
-    this.cx = this.cy = null;
+    this.cx = this.cy = this.ry = 0;
     this.kick = { x: 0, y: 0, vx: 0, vy: 0 };
     this.hp = this.hg = 1;
     this.nv = 0;
@@ -155,7 +179,12 @@ export class Hud {
     // изюминка машины: круглый значок слева от плиток, обводка копится до готовности
     this.pk = mk('div', 'vz-pk', R);
     this.pk.hidden = this.pk._h = true;
-    this.bk_ = mk('div', 'vz-back', R, 'Взгляд назад');
+    this.me = g.$('msg');
+    this.te = g.$('turn');
+    this.fe = g.$('feed');
+    this.S1 = null; // строка посередине: { a, b, t, p, c }
+    this.SQ = []; // ждут очереди
+    this.NL = []; // строки справа
     this.du = g.$('dead').querySelector(':scope > u');
     this.fr = 0;
     this.sT = 0;
@@ -226,8 +255,14 @@ export class Hud {
     };
     c(this.mc, 20, 20);
     c(this.gc, 25, 25);
+    // на широких мониторах края приборов не уезжают в самые углы: глазу до них далеко
+    this.sx = Math.max(0, this.W - 150 * this.u) / 2;
+    this.R.style.setProperty('--sx', this.sx.toFixed(1) + 'px');
+    document.documentElement.style.setProperty('--hx', this.sx.toFixed(1) + 'px');
+    // нижняя строка это рисунки, а не буквы: при крупном интерфейсе она остаётся такой, чтобы не залезть на машину
+    this.uc = Math.min(this.u, this.H / 72, this.W / 100);
     this.key = this.bk = this.mk_ = null;
-    this.cx = null;
+    this.center(0);
     this.L.c = null;
   }
   // точка мира на экране: px, py, расстояние от камеры pw
@@ -260,15 +295,19 @@ export class Hud {
     this.L.a = this.L.lk = 0;
     this.key = this.bk = this.mk_ = null;
     this.sT = 0;
-    this.cx = null;
     this.al = 0;
+    this.pl = null;
+    this.S1 = null;
+    this.SQ.length = 0;
+    for (const n of this.NL.splice(0)) n.e.remove();
+    this.hush();
     this.heal();
   }
   // приборы не должны пропасть, что бы ни случилось: одно «не число» живёт в сглаживании вечно, поэтому такие места возвращаются к началу
   heal() {
     const k = this.kick;
     for (const a in k) if (!isFinite(k[a])) k[a] = 0;
-    if (!isFinite(this.cx) || !isFinite(this.cy) || !isFinite(this.ry)) this.cx = null;
+    if (!isFinite(this.ry)) this.ry = 0;
     for (const a of ['al', 'nv', 'hp', 'hg', 'hF', 'nF', 'nb']) if (!isFinite(this[a] ?? 0)) this[a] = 0;
     for (const s of this.it) if (!isFinite(s.x + s.y + s.s + s.on + s.vx + s.vy + s.vs)) s.x = null;
   }
@@ -308,6 +347,7 @@ export class Hud {
     this.glint(dt);
     if (!g.calm) G.flySparks(dt, this.u);
     this.tags(dt, on);
+    this.tick(dt);
     if ((this.sT -= dt) <= 0) {
       this.sT = 0.09;
       this.slow();
@@ -330,33 +370,13 @@ export class Hud {
     return true;
   }
 
-  // где на экране низ бампера: под ним висят плитки. Сглажено, чтобы тряска камеры их не дёргала
+  // середина нижней строки. Стоит на месте, только чуть наклоняется вместе с машиной
   center(dt) {
-    const { W, H, u } = this,
-      { P, camI } = this.g;
-    let x = W / 2,
-      y = H - 10.2 * u,
-      r = 0;
-    const V = this.g.pv?.g;
-    if (camI == 0 && !this.g.lookB() && V) {
-      const b = V.L[1] - 0.05,
-        s = Math.sin(P.yaw),
-        c = Math.cos(P.yaw);
-      if (this.pr(P.x + s * b, this.g.y(P) + 0.12, P.z + c * b)) {
-        x = cl(W / 2 + (this.px - W / 2) * 0.9, W * 0.36, W * 0.64);
-        y = cl(this.py + 5.4 * u, H * 0.76, H - 9.9 * u);
-        r = cl((P.r || 0) * 0.16, -0.22, 0.22);
-      }
-    }
-    if (this.cx == null) {
-      this.cx = x;
-      this.cy = y;
-      this.ry = 0;
-    }
-    const k = 1 - Math.exp(-dt * 13);
-    this.cx += (x - this.cx) * k;
-    this.cy += (y - this.cy) * k;
-    this.ry += (r - this.ry) * k * 0.6;
+    const { P, camI } = this.g,
+      r = camI == 0 ? cl((P.r || 0) * 0.16, -0.22, 0.22) : 0;
+    this.cx = this.W / 2;
+    this.cy = this.H - (FOOT + PLACE[0][1] / 2) * this.uc;
+    this.ry = isFinite(this.ry) ? this.ry + (r - this.ry) * (1 - Math.exp(-dt * 8)) : 0;
   }
 
   // точка у края экрана в сторону угла a: 0 впереди, вправо плюс. Низ посередине занят плитками, поэтому оттуда сдвигаем вбок
@@ -368,12 +388,14 @@ export class Hud {
       Y = H * 0.47 - c * (H / 2 - m * u) * 0.86;
     if (c < -0.5) {
       const q = s >= 0 ? 1 : -1;
-      X = W / 2 + q * Math.max(Math.abs(X - W / 2), 21 * u);
-      Y = Math.min(Y, H - 21 * u);
+      X = W / 2 + q * Math.max(Math.abs(X - W / 2), 24 * u);
+      Y = Math.min(Y, H - 12 * u);
     }
-    // слева сверху место и список, справа сверху время
-    if (X < 34 * u) Y = Math.max(Y, 37 * u);
-    if (X > W - 28 * u) Y = Math.max(Y, 22 * u);
+    // слева сверху место и список, справа сверху время, в нижних углах карта и шкала
+    const sx = this.sx;
+    if (X < 34 * u + sx) Y = Math.max(Y, 34 * u);
+    if (X > W - 34 * u - sx) Y = Math.max(Y, 22 * u);
+    if (X < 24 * u + sx || X > W - 29 * u - sx) Y = Math.min(Y, H - 27 * u);
     return [X, Y];
   }
 
@@ -432,8 +454,8 @@ export class Hud {
       const t = a.t / LIFE,
         o = Math.min(1, a.t / 0.05) * (1 - t) ** 1.5;
       G.add(K.EDGE, W / 2, H / 2, W, H, a.c, o * (0.55 + 0.75 * a.n), a.a, 0.75 + 0.5 * a.n, 0, 0, 0, 0, 0, a.all ? 1 : 0);
-      // кто попал: имя у края с той стороны, без больших значков
-      if (a.name && nl < 2) {
+      // кто попал: имя у края с той стороны, без больших значков. Без стороны имя стоит посередине, если об этом не говорит уже сообщение
+      if (a.name && nl < 2 && !(a.all && this.S1) && !(nl && this.an[0]._t === a.name)) {
         const [X, Y] = a.all ? [W / 2, H * 0.24] : this.edge(a.a);
         this.label(this.an[nl++], a.name, X, Y, cl((LIFE - a.t) / 0.25, 0, 1));
       }
@@ -539,13 +561,13 @@ export class Hud {
 
   // ---------- плитки у бампера: первая крупная, она стреляет; остальные ждут справа
   at(i) {
-    const u = this.u,
+    const u = this.uc,
       p = PLACE[Math.min(i, 2)];
-    return [p[0] * u, p[1] * u, p[2] * u];
+    return [p[0] * u, ((PLACE[0][1] - p[1]) / 2) * u, p[1] * u];
   }
   slots(dt) {
     const { P, AR, st, calm } = this.g,
-      { u } = this,
+      u = this.uc,
       G = this.gl,
       on = !!AR?.on && st != 'menu',
       a = on && P.arm ? P.arm : [],
@@ -566,7 +588,7 @@ export class Hud {
           w = i < this.it.length ? 0 : 1;
         this.gh[i] = f + (w - f) * (1 - Math.exp(-dt * 9));
         const [x, y, s] = this.at(i);
-        G.add(K.EMPTY, X0 + x, Y0 + y, s * 1.24, s * 1.24, cV, A * this.gh[i] * 0.85 * (1 - 0.85 * (this.nb || 0)), 0, 0, 0, 0, tilt, this.ry);
+        G.add(K.EMPTY, X0 + x, Y0 + y, s * 1.24, s * 1.24, cV, A * this.gh[i]);
       }
     const h = Math.min(dt, 0.033) / 3;
     // активная рисуется последней: при смене она проходит поверх
@@ -691,7 +713,8 @@ export class Hud {
       this.pkR = e.querySelector('.r');
       this.pkV = -1;
     }
-    e.style.transform = `translate(${(X0 - 19.2 * this.u).toFixed(1)}px,${(Y0 - 2.7 * this.u).toFixed(1)}px)`;
+    const v0 = this.uc / this.u;
+    e.style.transform = `translate(${(X0 - 13.3 * this.uc).toFixed(1)}px,${(Y0 + (PLACE[0][1] / 2 - 5.5) * this.uc).toFixed(1)}px) scale(${v0.toFixed(3)})`;
     const r = PK.ready(P),
       v = Math.round(r * 50) * 2,
       l = PK.live(P);
@@ -712,7 +735,7 @@ export class Hud {
     const pop = s => {
       if (s.x == null) return;
       this.br.push({ k: s.k, x: s.x, y: s.y, s: s.s, t: 0 });
-      if (!this.g.calm) this.gl.sparks(this.cx + s.x, this.cy + s.y, HUE[s.k], 8, 20 * this.u, 6 * this.u, s.s * 0.6, 0.45, 0.9);
+      if (!this.g.calm) this.gl.sparks(this.cx + s.x, this.cy + s.y, HUE[s.k], 8, 20 * this.uc, 6 * this.uc, s.s * 0.6, 0.45, 0.9);
     };
     const ui = this.g.snd.UIS;
     if (rot) {
@@ -735,7 +758,7 @@ export class Hud {
       nx = nx.map((s, i) => {
         if (s) return s;
         const [x, y, z] = this.at(i);
-        if (!this.g.calm && this.al > 0.5) this.gl.sparks(this.cx + x, this.cy + y, HUE[a[i]], 18, 26 * this.u, 10 * this.u, z * 0.8, 0.7, 1.1);
+        if (!this.g.calm && this.al > 0.5) this.gl.sparks(this.cx + x, this.cy + y, HUE[a[i]], 18, 26 * this.uc, 10 * this.uc, z * 0.8, 0.7, 1.1);
         return { k: a[i], x, y, s: z, vx: 0, vy: 0, vs: 0, on: 0, fl: 1, t: 0, L: [] };
       });
     }
@@ -770,21 +793,32 @@ export class Hud {
     this.fl.push({ k, x: (s.x ?? x) + ox, y: (s.y ?? y) + oy, s: (s.s ?? z) * m, w, t: 0 });
   }
 
-  // ---------- нитро и здоровье: две косые полосы внизу посередине. Нитро горит с края, как в Asphalt
+  // ---------- нитро и здоровье: два крыла от плиток к краям. Нитро горит с конца, как в Asphalt, здоровье делится на десять долей
+  // длина крыла: сколько свободно до карты и шкалы скорости, их размер зависит от крупности букв
+  wing() {
+    return cl((this.W / 2 - this.sx - 27.4 * this.u) / this.uc - SIDE, 7, WING);
+  }
+  // где на экране конец полосы при заполнении v: s = 1 нитро справа, -1 здоровье слева
+  tip(v, s) {
+    return this.W / 2 + s * (SIDE + this.wing() * v) * this.uc;
+  }
   bars(dt) {
     const { P, calm } = this.g,
-      { u, W, H } = this,
+      { W, H } = this,
+      u = this.uc,
       G = this.gl,
       A = this.al,
       n = cl(P.nos, 0, 1),
       h = P.wr ? 0 : cl(1 - P.dmg, 0, 1),
-      w = 47 * u,
-      X = W / 2 + this.kick.x * u * 0.4,
-      Y = H - 3.5 * u + this.kick.y * u * 0.25,
-      half = w / 2 - 3.6 * u;
+      q = 4.6 * u, // высота вместе со свечением
+      len = this.wing() * u,
+      w = len + 1.9 * q,
+      X = SIDE * u + len / 2,
+      Y = H - FOOT * u - 0.22 * q + this.kick.y * u * 0.25,
+      dx = this.kick.x * u * 0.4;
     if (h < this.hp - 0.012) {
       this.hF = 1;
-      if (!calm && this.al > 0.5) G.sparks(X + (h * 2 - 1) * half, Y + 1.8 * u, cR, 12, 30 * u, 8 * u, u, 0.6, 1.1);
+      if (!calm && this.al > 0.5) G.sparks(this.tip(h, -1), Y, cR, 12, 30 * u, 8 * u, u, 0.6, 1.1);
     } else if (h > this.hp + 0.03) this.hF = 0.8;
     this.hp = h;
     // потерянное догоняет через миг
@@ -793,16 +827,19 @@ export class Hud {
     this.nv += (n - this.nv) * (1 - Math.exp(-dt * 22));
     this.hF = Math.max(0, (this.hF || 0) - dt * 2.4);
     this.nF = Math.max(0, (this.nF || 0) - dt * 3);
+    // щит: сколько ему осталось, от того, сколько дали
+    const sh = Math.max(0, P.sh || 0);
+    this.sm = sh > 0 ? Math.max(this.sm || 0, sh) : 0;
     const two = P.nosM == 2 && P.nosOn,
       to = P.nosOn ? (two ? 1 : 0.6) : 0;
     this.nb = (this.nb || 0) + (to - (this.nb || 0)) * (1 - Math.exp(-dt * 18));
     if (A <= 0) return;
     const col = h > 0.55 ? mix3(cY, cG, cl((h - 0.55) / 0.25, 0, 1)) : mix3(cR, cY, cl((h - 0.25) / 0.3, 0, 1)),
       full = this.nv > 0.985 && !P.nosOn && !calm ? 0.1 + 0.1 * Math.sin(this.fr * 0.12) : 0;
-    G.add(K.TUBE, X, Y, w, 3.9 * u, cW, A, this.nv, this.nv, this.nb, 0, 0, 0, 1, 0, Math.max(this.nF, full), P.emp > 0 ? 1 : 0, 0.28);
-    G.add(K.TUBE, X - 0.55 * u, Y + 1.85 * u, w, 2.3 * u, col, A, h, this.hg, 0, 0, 0, 0, 5, 1, this.hF * 0.7, h < 0.27 && !calm ? 1 : 0, 0);
+    G.add(K.TUBE, W / 2 + X + dx, Y, w, q, cW, A, this.nv, this.nv, this.nb, 0, 0, 0, 1, 0, Math.max(this.nF, full), P.emp > 0 ? 1 : 0, 0.28);
+    G.add(K.TUBE, W / 2 - X + dx, Y, w, q, col, A, h, this.hg, 0, 0, 0, 0, -1, 1, this.hF * 0.7, h < 0.27 && !calm ? 1 : 0, sh > 0 ? cl(sh / this.sm, 0.02, 1) : 0);
     // с горящего края летят искры
-    if (P.nosOn && !calm && Math.random() < dt * (two ? 90 : 45)) G.P.length < 100 && G.P.push({ x: X + (n * 2 - 1) * half, y: Y + (Math.random() - 0.5) * u, vx: (24 + Math.random() * 40) * u, vy: (Math.random() - 0.6) * 16 * u, l: 0.3, L: 0.3, s: 0.9, c: [0.95, 0.4, 1] });
+    if (P.nosOn && !calm && Math.random() < dt * (two ? 90 : 45)) G.P.length < 100 && G.P.push({ x: this.tip(n, 1), y: Y + (Math.random() - 0.5) * u, vx: (24 + Math.random() * 40) * u, vy: (Math.random() - 0.6) * 16 * u, l: 0.3, L: 0.3, s: 0.9, c: [0.95, 0.4, 1] });
   }
   // скорость чуть искрится: звёздочки на шкале и у цифр, чем быстрее, тем чаще
   glint(dt) {
@@ -811,13 +848,13 @@ export class Hud {
       L = this.gs || (this.gs = []),
       v = cl((P.speed || 0) / 70, 0, 1.2);
     if (!calm && this.al > 0.5 && st != 'grid' && L.length < 14 && Math.random() < dt * (1.5 + 13 * v + (P.nosOn ? 14 : 0))) {
-      const cx = W - 14.3 * u,
+      const cx = W - this.sx - 14.3 * u,
         cy = H - 14.3 * u,
         e = Math.PI * (0.75 + 1.5 * cl(P.rpm / 9000, 0, 1));
       if (Math.random() < 0.55) {
         const a = e - Math.random() ** 2 * 1.4;
         L.push({ x: cx + Math.cos(a) * 8.85 * u, y: cy + Math.sin(a) * 8.85 * u, t: 0, L: 0.35 + Math.random() * 0.4, s: 1.2 + Math.random() * 1.6 });
-      } else L.push({ x: W - (3 + Math.random() * 11.5) * u, y: H - (3 + Math.random() * 6.4) * u, t: 0, L: 0.4 + Math.random() * 0.45, s: 1.3 + Math.random() * 2 });
+      } else L.push({ x: W - this.sx - (8 + Math.random() * 13) * u, y: H - (2.4 + Math.random() * 6) * u, t: 0, L: 0.4 + Math.random() * 0.45, s: 1.3 + Math.random() * 2 });
     }
     for (let i = L.length - 1; i >= 0; i--) {
       const q = L[i];
@@ -832,7 +869,7 @@ export class Hud {
   // подобрал нитро: полоса вспыхивает
   gain() {
     this.nF = 1;
-    if (!this.g.calm && this.cx) this.gl.sparks(this.W / 2 + (this.nv * 2 - 1) * 19 * this.u, this.H - 3.5 * this.u, [0.95, 0.4, 1], 16, 24 * this.u, 8 * this.u, 2 * this.u, 0.6, 1.1);
+    if (!this.g.calm && this.al > 0.5) this.gl.sparks(this.tip(this.nv, 1), this.H - 1.9 * this.uc, [0.95, 0.4, 1], 16, 24 * this.uc, 8 * this.uc, 2 * this.uc, 0.6, 1.1);
   }
 
   // ---------- прицел
@@ -1040,6 +1077,7 @@ export class Hud {
       } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 12));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
       set(T.n, c.isNet ? '' : c.name);
+      cls(T.e, 'bs', this.g.boss?.(c));
       this.life(T.i, T.s, c);
       show(T.e, true);
     }
@@ -1049,11 +1087,12 @@ export class Hud {
   busy(x, y) {
     const u = this.u,
       { W, H } = this;
-    if (y < 31 * u && x < 34 * u) return true;
-    if (y < 17 * u && x > W - 26 * u) return true;
-    if (y < 11 * u && Math.abs(x - W / 2) < 26 * u) return true;
-    if (y > H - 25 * u && (x < 26 * u || x > W - 26 * u)) return true;
-    return y > this.cy - 6 * u && Math.abs(x - W / 2) < 36 * u;
+    const sx = this.sx;
+    if (y < 31 * u && x < 35 * u + sx) return true;
+    if (y < 20 * u && x > W - 38 * u - sx) return true;
+    if (y < 12.5 * u && Math.abs(x - W / 2) < 30 * u) return true;
+    if (y > H - 26 * u && (x < 26 * u + sx || x > W - 30 * u - sx)) return true;
+    return y > H - 10 * this.uc;
   }
 
   // ---------- ты попал: четыре коротких штриха разлетаются от цели, добил: штрихи длиннее и горсть искр. Значков здесь нет
@@ -1108,10 +1147,10 @@ export class Hud {
       n = Math.round(cl(P.rpm / 9000, 0, 1) * N),
       hot = P.rpm > 7650,
       v = Math.round(Math.abs(P.speed) * 3.6);
-    // только сама скорость, без нулей впереди. Прижата вправо, поэтому новая цифра встаёт слева, а остальные не прыгают
+    // только сама скорость, без нулей впереди. Стоит посередине просвета шкалы, цифры одной ширины и не прыгают
     const V = String(v);
     set(this.sv, V);
-    if (V.length > (this.vn || 1) && !this.g.calm) this.sv.animate([{ transform: 'scale(1.16)', filter: 'brightness(1.5)' }, { transform: 'none', filter: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    if (V.length > (this.vn || 1) && !this.g.calm) this.sv.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
     this.vn = V.length;
     set(this.gr, G);
     cls(this.gr, 'hot', hot);
@@ -1343,19 +1382,27 @@ export class Hud {
     let b = p + 1,
       a = 'из ' + R.length,
       c = lap;
-    if (id == 'elim') c = 'вылет через ' + Math.ceil(RUN.out) + ' с';
-    else if (id == 'smash') [b, a, c] = [g.smk(), pts(g.smk()), need(g.smk())];
-    else if (id == 'stunt') [b, a, c] = [Math.round(RUN.score), pts(RUN.score), 'серия ×' + RUN.mult];
-    else if (id == 'gates') [b, a, c] = [RUN.gate, 'ворот', need(RUN.gate)];
-    else if (id == 'hunt') [b, a, c] = [Math.max(0, RUN.lives), 'из 3 машин', (g.city ? 'патрулей ' : 'охотников ') + riv.filter(q => !q.wr).length];
-    else if (id == 'free') [b, a, c] = [Math.round(RUN.top), 'км/ч', 'лучшая скорость'];
-    if (this.pl != null && b !== this.pl && /race|elim|duel/.test(id) && st == 'race' && !g.calm)
-      this.pb.animate([{ color: b < this.pl ? 'var(--car)' : STOP, transform: `translateY(${b < this.pl ? 0.9 : -0.9}rem)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.2,1)' });
+    // линия под словами: сколько заезда позади, а где копят очки, сколько до трёх звёзд
+    let w = laps ? P.dist / (laps * g.trk.L) : null;
+    if (id == 'elim') [c, w] = [p == R.length - 1 && R.length > 1 ? 'сейчас вылетаешь ты' : 'последний вылетает', null];
+    else if (id == 'smash') [b, a, c, w] = [g.smk(), pts(g.smk()), need(g.smk()), M.need && g.smk() / M.need[2]];
+    else if (id == 'stunt') [b, a, c, w] = [Math.round(RUN.score), pts(RUN.score), 'серия ×' + RUN.mult, M.need && RUN.score / M.need[2]];
+    else if (id == 'gates') [b, a, c, w] = [RUN.gate, 'ворот', need(RUN.gate), M.need && RUN.gate / M.need[2]];
+    else if (id == 'hunt') [b, a, c, w] = [Math.max(0, RUN.lives), 'из 3 машин', (g.city ? 'патрулей ' : 'охотников ') + riv.filter(q => !q.wr).length, null];
+    else if (id == 'free') [b, a, c, w] = [Math.round(RUN.top), 'км/ч', 'лучшая скорость', null];
+    if (this.pl != null && b !== this.pl && /race|elim|duel/.test(id) && st == 'race' && !g.calm) {
+      const up = b < this.pl;
+      this.pb.animate([{ color: up ? '#e9a8ff' : STOP, transform: `translateY(${up ? 0.9 : -0.9}rem)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.2,1)' });
+      if (up && this.al > 0.5) this.gl.sparks(this.sx + 6.4 * this.u, 6.2 * this.u, [0.85, 0.45, 1], 14, 26 * this.u, 6 * this.u, 3 * this.u, 0.6, 1.1);
+    }
     this.pl = b;
     set(this.pb, String(b));
     cls(this.pos, 'w', String(b).length > 2);
     set(this.p1, a);
     set(this.p2, c);
+    cls(this.p2, 'bad', id == 'elim' && p == R.length - 1 && R.length > 1);
+    show(this.pu.parentNode, w != null);
+    if (w != null) prop(this.pu, 'transform', `scaleX(${cl(w || 0, 0, 1).toFixed(3)})`);
 
     // список: первый, кто перед тобой, ты, кто за тобой, последний
     const tb = /race|elim|duel/.test(id);
@@ -1368,26 +1415,45 @@ export class Hud {
         const lo = cl(p - 1, 1, n - 4);
         I.push(0, lo, lo + 1, lo + 2, n - 1);
       }
+      const was = this.lw || (this.lw = []);
       for (let i = 0; i < 5; i++) {
         const r = this.lr[i],
           q = R[I[i]];
         show(r.r, q);
-        if (!q) continue;
+        if (!q) {
+          was[i] = null;
+          continue;
+        }
         cls(r.r, 'me', q === P);
+        cls(r.r, 'bs', q !== P && g.boss?.(q));
+        cls(r.r, 'nx', Math.abs(I[i] - p) == 1);
         cls(r.r, 'gp', i && I[i] - I[i - 1] > 1);
         set(r.n, String(I[i] + 1));
-        prop(r.c, 'background', q === P ? 'var(--car)' : '#' + g.col(q));
-        set(r.t, q.name || 'Ты');
+        prop(r.c, 'background', q === P ? '' : this.tone(q));
+        set(r.t, q === P ? 'Ты' : q.name || 'Гонщик');
+        // обогнали: строка переезжает на своё место, а не меняет имя рывком
+        const o = was.indexOf(q);
+        if (o >= 0 && o != i && !g.calm && st == 'race') r.mv = o - i;
         // сколько секунд до него от тебя; скорость одна на весь список, иначе третий оказывался дальше четвёртого
         const d = Math.abs(q.dist - P.dist) / Math.max(18, P.speed || 0);
         set(r.g, q === P || st == 'grid' || !isFinite(d) ? '' : d > 99 ? '99' : d.toFixed(1).replace('.', ','));
+      }
+      for (let i = 0; i < 5; i++) {
+        const r = this.lr[i];
+        was[i] = R[I[i]] || null;
+        if (r.mv) r.r.animate([{ transform: `translateY(${r.mv * 2.9}rem)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.9,.2,1)' });
+        r.mv = 0;
       }
     }
 
     const left = M.time ? RUN.left : id == 'elim' ? RUN.out : null;
     this.left = left;
     cls(this.ti, 'hot', left != null && left < 6);
-    set(this.tl, left != null ? '' : (g.lapsT.length ? 'прошлый ' + g.fmt(g.lapsT.at(-1)) : g.bestS ? 'рекорд ' + g.fmt(g.bestS) : ''));
+    // время убывает: под ним тает линия. Добавили секунд, линия снова полная
+    if (left == null) this.tm = 0;
+    else if (!this.tm || left > this.tm) this.tm = left;
+    show(this.tu.parentNode, left != null);
+    if (left != null) prop(this.tu, 'transform', `scaleX(${cl(left / this.tm, 0, 1).toFixed(3)})`);
     const q = Math.floor((P.dist - (P.lapN - 1) * g.trk.L) / 20),
       B = g.bestG,
       dl = B && q > 3 && B[q] ? g.curG[q] - B[q] : null,
@@ -1400,6 +1466,140 @@ export class Hud {
   }
   time() {
     set(this.tc, this.left != null ? this.left.toFixed(1).replace('.', ',') : this.g.fmt(this.g.lapT));
+  }
+
+  // ---------- сообщения. Всё, что игра хочет сказать, приходит сюда: say посередине, cue подсказка дороги, note справа
+  // a крупно, b мелко рядом, t секунд. Важность, ожидание и цвет: таблица RANK, вызывающий может задать свои { p, w, c }
+  say(a, b = '', t = 2.2, o) {
+    if (MUTE.test(a)) return;
+    const r = RANK.find(q => q[0].test(a)),
+      m = { a, b: b || '', t, p: o?.p ?? r?.[1] ?? 2, w: o?.w ?? r?.[2] ?? 0, c: o?.c ?? r?.[3] ?? '', on: 0 },
+      n = this.S1;
+    if (n?.a === a) {
+      // то же самое ещё раз: не прыгает, а держится дольше
+      n.t = Math.max(n.t, t);
+      if (n.b !== m.b) this.fill(Object.assign(n, { b: m.b }));
+      return;
+    }
+    if (!n) return this.put(m);
+    if (m.p > n.p || (m.p == n.p && (m.p > 3 || n.on > 0.9 || /^\d+$/.test(a)))) {
+      // важное перебило недосказанное: договорим потом
+      if (n.w && n.t > 0.8) this.SQ.unshift(Object.assign(n, { w: 4 }));
+      this.put(m);
+    } else if (m.w && !this.SQ.some(q => q.a === a)) {
+      this.SQ.push(m);
+      this.SQ.sort((x, y) => y.p - x.p);
+      this.SQ.length = Math.min(this.SQ.length, 5);
+    }
+  }
+  fill(m) {
+    const e = this.me;
+    e.replaceChildren(m.a);
+    if (m.b) mk('small', '', e, m.b);
+  }
+  put(m) {
+    const e = this.me;
+    this.S1 = m;
+    this.fill(m);
+    if (e.className !== m.c) e.className = m.c;
+    e.style.opacity = 1;
+    if (!this.g.calm) e.animate([{ opacity: 0, transform: 'translate(-50%, -1.1rem) scale(1.06)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 240, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    // вместе с серединой справа помещается только одна строка
+    this.trim(1);
+  }
+  // убрать всё сразу: сбили тебя, показ сбитого, финиш
+  hush() {
+    if (this.S1?.w && this.S1.t > 0.8) this.SQ.unshift(Object.assign(this.S1, { w: 4 }));
+    this.S1 = null;
+    this.me.style.opacity = 0;
+    this.gap = 0.1;
+  }
+  clear() {
+    this.S1 = null;
+    this.SQ.length = 0;
+    this.me.style.opacity = 0;
+    for (const n of this.NL.splice(0)) n.e.remove();
+  }
+  // живая подсказка дороги: видна, только когда середина свободна
+  cue(t, c = '') {
+    this.ct_ = t;
+    this.cc_ = c;
+  }
+  // строка справа под временем: t текст или готовый узел, c: r плохо, g хорошо, t трюк
+  note(t, c = '') {
+    const s = t.nodeType ? null : String(t);
+    if (s && MUTE.test(s)) return;
+    // опасность впереди это не мелочь: ей место посередине
+    if (s) {
+      const r = RANK.find(q => q[0].test(s));
+      if (r && r[1] > 4) {
+        const [a, ...b] = s.split(', ');
+        return this.say(a, b.join(', '), 2);
+      }
+    }
+    const L = this.NL,
+      old = s && L.find(n => n.s === s && n.c === c),
+      p = s ? ({ r: 3, g: 2, t: 1 }[c] ?? 2) : t.matches('.my, .die') ? 4 : 0;
+    if (old) {
+      old.t = 2.3;
+      old.n++;
+      set(old.x || (old.x = mk('em', '', old.e)), '×' + old.n);
+      return;
+    }
+    if (this.gone()) return;
+    this.trim((this.S1 ? 1 : 2) - 1, p);
+    if (L.length >= (this.S1 ? 1 : 2)) return;
+    const e = s ? mk('div', c, null) : t;
+    if (s) mk('span', '', e, s);
+    this.fe.append(e);
+    L.push({ e, s, c, p, n: 1, t: (t.ms || 2300) / 1000 });
+  }
+  // приборов не видно: сбили тебя или идёт показ сбитого
+  gone() {
+    return !!(this.g.P.wr || this.g.KC);
+  }
+  // оставить не больше n строк; строки важнее p не трогаем
+  trim(n, p = 9) {
+    const L = this.NL;
+    while (L.length > n) {
+      let j = 0;
+      for (let i = 1; i < L.length; i++) if (L[i].p < L[j].p) j = i;
+      if (L[j].p > p) return;
+      this.off(L.splice(j, 1)[0]);
+    }
+  }
+  off(n) {
+    if (this.g.calm || !n.e.animate) return n.e.remove();
+    n.e.style.position = 'absolute';
+    n.e.style.right = 0;
+    n.e.style.top = n.e.offsetTop + 'px';
+    n.e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(1.6rem)' }], { duration: 150, fill: 'forwards' }).onfinish = () => n.e.remove();
+  }
+  tick(dt) {
+    const m = this.S1,
+      L = this.NL,
+      dead = this.gone();
+    if (m) {
+      m.on += dt;
+      if ((m.t -= dt) <= 0) {
+        this.S1 = null;
+        this.me.style.opacity = 0;
+        this.gap = 0.18;
+      }
+    } else if ((this.gap = (this.gap || 0) - dt) <= 0 && this.SQ.length && !dead && this.g.st == 'race') this.put(this.SQ.shift());
+    // не дождались вовремя: уже неважно
+    for (let i = this.SQ.length - 1; i >= 0; i--) if ((this.SQ[i].w -= dt) <= 0) this.SQ.splice(i, 1);
+    for (let i = L.length - 1; i >= 0; i--)
+      if (dead && L[i].p == 4) L.splice(i, 1)[0].e.remove(); // об этом уже говорит карточка с машинами
+      else if ((L[i].t -= dt) <= 0) this.off(L.splice(i, 1)[0]);
+    // подсказка дороги
+    const t = this.S1 || dead || this.gap > 0 || this.g.lookB() ? '' : this.ct_ || '',
+      e = this.te;
+    if (t) {
+      set(e, t);
+      if (e.className !== this.cc_) e.className = this.cc_;
+    }
+    prop(e, 'opacity', t ? '1' : '0');
   }
 
   // ---------- кто кого сбил. Всегда слева направо: целая машина того, кто сбил, чем, и перевёрнутая машина того, кого сбили.
@@ -1426,8 +1626,9 @@ export class Hud {
     nm(by);
     this.duel(my || me ? by : null, my || me ? c : null, k, e);
     nm(c);
-    e.ms = my ? 3800 : me ? 6500 : 2300;
-    this.g.feed(e);
+    if (my) mk('em', '', e, k == null ? 'нитро +30%' : '+80 ₽');
+    e.ms = my ? 3400 : me ? 4000 : 2200;
+    this.note(e);
   }
   // «Ты сбил» слева снизу зелёным, «Тебя сбил» справа снизу красным. by и c: кто и кого, если это поединок
   card(e, col, title, name, k, line, by, c) {
@@ -1440,6 +1641,7 @@ export class Hud {
     set(sm, line);
     e.querySelector('.duel')?.remove();
     cls(e, 'solo', !by);
+    cls(e, 'long', name.length > 9);
     if (by) this.duel(by, c, k, e);
   }
 }
