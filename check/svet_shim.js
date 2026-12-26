@@ -1,8 +1,8 @@
-// Где картинка дрожит на ходу: камера едет вперёд как машина (44 м/с), для каждой точки считается вторая разница трёх соседних кадров.
+// Где картинка дрожит на ходу: камера ползёт вперёд по 3 см за кадр: само движение почти ничего не меняет, поэтому видно только рябь и мерцание. Для каждой точки считается вторая разница трёх соседних кадров.
 // Ровное движение её почти не даёт, рябь и мерцание дают. Снимок: слева кадр, справа карта дрожи; в отчёте средняя дрожь кадра и худшие клетки.
-// args: "приставка;кадры через запятую (имя!время!погода!место);качество 0..3"
+// args: "приставка;кадры через запятую (имя!время!погода!место);качество 0..3;шаг в метрах"
 (async () => {
-  const g = __g, [p, list, qu] = (window.__args || 'sh').split(';'), out = [], cv = document.getElementById('gl');
+  const g = __g, [p, list, qu, st = 0.03] = (window.__args || 'sh').split(';'), out = [], cv = document.getElementById('gl');
   if (qu && g.OPT.q != +qu) { localStorage.setItem('pk_opt2', JSON.stringify({ ...JSON.parse(localStorage.getItem('pk_opt2') || '{}'), q: +qu })); setTimeout(() => location.reload(), 80); return { next: window.__args }; }
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1');
   document.querySelectorAll('#how').forEach(e => (e.hidden = true));
@@ -24,9 +24,9 @@
     g.post.first = true; for (let i = 0; i < 40; i++) { cam(s0 - (40 - i) * 0.05); g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); }
     const N = 14, sum = new Float32Array(w * h); let A = null, B = null;
     for (let i = 0; i < N; i++) {
-      cam(s0 + i * 0.733); g.draw(); x.drawImage(cv, 0, 0); const D = x.getImageData(0, 0, w, h).data, C = new Float32Array(w * h);
+      cam(s0 + i * +st); g.draw(); x.drawImage(cv, 0, 0); const D = x.getImageData(0, 0, w, h).data, C = new Float32Array(w * h);
       for (let k = 0, j = 0; k < C.length; k++, j += 4) C[k] = D[j] * 0.3 + D[j + 1] * 0.59 + D[j + 2] * 0.11;
-      if (A) for (let k = 0; k < C.length; k++) { const v = Math.abs(A[k] - 2 * B[k] + C[k]); if (v > 14) sum[k] += v; }
+      if (A) for (let k = 0; k < C.length; k++) { const v = Math.abs(A[k] - 2 * B[k] + C[k]); if (v > 5) sum[k] += v; }
       A = B; B = C; await new Promise(q => setTimeout(q, 0));
     }
     // клетки 40 на 40: где дрожит сильнее всего
@@ -35,7 +35,7 @@
     R.sort((a, b) => b[0] - a[0]);
     out.push(`${n} ${a}: дрожь ${(all / R.length).toFixed(2)}, худшие клетки ${R.slice(0, 6).map(r => `${r[1]},${r[2]}: ${r[0].toFixed(0)}`).join('; ')}`);
     await snap(`check/shots/${p}_${n}.jpg`);
-    const M = x.createImageData(w, h); for (let k = 0, j = 0; k < sum.length; k++, j += 4) { const v = Math.min(255, sum[k] / (N - 2) * 5); M.data[j] = v; M.data[j + 1] = v > 128 ? (v - 128) * 2 : 0; M.data[j + 2] = 0; M.data[j + 3] = 255; }
+    const M = x.createImageData(w, h); for (let k = 0, j = 0; k < sum.length; k++, j += 4) { const v = Math.min(255, sum[k] / (N - 2) * 8); M.data[j] = v; M.data[j + 1] = v > 128 ? (v - 128) * 2 : 0; M.data[j + 2] = 0; M.data[j + 3] = 255; }
     x.putImageData(M, 0, 0); await snap(`check/shots/${p}_${n}_map.jpg`);
   }
   S.remove(); window.requestAnimationFrame = raf;
