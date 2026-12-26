@@ -37,5 +37,5 @@
   // настоящие нажатия, не из страницы
   await M('Escape'); await w(100); is('настоящий Esc', g.UX.pausedNow(), true); $('tomenu').click(); await w(900);
   g.TUT.open(); await w(400); await snap('keys_5'); cut('как играть с новыми клавишами', $('how')); g.TUT.close(); page(); document.querySelector('.x-reset').click(); await w(100); yes('всё вернулось', KB.same(), JSON.stringify(get('keys'))); [...document.querySelectorAll('.x-kbtop .x-opt')][1].click(); await w(300); await snap('keys_6'); cut('геймпад', $('sets')); [...document.querySelectorAll('.x-kbtop .x-opt')][0].click(); g.UI2.closeSets(); KB.reset();
-  end();
+  return end();
 })()

@@ -1602,7 +1602,7 @@ export class Rival {
       // во второй половине все съезжаются к выходу: там идут уже друг за другом
       if (g > 0 && g < 9 && Math.abs(l) < (r.u > r.D.L * 0.45 ? 3.4 : 2)) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) - 0.5 + (g - 6) * 1.2);
     }
-    r.o += clamp((side ? clamp(r.o + side * 2.6, -3, 3) : clamp(r.o, -3, 3)) - r.o, -3.4 * dt, 3.4 * dt);
+    r.o += clamp((side ? clamp(r.o + side * 2.6, -3, 3) : clamp(r.o, -3, 3)) - r.o, -(Math.abs(r.o) > 3 ? 8.5 : 3.4) * dt, (Math.abs(r.o) > 3 ? 8.5 : 3.4) * dt);
     this.v = Math.max(0, this.v + clamp(v0 - this.v, -14 * dt, 7 * this.edge ** 2 * dt));
     r.u += this.v * dt;
     let k = r.k;
@@ -1685,7 +1685,7 @@ export class Rival {
       if (!this.cut)
         for (const D of T.dia) {
           const g = far(D);
-          if (g > 0 && g < 90 + this.v * 2.6) {
+          if (g > 0 && g < 130 + this.v * 3.2) {
             this.cut = { D, on: this.R() < this.cutP };
             break;
           }
@@ -1694,13 +1694,18 @@ export class Rival {
       if (q) {
         const g = far(q.D),
           e = this.d - q.D.d0;
-        if (g < -16 || g > 480) this.cut = null;
+        if (g < -16 || g > 620) this.cut = null;
         else if (q.on) {
           turn = g;
-          if (g <= 0.2 && this.air < 0.05 && this.v > (this.leg ? 6 : 18) && Math.abs(e) < (this.leg ? 5 : 3.6)) {
+          // легенда садится прямо в проезд, если к съезду подлетела с трамплина
+          const fly = this.air >= 0.05,
+            can = !fly || (this.leg && this.alt < 4.2 && Math.abs(this.rl) < 0.15 && Math.abs(this.fp) < 0.15);
+          if (g <= 0.2 && can && this.v > (this.leg ? 6 : 18) && Math.abs(e) < (this.leg ? 7.5 : 3.6)) {
             this.cut = null;
             this.rf = { D: q.D, u: Math.max(0, -g), k: 0, o: e, d0: this.dist + Math.min(0, g) };
-            this.alt = this.va = 0;
+            if (fly) this.tr = null;
+            else this.alt = this.va = 0;
+            this.rl = this.fp = 0;
             return this.roof(dt, cars);
           }
         }
@@ -1756,6 +1761,7 @@ export class Rival {
         this.rush -= dt;
         cap *= 1.06;
       }
+      if (turn < 400) cap = Math.min(cap, Math.sqrt(6600 + 26 * Math.max(0, turn))); // к съезду подходит на такой скорости, чтобы вписаться
       let want = T.line[i] + this.side;
       if (T.pk && !this.hunt) {
         if ((this.pt = (this.pt || 0) - dt) < 0) {
@@ -1847,7 +1853,7 @@ export class Rival {
       }
       if (me && !this.hunt && this.block && pg < -3.5 && pg > -20 && me.speed > this.v - 1 && Math.abs(T.lk[i]) < 0.012)
         want = lerp(want, clamp(me.d, -HALF + 1.3, HALF - 1.3), this.block);
-      if (turn < 1e9) want = lerp(want, this.cut.D.d0 + (((this.ph * 7) % 3) - 1) * 0.8, 1 - sstep(40 + this.v * 1.5, 80 + this.v * 2.4, turn)); // к съезду
+      if (turn < 1e9) want = lerp(want, this.cut.D.d0 + (((this.ph * 7) % 3) - 1) * 0.8, 1 - sstep(60 + this.v * 1.8, 120 + this.v * 3, turn)); // к съезду
       const ramming = this.ram > 0 && me;
       if (ramming) this.ram -= dt;
       // от летящего снаряда виляет
@@ -1941,9 +1947,10 @@ export class Rival {
         const j = T.ramps.find(q => {
           let g = q.s - this.s;
           if (g < -T.L / 2) g += T.L;
-          return q.t && g > -10 && g < 70;
+          // перед съездом на короткий путь объезжает любой трамплин: иначе пролетит мимо
+          return (q.t || (turn < 1e9 && g < turn && g > turn - 170)) && g > -10 && g < (turn < 1e9 ? 110 : 70);
         });
-        if (j && (j.i * 7 + ((this.ph * 13) | 0)) % 10 > 1 && Math.abs(want - j.d) < j.w + (T.free ? 3 : 1.25)) want = j.d - Math.sign(j.d) * (j.w + (T.free ? 3.2 : 1.3));
+        if (j && (turn < 1e9 || (j.i * 7 + ((this.ph * 13) | 0)) % 10 > 1) && Math.abs(want - j.d) < j.w + (T.free ? 3 : 1.25)) want = j.d - Math.sign(j.d) * (j.w + (T.free ? 3.2 : 1.3));
       }
       if (ramming) want = me.d;
       want = clamp(want, -HALF + 1.1 - (ramming ? 2 : 0), HALF - 1.1 + (ramming ? 2 : 0));

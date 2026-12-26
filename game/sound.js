@@ -1030,7 +1030,7 @@ export class Sound {
           }
         }
       });
-      A.beams.forEach((b, i) => at('b' + i, 'l13', b.c, 0.44, { R: 16, a: 0.02, r: 1 + 0.06 * b.t }));
+      A.beams.forEach((b, i) => at('b' + i, 'l13', b.c, b.t < 0 ? 0.14 : 0.44, { R: 16, a: 0.02, r: 1 + 0.06 * b.t }));
       A.holes.forEach((z, i) => {
         // воронка раскручивается: выше и громче к самому схлопыванию
         const u = z.on ? cl(z.t / z.L, 0, 1) : 0;

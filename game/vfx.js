@@ -879,6 +879,14 @@ export class Vfx {
         }
         L.end();
       };
+      if (b.t < 0) {
+        // накаляется: тонкая нить уже держит цель, у машины собирается шар света
+        const q = cl(1 + b.t / 0.42, 0, 1);
+        line(3, 0.05 + 0.06 * q, (0.35 + 0.65 * q) * (0.7 + 0.3 * Math.sin(T * 90)), 0.3);
+        L.add(5, b.x, ya, b.z, 0.5 + 1.4 * q, dt * 0.9, { c: C, h: 0.6 + q, m: 2, sf: 0.2, nr: 1.2 });
+        L.glow(b.x + sx, hk.gnd(b.x, b.z, b.y - 0.7) + 0.7, b.z + sz, 3 + 3 * q, mul(Q, 0.9 * q));
+        continue;
+      }
       const pulse = 0.88 + 0.12 * Math.sin(T * 60) + 0.08 * R();
       line(3, 0.46 * u * pulse, 1.3 * u, n * 0.09);
       line(1, 1.25 * u, 0.6 * u, 0.3);

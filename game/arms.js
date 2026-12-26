@@ -363,7 +363,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       return;
     }
     if (k == 13) {
-      this.beams.push({ c, t: 0, L: 1.15, back, vis, tk: 0, len: 80 });
+      this.beams.push({ c, t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, len: 80 }); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
       return;
     }
     if (k == 14) {
@@ -1124,9 +1124,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       b.x = x0;
       b.z = z0;
       b.y = hk.y(c) + (b.back ? 1 : 0.7);
-      b.len = L;
-      b.tk -= dt;
-      const go = !b.vis && b.tk <= 0;
+      b.len = b.wl = L;
+      if (b.t >= 0) b.tk -= dt;
+      const go = !b.vis && b.t >= 0 && b.tk <= 0;
       if (go) {
         b.tk = 0.2;
         for (let q = 4; q < L; q += 5) hk.civBeam?.(x0 + sx * q, z0 + sz * q, 1.4, c);

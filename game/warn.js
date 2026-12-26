@@ -237,6 +237,18 @@ export class Warn {
     }
     for (const d of A.drg) if (d.c !== P && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
+    // луч: пока накаляется, уже держит на прицеле
+    for (const b of A.beams)
+      if (b.c !== P && !b.c.wr && b.x != null && reach(b.c.x, b.c.z, 150))
+        see(b, 13, b.c.x, b.c.z, () => {
+          const s = Math.sin(b.h),
+            k = Math.cos(b.h),
+            x = P.x - b.x,
+            z = P.z - b.z,
+            t = Math.max(0.02, -b.t, b.tk),
+            f = x * s + z * k;
+          return f > 0 && f < b.wl + 1 && b.t + t < b.L && Math.abs(x * k - z * s) < 2.6 && Math.abs(hk.y(P) - hk.y(b.c)) < 2.8 ? t : 0;
+        }, 1);
     for (const w of A.waves) if (w.c !== P && !w.did.has(P) && !w.c.wr && w.t < 0.44) see(w, 6, w.c.x, w.c.z, () => this.wave(w), 1);
     const y = hk.y(P),
       R = 30 + v * NEAR;
