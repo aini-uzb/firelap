@@ -736,7 +736,8 @@ export class Car {
     // двигатель и коробка: крутящий момент идёт на задние колёса через блокировку
     const wr = (this.om[2] + this.om[3]) / 2,
       ratio = rev ? -3.2 : GEAR[this.gear],
-      tot = ratio * FINAL;
+      fin = FINAL * (this.finK || 1), // длина главной передачи: у быстрых машин максимум выше
+      tot = ratio * fin;
     const wrpm = Math.abs(wr * tot) * 9.549;
     this.shiftT = Math.max(0, this.shiftT - dt);
     const low = this.gear === 1 || rev;
@@ -744,7 +745,7 @@ export class Car {
     this.rpm += (clamp(eng, 1000, REDLINE + 150) - this.rpm) * Math.min(1, dt * (this.shiftT > 0 ? 17 : 30));
     let Te = 0;
     if (this.shiftT <= 0) {
-      Te = TQ(this.rpm) * th * 0.9 * this.power * (1 - 0.28 * this.dmg);
+      Te = TQ(this.rpm) * th * 0.9 * this.power * (1 - 0.28 * this.dmg) * (sp < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, sp)) : 1);
       if (wrpm > REDLINE) Te = -120;
       else if (th < 0.04 && sp > 2) Te = -(26 + this.rpm * 0.0115);
     }
@@ -755,7 +756,7 @@ export class Car {
       else if (
         this.gear > 1 &&
         vrpm < (th > 0.6 ? 5000 : br > 0.3 ? 5400 : 4100) &&
-        (Math.abs(u) / RW) * GEAR[this.gear - 1] * FINAL * 9.549 < REDLINE - 1100
+        (Math.abs(u) / RW) * GEAR[this.gear - 1] * fin * 9.549 < REDLINE - 1100
       )
         this.shift(-1);
     }
@@ -1899,7 +1900,7 @@ export class Rival {
       const pw = this.pw || 1,
         v_ = this.v / K, // сильнее в K раз: та же машина, но всё происходит в K раз быстрее (скорость ×K, разгон и тормоза ×K²)
         amax =
-          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90, 93, v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
+          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)) * (v_ < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, v_)) : 1), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90 / (this.finK || 1), 93 / (this.finK || 1), v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
           (DRAG * (this.dragK || 1) * v_ * v_) / MASS -
           f.ty * 9.81 +
           (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, v_)) : 9.4 * (1 - sstep(102, 124, v_))) : 0)) *
@@ -1972,7 +1973,7 @@ export class Rival {
     const sp = Math.min(1, this.v / 20);
     this.pitch += (-this.ax * 0.0026 + noise(this.dist * 0.9, this.ph) * 0.003 * sp - this.pitch) * Math.min(1, dt * 9);
     this.roll += (this.ay * 0.0027 + noise(this.dist * 0.7, this.ph + 4) * 0.003 * sp - this.roll) * Math.min(1, dt * 8);
-    const vm = (this.v / RW) * FINAL * 9.549;
+    const vm = (this.v / RW) * FINAL * (this.finK || 1) * 9.549;
     let g = this.gear;
     if (vm * GEAR[g] > REDLINE - 200 && g < 7) {
       g++;

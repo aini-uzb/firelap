@@ -8,6 +8,7 @@ import { Bay } from './bay.js';
 import { Nitro } from './nitro.js';
 import { Cargo } from './cargo.js';
 import { NEW, SIZE } from './carnew.js';
+import { REAL as PASS, phOf, stOf } from './real.js';
 const TAU = Math.PI * 2;
 // затенение в стыках и щелях запечено в вершинах; накладки чуть ближе к камере, чем кузов; всё, что попало в объём шины, срезается точно
 const AOV = 'attribute float _ao;varying float vAo;',
@@ -286,6 +287,13 @@ export const CARS = [
 for (const c of CARS) c.off = GONE.test(c.id);
 // машины из архива владельца (tools/blender/blink.json): ext значит «своим файлом», грузит их cargo.js. Новые только в конец: номер машины лежит в сохранениях
 for (const c of NEW) CARS.push({ ...c, off: OUT.includes(c.id), ext: 1, sp: 'own', rimR: SIZE[c.id].rimR ?? 0.25, rim: c.rim ?? SIZE[c.id].rimx, cal: c.cal ?? SIZE[c.id].calx, col: c.col ?? SIZE[c.id].colx, col2: c.col2 ?? 0x0c0d0f });
+// езда и полоски гаража считаются из паспорта машины (real.js)
+for (const c of CARS)
+  if (PASS[c.id]) {
+    c.rl = PASS[c.id];
+    c.ph = phOf(c.id, c.ph);
+    c.st = stOf(c.id, c.ph);
+  }
 export const LIVE = CARS.filter(c => !c.off);
 // соседняя машина в гараже
 export const nextCar = (i, d) => {

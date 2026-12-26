@@ -285,13 +285,12 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-ticks i.y { background: #fff; box-shadow: var(--halo); }
 .x-ticks.many b { font: 900 2.4rem/1 var(--geo); color: #fff; font-variant-numeric: tabular-nums; }
 .x-deck[hidden] + .x-ticks { display: none; }
-#xcars { height: 12.4rem; }
-#xcars > .x-card { width: 21rem; padding: 0; }
+#xcars > .x-card { width: 17rem; padding: 0; }
 :is(.x-photo, .pic) canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; border-radius: var(--r); }
 .x-photo canvas { filter: brightness(0.66); transition: filter 0.2s; }
 .x-photo:is(:hover, [aria-pressed='true']) canvas { filter: none; }
-.x-photo b { position: absolute; left: 1.2rem; right: 1.2rem; bottom: 2.6rem; font: 800 2rem/0.92 var(--geo); text-transform: uppercase; text-shadow: 0 0 1rem rgba(12, 7, 20, 0.95), 0 0 0.3rem rgba(12, 7, 20, 0.8); }
-.x-photo span { position: absolute; left: 1.2rem; bottom: 1rem; font: 650 1.2rem/1 var(--c); text-shadow: 0 0 0.8rem rgba(12, 7, 20, 1), 0 0 0.3rem rgba(12, 7, 20, 0.8); }
+.x-photo b { position: absolute; left: 1rem; right: 1rem; bottom: 2.2rem; font: 800 1.65rem/0.92 var(--geo); text-transform: uppercase; text-shadow: 0 0 1rem rgba(12, 7, 20, 0.95), 0 0 0.3rem rgba(12, 7, 20, 0.8); }
+.x-photo span { position: absolute; left: 1rem; bottom: 0.8rem; font: 650 1.1rem/1 var(--c); text-shadow: 0 0 0.8rem rgba(12, 7, 20, 1), 0 0 0.3rem rgba(12, 7, 20, 0.8); }
 .x-photo.mn b::after { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-left: 0.35em; background: var(--gold); clip-path: polygon(50% 2%, 63% 35%, 98% 38%, 71% 60%, 80% 95%, 50% 76%, 20% 95%, 29% 60%, 2% 38%, 37% 35%); }
 .x-photo .x-pr:not(:empty) { position: absolute; right: 0; top: 0; padding: 0.7rem 0.9rem 0.45rem; font: 800 1.7rem/1 var(--geo); font-style: normal; color: var(--ink); background: var(--gold); border-radius: 0 var(--r) 0 0.7rem; }
 .x-photo .x-pr:empty { display: none; }
@@ -390,10 +389,38 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-stat { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem 1rem; font: 550 1.35rem/1 var(--c); color: var(--dim); }
 .x-stat b { color: #fff; font-weight: 750; font-variant-numeric: tabular-nums; }
 .x-stat .x-cells { grid-column: 1 / -1; }
-.x-page[data-p='car'] .x-wing.r { width: 30rem; }
-.x-page[data-p='car'] .x-wing.r .x-cols { grid-template-rows: none; grid-auto-flow: row; grid-template-columns: repeat(8, 1fr); gap: 0.5rem; }
-.x-page[data-p='car'] .x-wing.r .x-sw { width: 100%; height: 2.9rem; }
-.x-page[data-p='car'] .x-wing.r .x-pane .x-text { margin-top: 1.2rem; }
+/* плит нет: надписи лежат прямо на сцене, машина видна целиком. Низ: гонка слева, рядом лента */
+#menu[data-w='car'].x-root::before { background: linear-gradient(180deg, rgba(12, 7, 20, 0.86), rgba(12, 7, 20, 0) 13rem), linear-gradient(90deg, rgba(14, 7, 30, 0.86), rgba(14, 7, 30, 0) 30%, rgba(14, 7, 30, 0) 68%, rgba(14, 7, 30, 0.86) 84%, rgba(14, 7, 30, 0.93)), linear-gradient(0deg, rgba(12, 7, 20, 0.95) 12rem, rgba(12, 7, 20, 0) 30rem); }
+.x-page[data-p='car'] .x-wing { top: 9.8rem; }
+.x-page[data-p='car'] .x-wing.l { width: 31rem; }
+.x-page[data-p='car'] .x-wing.r { width: 19rem; gap: 2rem; }
+.g-id { text-shadow: 0 0 1rem rgba(12, 7, 24, 0.95), 0 0 0.3rem rgba(12, 7, 24, 0.7); }
+.g-id .x-name { font-size: 4rem; margin-bottom: 0.5rem; }
+.g-real { display: grid; gap: 0.9rem; justify-items: end; text-align: right; text-shadow: 0 0 1rem rgba(12, 7, 24, 0.95), 0 0 0.3rem rgba(12, 7, 24, 0.7); }
+.g-real div { display: flex; align-items: baseline; gap: 0.6rem; }
+.g-real b { font: 800 2.5rem/1 var(--geo); color: #fff; font-variant-numeric: tabular-nums; }
+.g-real span { min-width: 7.4rem; text-align: left; font: 550 1.25rem/1 var(--c); color: var(--dim); }
+.g-paint .x-cols { grid-template-rows: none; grid-auto-flow: row; grid-template-columns: repeat(8, 1fr); gap: 0.4rem; }
+.g-paint .x-sw { width: 100%; height: 2rem; }
+.g-paint .x-text { margin-top: 0.9rem; font-size: 1.25rem; }
+.g-band { position: absolute; left: var(--edge); right: var(--edge); bottom: 18.6rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 3rem; pointer-events: none; }
+.g-band .x-stats { flex: 0 1 62rem; margin: 0; grid-template-columns: repeat(5, 1fr); gap: 1.8rem; text-shadow: 0 0 0.8rem rgba(12, 7, 24, 0.95); }
+.g-band .x-stat { font-size: 1.25rem; color: #e4defc; }
+.g-band .x-stat b { font: 800 1.9rem/0.8 var(--geo); align-self: end; }
+.g-act { display: flex; gap: 0.7rem; pointer-events: auto; }
+.g-act .x-key { min-height: 4.4rem; padding: 0.3rem 2rem 0; font-size: 1.95rem; }
+.g-act .x-key.main { min-height: 4.8rem; padding: 0.3rem 2.6rem 0; font-size: 2.3rem; }
+.g-act .x-key.main.poor.poor { font-size: 2rem; padding: 0.3rem 2rem 0; }
+.g-act .x-key.main::before { content: none; }
+#menu[data-w='car'] .x-act { bottom: 2.8rem; }
+#menu[data-w='car'] .x-act .x-key { min-width: 27rem; min-height: 5.8rem; font-size: 3.3rem; }
+#menu[data-w='car'] #xsub { display: none; }
+.x-page[data-p='car'] .x-find { bottom: 14rem; }
+.x-page[data-p='car'] .x-find .x-in { flex-basis: 27rem; }
+.x-page[data-p='car'] .x-chips { margin-right: 8rem; }
+#xcars { left: 32.4rem; bottom: 2.8rem; height: 9.8rem; clip-path: inset(-2rem 0 -2rem 0.2rem); }
+#xcars + .x-ticks { bottom: 14.6rem; }
+#xcars + .x-ticks.many b { font-size: 1.7rem; }
 .x-kind + .x-text { margin-top: 0.5rem; }
 
 /* ---------- задания */
@@ -454,20 +481,47 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 #xlines .hot .ring { stroke: #ff6cf2; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: xring 1.4s var(--go) infinite; }
 #xlines .back path { stroke-dasharray: 2 6; }
 @keyframes xring { from { transform: scale(2.8); opacity: 0; } 35% { opacity: 1; } 70% { transform: scale(1); opacity: 1; } to { transform: scale(1); opacity: 0.35; } }
-#xsl, #xsr { top: 9.2rem; width: 23rem; gap: 0.35rem; }
-.x-key.sec { min-height: 3.9rem; padding: 0.2rem 0.6rem 0 1.5rem; font-size: 1.85rem; flex-direction: row-reverse; justify-content: space-between; --r: 0.6rem; overflow: visible; }
-.x-key.sec > .x-ic { --s: 4rem; margin: -0.6rem -0.1rem; transition: transform 0.2s var(--pop); }
-.x-key.sec > .x-ic:not(.art, .live) { --s: 2.1rem; margin: 0 0.8rem; }
-.x-key.sec:is(:hover, :focus, [aria-pressed='true']) > .x-ic { transform: scale(1.18); z-index: 2; }
+/* разделы одной строкой внизу: значок и короткое имя, группы разделены просветом */
+#menu[data-w='shop'].x-root::before { background: linear-gradient(180deg, rgba(12, 7, 20, 0.86), rgba(12, 7, 20, 0) 13rem), linear-gradient(270deg, rgba(14, 7, 30, 0.92), rgba(14, 7, 30, 0.84) 15%, rgba(14, 7, 30, 0) 31%), linear-gradient(0deg, rgba(12, 7, 20, 0.95) 9rem, rgba(12, 7, 20, 0) 27rem); }
+#xsl { top: auto; right: var(--edge); bottom: 1.8rem; width: auto; flex-direction: row; gap: 1.5rem; z-index: 2; }
+.s-gr { flex: var(--n) 1 0; min-width: 0; max-width: calc(var(--n) * 7.4rem); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0.6rem 0.35rem; }
+.s-gr[hidden] { display: none; }
+#xsl { justify-content: center; }
+.s-gr > .x-cap { grid-column: 1 / -1; font-size: 1.1rem; }
+.x-key.sec { min-height: 6.4rem; padding: 0.3rem 0.1rem 0.6rem; flex-direction: column; justify-content: flex-end; gap: 0.2rem; --r: 0.7rem; overflow: visible; text-transform: none; letter-spacing: 0; }
+.x-key.sec > .x-t { font: 650 1.02rem/1 var(--c); }
+.x-key.sec > .x-ic { --s: 3.9rem; margin: 0; transition: transform 0.2s var(--pop); }
+.x-key.sec > .x-ic:not(.art, .live) { --s: 2.3rem; margin: 0.8rem 0; }
+.x-key.sec:is(:hover, :focus, [aria-pressed='true']) > .x-ic { transform: translateY(-0.5rem) scale(1.16); z-index: 2; }
 /* уже поменяно: горит линия снизу */
 .x-key.sec.mod::before { transform: none; }
-#menu.picked .x-key.sec:not([aria-pressed='true'], :hover, :focus) { opacity: 0.82; }
-#xvars { height: 12.4rem; bottom: 5.4rem; }
-#xvars + .x-ticks { bottom: 3.2rem; right: 50%; translate: 50% 0; }
-#xvars > .x-card { width: 17.5rem; flex-direction: column; align-items: flex-start; padding: 1.2rem 1.4rem; }
+#menu.picked .x-key.sec:not([aria-pressed='true'], :hover, :focus) { opacity: 0.78; }
+#xlines g:not(.hot) path { opacity: 0; }
+/* полоски машины справа вверху, без плиты */
+#xsr { top: 9.8rem; width: 21rem; }
+.s-st { gap: 0.85rem; margin: 0; text-shadow: 0 0 0.8rem rgba(12, 7, 24, 0.95); }
+.s-st .x-stat { grid-template-columns: 1fr auto 2.6rem; font-size: 1.25rem; color: #e4defc; }
+.s-st .x-stat b { text-align: right; }
+.s-st .x-stat i:not(.x-cells) { font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; }
+.s-st i.y { color: var(--good); }
+.s-st i.n { color: #ff9aa5; }
+/* над лентой вариантов: что выбираем и кнопка покупки */
+#xvars { left: 29.8rem; right: 29.8rem; height: 10rem; bottom: 11.9rem; clip-path: inset(-2rem 0 -2rem 0); }
+#xvars + .x-ticks { bottom: 10.7rem; right: 50%; translate: 50% 0; }
+#xvars > .x-card { width: 15rem; flex-direction: column; align-items: flex-start; padding: 1rem 1.2rem; }
 #xvars > .x-card[aria-pressed='true'] { --bg: var(--pick); }
-.x-var b { font: 800 1.95rem/0.95 var(--geo); text-transform: uppercase; z-index: 1; }
-#xvars > .pic { padding: 0 1.3rem 1.1rem; justify-content: flex-end; }
+#xhd { position: absolute; left: 30rem; bottom: 23.4rem; font: 800 2.4rem/1 var(--geo); text-transform: uppercase; text-shadow: 0 0 1.2rem rgba(12, 7, 20, 1); }
+#menu[data-w='shop'] .x-act { left: 50%; translate: -50% 0; bottom: 22.7rem; }
+#menu[data-w='shop'] .x-act.low { bottom: 14.6rem; }
+#menu[data-w='shop'] .x-act .x-key { min-width: 0; min-height: 4.4rem; padding: 0.3rem 2.6rem 0; font-size: 2.2rem; }
+#menu[data-w='shop'] .x-act .x-key::before { content: none; }
+#menu[data-w='shop'] #xsub { position: absolute; left: calc(100% + 1.8rem); width: 24rem; font-size: 1.25rem; }
+#menu[data-w='shop'] .x-carsw b { min-width: 22rem; height: 3.6rem; font-size: 2.1rem; padding: 0.3rem 1.6rem 0; }
+#menu[data-w='shop'] .x-carsw .x-key { width: 3.6rem; min-height: 3.6rem; font-size: 2.2rem; }
+.x-var b { font: 800 1.65rem/0.95 var(--geo); text-transform: uppercase; z-index: 1; }
+.x-var em { margin-top: 0.3rem; font: 650 1.08rem/1.1 var(--c); font-style: normal; color: #8ff0bd; z-index: 1; }
+#xvars > .pic { padding: 0 1.1rem 0.9rem; justify-content: flex-end; }
+#xvars > .pic::after { content: ''; position: absolute; inset: 42% 0 0; border-radius: inherit; background: linear-gradient(0deg, rgba(12, 7, 20, 0.95), rgba(12, 7, 20, 0.72) 55%, transparent); pointer-events: none; }
 .pic canvas { object-position: 50% 30%; background: radial-gradient(90% 90% at 50% 40%, #3a2a50, #150c22); opacity: 0; transition: opacity 0.2s; }
 .pic canvas.y { opacity: 1; }
 .x-card.pic, #xvars > .x-card.pic[aria-pressed='true'] { color: #fff; }
@@ -480,7 +534,8 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-var > .x-ic { --s: 4.8rem; position: absolute; right: 0.6rem; top: 0.5rem; }
 .x-var > .x-ic:not(.art) { --s: 2.8rem; right: 1.2rem; top: 1.2rem; }
 .x-fit { position: absolute; left: 0; top: 0; border-radius: var(--r) 0 0.6rem 0; padding: 0.55rem 0.9rem; background: var(--gold); color: var(--ink); font: 700 1.1rem/1 var(--c) !important; text-shadow: none !important; margin: 0 !important; }
-.x-con { position: absolute; left: 50%; bottom: 3rem; width: max-content; max-width: calc(100vw - 12rem); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 3rem; padding: 1.8rem 2.4rem 2rem; pointer-events: auto; }
+.x-con { position: absolute; left: 50%; bottom: 11.9rem; width: max-content; max-width: calc(100vw - 12rem); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6rem 3rem; padding: 1.8rem 2.4rem 2rem; pointer-events: auto; }
+.x-con > .s-t { flex: 1 0 100%; grid-column: 1 / -1; margin: 0; font-size: 2rem; }
 .x-con .x-in { width: 22rem; }
 .x-con .x-seg { max-width: 46rem; }
 .x-con[data-k='col'] { gap: 1.6rem 2.6rem; }
@@ -488,14 +543,13 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-con[data-k='col'] .x-sw { width: 3.1rem; height: 3.1rem; }
 .x-con[data-k='col'] .x-seg { display: grid; grid-template-columns: repeat(3, auto); }
 .x-con[data-k='neo'] { display: grid; grid-template-columns: auto auto auto; }
-.x-con[data-k='neo'] > :nth-child(-n + 2) { grid-row: 1 / 3; align-content: center; }
+.x-con[data-k='neo'] > :is(:nth-child(2), :nth-child(3)) { grid-row: 2 / 4; align-content: center; }
 .x-con[data-k='tun'] { display: grid; grid-template-columns: auto auto auto; }
-.x-con[data-k='tun'] > :first-child { grid-row: 1 / 3; }
+.x-con[data-k='tun'] > :nth-child(2) { grid-row: 2 / 4; }
 .x-con .x-rng { min-width: 22.5rem; }
 #xshopf .x-con .x-text { max-width: 70rem; text-align: center; }
-#xhelp { position: absolute; left: 50%; bottom: 4rem; translate: -50% 0; width: max-content; font: 700 1.7rem/1.3 var(--c); text-align: center; text-shadow: 0 0 1.2rem rgba(12, 7, 20, 1); }
-#xhelp span { display: block; margin-top: 0.5rem; font: 500 1.35rem/1.2 var(--c); color: var(--dim); }
-.x-nums { position: absolute; left: var(--edge); bottom: 3rem; width: 25rem; padding: 1.2rem 1.6rem 1.4rem; pointer-events: auto; }
+#xhelp { position: absolute; left: 50%; bottom: 11.4rem; translate: -50% 0; width: max-content; font: 500 1.25rem/1.2 var(--c); color: var(--dim); text-shadow: 0 0 1.2rem rgba(12, 7, 20, 1); }
+.x-nums { position: absolute; left: var(--edge); bottom: 11.9rem; width: 25rem; padding: 1rem 1.4rem 1.1rem; pointer-events: auto; }
 .x-nums > .x-cap { margin-bottom: 0.6rem; }
 .x-nums div { display: grid; grid-template-columns: 1fr auto 4.6rem; gap: 0.8rem; align-items: baseline; min-height: 2.2rem; font: 550 1.3rem/1.1 var(--c); }
 .x-nums div span { color: var(--dim); white-space: nowrap; }
@@ -503,7 +557,7 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-nums i { font-style: normal; font-weight: 750; text-align: right; font-variant-numeric: tabular-nums; }
 .x-nums i.y { color: var(--good); }
 .x-nums i.n { color: #ff9aa5; }
-.x-side { position: absolute; right: var(--edge); bottom: 3rem; width: 25rem; display: grid; justify-items: end; pointer-events: auto; }
+.x-side { position: absolute; right: var(--edge); bottom: 11.9rem; width: 25rem; display: grid; justify-items: end; pointer-events: auto; }
 .x-side .x-grp { width: 100%; }
 .x-side .x-cols { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .x-side .x-sw { width: 2.8rem; height: 2.8rem; }
@@ -696,17 +750,9 @@ body.w-menu #names { z-index: 0; }
 
 /* мастерская: карточки посередине, под ними кнопка, слева числа, справа цвет. Друг на друга не заходят */
 @media (min-width: 861px) and (min-height: 521px) {
-  #xvars { height: 11.4rem; bottom: 10.5rem; }
-  #xvars + .x-ticks { bottom: 9.2rem; }
-  #xvars + .x-ticks.many { bottom: 22.6rem; }
+  #xvars + .x-ticks.many { bottom: 22.4rem; }
   #xvars + .x-ticks.many b { font-size: 1.6rem; font-weight: 700; text-shadow: 0 0 0.8rem rgba(12, 7, 20, 0.95), 0 0 0.3rem rgba(12, 7, 20, 0.9); }
-  #xvars > .x-card { width: 13rem; padding: 1.1rem 1.1rem 1rem; }
-  #xvars > .pic { padding: 0 1.1rem 1rem; }
   #xvars .x-cells { left: 1.1rem; right: 1.1rem; }
-  .x-var b { font-size: 1.75rem; }
-  #menu[data-w='shop'] .x-act { left: 50%; translate: -50% 0; bottom: 1.8rem; }
-  #menu[data-w='shop'] .x-act .x-key { min-width: 30rem; min-height: 6rem; font-size: 3.3rem; }
-  #menu[data-w='shop'] #xsub { position: absolute; left: calc(100% + 1.6rem); width: 15rem; font-size: 1.25rem; }
 }
 
 /* почти квадратный экран */
@@ -739,6 +785,9 @@ body.w-menu #names { z-index: 0; }
   #menu.x-root { overflow-y: auto; touch-action: pan-y; padding: 0 1.4rem 12rem; }
   #menu.x-root::before { background: linear-gradient(0deg, rgba(12, 7, 20, 0.95) 40%, rgba(12, 7, 20, 0) 62%, rgba(12, 7, 20, 0) 84%, rgba(12, 7, 20, 0.6)); }
   #menu[data-w='shop'] #xlines { display: none; }
+  #xsl { flex-wrap: wrap; }
+  .s-gr { flex: 1 0 100%; max-width: none; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }
+  #xhd { position: static; }
   .x-top { position: sticky; inset: auto; top: 0; padding: 0.6rem 0; height: auto; flex-wrap: wrap; background: rgba(12, 7, 20, 0.86); z-index: 6; }
   .x-logo { display: none; }
   .x-tabs { order: 3; width: 100%; overflow-x: auto; }
@@ -748,8 +797,11 @@ body.w-menu #names { z-index: 0; }
   .x-carsw b { min-width: 0; font-size: 2rem; }
   .x-page { position: static; pointer-events: auto; }
   .x-page.on { padding-top: 40vh; }
-  .x-page[data-p='car'] .x-wing.r .x-cols { display: flex; }
-  .x-page[data-p='car'] .x-wing.r .x-sw { width: 3.4rem; height: 3.4rem; }
+  .g-paint .x-cols { display: flex; flex-wrap: wrap; }
+  .g-paint .x-sw { width: 3.4rem; height: 3.4rem; }
+  .g-band { position: static; flex-direction: column; align-items: stretch; }
+  .g-band .x-stats { grid-template-columns: 1fr 1fr; flex: none; }
+  .g-act { flex-wrap: wrap; }
   .x-glass, .x-floor, .x-deck, .x-ticks, .x-nums, .x-side, .x-con, #xhelp, .x-corner, .x-who, .x-grid, .x-find, #xways, #xmodes, #xchap { position: static; translate: none; transform: none; inset: auto; width: auto; height: auto; max-width: none; }
   .x-glass { display: grid; gap: 1rem; }
   .x-wing, .x-page .x-wing.l, .x-page .x-wing.r, .x-modal .x-wing.l, .x-modal .x-wing.r { position: static; width: auto !important; }
@@ -765,7 +817,6 @@ body.w-menu #names { z-index: 0; }
   .x-act { position: fixed; left: 1.4rem; right: 1.4rem; bottom: 0; padding: 1rem 0 0.6rem; z-index: 5; display: grid; background: linear-gradient(0deg, #0c0714 60%, transparent); }
   .x-act .x-key, #menu[data-w='home'] .x-act .x-key { min-width: 0; width: 100%; }
   #menu[data-w='home'] #xsub { position: static; width: auto; }
-  #xsl, #xsr { display: grid; grid-template-columns: 1fr 1fr; }
   .x-hero { font-size: 4.4rem; }
   .x-page[data-p='home'] .x-wing.r { grid-template-rows: 12rem 10rem 8rem; }
   .x-cols { display: flex; flex-wrap: wrap; }
@@ -808,16 +859,12 @@ body.w-menu #names { z-index: 0; }
 .x-live.on { opacity: 1; }
 
 /* изюминка машины в гараже: значок в круге, имя, что делает, конёк */
-.x-perk { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 1.1rem; align-items: center; margin-top: 0.7rem; padding: 0.7rem 1rem 0.75rem; border-radius: var(--r); background: linear-gradient(100deg, rgba(150, 60, 255, 0.42), rgba(255, 70, 200, 0.16) 70%, rgba(255, 70, 200, 0.05)); }
+.x-perk { display: grid; grid-template-columns: auto 1fr auto; gap: 0.3rem 1.1rem; align-items: center; margin-top: 1.2rem; text-shadow: none; padding: 0.7rem 1rem 0.75rem; border-radius: var(--r); background: linear-gradient(100deg, rgba(150, 60, 255, 0.42), rgba(255, 70, 200, 0.16) 70%, rgba(255, 70, 200, 0.05)); }
 .x-perk[hidden] { display: none; }
 .x-perk svg { grid-row: 1 / span 2; width: 3.8rem; height: 3.8rem; padding: 0.7rem; border-radius: 50%; background: rgba(14, 9, 38, 0.55); box-shadow: 0 0 1.6rem rgba(196, 70, 255, 0.55); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .x-perk b { font: 800 1.6rem/1.1 var(--c); color: #fff; }
 .x-perk span { grid-column: 2 / -1; font: 500 1.3rem/1.3 var(--c); color: #e4defc; }
 .x-perk kbd { align-self: start; min-width: 2rem; padding: 0.35rem 0.5rem; border-radius: 0.5rem; background: rgba(255, 255, 255, 0.16); font: 800 1.3rem/1 var(--c); color: #fff; text-align: center; }
-.x-pane:has(> .x-perk:not([hidden])) { padding: 1.7rem 1.8rem 1.1rem; }
-.x-pane:has(> .x-perk:not([hidden])) > .x-name { font-size: 3.3rem; margin-bottom: 0.4rem; }
-.x-perk + .x-stats { grid-template-columns: 1fr 1fr; margin-top: 0.9rem; gap: 0.75rem 1.8rem; }
-.x-perk + .x-stats .x-stat { font-size: 1.3rem; }
-.x-perk + .x-stats + .x-by { margin-top: 0.75rem; font-size: 1rem; line-height: 1.2; }
 .x-stat.fav { color: #ffc65c; }
-.x-stat.fav > span::after { content: ' · конёк'; }
+.x-stat.fav > span { white-space: nowrap; }
+.x-stat.fav > span::after { content: ' ★'; }

@@ -20,7 +20,7 @@ import { initGift, initPay } from './gift.js';
 import { initTut } from './tut.js';
 import { rims, dress } from './kit.js';
 import { fits, BEST } from './parts.js';
-import { initUI2, wear, settle, bake, packSty, unpackSty } from './ui2.js';
+import { initUI2, wear, settle, bake, packSty, unpackSty, KDF } from './ui2.js';
 import { initMenu } from './menu.js';
 import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
@@ -28,6 +28,7 @@ import { initShop } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
 import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
+import { fxOf, wearFx } from './partfx.js'; // что детали мастерской дают в езде
 import { buildLand } from './land.js';
 import { buildCity } from './city.js';
 import * as FAST from './fast.js';
@@ -1942,12 +1943,13 @@ const LAPS = () => (M.id == 'race' ? CF('laps') : CUR?.laps && M.laps ? CUR.laps
 const NETPH = { power: 1.24, aero: 1.35, drag: 0.88, gripK: 1.04, off: 0.9, turnK: 0.7, driftK: 1.08, driftA: 1.05, tough: 1, ram: 1 };
 // в комнате у всех одна и та же основа под разными кузовами, а купленные улучшения действуют
 // u: ступень улучшения, q: ползунок настройки. Теми же формулами мастерская показывает числа
-function ride(u0, q, ph, id = CARS[OPT.car].id) {
+// fx: прибавки деталей мастерской (fxOf)
+function ride(u0, q, ph, id = CARS[OPT.car].id, fx) {
   const N = !!CUR?.net,
     b = ph || (N ? NETPH : CARS[OPT.car].ph),
     fav = PERK[id]?.u, // конёк машины: это улучшение у неё сильнее в полтора раза
     u = k => u0(k) * (k == fav ? FAVK : 1);
-  return {
+  const R = {
     sens: ([0.72, 1, 1.4][OPT.sens] ?? 1) * (1 + 0.05 * u('h')) * (1 + 0.15 * q('ts')),
     power: (b.power || 1) * (1 + 0.045 * u('e') + 0.018 * u('k') + 0.018 * u('m')) * (1 - 0.05 * q('tg')),
     gripK: (b.gripK || 1) * (1 + 0.024 * u('t') + 0.008 * u('m')) * (1 - 0.012 * q('td')) * (CITY ? 1.08 : 1.12),
@@ -1964,18 +1966,25 @@ function ride(u0, q, ph, id = CARS[OPT.car].id) {
     stf: 1 - 0.18 * q('tk'),
     tough: (b.tough || 1) * (1 - 0.05 * u('a')), // полная броня: урон меньше на 40%. Раньше было 80%, и машину почти нельзя было сбить
     ram: b.ram || 1,
+    finK: b.finK || 1,
+    accK: b.accK || 1,
   };
+  return wearFx(R, fx, id);
 }
+const fxNow = (c, s) => fxOf(s || UI2.styleOf(c), KDF[c.id]);
 function tune() {
   PKS?.clear(P);
   const s = UI2 ? UI2.styleOf(CARS[OPT.car]) : {};
-  Object.assign(P, ride(upOf, k => s[k] || 0));
+  Object.assign(P, ride(upOf, k => s[k] || 0, undefined, undefined, UI2 ? fxNow(CARS[OPT.car], s) : null));
   P.wet = GRIP[RN?.wx || 0];
   if (pv && UI2) wear(pv, CARS[OPT.car], s);
 }
 // Шансы равные: у соперника та же машина и те же восемь ступеней улучшений, что можно купить тебе, та же формула ride и тот же урон.
 // Новичок почти на заводской, гонщик вложился в две-три вещи, у профи и легенды всё на сто процентов
 // Во сколько раз сильнее: новичок и гонщик наравне, профи на 6,5 %, легенда на 16,5 %. В карьере ступень надо суметь пройти, там скорость берёт половину прибавки, а стреляют и жмут нитро так же
+// детали мастерской у соперников: у профи и легенды стоит весь обвес, у гонщика половина
+const FULL = { aero: 16, drag: 0.8, kg: -4, power: 1.8, grip: 0.8, drift: 0, off: 0, tough: 0 },
+  HALF = { aero: 7, drag: 0.4, kg: 0, power: 0.8, grip: 0.3, drift: 0, off: 0, tough: 0 };
 const EDGE = [1, 1, 1.065, 1.165],
   edgeOf = lv => (CUR?.net ? 1 : CUR ? 1 + (EDGE[lv] - 1) / 2 : EDGE[lv]) || 1;
 function rivalTune(c, lv, i) {
@@ -1984,7 +1993,13 @@ function rivalTune(c, lv, i) {
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
   c.up = {};
   UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
-  const R = (c.rd = ride(q => c.up[q], () => 0, k?.ph && k.ph.power ? k.ph : NETPH, k?.id || ''));
+  // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
+  const mine = CARS[OPT.car].ph,
+    ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
+  if (ph !== NETPH && mine?.power) for (const q of ['power', 'drag', 'finK', 'accK', 'gripK', 'turnK', 'aero']) ph[q] = (ph[q] || 1) + ((mine[q] || 1) - (ph[q] || 1)) * 0.75;
+  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', lv > 1 ? FULL : lv ? HALF : null));
+  c.finK = R.finK;
+  c.accK = R.accK;
   c.pw = R.power;
   c.dragK = R.drag;
   c.crn = Math.sqrt(R.gripK / 1.08);
@@ -6851,7 +6866,20 @@ function ui() {
     NET,
     snd,
     upOf,
+    upsOf: id => k => (UPG[id] || {})[k] || 0,
     ride,
+    fxNow,
+    // числа машины как в паспорте вместе с тем, что уже куплено и стоит на ней
+    real(i, st) {
+      const c = CARS[i],
+        Z = c.rl;
+      if (!Z) return null;
+      const no = () => 0,
+        b = ride(no, no, c.ph, c.id),
+        n = ride(this.upsOf(c.id), no, c.ph, c.id, fxNow(c, st)),
+        p = n.power / b.power;
+      return { hp: Z[0] * p * (n.kgT / Z[1]), kg: n.kgT, s: Z[2] / p ** 0.7, v: Z[3] * Math.cbrt((p * b.drag) / n.drag), dr: Z[4] };
+    },
     nextCar,
     // куда идёт выбор: новая машина ещё едет к витрине, а имя и числа уже её
     want: () => WANT ?? OPT.car,
