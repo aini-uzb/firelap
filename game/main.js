@@ -5835,6 +5835,7 @@ function board() {
     fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
   }
   const T_ = [],
+    pod = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
     nx = nx_ || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
@@ -5848,8 +5849,12 @@ function board() {
     R.forEach((c, i) => {
       const left = LAPS() * trk.L - c.dist,
         t = c.fin ?? Math.max(tRace, t0) + Math.max(0.2, left / 52);
-      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
+      const g_ = i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t);
+      // первые трое стоят на ступенях со своими машинами, остальные строками ниже
+      if (i < 3 && R.length > 3) pod.push({ n: i + 1, name: c.name, t: g_, me: c === P, pic: FCS.pic(c) });
+      else T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', g_], me: c === P });
     });
+    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
   }
   SC.board({
     title: fin.t,
@@ -5860,6 +5865,7 @@ function board() {
     notes: [...(fin.up ? [fin.up] : []), ...(!CUR?.net && fin.s < 3 && M.goal[fin.s] ? ['До ' + ['первой', 'второй', 'третьей'][fin.s] + ' звезды: ' + M.goal[fin.s].toLowerCase()] : [])],
     head: fin.rows ? 'Как прошло' : 'Таблица заезда',
     table: T_,
+    pod,
     gifts: (RUN.got || []).splice(0),
     btn: [
       ...(nx

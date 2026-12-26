@@ -42,6 +42,19 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-paid span { color: var(--dim); }
 .x-paid b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .x-paid + .x-sum { margin-top: 0.8rem; transform-origin: 0 50%; }
+/* первые трое: каждый на своей ступени со своей машиной, первый посередине и выше. Верх ступени светится, твоя фиолетовая */
+.x-pod.x-pod { display: grid; grid-template-columns: 1fr 1.16fr 1fr; gap: 0.7rem; align-items: end; min-height: 0; height: 17.6rem; padding: 0 1.4rem; border: 0; }
+.x-pod.x-pod > div { --l: #c9bfe8; --s: 8.2rem; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 0.5rem 0.8rem; align-items: end; align-content: start; min-height: 0; height: var(--s); padding: 1.1rem 0.9rem 0 1.1rem; border: 0; font: 600 1.45rem/1 var(--c); background: linear-gradient(180deg, rgba(150, 120, 230, 0.34), rgba(40, 20, 90, 0.12)); box-shadow: 0 -0.2rem 1.4rem -0.3rem var(--l); }
+.x-pod.x-pod > div::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 0.24rem; border-radius: 1rem; background: linear-gradient(90deg, transparent, var(--l) 18%, #fff 50%, var(--l) 82%, transparent); box-shadow: 0 0 1.2rem var(--l); }
+.x-pod.x-pod .p1 { --l: #ffc83c; --s: 9.6rem; order: 2; background: linear-gradient(180deg, rgba(255, 190, 60, 0.34), rgba(80, 40, 20, 0.1)); }
+.x-pod.x-pod .p2 { order: 1; }
+.x-pod.x-pod .p3 { --l: #ff9a5c; --s: 7.4rem; order: 3; }
+.x-pod.x-pod .me { background: linear-gradient(180deg, rgba(168, 64, 255, 0.85), rgba(255, 60, 240, 0.16)); }
+.x-pod canvas { position: absolute; left: 50%; bottom: calc(100% - 1.1rem); width: 104%; height: auto; transform: translateX(-50%); filter: drop-shadow(0 0.6rem 0.7rem rgba(6, 2, 20, 0.75)); }
+.x-pod.x-pod b { font: 900 3.6rem/0.9 var(--geo); color: #fff; }
+.x-pod.x-pod .p1 b { color: #ffd766; font-size: 4.4rem; }
+.x-pod.x-pod span { grid-column: 1/-1; grid-row: 2; font: 750 1.5rem/1.2 var(--c); color: #fff; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.x-pod.x-pod small { justify-self: end; padding-bottom: 0.2rem; font: 650 1.4rem/1 var(--c); color: #e6dfff; font-variant-numeric: tabular-nums; }
 /* итоги без таблицы мест: название и число */
 .x-res .kv { grid-template-columns: 1fr auto; }
 .x-res .kv span:first-child { font: 550 1.5rem/1.1 var(--c); color: var(--dim); }
