@@ -1,5 +1,6 @@
 // Комната без окон: вход, выход, обрыв, повторный вход, трое и четверо, настройки, старые попадания. Всё на настоящих net.js и online.js.
 // node --import ./tools/phys/reg.mjs tools/qa/net.mjs [номера частей через запятую]
+import './clock.mjs'; // часы на перемотке: занятый компьютер проверку не сбивает
 import { player, wait, till, is, end, WIRE } from './netlab.mjs';
 const only = process.argv[2]?.split(',').map(Number),
   part = async (n, t, f) => {
