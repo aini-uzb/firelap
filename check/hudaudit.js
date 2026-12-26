@@ -50,7 +50,7 @@
   const SKIP = [];
   const look = n => {
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } }
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} [${L[i][1].map(Math.round)}] + ${L[j][0]} [${L[j][1].map(Math.round)}]`); } }
     for (const [a, r] of L) {
       const hd = me && !/имя|кто попал/.test(a) ? hide(r, me) : 0; if (hd > 0) { N.car++; E.push(`на машине ${a}: закрыто ${hd.toFixed(1)}% машины`); }
       if (!/имя|кто попал|огни|сбил|название|на черте|обучение/.test(a) && over(r, [W * 0.3, H * 0.25, W * 0.7, H * 0.7], 3)) { N.road++; E.push('на дороге впереди ' + a); }
@@ -126,7 +126,7 @@
       window.__noin = 1; window.__auto = 0.95;
     },
     // имена друзей из комнаты над машинами: рядом, вдали, со словами и на прицеле
-    async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(3); await see('26_druzya', 1); g.P.arm = [1, 5]; step(20, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
+    async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(30, calmR); await see('26_druzya', 1); g.P.arm = [1, 5]; step(50, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
     // учебный заезд: каждый шаг по очереди
     async urok() {
       g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); await w(30); } step(20); await w(300); $('over').hidden = true; g.TUT.hide(); race(0);

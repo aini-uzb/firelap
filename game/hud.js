@@ -1104,7 +1104,7 @@ export class Hud {
       if (T.c !== c) {
         T.c = c;
         T.dy = dy;
-      } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 12));
+      } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 18));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
       set(T.n, c.nm || c.name);
       cls(T.e, 'fr', c.isNet);
