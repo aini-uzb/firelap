@@ -1765,7 +1765,7 @@ export class Rival {
       }
       if (this.hw_ > 0) cap *= 0.9;
       // Белый Акула входит чуть тише, зато на выходе держит полный газ и дорогу шире
-      if (ch.exit) cap *= A.V[l][(i + 10) % T.N] < A.V[l][i] - 0.5 ? 0.972 : 1.02;
+      if (ch.exit) cap *= A.V[l][(i + 10) % T.N] < A.V[l][i] - 0.5 ? 0.955 : 1.035;
       if (this.rush > 0) {
         this.rush -= dt;
         cap *= 1.06;
@@ -1795,6 +1795,7 @@ export class Rival {
           e = pg + (o?.g ?? -14); // сколько ещё ехать до своего места
         cap = clamp(me.speed + clamp(e * 0.85, e < -70 ? Math.min(-18, me.speed * -0.45) : -18, 34), 0, T.v[i] * K * 1.24 + 9);
         if (o?.v != null) cap = Math.min(cap, o.v);
+        if (me.speed < 7 && !me.wr && e < -2.5 && o) this.rvT = Math.min(11, -e * 0.7);
         this.cool -= dt;
         if (o?.ram) this.ram = 0.12;
         // застрял: через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад и просит поменять ему место
@@ -1960,6 +1961,16 @@ export class Rival {
       bk = 7 * Math.min(1, 4 * (0.9 - this.back));
       this.dv = (this.jS || 1) * 2.6 * Math.min(1, bk / 5);
     }
+    // патруль проскочил, а ты встал: возвращается задним ходом и перекрывает
+    if (this.hunt) {
+      const q = this.rvT > 0 && this.v < 2 && !(this.back > 0) && !(this.emp > 0) && !(this.air > 0.05) ? this.rvT : 0;
+      this.rvT = 0;
+      this.rv = (this.rv || 0) + clamp(q - (this.rv || 0), -14 * dt, 7 * dt);
+      if (this.rv > 0.3) {
+        bk += this.rv;
+        this.dv = clamp((this.ord ? this.ord.d - this.d : 0) * 0.9, -0.32 * this.rv, 0.32 * this.rv);
+      }
+    }
     this.d += (this.dv + this.bv) * dt;
     const w = (this.d > 0 ? f.wl : f.wr) - 1.24;
     if (Math.abs(this.d) > w) {
@@ -2006,9 +2017,10 @@ export class Rival {
     this.steer = clamp(lk * 3.2 + (this.dv ? hv * 0.3 : 0) + this.ys * -0.6, -0.4, 0.4);
     this.pose();
     this.speed = this.v - bk;
-    this.vx = Math.sin(this.yaw) * this.v + f.tz * this.bv;
-    this.vz = Math.cos(this.yaw) * this.v - f.tx * this.bv;
-    this.wheel += (this.v / RW) * dt;
+    const vr = this.v - (this.rv > 0.3 ? this.rv : 0);
+    this.vx = Math.sin(this.yaw) * vr + f.tz * this.bv;
+    this.vz = Math.cos(this.yaw) * vr - f.tx * this.bv;
+    this.wheel += (vr / RW) * dt;
     this.wheelR = this.wheel;
     const sp = Math.min(1, this.v / 20);
     this.pitch += (-this.ax * 0.0026 + noise(this.dist * 0.9, this.ph) * 0.003 * sp - this.pitch) * Math.min(1, dt * 9);

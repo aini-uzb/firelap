@@ -1,6 +1,7 @@
 // Гонщик: уровень, рекорды заездов и испытания дня. Здесь только счёт и правила, окна в pages.js.
 // Сохраняет ключи lvl (за какой уровень уже награждён), rec (рекорды), day (испытания). Старые рекорды rec_smash, rec_stunt, rec_gates, bestG, best2 тоже читает
 import { MODES } from './modes.js';
+import { LANDN } from './lands.js';
 
 // ---------- уровень: опыт складывается из того, что уже копится в счёте игрока, поэтому старое сохранение сразу получает свой уровень
 const XPK = { kill: 12, win: 120, winelim: 120, winhunt: 90, jump: 3, near: 6, arm: 3, tram: 2, prop: 0.5, blk: 5, mine: 8, clean: 40, barrel: 5, flip: 5, stomp: 20, dbl: 2, pass: 3, roofn: 4 },
@@ -79,7 +80,8 @@ export function makeDriver(o) {
       const v = S.get('rec_' + id, 0);
       if (v && !(m[id]?.v >= v)) m[id] = { v };
     }
-    const lap = S.get(map ? 'best3' : 'bestG', null);
+    // лучший круг у каждой карты свой (ключи те же, что KB в main.js)
+    const lap = S.get(!map ? 'bestG' : LANDN[map] == 'les' ? 'best3' : 'best_' + LANDN[map], null);
     if (lap && !(m.lap?.v <= lap)) m.lap = { v: lap };
     return m;
   };
@@ -116,7 +118,11 @@ export function makeDriver(o) {
     if (D && D.d === d && D.b && D.g) return 0;
     let n = 0;
     if (D?.b && D.g && D.d < d) for (let i = 0; i < 3; i++) n += take(i);
-    D = { d, b: stat0(plan(d)), g: [0, 0, 0], row: D?.row || 0, last: D?.last || 0 };
+    // часы переводили назад или поехали в другой пояс: забранное в тот день помним две недели, второй раз не платим
+    const H = { ...D?.h };
+    if (D?.g?.some(Boolean)) H[D.d] = D.g;
+    for (const k of Object.keys(H).sort((a, b) => b - a).slice(14)) delete H[k];
+    D = { d, b: stat0(plan(d)), g: [0, 1, 2].map(i => (H[d]?.[i] ? 1 : 0)), row: D?.row || 0, last: D?.last || 0, h: H };
     S.set('day', D);
     if (n) o.pay(n);
     return n;

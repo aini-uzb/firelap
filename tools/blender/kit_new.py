@@ -1,11 +1,11 @@
 """Обвес новых машин: крылья, губы, пороги, диффузоры, капоты и крыши строятся по поверхности готового файла каждой машины.
-bash tools/blender/run.sh tools/blender/kit_new.py "e30 r8" [sp,sl,…]  ->  tools/blender/out/kit/<код>.npz, детали L0_Zk<ключ><номер>_<материал>
+bash tools/blender/run.sh tools/blender/kit_new.py "e30 r8" [sp,sl,…,ar,ex]  ->  tools/blender/out/kit/<код>.npz, детали L0_Zk<ключ><номер>_<материал>
 Потом python tools/blender/kit_put.py e30 r8 кладёт их в файл машины, blink_pack.py дописывает список в carnew.js.
 Что у кого и какая у машины своя, «фирменная» деталь: таблица kit_new.json. Кирпичики (профиль крыла, подошва, губа) общие с kit_real.py."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit_real as K
 from kit_real import *
-import cario, kit_low as Lo
+import cario, kit_low as Lo, kit_arch as Ar
 OUT = f'{HERE}/out/kit'; TOP = f'{HERE}/out/top'
 CFG = json.load(open(f'{HERE}/kit_new.json', encoding='utf8'))
 WHEEL = r'L0_Z(k|w|y|st|in|sp\d|ty\d?|dc\d|cl\d)'
@@ -15,7 +15,7 @@ class NB(K.Body):
     def __init__(s, i):
         P, I, _ = cario.load(i); o = CFG['cars'].get(i, {}); s.i = i; s.o = o; hw = {k: q for k, q in P.items() if k.startswith('L0_Z') and not re.match(WHEEL, k)}
         s.lamps = {k: q for k, q in hw.items() if re.search(r'_(lens|lensr|lenso|head|brake|signal)$', k)}; s.P = {k: q for k, q in hw.items() if not re.search(r'_(lens|lensr|lenso)$', k)}
-        s.build(); s.z1, s.z0 = I['L']; s.H = I['H']; s.hub = I['hubs']; s.RA = I['RA']; s.W = I['W'][0]; s.cfg = dict(floor=o.get('floor', .16)); s.cloud = None
+        s.build(); s.z1, s.z0 = I['L']; s.H = I['H']; s.hub = I['hubs']; s.RA = I['RA']; s.W = I['W'][0]; s.Wa = I['W']; s.cfg = dict(floor=o.get('floor', .16)); s.cloud = None
         M = np.load(f'{TOP}/{i}.npz'); s.M = {k: M[k] for k in M.files}
     def build(s, dy=0.):
         sh = lambda q: {**q, 'P': (q['P'] - np.array([0, dy, 0], 'f4'))} if dy else q
@@ -215,7 +215,7 @@ def low(B, R, want, o, log):
     """губа, пороги, диффузор, капот, крыша: обычные варианты и фирменный. Высокая машина на время опускается на dy"""
     F = R.get('low', {}); dy = R.get('dy', 0); no = set(R.get('no', []))
     if dy: B.build(dy)
-    Lo.conf(B); t = lambda f: (lambda k: k == f)
+    Lo.tips(B, dy); Lo.conf(B); t = lambda f: (lambda k: k == f)
     def go(n, f):
         if n in no: return
         try:
@@ -250,6 +250,8 @@ def make(i, want):
             try: o['sp19'] = sig(B, R['sig'])
             except Exception: import traceback; log.append(f'sp19: {traceback.format_exc()[-300:]}')
     if any(want(k) for k in ('sl', 'sk', 'df', 'hd', 'rf')): low(B, R, want, o, log)
+    for k in ('ar', 'ex'):
+        if want(k): Ar.make(B, k, R, o, log)
     o = {k: {a: b for a, b in v.items() if b is not None} for k, v in o.items() if v}; log += check(B, o); os.makedirs(OUT, exist_ok=True); f = f'{OUT}/{i}.npz'
     old = {} if not os.path.exists(f) else glbio.load_npz(f); keep = {k: q for k, q in old.items() if not want(re.match(r'L0_Zk([a-z]+)', k)[1])}
     glbio.save_npz({**keep, **{f'L0_Zk{n}_{m}': q for n, d in o.items() for m, q in d.items()}}, f)

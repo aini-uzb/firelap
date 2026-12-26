@@ -15,7 +15,7 @@ import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
 import { LANDN, LANDS } from './lands.js';
-import { trackOf } from './tracks.js';
+import { TRACKS, trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
@@ -61,8 +61,10 @@ import { initBook } from './book.js';
 import { Faces } from './faces.js';
 import { KB as KY } from './keys.js';
 import { nicks } from './names.js';
+import { heal } from './saves.js'; // починка испорченного сохранения
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
+heal(); // до первого чтения: битая запись не должна мешать игре открыться
 const store = {
   get(k, d) {
     try {
@@ -2079,7 +2081,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: LANDN.flatMap((q, i) => (!i || q ? [i] : [])), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: TRACKS.filter(t => t.net !== 0).map(t => t.id), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2111,7 +2113,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       save();
       if (st == 'menu') wetSet();
     }
-    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset(), by: nBy } }).catch(() => {});
+    NET.share();
     netUI();
   };
 const NET = new Net({
@@ -2120,19 +2122,22 @@ const NET = new Net({
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
   ui: () => netUI(),
+  // условия поменяли, когда ты уже нажал «Готов»
+  changed: by => (snd.UIS.leave(), hint((by && by != myName() ? by + ' поменял условия' : 'Условия поменялись') + '. Нажми «Готов» ещё раз')),
   pay: (f, p) => PAY?.seen(f, p),
   joined(f) {
     snd.UIS.join();
   },
-  left(f) {
+  left(f, w) {
+    PAY?.left(f, w);
     snd.UIS.leave();
     const n = NV[f.slot];
     if (n) n.v.root.visible = false;
     f.lb?.remove();
   },
   remap(m, code) {
-    // у хозяина игра новее и карты с таким номером у нас нет: не зацикливаемся на перезагрузке, а говорим как есть
-    if (m && !LANDN[m]) return void (NET.quit(), hint('У друга новее версия игры: этой карты у тебя нет. Обнови игру', 6), netUI());
+    // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
+    if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}
@@ -2166,6 +2171,19 @@ const NET = new Net({
     if (!$('how').hidden) TUT.close();
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
+    if (!$('ask').hidden) MENU.askClose();
+    FILM?.stop();
+    if (UI2.ph.on) UI2.photo(0);
+    // пока ждал друзей, начал свой заезд: тот отменяется, а кнопка старта снова свободна
+    MENU.flow.done();
+    MENU.reset();
+    // примерка без покупки в гонку не едет: ни деталь, ни машина
+    SHOP?.drop();
+    WANT = null;
+    if (!hasCar(OPT.car)) {
+      pickCar([OPT.last, 0, ...CARS.keys()].find(i => CARS[i] && !CARS[i].off && hasCar(i) && GAR.here(i)) ?? 0);
+      save();
+    }
     document.activeElement?.blur?.();
     snd.start();
     SC?.reveal(CUR.n, CUR.t);
@@ -2217,6 +2235,13 @@ const NET = new Net({
       c.out = 1;
       msg(NET.name(f) + ' вышел', riv.some(q => !q.out) ? '' : 'Можешь доехать один', 3);
     }
+  },
+  back(f) {
+    const c = f.car;
+    if (!c || !c.out || st == 'menu') return;
+    c.out = c.hid = 0;
+    views[c.vi + 1].root.visible = true;
+    msg(NET.name(f) + ' на трассе', '', 2);
   },
 });
 // машина друга своя в каждом месте комнаты: кузов и цвет как у него
@@ -2567,11 +2592,11 @@ function beacon() {
   const d = Math.hypot(q.x - P.x, q.z - P.z);
   bcn.children[0].scale.set(1, Math.min(3, 0.5 + d / 140), 1);
 }
-// стрелка поворота с расстоянием и короткий путь
+// подсказка дороги: слишком быстро для поворота, короткий путь, прыжок, дорога к отметке, занос. Обычные повороты видно на карте.
+// Показывает её hud.js, и только когда середина сверху свободна
 let cueK = '';
 function turnCue() {
-  const e = $('turn');
-  if (!e) return;
+  if (!HU) return;
   const on = st == 'race' && !P.wr && trk.free && !/stunt|free|smash/.test(M.id);
   let t = '',
     c = '';
@@ -2605,9 +2630,8 @@ function turnCue() {
       t = (D.sg > 0 ? '↖ ' : '↗ ') + (D.roof ? 'По крыше' : 'Сквозь дом') + (dg > 10 ? ' ' + Math.round(dg / 10) * 10 + ' м' : '');
       c = 'rf';
     } else if (k && bd < 230 && k.k > 1 / 145 && P.off < 14 && P.alt < 2) {
-      t = (k.sg > 0 ? '←' : '→') + ' ' + Math.round(bd / 10) * 10 + ' м';
       if (P.speed > Math.sqrt(27 / k.k) && bd < 120) {
-        t = (k.sg > 0 ? '←' : '→') + ' ' + KY.show('hb') + ' и занос';
+        t = (k.sg > 0 ? '← ' : '') + 'Тормози' + (k.sg > 0 ? '' : ' →');
         c = 'hot';
       }
     }
@@ -2629,9 +2653,7 @@ function turnCue() {
   const key = t + c;
   if (key !== cueK) {
     cueK = key;
-    e.textContent = t;
-    e.className = c;
-    e.style.opacity = t ? 1 : 0;
+    HU.cue(t, c);
   }
 }
 // ---------- задания
@@ -2667,42 +2689,14 @@ function stat(k, v, max) {
     }
   }
 }
-let toastQ = [],
-  toastT = 0;
+// задание выполнено посреди заезда: одна строка сверху, ждёт, пока там не будет ничего важнее
 function toast(a, b) {
-  toastQ.push([a, b]);
-}
-function toasts(dt) {
-  const e = $('toast');
-  if (toastT > 0) {
-    if ((toastT -= dt) < 0.35) e.classList.remove('on');
-    return;
-  }
-  if (!toastQ.length) return;
-  const [a, b] = toastQ.shift();
-  e.replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: a }),
-    Object.assign(document.createElement('span'), { textContent: b }),
-  );
-  e.classList.add('on');
-  toastT = 3.4;
+  HU?.say(a, b, 3, { p: 1, w: 30, c: 'gold' });
 }
 const TOLD = {}; // сколько раз уже рассказали про способность
+// мелкая строка справа под временем. Сколько их и какая важнее, решает hud.js
 function feed(t, c = '') {
-  const f = $('feed'),
-    // та же строка второй раз подряд не встаёт под первой, а держится дольше
-    old = t.nodeType ? null : [...f.children].find(q => q.textContent === t && q.className === c),
-    e = t.nodeType ? t : old || document.createElement('div');
-  if (!old) {
-    if (e !== t) {
-      e.textContent = t;
-      e.className = c;
-    }
-    f.append(e);
-    while (f.children.length > 3) f.firstChild.remove();
-  }
-  clearTimeout(e.off_);
-  e.off_ = setTimeout(() => e.remove(), e.ms || 2300);
+  HU?.note(t, c);
 }
 function cash(n) {
   RUN.cash += n;
@@ -2829,10 +2823,17 @@ function modeStep(dt) {
     RUN.on2 = 0;
   }
   if (M.id == 'hunt') PO?.step(dt);
-  // стоять и пятиться в погоне нельзя: патруль рядом задерживает за три секунды. Иначе три звезды давали за езду на месте
+  // стоять и пятиться в погоне нельзя: патруль рядом задерживает. Иначе три звезды давали за езду на месте.
+  // Полным ходом счёт идёт, когда экипаж вплотную и ты стоишь; выбираешься от стены или патруль ещё далеко: втрое медленнее
   if (M.id == 'hunt' && !P.wr) {
-    const c = P.speed < 8 && tRace > 4 && riv.find(c => !c.wr && Math.hypot(c.x - P.x, c.z - P.z) < 18);
-    RUN.bust = c ? (RUN.bust || 0) + dt : Math.max(0, (RUN.bust || 0) - dt * 2);
+    let c = null,
+      near = 18;
+    if (P.speed < 8 && tRace > 4)
+      for (const q of riv) {
+        const r = Math.hypot(q.x - P.x, q.z - P.z);
+        if (!q.wr && r < near && !(Math.abs(q.y - P.y) > 3)) ((near = r), (c = q));
+      }
+    RUN.bust = c ? (RUN.bust || 0) + dt * (near < 8 ? 1 : 0.6) * (P.speed < 3 ? 1 : 0.55) : Math.max(0, (RUN.bust || 0) - dt * 2);
     if (RUN.bust > 0.8 && !(RUN.bw > U.time.value)) {
       RUN.bw = U.time.value + 2.4;
       msg('Тебя берут!', 'Жми газ', 1.4);
@@ -3062,19 +3063,9 @@ function toMenu() {
   P.steer = 0.34;
   mode('menu');
 }
-let msgT = 0;
+// главная строка сверху посередине. Порядок и важность: RANK в hud.js
 function msg(a, b, t = 2.2) {
-  const e = $('msg');
-  e.textContent = a;
-  if (b) {
-    const s = document.createElement('small');
-    s.textContent = b;
-    e.append(s);
-  }
-  e.style.opacity = 1;
-  // толчок сообщения: раньше его заводили снятием класса и вопросом о ширине, а это лишняя раскладка всех приборов посреди кадра
-  if (!calm) e.animate([{ transform: 'translate(-50%, -14px)' }, { transform: 'translateX(-50%)' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-  msgT = t;
+  HU?.say(a, b, t);
 }
 const key = {},
   I = { st: 0, th: 0, br: 0, hb: 0, hold: false };
@@ -3227,7 +3218,7 @@ function unstick(dt) {
   }
   if (stuT > 2.2 && !stuH) {
     stuH = 1;
-    msg('Застрял?', touch || !KY.keys('reset').length ? 'Сейчас вернём на трассу' : KY.show('reset') + ' вернёт на трассу', 1.6);
+    msg('Застрял?', 'Сейчас вернём на трассу', 1.6);
   }
   if (stuT > 4.2) {
     stuT = stuH = 0;
@@ -3279,9 +3270,17 @@ for (const [i, k] of [
 }
 $('tC').onclick = nextCam;
 $('tP').onclick = () => pause();
-let gpB = {};
+let gpB = {},
+  gpN = 0, // пауза снята: кнопка, которой её сняли, ещё зажата и второй раз не считается
+  gpT = -1e9; // когда последний раз управляли геймпадом
 function input() {
-  const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+  const g = KY.gamepad();
+  // геймпад пропал посреди заезда: зажатое отпущено, а если играли на нём, игра ждёт на паузе
+  if (!g && gpB.on) {
+    gpB = {};
+    xOn = false;
+    if (performance.now() - gpT < 8000 && !paused && !CUR?.net && !window.__auto) pause();
+  }
   const k = a => (KY.held(a, key) ? 1 : 0);
   let s = (k('lf') || tb.l ? 1 : 0) - (k('rt') || tb.r ? 1 : 0),
     th = k('gas') || tb.g ? 1 : 0,
@@ -3290,6 +3289,8 @@ function input() {
     ns = k('nos') || tb.n ? 1 : 0;
   I.fast = 0;
   if (g) {
+    gpB.on = true;
+    if (g.buttons.some(b => b.pressed) || Math.abs(g.axes[0] || 0) > 0.3) gpT = performance.now();
     const x = g.axes[0] || 0;
     if (Math.abs(x) > 0.08) {
       s = -Math.sign(x) * Math.pow((Math.abs(x) - 0.08) / 0.92, 1.5);
@@ -3303,7 +3304,7 @@ function input() {
     ns = ns || v('nos') > 0.4 ? 1 : 0;
     const ed = (a, f, up) => {
       const b = v(a) > 0.4;
-      if (b && !gpB[a]) f();
+      if (b && !gpB[a] && !gpN) f();
       else if (!b && gpB[a]) up?.();
       gpB[a] = b;
     };
@@ -3313,6 +3314,7 @@ function input() {
       ed('back', xDown, xUp);
     }
     if ((st == 'race' || st == 'grid') && !KY.wait) ed('pause', () => pause());
+    gpN = 0;
   }
   if (st == 'grid' && !CUR?.auto) {
     if (th > 0.4 && !(I.t0 > 0.4)) RUN.gs = cd;
@@ -4087,7 +4089,7 @@ function impact(e) {
     if (big && killCam(c, e.top ? 'Прыжок на крышу' : 'Таран кузовом', 'нитро +30%')) return;
     slow = big ? 1 : 0.75;
     slowK = 0.36;
-    msg(e.top ? 'Приземлился на голову!' : 'Выбил!', c.name + ' разбит, нитро +30%', 2);
+    if (e.top) msg('Приземлился на голову!', c.name + ' разбит', 1.8); // простой таран и так виден в строке справа
   } else if (c.hunt && !(me && e.rear) && !P.nosOn) {
     if (!(c.bite > U.time.value)) {
       c.bite = U.time.value + 0.9;
@@ -4178,8 +4180,7 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k, how) {
   cc.wa = cc.yaw + 2.4;
   cc.ox = cc.oy = 0;
   valid = false;
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   snd.die();
   VO?.dead(who || k != null);
   const cop = who && M.id == 'hunt';
@@ -4755,7 +4756,6 @@ function killOf(c, k) {
   if (!killCam(c, k == null ? 'Таран кузовом' : ARMS[k].n, '+80 ₽', k)) {
     slow = 0.6;
     slowK = 0.45;
-    msg('Ты сбил', c.name + ', +80 ₽', 1.8);
   }
 }
 // замедленный показ: камера уходит к разбитой машине, твою в это время ведёт автопилот и её нельзя задеть
@@ -4801,8 +4801,7 @@ function killCam(c, by, pr, k) {
   cc.init = 3;
   cc.oc = 1;
   P.ghost = Math.max(P.ghost, 1.7);
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   HU?.card($('kcT'), '#2fe07f', 'Ты сбил', c.name, k, by + ', ' + pr, P, c);
   document.body.classList.add('kc');
   snd.sink(620, 1.2, 0.5, 0.8); // показ сбитого: мир глуше, взрыв и печать слышны
@@ -5497,11 +5496,7 @@ function step(dt) {
         P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
         endRace();
       } else
-        msg(
-          fmt(t),
-          pb ? 'Личный рекорд' : valid ? (P.lapN == LAPS() ? 'Последний круг' : 'Круг ' + P.lapN) : 'Вне трассы, в рекорд не идёт',
-          2.8,
-        );
+        msg(P.lapN == LAPS() ? 'Последний круг' : pb ? 'Личный рекорд' : 'Круг ' + P.lapN, fmt(t) + (pb ? (P.lapN == LAPS() ? ', личный рекорд' : '') : valid ? '' : ', вне трассы, не в счёт'), 2.6);
       valid = true;
     }
     if (
@@ -5865,7 +5860,7 @@ let shake = 0,
 function rumble(a, b, ms) {
   if (!OPT.vib) return;
   try {
-    const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+    const g = KY.gamepad();
     g?.vibrationActuator
       ?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(a, 0, 1), weakMagnitude: clamp(b, 0, 1) })
       ?.catch?.(() => {});
@@ -5890,7 +5885,8 @@ function endRace() {
   if (M.id == 'race') {
     s = p == 1 ? 3 : p == R.length ? 0 : p == 2 ? 2 : p == 3 ? 1 : 0; // последнему звёзд нет, даже если соперник один
     if (p == 1) stat('win', 1);
-  } else {
+  } else if (CUR?.net) s = netStars(p, R.length);
+  else {
     const c = riv[0],
       d = (c.fin ?? tRace + etaOf(c)) - P.fin;
     s = d > 3 ? 3 : d > 0 ? 2 : d > -3 ? 1 : 0;
@@ -5902,7 +5898,7 @@ function finish() {
   if (KC) kcEnd();
   st = 'finish';
   overT = CUR?.net ? 3 : calm ? 2 : 1.9;
-  toastQ.length = 0; // выполненные задания покажут итоги
+  HU?.clear(); // выполненные задания покажут итоги
   if (!CUR?.net && !calm) {
     slow = 1.5;
     slowK = 0.32;
@@ -5931,7 +5927,7 @@ function finish() {
   const up = DRV.grew();
   fin.lv = up?.pay || 0; // за новый уровень платят отдельно, строкой в наградах
   RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(up ? [{ k: 'lvl', t: up.name + ', уровень ' + up.l, s: 'Награда ' + up.pay.toLocaleString('ru') + ' ₽', n: up.l }] : []), ...(RUN.got || [])];
-  $('msg').style.opacity = 0;
+  HU?.clear();
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);
   else SC.finish({ big: win ? '1' : pl ? pl[1] : fin.t, small: win ? fin.t : pl ? 'место' : fin.s ? 'Звёзд: ' + fin.s + ' из 3' : 'Без звёзд', kind: fin.kind });
 }
@@ -5979,14 +5975,62 @@ function payout() {
   if (rest) fin.pay.length && fin.pay[0][1] + rest > 0 ? (fin.pay[0][1] += rest) : (fin.pay = [['За заезд', c]]);
   pay(-c);
 }
-function board() {
-  if (CUR?.net) {
+// в комнате звёзды за место среди живых людей
+const netStars = (p, n) => (p == 1 ? 3 : p == 2 && n > 2 ? 2 : 1),
+  netTitle = () => {
     const R = ranking(),
       p = R.indexOf(P) + 1;
-    fin.t = p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый';
-    fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
+    return [p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый', netStars(p, R.length)];
+  };
+// строки таблицы заезда: место, имя, подпись, время
+function boardRows() {
+  const R = ranking(),
+    t0 = R[0].fin ?? tRace;
+  let tp = t0;
+  return R.map((c, i) => {
+    const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))), // кто ещё едет: примерное время, порядок всегда сходится с местами
+      f = c.net; // машина друга: пока не доехал, время не выдумываем
+    return {
+      L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : f && f.fp?.r && NET.F.includes(f) ? 'готов' : '', f && c.fin == null ? 'ещё едет' : c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)],
+      me: c === P,
+    };
+  });
+}
+// итоги в комнате живые: кто доехал позже, получает своё настоящее время, и таблица у всех одна и та же
+let nbK = '',
+  nbT = 0;
+function netBoard(dt) {
+  if ((nbT -= dt) > 0 || $('over').hidden) return;
+  nbT = 0.25;
+  const L = boardRows(),
+    [t] = netTitle(),
+    a = $('again'),
+    k = JSON.stringify([L, t, NET.F.length, NET.rdy]);
+  if (k == nbK) return;
+  nbK = k;
+  fin.t = t;
+  $('over').querySelector('.x-name').textContent = t;
+  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(L));
+  if (!a) return;
+  a.disabled = !NET.F.length;
+  a.querySelector('.x-t').textContent = !NET.F.length ? 'Друзья вышли' : NET.rdy ? 'Ждём остальных' : 'Ещё раз';
+}
+function board() {
+  if (CUR?.net) {
+    const [t, n] = netTitle(),
+      d = (n - fin.s) * 260; // пока шли последние секунды, место уточнилось: деньги тоже
+    fin.t = t;
+    if (d) {
+      fin.s = n;
+      fin.c += d;
+      if (fin.pay[0]) fin.pay[0][1] += d;
+      pay(-d);
+    }
+    nbK = '';
+    nbT = 0;
   }
   const T_ = [],
+    pod = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
     nx = nx_ || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
@@ -5995,13 +6039,12 @@ function board() {
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
   else {
-    const R = ranking(),
-      t0 = R[0].fin ?? tRace;
-    let tp = t0;
-    R.forEach((c, i) => {
-      const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))); // кто ещё едет: примерное время, порядок всегда сходится с местами
-      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
-    });
+    // первые трое стоят на ступенях со своими машинами, остальные строками ниже. В комнате все строками: таблица там живая (netBoard)
+    const L = boardRows(),
+      R = ranking();
+    if (!CUR?.net && L.length > 3) pod.push(...L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], me: r.me, pic: FCS.pic(R[i]) })));
+    T_.push(...L);
+    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
   }
   SC.board({
     title: fin.t,
@@ -6012,6 +6055,7 @@ function board() {
     notes: [...(fin.up ? [fin.up] : []), ...(!CUR?.net && fin.s < 3 && M.goal[fin.s] ? ['До ' + ['первой', 'второй', 'третьей'][fin.s] + ' звезды: ' + M.goal[fin.s].toLowerCase()] : [])],
     head: fin.rows ? 'Как прошло' : 'Таблица заезда',
     table: T_,
+    pod,
     gifts: (RUN.got || []).splice(0),
     btn: [
       ...(nx
@@ -6040,21 +6084,15 @@ function board() {
   $('hud').hidden = true;
   $('again').onclick = () => {
     if (CUR?.net) {
-      if (!NET.friend) {
-        hint2('Друзья вышли из комнаты');
-        return;
-      }
-      NET.ready();
-      $('again').querySelector('.x-t').textContent = 'Ждём остальных';
-      return;
+      if (NET.friend) NET.ready();
+      return netBoard(9);
     }
     again_();
   };
   $('tomenu').onclick = () => SC.cover(toMenu, '', '', 260);
   $('over').querySelector('.main')?.focus();
 }
-const hint2 = t => msg(t, '', 2),
-  // тот же заезд ещё раз: коротко, без полного пролёта
+const // тот же заезд ещё раз: коротко, без полного пролёта
   again_ = () =>
     SC.cover(
       () => {
@@ -6120,6 +6158,7 @@ function pause() {
   if (!paused) {
     o.hidden = true;
     last = performance.now();
+    gpN = 1;
     return;
   }
   const b = node_('div', 'x-glass'),
@@ -7494,10 +7533,8 @@ const set = (e, t) => {
 const LIME = '#ffc21a',
   RCs = RC.map(c => new T.Color(c).getHexString());
 function hud(dt) {
-  if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0;
   if (st == 'menu') return;
   HU.frame(dt);
-  toasts(dt);
   if (camI == 1 && (hudT -= dt) <= 0) {
     hudT = 0.09;
     CarView.dash(Math.round(Math.abs(P.speed) * 3.6), st == 'grid' ? 'N' : P.gear < 0 ? 'R' : P.gear, P.rpm);
@@ -7562,6 +7599,7 @@ function makeHud() {
     ranking,
     laps: () => LAPS(),
     smk: () => smk(),
+    boss: c => !!CF('boss') && c.name === CF('boss'),
     feed,
     slot(i) {
       for (let n = 0; n < i; n++) swapArm();
@@ -7626,6 +7664,7 @@ function advance(dt) {
     guide();
     driftFx(dt);
     if (st == 'finish' && overT > 0 && (overT -= dt) <= 0) board();
+    else if (st == 'finish' && overT <= 0 && CUR?.net) netBoard(dt);
   }
   const rx = cam.matrixWorld.elements;
   {

@@ -84,7 +84,7 @@ def raster(P, names, ax=(0, 1, 2), sg=1, x0=-1.15, x1=1.15, y0=0., y1=1.3, d=.00
     a = tempfile.mktemp('.tri'); b = a + '.out'
     L = np.concatenate(L)
     with open(a, 'wb') as f: f.write(struct.pack('<I', len(L)) + L.tobytes() + np.concatenate(N).tobytes() + np.concatenate(I).tobytes())
-    subprocess.run(['node', f'{D}/raster.mjs', a, b, str(W), str(H)], check=True, creationflags=0x4000 if os.name == 'nt' else 0)
+    subprocess.run(['node', f'{D}/raster.mjs', a, b, str(W), str(H)], check=True, creationflags=0x4000 if os.name == 'nt' and not os.environ.get('FAST') else 0)
     q = open(b, 'rb').read(); os.remove(a); os.remove(b)
     m = W * H * 4
     return np.frombuffer(q[:m], '<f4').reshape(H, W).astype('f8'), np.frombuffer(q[m:2 * m], '<i4').reshape(H, W), np.frombuffer(q[2 * m:], '<i4').reshape(H, W)

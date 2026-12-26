@@ -33,10 +33,14 @@ def authors():
 
 A = authors()
 size, new, cred, ok = {}, [], [], True
+WAS = open(f'{G}/carnew.js', encoding='utf8').read() # снятая с игры машина (файла нет) остаётся строкой в списке: номера машин лежат в сохранениях
+was = lambda pat: (lambda m: json.loads(m[1]) if m else None)(re.search(pat, WAS, re.M))
 for i, r in REC.items():
     p = f'{G}/assets/cars/{i}.glb'
     if r.get('off'): continue
     if not os.path.exists(p):
+        a, b = was(rf'^  (\{{"id": "{i}".*\}}),$'), was(rf'^  {i}: (\{{.*\}}),$')
+        if a and b: size[i] = b; new.append(a); cred.append((r['name'], *r['by'])); print(f'{i}: файла нет, строка в списке оставлена'); continue
         print(f'{i}: файла ещё нет, в игру не попадёт'); continue
     c = head(p)
     if 'hubs' not in c: print(f'{i}: старый файл без размеров, собери заново'); continue
@@ -44,8 +48,9 @@ for i, r in REC.items():
         if k not in r: print(f'{i}: в записи нет «{k}»'); ok = False
     if 'by' not in r and r['file'] in A: r['by'] = A[r['file']]
     if 'by' not in r: print(f'{i}: нет автора, без него машину в игру не ставим'); ok = False; continue
-    s = {k: c[k] for k in ('hubs', 'R', 'RA', 'W', 'pipes', 'py', 'pz', 'lip', 'tl', 'hl', 'drv', 'eye', 'H', 'L', 'wd', 'lie', 'st', 'tr', 'own', 'up', 'plate', 'ps', 'pd', 'stc', 'sta', 'bd', 'rn', 'rt', 'kit', 'kn', 'bs', 'lid', 'pp', 'sc') if c.get(k) is not None}
+    s = {k: c[k] for k in ('hubs', 'R', 'RA', 'W', 'pipes', 'py', 'pz', 'lip', 'tl', 'hl', 'drv', 'eye', 'H', 'L', 'wd', 'lie', 'st', 'tr', 'own', 'up', 'plate', 'ps', 'pd', 'stc', 'sta', 'bd', 'rn', 'rt', 'kit', 'kn', 'bs', 'lid', 'pp', 'sc', 'pod', 'on') if c.get(k) is not None}
     s.update({k: r[k] for k in ('plate', 'ps', 'pd', 'rn', 'rt', 'up', 'tr', 'st_', 'eye', 'drv', 'scr', 'pp', 'tl') if k in r})
+    if not s.get('own') and 'eye' not in r: s['eye'] = [s['eye'][0], s['eye'][1], round(s['eye'][2] - .06, 3)] # свой салон собран игрой: чуть дальше от руля, иначе руля не видно
     if 'pipes' in r: L = r['pipes']; s.update(pipes=[p[0] for p in L], py=round(sum(p[1] for p in L) / len(L), 3), pz=round(min(p[2] for p in L), 3)) # огонь нитро и дым, без новой сборки
     if 'pp' not in r and s.get('pp') is not None and (s.get('plate'), s.get('ps')) != (r.get('plate', c.get('plate')), r.get('ps', c.get('ps'))): s.pop('pp') # номер переставили после сборки: игра найдёт место сама
     s['colx'], s['rimx'], s['rimR'] = hx(c['col']), hx([max(v, .012) for v in c.get('rimc', [.4, .4, .42])]), c.get('rimR', .25)
