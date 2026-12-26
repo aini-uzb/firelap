@@ -1,0 +1,63 @@
+<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"three":"/game/three/build/three.module.js","three/addons/":"/game/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+const send = b => fetch('/done', { method: 'POST', body: b });
+const VW = { R: '2.6,4.6,1.5,-1.5,0.8,32', B: '3.1416,4.2,1.35,-1.4,0.75,32', M: '0.3,2.7,0.8,1.95,0.48,34', a: '0.6,7.2,1.2,0,0.55,25', f: '0,6.2,0.9,0.2,0.6,22', s: '1.5708,8.6,0.85,0,0.6,26', q: '2.5,7.2,1.35,0,0.6,25', r: '3.1416,6.2,1.1,-0.2,0.6,22', t: '0.01,6.5,6.6,0,0.6,40', w: '2.5,4.6,1.7,-1.6,0.95' };
+const lin = h => new T.Color(parseInt(h, 16));
+const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); R.toneMapping = T.ACESFilmicToneMapping; R.outputColorSpace = T.SRGBColorSpace;
+const pm = new T.PMREMGenerator(R);
+function envScene(night) { // день: небо, горизонт, две длинные лампы; ночь: тёмное небо и редкие фонари
+  const s = new T.Scene(), m = new T.ShaderMaterial({ side: T.BackSide, uniforms: { n: { value: night ? 1 : 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;uniform float n;void main(){vec3 v=normalize(d);float h=pow(1.-max(v.y,0.),4.),a=abs(fract(atan(v.x,v.z)/3.14159*3.+9.)-.5);vec3 c;
+  if(n<.5){float k=.42+.75*h;if(v.y>.34&&v.y<.48&&a<.36)k=3.6;if(v.y>.86)k=2.2;c=vec3(.93,.98,1.07)*k;if(v.y<0.)c=vec3(.20,.195,.19)*(1.+.8*pow(1.+v.y,6.));}
+  else{c=vec3(.010,.012,.02)+vec3(.05,.035,.03)*h*.6;if(v.y>.26&&v.y<.31&&a<.12)c=vec3(3.4,2.6,1.7);if(v.y<0.)c=vec3(.012);}gl_FragColor=vec4(c,1.);}` });
+  s.add(new T.Mesh(new T.SphereGeometry(50, 64, 32), m)); return s;
+}
+const ENV = [pm.fromScene(envScene(false), 0, .1, 100).texture, pm.fromScene(envScene(true), 0, .1, 100).texture];
+const TA = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, MX = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+async function car(url) {
+  const b = await (await fetch(url)).arrayBuffer(), D = new DataView(b), n = D.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), B = 28 + n;
+  const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], F = TA[a.componentType], c = NC[a.type], sz = F.BYTES_PER_ELEMENT, st = v.byteStride ? v.byteStride / sz : c, d = new F(b.slice(B + (v.byteOffset || 0), B + (v.byteOffset || 0) + v.byteLength)), o = a.type == 'SCALAR' && sz <= 4 && !a.normalized ? new Uint32Array(a.count) : new Float32Array(a.count * c), k = a.normalized ? 1 / MX[a.componentType] : 1, q = (a.byteOffset || 0) / sz; for (let j = 0; j < a.count; j++) for (let e = 0; e < c; e++) o[j * c + e] = d[q + j * st + e] * k; return o; };
+  let tex = null; if (J.images?.length) { const v = J.bufferViews[J.images[0].bufferView]; tex = new T.Texture(await createImageBitmap(new Blob([new Uint8Array(b, B + v.byteOffset, v.byteLength)]))); tex.flipY = false; tex.colorSpace = T.SRGBColorSpace; tex.needsUpdate = true; }
+  const L = J.nodes.map(nd => { const m = /^L(\d)_Z([a-z]*\d*)_([a-z]+\d?)$/.exec(nd.name); if (!m) return null; const p = J.meshes[nd.mesh].primitives[0], A = p.attributes; return { lod: +m[1], z: m[2], c: m[3], get: () => { const P = acc(A.POSITION), s = nd.scale[0], t = nd.translation; for (let i = 0; i < P.length; i++) P[i] = P[i] * s + t[i % 3]; return { P, N: acc(A.NORMAL), O: A._AO != null ? acc(A._AO) : null, K: A.COLOR_0 != null ? acc(A.COLOR_0) : null, U: A.TEXCOORD_0 != null ? acc(A.TEXCOORD_0) : null, I: acc(p.indices) }; } }; }).filter(Boolean);
+  return { L, X: J.asset.extras, tex };
+}
+async function run(q) {
+  const lm = await import('/game/lamps.js').catch(() => import('/abs/E:/GameTools/cars/game/lamps.js')).catch(() => null);
+  const w = +(q.w || 640), h = +(q.h || 360), V = q.vs.split('|').map(s => { const [a, b = ''] = s.split(':'); return [(VW[a] || a).split(',').map(Number), Object.fromEntries(b.split(',').filter(Boolean).map(t => t.split('=')))]; }), cols = +(q.cols || V.length), n = q.ids.length * V.length, S = document.createElement('canvas'), x = S.getContext('2d'); S.width = w * cols; S.height = h * Math.ceil(n / cols); let nn = 0;
+  R.setPixelRatio(1); R.setSize(w * 2, h * 2);
+  for (const id of q.ids) {
+    const C = await car(q.file ? '/abs/' + q.file : /[\/]/.test(id) ? '/abs/' + id : `/game/assets/cars/${id}.glb`), X = C.X; let key = '', scene, U;
+    for (const [v, own] of V) {
+      const o = { ...q, ...own }, k2 = JSON.stringify([o.kit, o.lod, o.hide, o.only, o.mat, o.col, o.col2, o.off, o.pod, o.wire, o.nm, o.nolens]);
+      if (k2 != key) {
+        key = k2; scene = new T.Scene(); const lod = +(o.lod || 0), kit = (o.kit || '').split(',').filter(Boolean), hide = new Set((o.hide || '').split(',').filter(Boolean)), only = o.only != null ? new Set(o.only.split(',')) : null, om = o.mat ? new Set(o.mat.split(',')) : null;
+        const P1 = lin(o.col || 'c8ccd0'), P2 = lin(o.col2 || '101114'), M = (c, r, m, e = {}) => ({ color: c instanceof T.Color ? c : lin(c), roughness: r, metalness: m, ...e }), cc = { clearcoat: 1, clearcoatRoughness: .03 };
+        const DEF = { paint1: M(P1, .4, .25, cc), paint2: M(P2, .35, 0, cc), carbon: M('0e0f10', .3, 0, cc), gloss: M('ffffff', .14, .1, { ...cc, vc: '050607' }), trim: M('ffffff', .55, .15, { vc: '222426' }), chrome: M('ffffff', .1, 1, { vc: 'a9abae' }), mirror: M('ffffff', .02, 1), metal: M('ffffff', .34, 1, { vc: '9a9da2' }), rim: M('9a9da2', .35, .82), rimlip: M('9a9da2', .3, .85), tyre: M('111112', .82, 0), disc: M('86888b', .3, 1), caliper: M('b3161b', .35, 0, cc), glass: M('0a1211', .03, 0, { transparent: true, opacity: .55, depthWrite: false }), lens: M('ffffff', .02, 0, { ...cc, transparent: true, opacity: .13, depthWrite: false }), lensr: M('5c0507', .04, 0, { ...cc, transparent: true, opacity: .46, depthWrite: false }), lenso: M('a04400', .04, 0, { ...cc, transparent: true, opacity: .5, depthWrite: false }), head: M('8d949a', .08, .7, { ...cc, lamp: 1 }), brake: M('4a0505', .08, 0, { ...cc, lamp: 2 }), signal: M('1a0900', .25, 0, { emissive: 0xff5a00, emissiveIntensity: .25 }), inner: M('08090a', .9, 0), gap: M('020202', .85, 0), accent: M('ffffff', .72, 0, { vc: '3a1713' }), pipe: M('9c8672', .24, 1), ti: M('5a6a90', .24, 1), cu: M('9c5a32', .24, 1), tex: M('ffffff', .42, .05, { tex: 1 }), texe: M('050505', .4, 0, { tex: 2 }) }, MT = {};
+        U = lm?.lampU ? { lpW: { value: new T.Color(.86, .93, 1) }, ...Object.fromEntries(Object.entries(lm.lampU(id.split('/').pop().replace('.glb', ''), { H: X.H }, new T.Color(.86, .93, 1))).filter(([, v]) => v?.value)) } : { lpM: { value: new T.Vector4(1, 0, 0, 1) } };
+        const mat = (c, K, flip) => { const kk = c + (K ? 1 : 0); if (MT[kk]) return MT[kk]; const { vc, lamp, tex, ...p } = DEF[c] || DEF.trim, m = new T.MeshPhysicalMaterial(p); if (vc && !K) m.color = lin(vc); m.vertexColors = true; if (tex && C.tex) { if (tex == 1) m.map = C.tex; else { m.emissiveMap = C.tex; m.emissive = new T.Color(1, 1, 1); } }
+          if (lamp && !o.off) { m.emissive = new T.Color(1, 1, 1); m.emissiveIntensity = 1; m.onBeforeCompile = s => { Object.assign(s.uniforms, U); const nl = !lm?.LAMPFN; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;' + (nl ? 'uniform vec4 lpM;' : lm.LAMPFN)).replace('#include <emissivemap_fragment>', nl ? (lamp == 1 ? 'totalEmissiveRadiance=vec3(.87,.92,1.)*4.4*lpM.w;' : 'totalEmissiveRadiance=vec3(1.,.04,.024)*(1.6*lpM.x+13.*lpM.y);') : `{float nv=clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),px=length(vViewPosition)*.0011;vec3 dc=diffuseColor.rgb;totalEmissiveRadiance=lampE(vO,nv,${lamp == 1 ? '1.' : '0.'},px${/float own/.test(lm.LAMPFN) ? ',1.,1.' : ''},dc);diffuseColor.rgb=dc;}`); }; m.customProgramCacheKey = () => 'lamp' + lamp; }
+          if (o.wire) m.wireframe = true; if (o.nm) return (MT[kk] = new T.MeshNormalMaterial()); return (MT[kk] = m); };
+        for (const e of C.L) {
+          if (e.lod != lod) continue; const kk = /^k([a-z]{2}\d+)$/.exec(e.z); if (kk ? !kit.includes(kk[1]) : hide.has(e.z || '_') || e.z == 'y' && !only?.has('y')) continue; if (only && !only.has(e.z || '_') && !kk) continue; if (om && !om.has(e.c) || o.nolens && /^lens/.test(e.c)) continue;
+          const d = e.d || (e.d = e.get()), g = new T.BufferGeometry(); let P = d.P, N = d.N;
+          if (e.z == 'q' || e.z == 'p') { const [y0, z0, th] = X.pod, r = th * +(o.pod || 0), c1 = Math.cos(r), s1 = Math.sin(r); if (!r) continue; if (e.z == 'p') { P = P.slice(); N = N.slice(); for (let i = 0; i < P.length; i += 3) { const y = P[i + 1] - y0, z = P[i + 2] - z0, a = N[i + 1], b = N[i + 2]; P[i + 1] = y0 + y * c1 + z * s1; P[i + 2] = z0 + z * c1 - y * s1; N[i + 1] = a * c1 + b * s1; N[i + 2] = b * c1 - a * s1; } } }
+          const hasK = d.K && /^(trim|gloss|chrome|accent|metal)$/.test(e.c), cl = new Float32Array(P.length); for (let i = 0; i < cl.length; i++) cl[i] = (hasK ? d.K[i] : 1) * (d.O ? .3 + .7 * d.O[i / 3 | 0] : 1);
+          g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(cl, 3)); if (d.U) g.setAttribute('uv', new T.BufferAttribute(d.U, 2)); g.setIndex(new T.BufferAttribute(d.I, 1));
+          const m = mat(e.c, hasK), wh = /^(sp|ty|dc|cl)(\d)$/.exec(e.z), add = f => { const s = new T.Mesh(g, m); f && f(s); if (/^lens/.test(e.c)) s.renderOrder = 4; if (e.c == 'glass') s.renderOrder = 3; scene.add(s); };
+          if (wh) X.hubs.forEach(([hx, hz], j) => { if ((j > 1 ? 1 : 0) != +wh[2]) return; const r = X.RA[+wh[2]], sx = hx < 0 ? -1 : 1; add(s => { s.scale.set(X.W[+wh[2]], r / .362, r / .362); s.position.set(hx, r, hz); if (sx < 0) s.rotation.y = Math.PI; if (j < 2 && o.st) s.rotation.y += +o.st; }); }); else add();
+        }
+        const gr = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardMaterial({ color: 0x3a3b3d, roughness: .95 })); gr.rotation.x = -Math.PI / 2; scene.add(gr); scene.userData.gr = gr;
+        const sun = new T.DirectionalLight(0xfff2e0, 2.2); sun.position.set(4, 8, 5); scene.add(sun); scene.userData.sun = sun;
+      }
+      const night = +(o.night || 0); scene.environment = ENV[night]; scene.environmentIntensity = night ? +(o.amb || 1) : .85; scene.background = new T.Color(night ? 0x07080b : 0x8d959d); scene.userData.sun.intensity = night ? .06 : 2.2; scene.userData.gr.visible = !o.noground; R.toneMappingExposure = +(o.exp || (night ? 1 : .8)); U.lpK && (U.lpK.value.z = night), U.lpM.value.set(+(o.tl ?? (night ? 1.3 : .55)), +(o.br || 0), +(o.rv || 0), +(o.hd ?? 1));
+      const [a, D, ch, cz, ty, fov = 30, side = 0] = v, cam = new T.PerspectiveCamera(fov, w / h, .02, 200); cam.position.set(side + Math.sin(a) * D, ch, cz + Math.cos(a) * D); cam.lookAt(side, ty, cz); R.render(scene, cam);
+      const Xp = (nn % cols) * w, Yp = Math.floor(nn / cols) * h; x.imageSmoothingQuality = 'high'; x.drawImage(R.domElement, Xp, Yp, w, h); x.font = '600 13px sans-serif'; x.fillStyle = '#ff0'; x.strokeStyle = '#000'; x.lineWidth = 3; const tt = id.split('/').pop() + ' ' + (o.t || ''); x.strokeText(tt, Xp + 5, Yp + 14); x.fillText(tt, Xp + 5, Yp + 14); nn++;
+    }
+    scene.traverse(m => m.geometry?.dispose());
+  }
+  return new Promise(r => S.toBlob(r, 'image/jpeg', +(q.q || .88)));
+}
+let er = ''; const ce = console.error; console.error = (...a) => { er += a.join(' ').slice(0, 1500) + '\n'; ce(...a); };
+try { const q = await (await fetch('/job')).json(); let b; try { b = await run(q); if (er) b = 'ошибка: ' + er; } catch (e) { b = 'ошибка: ' + e.stack; } await send(b); } catch (e) { await new Promise(r => setTimeout(r, 1000)); }
+location.reload();
+</script>

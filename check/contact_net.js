@@ -25,5 +25,16 @@
   await scene('Рой в Щит', () => { P.arm = [5]; A.fire(P, 0); }, () => fire(11), () => H && is('Рой в Щит: урона нет', P.dmg, 0));
   // повтор той же вести ничего не меняет
   { P.arm = [14]; A.fire(P, 1); await w(500); const L = A.walls.filter(q => q.c === P && q.hp > 0).at(-1), k = L && A.key(L); if (L) { const e = [`${N.F[0].p}.999.0`, k, 1, L.x, L.y, L.z]; N.cb.met(F(), e); const a = L.hp; N.cb.met(F(), e); is('повтор события не снимает нить второй раз', [a, L.hp], [2, 2]); } else bad('сетка для повтора не встала'); }
+  // кто кого сбил: у обоих одно и то же. Сначала добил ракетой Тарана, потом друг сам врезался
+  const duel = async (name, dmg, guest, host, want) => {
+    await sync(++n); drive(H ? 0 : -75); hits.length = 0; if (H) P.dmg = dmg; const m0 = money(); await sync(++n); await w(250); let card = ''; const t0 = N.since();
+    if (H) host?.(); else { await till(() => 0, 0.4); guest?.(); }
+    let wr = 0; await till(() => { if (H ? P.wr : c.wr) wr = 1; if (H && P.wr && !card) card = ['em', 'b', 'small'].map(q => document.querySelector('#dead')?.querySelector(':scope > ' + q)?.textContent).join(' | '); return N.since() - t0 > 3.4; }, 8);
+    const m = money(), r = { wr, dk: m[1] - m0[1], dc: Math.round(m[0] - m0[0]), card, feed: [...document.querySelectorAll('.kl')].slice(-1).map(e => e.className + ' ' + e.textContent).join() }; tell({ ['r' + n]: r }); await sync(++n); await till(() => F().fp['r' + (n - 1)], 10); say(`${name}: ${H ? 'хозяин' : 'гость'} ${JSON.stringify(r)}`); want(r, F().fp['r' + (n - 1)]);
+  };
+  await duel('ядром в целого', 0, () => fire(1), null, r => { is('ядро не сбивает целую машину с одного раза', r.wr, 0); if (H) yes('урон ядра 0,84 на броню', Math.abs(P.dmg - 0.84 * (P.tough || 1)) < 0.06 || hits.some(q => Math.abs(q[1] - 0.84 * (P.tough || 1)) < 0.03), [P.dmg, P.tough, hits]); });
+  await duel('ядром добил', 0.7, () => fire(1), null, r => { is('друг разбит', r.wr, 1); if (H) yes('у сбитого имя и способность', /Тебя сбил/.test(r.card) && /Гость/.test(r.card) && /Таран/.test(r.card), r.card); else is('у стрелка одна победа и 80 ₽', [r.dk, r.dc], [1, 80]); });
+  await w(3500);
+  await duel('сам в стену', 0.99, null, () => { P.mh = null; const s = g.T?.Vector3 ? 0 : 0; P.dmg = 0.99; let k = 0; const f = () => { if (P.wr || ++k > 200) return; P.hit = 40; P.hx = P.x; P.hz = P.z; P.hnx = Math.cos(P.yaw); P.hnz = -Math.sin(P.yaw); requestAnimationFrame(f); }; f(); }, r => { is('машина разбита', r.wr, 1); if (H) yes('сам врезался', /Сам врезался/.test(r.card), r.card); else is('чужая авария победы не даёт', [r.dk, r.dc], [0, 0]); });
   await snap(`check/shots/cnet_${who}.png`); await sync(++n); await w(500); hk.hit = hit0; return end();
 })();

@@ -170,12 +170,15 @@ export class Shots {
       return () => dress(v, v.worn || s, CarView.M);
     };
   }
-  livery(k, c) {
+  livery(k, c, s, own) {
     return v => {
       const a = v.lv.value.x,
-        b = v.lc.value.getHex();
-      v.livery(k, c);
-      return () => v.livery(a, b);
+        b = v.lc.value.getHex(),
+        q = v.lvS,
+        n = v.X?.tex && v.g.pat && !v.p1.map;
+      v.livery(k, c, s);
+      v.bare(own);
+      return () => (v.livery(a, b, q), v.bare(n));
     };
   }
   rim(name) {

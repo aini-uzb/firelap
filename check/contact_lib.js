@@ -62,6 +62,7 @@ export function arena({ sim, Arms, trk, scene, fx }) {
     A.items = A.road = [];
     A.im.visible = false;
     let seed = o.seed || 7;
+    A.err = () => 0; // меткость соперников здесь ни при чём: проверяем встречи, а не прицел
     A.R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     A.reset(true);
     cars.forEach((q, i) => (C[i].sh = q.sh || 0));
@@ -828,6 +829,7 @@ export function answers(env, fps = 60) {
           if (k == 15) A.fire(foe, front, c);
           else W.shot(foe, k, { tg: c, back: front, o: { win: true } });
           const p = A.shots[0] || A.drg[0];
+          foe.arm = []; // обещание касается этого снаряда: ответного залпа здесь нет
           let said = null;
           W.run(4, () => {
             if (said || p.dead || !(p.hp > 0)) return;

@@ -2,6 +2,7 @@
 // Вторая дорога живёт в той же системе «метры вдоль, метры вбок», что и главная: её середина в каждой точке это c метров от середины главной. Поэтому прогресс круга на ней не прыгает,
 // а внутри поворота она честно короче. Числа и формулы без графики, рисует forkroad.js.
 // Запись в карте: forks: [{ a: [вершина, метры], b: [вершина, метры], c: на сколько метров уходит (плюс влево), w: полуширина, i: метров на выезд, o: метров на возврат, n: имя }]
+import { forkWins } from './brain.js';
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x));
 export const E1 = 1.9, // от края главной дороги до ограды острова
@@ -57,16 +58,42 @@ export function level(T, f, i, j, t) {
 export const BACK = 0.62;
 // насколько круче или положе дорога под машиной, чем главная
 export const forkTy = (f, d) => (f.fH && d * f.fg > f.fb ? f.fT : 0);
-// цель на другой дороге развилки, и между вами стенка: прицел её не берёт
+// цель на другой дороге развилки, и между вами стенка: прицел её не берёт. С верхней дороги вниз видно, снизу вверх и под край нижней нет
 export function hidden(T, a, b) {
   if (!T.forks) return false;
   const h = c => {
     const F = c.s != null && forkAt(T, c.s);
     return F && F.h && lane(T, c.s, c.d || 0) ? F.H[Math.floor(c.s / T.ds) % T.N] : 0;
   };
-  if (Math.abs(h(a) - h(b)) > 2.6) return true;
+  const A = h(a),
+    B = h(b);
+  if (Math.abs(A - B) > 2.6 && !(A > 0 && A > B)) return true;
   const F = a.s != null && b.s != null && forkAt(T, a.s);
-  return !!F && !!F.adit && forkAt(T, b.s) == F && !!lane(T, a.s, a.d || 0) != !!lane(T, b.s, b.d || 0); // между вами скала
+  if (!F || !F.adit || forkAt(T, b.s) != F || !!lane(T, a.s, a.d || 0) == !!lane(T, b.s, b.d || 0)) return false;
+  // между вами скала, если хоть один уже под сводом или вы по разные стороны от него
+  const [p, q] = (F.ad ||= adit(T, F)),
+    g = s => (((s - p) % T.L) + T.L * 1.5) % T.L - T.L / 2,
+    z = s => (g(s) < 0 ? -1 : g(s) > q - p ? 1 : 0);
+  return !z(a.s) || !z(b.s) || z(a.s) != z(b.s);
+}
+// снаряду до цели не долететь напрямую: они на разных дорогах одной развилки, а между ними скала или стенка
+export const cover = (T, a, b) => !!T.forks && split(T, a, b) && hidden(T, a, b);
+// точка x z на высоте y внутри скалы штольни или подпорной стенки? s: метр дороги рядом с ней
+export function rock(T, x, z, y, s) {
+  let i = Math.floor((((s % T.L) + T.L) % T.L) / T.ds) % T.N;
+  if (!T.fk[i]) return false;
+  i = (((i + Math.round(((x - T.x[i]) * T.tx[i] + (z - T.z[i]) * T.tz[i]) / T.ds)) % T.N) + T.N) % T.N;
+  const q = T.fk[i];
+  if (!q) return false;
+  const F = T.forks[q - 1],
+    a = ((x - T.x[i]) * T.tz[i] - (z - T.z[i]) * T.tx[i]) * F.sg,
+    e1 = T.half + E1,
+    e2 = F.C[i] * F.sg - F.w - E2;
+  if (e2 - e1 < 3.2 || a <= e1) return false;
+  if (F.adit) return a < e2;
+  const h = F.H[i];
+  if (h > 1) return a > e2 - 1.3 && a < e2 + 1.5 && y < T.y[i] + h - 0.5;
+  return h < -1 && a < e2 - BACK && y < T.y[i] + 0.1;
 }
 // асфальт ли здесь: на второй дороге тоже
 export const onFork = (T, i, d) => {
@@ -152,21 +179,6 @@ export const beside = (T, p, s) => {
 export function split(T, a, b) {
   const F = forkAt(T, a.s);
   return !!F && forkAt(T, b.s) == F && !!lane(T, a.s, a.d) != !!lane(T, b.s, b.d);
-}
-// ты на второй дороге: on() пересчитывает отступы, твой и экипажей, от её середины, off() возвращает настоящие; в конце off(1) и места экипажам переводит обратно
-export function unfork(T, P, riv) {
-  const F = T.forks && lane(T, P.s, P.d) && forkAt(T, P.s);
-  if (!F) return null;
-  const A = [P, ...riv].filter(c => c.s != null && at(F, ((c.s % T.L) + T.L) % T.L, T.L) >= 0).map(c => [c, c.d, midAt(T, F, c.s)]);
-  return {
-    F,
-    on: () => A.forEach(q => (q[0].d = q[1] - q[2])),
-    off: end =>
-      A.forEach(([c, d, m]) => {
-        c.d = d;
-        if (end && c.hunt && c.ord?.d != null) c.ord.d += m;
-      }),
-  };
 }
 // собрать развилки карты. vmax(кривизна) даёт скорость поворота, как у главной дороги
 export function makeForks(D, T, wl, wr) {
@@ -287,31 +299,13 @@ export function forkSpeeds(T, MASS, DOWN) {
     F.gain = t0 - t1;
   }
 }
-// линия и скорости соперников на второй дороге: та же голова, что и для главной (brain.js), только середина другая
-export function forkPlans(T, plan) {
-  for (const F of T.forks || []) {
-    const q = { N: T.N, ds: T.ds, L: T.L, fw: F.w, line: F.line, ty: T.ty };
-    for (const k of ['x', 'z', 'tx', 'tz', 'k']) q[k] = T[k].slice();
-    for (let k = 0; k <= F.M; k++) {
-      const i = (F.I + k) % T.N,
-        p = F.pts[k];
-      q.x[i] = p[0];
-      q.z[i] = p[1];
-      q.tx[i] = p.t[0];
-      q.tz[i] = p.t[1];
-      q.k[i] = F.lk[i] / 0.93;
-    }
-    F.ai = plan(q);
-  }
-}
 // ---------- соперник на второй дороге: на время шага всё вокруг него считается от её середины, поэтому обгоны, ограда и линия работают как на главной
 const KEY = ['line', 'lk', 'v', 'vb', 'wl', 'wr', 'ramps', 'ai'],
   sv = {},
   od = [];
-export function forkStep(c, dt, go, cars, t, frame, plan) {
+export function forkStep(c, dt, go, cars, t, frame) {
   const T = c.T,
     L = T.L;
-  if (!T.ai) plan(T);
   let q = c.fk;
   const inn = () => {
     c.fkIn = 1;
@@ -334,7 +328,7 @@ export function forkStep(c, dt, go, cars, t, frame, plan) {
     for (const F of T.forks) {
       const g = -rel(F);
       if (g > 0 && g < 60 + c.v * 2) {
-        q = c.fk = { F, on: c.R() < c.cutP };
+        q = c.fk = { F, on: c.fair && c.lv > 1 ? forkWins(T, F, c) > 0.1 : c.R() < c.cutP }; // в честном темпе считает, где быстрее
         break;
       }
     }
@@ -390,10 +384,12 @@ export function forkStep(c, dt, go, cars, t, frame, plan) {
   for (const e of T.haz || []) sft(e);
   for (const e of T.hzS || []) sft(e);
   frame(T, s0, c.f);
+  T.mid = s => midAt(T, F, s); // что лежит на дороге, он тоже меряет от середины своей
   const dist0 = c.dist;
   try {
     inn();
   } finally {
+    T.mid = null;
     for (const k of KEY) T[k] = sv[k];
     for (let i = 2; i < od.length; i += 2) od[i].d = od[i + 1];
     if (od_ != null) c.ord.d = od_;
