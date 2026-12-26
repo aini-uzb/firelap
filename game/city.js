@@ -1194,6 +1194,24 @@ export async function buildCity(trk, A, Q) {
         trees.push({ x, z, k: (RQ() * 4) | 0, s: 0.85 + RQ() * 0.6, r: RQ() * 6.28, t: RQ() * 0.6, y: y - 0.3 });
       }
   }
+  // поля у шоссе и деревни: межи с кустами уходят от дороги вглубь, между ними редкие кусты. Издали это картинки, цена как у дальних деревьев
+  if (!LITE) {
+    const f = rng(4127),
+      put = (i, d, s) => {
+        const p = pt(i, d),
+          y = G.terr(p[0], p[1]);
+        if (y < 0.3 || G.loc(p[0], p[1]).a < 34 || G.locB(p[0], p[1]).a < 24 || !G.free_(G.cor(p[0], p[1], 2, 2, 0), 5)) return;
+        trees.push({ x: p[0], z: p[1], k: (f() * 4) | 0, s, r: f() * 6.28, t: f() * 0.6, y: y - 5.2 * s });
+      };
+    for (let s = 30; s < trk.L - 30; s += 9) {
+      const i = Math.round(s / ds);
+      if (!/^(hwy|vill|air|uni)$/.test(zn(i))) continue;
+      for (const sd of [1, -1]) {
+        if (((s / 9) | 0) % 13 == (sd > 0 ? 3 : 9)) for (let d = 40; d < 230; d += 3.2 + f() * 3) put(WI(i + Math.round(((d - 40) * 0.22 + (f() - 0.5) * 2) / ds)), sd * d, 0.2 + f() * f() * 0.34);
+        if (f() < 0.55) put(i, sd * (38 + f() * 170), 0.16 + f() * 0.16);
+      }
+    }
+  }
   const bn = mergeGeometries([
     col(B(1.9, 0.07, 0.42, 0, 0.46, 0), 0x7a5230),
     col(B(1.9, 0.34, 0.05, 0, 0.78, -0.2), 0x7a5230),
