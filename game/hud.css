@@ -109,7 +109,7 @@ body.lb #hud#hud #turn { visibility: hidden; }
 #hud#hud #toast span { font: italic 750 1.75rem/1 var(--c); }
 
 /* лента справа */
-#hud#hud #feed { position: absolute; left: auto; right: 3.2rem; top: 8.6rem; bottom: auto; width: auto; max-width: 40rem; display: grid; justify-items: end; gap: 0.3rem; font: italic 750 1.7rem/1 var(--c); text-align: right; }
+#hud#hud #feed { position: absolute; left: auto; right: 3.2rem; top: 8.6rem; bottom: auto; width: auto; max-width: 64rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.7rem/1 var(--c); text-align: right; }
 #hud#hud #feed div { height: 3.3rem; display: flex; align-items: center; gap: 0.7rem; padding: 0 1.4rem 0 1.8rem; background: linear-gradient(270deg, #a035ff 0 0.35rem, rgba(10, 7, 26, 0.78) 0.35rem, rgba(10, 7, 26, 0.44)); color: var(--w); border: 0; border-radius: 0; text-shadow: none; box-shadow: none; white-space: nowrap; clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%); animation: vzf 0.28s var(--pop); }
 #hud#hud #feed .r { color: #ff8f97; }
 #hud#hud #feed .g { color: #7dffac; }

@@ -864,7 +864,7 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
               .applyMatrix4(V.root.matrixWorld)
               .toArray(this.fp, k * 4);
             const br = c.brk > 0.1;
-            this.fp[k * 4 + 3] = rear ? (br ? 1.9 : 1.25) + D * 0.013 : Math.min(1.7, 0.3 + D * 0.045) + D * 0.016;
+            this.fp[k * 4 + 3] = rear ? (br ? 1.9 : 1.25) * Math.min(1, 0.46 + D * 0.022) + D * 0.013 : /* вблизи пятно меньше: иначе тёмная машина сзади вся красная */ Math.min(1.7, 0.3 + D * 0.045) + D * 0.016;
             const C = rear ? (br ? CB : CR) : CF;
             for (let j = 0; j < 3; j++) this.fc[k * 3 + j] = C[j] * w;
             k++;

@@ -2546,6 +2546,7 @@ function toasts(dt) {
   e.classList.add('on');
   toastT = 3.4;
 }
+const TOLD = {}; // сколько раз уже рассказали про способность
 function feed(t, c = '') {
   const f = $('feed'),
     // та же строка второй раз подряд не встаёт под первой, а держится дольше
@@ -4374,7 +4375,9 @@ const ARH = {
       pickFx(P, 3);
       stat('heal', 1);
     } else {
-      feed(ARMS[k].n + ': ' + ARMS[k].t, 't');
+      // что делает способность, пишем первые два раза за вечер, и без названий клавиш; потом хватает имени
+      const n = (TOLD[k] = (TOLD[k] || 0) + 1);
+      feed(ARMS[k].n + (n < 3 ? ': ' + ARMS[k].t.split(', X')[0] : ''), 't');
       snd.got(k);
       pickFx(P, k);
     }
@@ -4383,7 +4386,7 @@ const ARH = {
     if (k != 3 && !(RUN.af > U.time.value)) {
       RUN.af = U.time.value + 4;
       snd.UIS.full();
-      feed('Запас полон, стреляй: E');
+      feed('Запас полон, стреляй');
     }
   },
   civBeam(x, z, r, by) {
