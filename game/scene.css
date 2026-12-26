@@ -66,7 +66,13 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-pod.x-pod b { font: 900 3.6rem/0.9 var(--geo); color: #fff; }
 .x-pod.x-pod .p1 b { color: #ffd766; font-size: 4.4rem; }
 .x-pod.x-pod span { grid-column: 1/-1; grid-row: 2; font: 750 1.5rem/1.2 var(--c); color: #fff; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.x-pod.x-pod .ln span { font-size: 1.24rem; letter-spacing: -0.02em; }
 .x-pod.x-pod small { justify-self: end; padding-bottom: 0.2rem; font: 650 1.4rem/1 var(--c); color: #e6dfff; font-variant-numeric: tabular-nums; }
+/* крупный интерфейс: ступени и строки ниже, под таблицей остаётся место наградам */
+.x-modal.fin .x-wing { top: min(5.4rem, 7.4vh); }
+.x-modal.fin .x-res > div:not(.x-pod) { min-height: min(3.9rem, 5.5vh); }
+.x-modal.fin .x-pod.x-pod { height: min(17.6rem, 27vh); }
+.x-modal.fin .x-pod.x-pod.two { height: min(19.6rem, 30vh); }
 /* итоги без таблицы мест: название и число */
 .x-res .kv { grid-template-columns: 1fr auto; }
 .x-res .kv span:first-child { font: 550 1.5rem/1.1 var(--c); color: var(--dim); }

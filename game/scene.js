@@ -700,7 +700,7 @@ export function initScene(g) {
     if (!pod?.length) return L;
     const pd = el('div', 'x-pod' + (pod.length < 3 ? ' two' : ''));
     for (const q of pod) {
-      const d = el('div', 'p' + q.n + (q.me ? ' me' : '') + (q.ok ? ' ok' : ''));
+      const d = el('div', 'p' + q.n + (q.me ? ' me' : '') + (q.ok ? ' ok' : '') + (q.name.length > 9 ? ' ln' : ''));
       d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.ok ? 'готов' : q.t));
       pd.append(d);
     }
@@ -735,7 +735,9 @@ export function initScene(g) {
     v.className = 'x-modal fin ' + o.kind;
     v.hidden = false;
     for (const x of o.gifts) got.append(chip(x));
-    got.classList.toggle('many', o.gifts.length > 4); // много наград за раз: ряд знаков, иначе не помещаются под таблицей
+    // много наград за раз или мало места под таблицей: ряд знаков
+    got.classList.toggle('many', o.gifts.length > 4);
+    if (o.gifts.length && got.getBoundingClientRect().bottom > innerHeight - 8) got.classList.add('many');
     if (skip()) return;
     // начисление
     const ST = [...st.children],

@@ -6478,24 +6478,46 @@ function camUpdate(dt, snap) {
   } else if (st == 'finish') {
     // после финиша камера держится рядом с машиной и меняет ракурс, в кусты и стены не попадает
     cc.tvT -= dt;
-    if (cc.init != 1 || cc.tvT < 0) {
-      cc.shot = cc.init != 1 ? 0 : ((cc.shot || 0) + 1) % 4;
-      cc.init = 1;
-      cc.tvT = 4.6;
-      cc.tw = 0;
-      cc.ss = Math.random() < 0.5 ? 1 : -1;
-      post.first = true;
-    }
-    cc.tw += dt;
-    const L = 0, // крылья итогов стоят по обе стороны, машина остаётся посередине
-      q = [
+    const SH = [
         [2.55, 5.2, 0.55, 0.35, 46],
         [0.62, 5.6, 0.42, -0.1, 42],
         [1.9, 9.5, 3.4, 0.1, 44],
         [-0.5, 6.4, 1.1, 0.16, 40],
-      ][cc.shot],
-      a = c.yaw + cc.ss * (q[0] + q[3] * cc.tw * 0.55),
-      R = q[1] * (innerWidth > 860 ? 1.2 : 1) + (pv.g.L[0] - pv.g.L[1] - 4.8) * 0.6;
+      ],
+      an = (q, s, t) => c.yaw + s * (q[0] + q[3] * t * 0.55),
+      ra = q => q[1] * (innerWidth > 860 ? 1.2 : 1) + (pv.g.L[0] - pv.g.L[1] - 4.8) * 0.6,
+      // чужая машина между камерой и своей: такой ракурс не берём
+      shut = (q, s, t) => {
+        const dx = -Math.sin(an(q, s, t)),
+          dz = -Math.cos(an(q, s, t)),
+          l = ra(q);
+        for (const o of [...(PL?.cars || []), ...riv]) {
+          if (o === c || o.hid || o.out) continue;
+          const x = o.x - c.x + dx * l,
+            z = o.z - c.z + dz * l,
+            f = x * dx + z * dz;
+          if (f > -3 && f < l - 1.6 && Math.abs(x * dz - z * dx) < 2.3) return true;
+        }
+        return false;
+      };
+    cc.shT = cc.init == 1 && shut(SH[cc.shot], cc.ss, cc.tw) ? (cc.shT || 0) + dt : 0;
+    if (cc.init != 1 || cc.tvT < 0 || (cc.shT > 0.12 && cc.tw > 1.2)) {
+      cc.shot = cc.init != 1 ? 0 : ((cc.shot || 0) + 1) % 4;
+      cc.ss = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < 8 && shut(SH[cc.shot], cc.ss, 0); i++) {
+        cc.ss = -cc.ss;
+        if (i % 2) cc.shot = (cc.shot + 1) % 4;
+      }
+      cc.init = 1;
+      cc.tvT = 4.6;
+      cc.tw = cc.shT = 0;
+      post.first = true;
+    }
+    cc.tw += dt;
+    const L = 0, // крылья итогов стоят по обе стороны, машина остаётся посередине
+      q = SH[cc.shot],
+      a = an(q, cc.ss, cc.tw),
+      R = ra(q);
     cam.position.set(c.x + Math.sin(a) * R, y + q[2] + (pv.g.H - 1.1) * 0.4, c.z + Math.cos(a) * R);
     cam.position.y = Math.max(cam.position.y, W.hAt(cam.position.x, cam.position.z) + 0.4);
     camIn(cam.position);
