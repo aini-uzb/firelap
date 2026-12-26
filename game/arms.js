@@ -458,7 +458,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       return;
     }
     if (k == 13) {
-      this.beams.push(this.tag({ c, er: vis ? 0 : this.err(c), t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, tn: 0, len: 80 })); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
+      this.beams.push(this.tag({ c, er: vis ? 0 : this.err(c), t: (c.me || vis) && !this.hk.room?.() ? 0 : -0.42, L: 1.15, back, vis, tk: 0, tn: 0, len: 80 })); // соперник, а в комнате каждый, сначала накаляет излучатель: его видно, и датчик успевает предупредить
       return;
     }
     if (k == 14) {
@@ -585,8 +585,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.shH = 0;
       if (back === 1) this.waves.push(this.tag({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) }));
     } else if (k == 6)
-      // соперник рядом с тобой сначала накачивает вал: иначе предупредить не успеть. Волна против летящего снаряда бьёт сразу
-      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: c.me || vis || c.net || !this.nearMe(c, 34) || this.shots.some(p => p.tg === c && p.c !== c && Math.hypot(p.x - c.x, p.z - c.z) < 45) ? 0 : -0.26, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
+      // соперник рядом с тобой (и ты рядом с другом в комнате) сначала накачивает вал: иначе предупредить не успеть. Волна против летящего снаряда бьёт сразу
+      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: ((c.me || vis || c.net) && !this.hk.room?.()) || !this.nearMe(c, 34) || this.shots.some(p => p.tg === c && p.c !== c && Math.hypot(p.x - c.x, p.z - c.z) < 45) ? 0 : -0.26, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
     else if (k == 4) {
       const f = back ? -1 : 1,
         v0 = Math.max(0, c.vx * sx + c.vz * sz);
@@ -936,7 +936,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         l: c.me || vis || ace || (lv > 0 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 0 ? 1.4 : 1),
         fr: ace || (k == 2 && tg && (c.me || vis || lv > 0)) ? 1 : 0,
         back,
-        win: c.me ? rnd() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : !er,
+        // в комнате промах по жребию друг увидел бы попаданием: там решают только руль и защита
+        win: c.me ? this.hk.room?.() || rnd() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : !er,
         mz: er ? Math.sign(er) : rnd() < 0.5 ? -1 : 1,
         er,
         tr: [],
@@ -978,8 +979,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   }
   // ты ближе стольких метров
   nearMe(c, D) {
-    const m = this.hk.cars()[0];
-    return m?.me && !m.wr && Math.hypot(m.x - c.x, m.z - c.z) < D;
+    const L = this.hk.cars(),
+      ok = m => m && m !== c && !m.wr && !m.out && !m.hid && Math.hypot(m.x - c.x, m.z - c.z) < D;
+    return c.me ? L.some(m => m.isNet && ok(m)) : L[0]?.me && ok(L[0]); // сам в комнате: рядом ли друг
   }
   // где вбок окажется цель через t секунд, если едет как едет. Твоя ловушка знает это всегда, у соперников умение растёт с уровнем
   lead(c, o, t) {

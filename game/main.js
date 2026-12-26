@@ -4063,10 +4063,18 @@ function impact(e) {
   const me = e.mine > e.his + 1;
   if (!me && rv > 6) HU?.hit(c, null, clamp(rv / 26, 0.18, 0.85), c.name);
   const dead = hurt(rv, (me ? 0.009 : 0.018) / Math.sqrt(P.ram || 1));
-  c.dmg = Math.min(1.2, c.dmg + Math.max(0, rv - 4) * 0.02);
-  const out = c.isNet
+  c.dmg = Math.min(1.2, c.dmg + Math.max(0, rv - 4) * 0.02 * (c.sh > 0 ? 0.2 : 1));
+  let out = c.isNet
     ? (e.top || (me && ((P.nosOn && rv > 6) || (e.rear && rv > 11) || rv > 17))) && !(c.kt > U.time.value) && !(c.sh > 0) && !(c.ghost > 0)
     : e.top || (me && ((P.nosOn && rv > 4.2) || (e.rear && rv > 7 / (P.ram || 1)) || rv > 15 / (P.ram || 1)));
+  if (out && !c.isNet && c.sh > 0) {
+    // щит держит и удар кузовом, как у тебя: снаряд он тратит так же
+    out = false;
+    if (!(c.kt > U.time.value)) {
+      c.kt = U.time.value + 0.5;
+      AR.blockd(c, 1, x, y + 0.6, z);
+    }
+  }
   if (out) {
     const s = Math.sign(-nx * c.f.tz + nz * c.f.tx) || 1,
       big = e.top || (P.nosOn && rv > 8) || rv > 15;

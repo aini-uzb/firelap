@@ -15,6 +15,7 @@ export function table(map, opt = {}) {
   const R = load(map, { car: 'C', up: 8, obs: 0, pk: 0, ...opt }), { P, trk: T, AR, PL } = R, S = R.S, hk = AR.hk, L = T.L;
   const B = { R, P, T, AR, S, L };
   T.med = null; // аптечка посреди случая лечила бы цель
+  AR.err = () => 0; // выстрелы соперников здесь точные: меткость по уровням считает metko.mjs
   // победы считает настоящая killOf: деньги, счётчики и строка «кто кого»
   const KS = { get cash() { return B.cash; } };
   B.log = [];
@@ -37,6 +38,7 @@ export function table(map, opt = {}) {
     B.hold = [];
     R.start({ lvl: 2, seed: 1, sec: 60, arm: 1, tr: 0, laps: 9, pace: 0.9, ...o });
     B.clear(); B.log.length = 0; B.cash = 0; B.st = {}; B.card = null;
+    for (const e of PL.pk || []) if (e.t == 1) e.off = 1e9; // и на дороге аптечек нет
     S.riv.forEach((c, j) => { c.hid = 0; c.arm = []; c.fcd = 99; c.dmg = 0; c.held = c.band = c.leg = 0; });
     S.riv.length = Math.min(S.riv.length, o.n || 3); // меньше машин, быстрее счёт
     P.arm = []; P.dmg = 0; P.ghost = 0; P.sh = 0;
@@ -120,7 +122,7 @@ export const CASES = {
       B.at(B.P, s, (i % 3 - 1) * 2, 52); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
       shoot(B, B.P, k, b);
       const d = sum(B, riv[0].name, 'я'); if (d > 0 || k == 12 && riv[0].wr) h++;
-      if (sum(B, 'я') > 0) bad.push('своё ударило хозяина');
+      if (sum(B, 'я', 'я') > 0) bad.push('своё ударило хозяина');
       look && console.log(N[k], b, i, JSON.stringify(B.log));
     }
     return [h, n, bad];
@@ -135,7 +137,7 @@ export const CASES = {
       shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || B.P.icy > 0 || k == 10 && cnt(B, 'я')) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
-      if (sum(B, c.name) > 0) bad.push('своё ударило хозяина');
+      if (sum(B, c.name, c.name) > 0) bad.push('своё ударило хозяина');
       look && console.log('в меня', N[k], b, i, 'предупредил за', ht && wt ? (ht - wt).toFixed(2) : wt, JSON.stringify(B.log));
     }
     if (late) bad.push('без предупреждения ' + late);
