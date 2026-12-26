@@ -708,7 +708,9 @@ export function initMenu(g) {
     fill('way', 'l', p);
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
-    fill('way', 'r', w, track(), CM[chap].film && key('Ролик главы', () => g.FILM.chapter(chap, CM[chap]), 'sm'));
+    const tr = track();
+    if (CM[chap].film) tr.firstChild.append(key('Ролик', () => g.FILM.chapter(chap, CM[chap]), 'sm')); // на снимке трассы: под колонкой уже дорога карьеры
+    fill('way', 'r', w, tr);
     main(op ? 'На старт' : 'Закрыто', op, op ? FL.why() : 'Сначала пройди «' + CAREER[i - 1].n + '»', FL.go);
   };
   const chapBar = $('xchap');
@@ -717,7 +719,7 @@ export function initMenu(g) {
     if (now >= 0 && now != chap) ((chap = now), layRoad());
     chapBar.replaceChildren(
       seg(
-        CH.map((L, k) => [k, (CM.length > 5 ? CM[k].sn : CM[k].n) + '  ' + L.filter(i => g.career()[i]).length + '/' + L.length]),
+        CH.map((L, k) => [k, CM.length > 5 ? CM[k].sn : CM[k].n]),
         chap,
         k => {
           // новая глава: выбрана первая непройденная открытая ступень
@@ -732,6 +734,12 @@ export function initMenu(g) {
         },
       ),
     );
+    // под названием главы сколько пройдено, полоска снизу показывает то же самое
+    [...chapBar.querySelectorAll('.x-opt')].forEach((b, k) => {
+      const n = CH[k].filter(i => g.career()[i]).length;
+      b.append(el('i', '', n + ' из ' + CH[k].length));
+      b.style.setProperty('--done', n / CH[k].length);
+    });
     Dway.set(
       CH[chap].map((i, k) => {
         const s = CAREER[i],

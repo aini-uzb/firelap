@@ -14,7 +14,7 @@
     for (const [nm, d, h, u, D, up] of [['вперёд', 0, 5, 80, 0, 1], ['налево', -4, 8, 30, 80, 4], ['направо', 4, 8, 30, -80, 4], ...(F ? [['вторая', 'F', 5, 80, 'F', 1]] : [])]) {
       const i = at(s), j = at(s + u), q = (i, d) => [T.x[i] + T.tz[i] * d, T.z[i] - T.tx[i] * d], a = d === 'F' ? F.C[i] : d, b = D === 'F' ? F.C[j] : D, fh = d === 'F' && F.h ? F.H[i] : 0, A = q(i, a), B = q(j, b);
       const cam = () => { g.cam.up.set(0, 1, 0); g.cam.position.set(A[0], T.y[i] + fh + h, A[1]); g.cam.lookAt(B[0], T.y[j] + fh + up, B[1]); g.cam.fov = 60; g.cam.clearViewOffset(); g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(true); const m = g.cam.matrixWorld.elements; g.W.update(g.cam.position, -m[8], -m[10]); g.SK?.flush?.(); };
-      cam(); g.post.first = true; for (let r = 0; r < 9; r++) { cam(); g.draw(); if (r % 3 == 2) await wait(); }
+      cam(); g.post.first = true; for (let r = 0; r < 9; r++) { cam(); g.draw(); if (r % 3 == 2) await wait(); } cam(); g.draw(); // последний кадр и копия в одном куске: после ожидания холст уже пуст
       const X = (k % 4) * W, Y = ((k / 4) | 0) * H; x.drawImage(cv, X, Y, W, H); x.fillStyle = '#000a'; x.fillRect(X, Y, 128, 18); x.fillStyle = '#ff0'; x.font = '13px sans-serif'; x.fillText(`${Math.round(s)} ${nm}`, X + 4, Y + 13); if (++k == 24) flush();
     }
   }

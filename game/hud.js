@@ -589,7 +589,7 @@ export class Hud {
       this.arrange(a);
     }
     const X0 = this.cx + this.kick.x * u,
-      Y0 = this.cy + Math.min(this.kick.y, 0.7) * u,
+      Y0 = this.cy + Math.min(this.kick.y, 0.5) * this.uc,
       A = this.al,
       emp = P.emp > 0 && !calm ? 0.45 + 0.55 * +(Math.sin(this.fr * 1.7) * Math.sin(this.fr * 0.61) > -0.2) : 1,
       tilt = 0.3;
@@ -1062,12 +1062,14 @@ export class Hud {
     const u = this.u,
       put = this.tp || (this.tp = []),
       // половина ширины надписи: имена разной длины расходятся по высоте, только если правда налезают
-      half = (c, z) => Math.max(3, (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) * u * z;
+      half = (c, z, far) => (Math.max(2.8, far ? 0 : (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) + 0.7) * u * z,
+      high = (c, z) => (c.isNet ? 3.2 : 2.4) * u * z;
     let m = 0;
     if (this.L.a > 0 && this.L.c) {
       put[0] = this.L.x;
       put[1] = this.L.y - this.L.sy - 1.5 * u;
-      put[2] = half(this.L.c, 1.1);
+      put[2] = half(this.L.c, 1.19);
+      put[3] = high(this.L.c, 1.19);
       m = 1;
     }
     for (let i = 0; i < 5; i++) {
@@ -1078,7 +1080,8 @@ export class Hud {
         T.c = null;
         continue;
       }
-      const [D, c] = q;
+      const [D, c] = q,
+        far = D > 70; // вдали имя не прочесть: остаётся одно здоровье
       if (!this.pr(c.x, this.g.y(c) + 1.36, c.z) || this.px < -40 || this.px > this.W + 40 || this.py < 0 || this.busy(this.px, this.py)) {
         show(T.e, false);
         T.c = null;
@@ -1086,23 +1089,26 @@ export class Hud {
       }
       const X = this.px,
         Y = this.py,
-        z = Math.round(cl(15 / this.pw, c.isNet ? 0.84 : 0.5, 1) * 25) / 25;
+        // мельче одиннадцати точек надпись не бывает
+        z = Math.round(cl(15 / this.pw, Math.min(1, Math.max(c.isNet ? 0.84 : 0.7, 11 / (u * 1.35))), 1) * 25) / 25;
       let y = Y;
-      const hw = half(c, z),
-        hh = (c.isNet ? 3.1 : 2.5) * u;
-      for (let n = 0; n < 2; n++) for (let j = 0; j < m; j++) if (Math.abs(put[j * 3] - X) < hw + put[j * 3 + 2] && Math.abs(put[j * 3 + 1] - y) < hh) y = put[j * 3 + 1] - hh - 0.1 * u;
-      put[m * 3] = X;
-      put[m * 3 + 1] = y;
-      put[m * 3 + 2] = hw;
+      const hw = half(c, z, far),
+        hh = far ? 0.8 * u * z : high(c, z);
+      for (let n = 0; n < 3; n++)
+        for (let j = 0; j < m * 4; j += 4) if (Math.abs(put[j] - X) < hw + put[j + 2] && y > put[j + 1] - put[j + 3] && y - hh < put[j + 1]) y = put[j + 1] - put[j + 3] - 0.15 * u;
+      put[m * 4] = X;
+      put[m * 4 + 1] = y;
+      put[m * 4 + 2] = hw;
+      put[m * 4 + 3] = hh;
       m++;
       const dy = y - Y;
       // на другого соперника метка садится сразу, у того же отходит плавно
       if (T.c !== c) {
         T.c = c;
         T.dy = dy;
-      } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 12));
+      } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 18));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
-      set(T.n, c.nm || c.name);
+      set(T.n, far ? '' : c.nm || c.name);
       cls(T.e, 'fr', c.isNet);
       cls(T.e, 'bs', this.g.boss?.(c));
       this.life(T.i, T.s, c);

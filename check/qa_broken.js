@@ -12,5 +12,10 @@
     await tabs(); g.UI2.closeSets?.(); race(); await w(200); g.CASH = 500; g.UX.spend(1);
     return next(2, () => { window.__frozen = 1; const L = localStorage; L.setItem('pk_opt2', '{"car":3,"vol":0.2'); L.setItem('pk_career', '{"0":3,"1":2,"500":3,"x":1}'); window.__bye = 1; location.reload(); });
   }
-  is('оборваны одни настройки: деньги и карьера на месте', [g.st, g.CASH >= 499, get('career', 0)], ['menu', true, { 0: 3, 1: 2 }]); race(); return end();
+  // машину сняли с игры: деньги за неё, улучшения и детали возвращаются один раз
+  const K = g.CARS.findIndex(c => c.id == 'defender'), D = g.CARS[K], back = 1000 + D.pr + 300 + 700;
+  if (step == 3) { is('снятая машина: деньги за неё и за улучшения вернулись', [g.CASH, get('cash')], [back, back]); is('в игре другая машина, записей о снятой нет', [g.CARS[g.OPT.car].off, (g.OPT.have || []).includes('defender'), !!get('ups', {}).defender], [false, false, false]); await tabs(); g.UI2.closeSets?.(); return next(4, () => { window.__bye = 1; location.reload(); }); }
+  if (step == 4) { is('второй раз не возвращаются', g.CASH, back); return end(); }
+  is('оборваны одни настройки: деньги и карьера на месте', [g.st, g.CASH >= 499, get('career', 0)], ['menu', true, { 0: 3, 1: 2 }]); race();
+  return next(3, () => { window.__frozen = 1; const L = localStorage, o = JSON.parse(L.getItem('pk_opt2')); o.car = K; o.have = [...(o.have || []), 'defender']; L.setItem('pk_opt2', JSON.stringify(o)); L.setItem('pk_ups', '{"defender":{"e":2}}'); L.setItem('pk_cash', '1000'); window.__bye = 1; location.reload(); });
 })();

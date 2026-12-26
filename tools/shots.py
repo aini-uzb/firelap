@@ -10,7 +10,7 @@ EV = dict(race=1.2, duel=1.3, hunt=1.25, w6=1.5, w10=1.35, w14=1.4, w7=1.2, w4=1
 G = {}
 for n in sys.argv[1].split(','):
     for k, b in re.findall(r'"(\w+) data:image/jpeg;base64,([A-Za-z0-9+/=]+)', open(f'{R}/check/{n}.txt', encoding='utf8').read()):
-        G[k] = cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1)[..., ::-1].astype(np.float32) / 255
+        if not k.startswith('oko'): G[k] = cv2.imdecode(np.frombuffer(base64.b64decode(b), np.uint8), 1)[..., ::-1].astype(np.float32) / 255
 
 
 def grade(x):

@@ -124,8 +124,8 @@ export class Rain {
 
   // ---------- карта «что закрыто сверху»: один раз на загрузке город снимается отвесно сверху, как для теней
   masks() {
-    const n = LITE ? 1024 : 2048,
-      [cx, cz, ex] = this.area,
+    const [cx, cz, ex] = this.area,
+      n = this.city ? (LITE ? 2048 : 3072) : LITE ? 1024 : 2048, // город шире открытой карты: мельче клетка, иначе в тоннеле и под мостом рваный край
       l = (this.roofM = new T.DirectionalLight()),
       k = l.shadow.camera;
     l.castShadow = true;
@@ -158,9 +158,9 @@ export class Rain {
   // те же высоты процессору: где камера и машины под крышей, где с моста капает
   heights() {
     if (this.H || this.due) return;
-    const n = (this.hn = 1024),
+    const n = (this.hn = this.city && !LITE ? 2048 : 1024),
       r = this.r,
-      rt = (this.hrt = new T.WebGLRenderTarget(n, n, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })),
+      rt = new T.WebGLRenderTarget(n, n, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }),
       m = new T.ShaderMaterial({
         vertexShader: VS,
         fragmentShader: '#include <packing>\nuniform sampler2D t;uniform float top;varying vec2 v;void main(){gl_FragColor=vec4(top-1.-unpackRGBAToDepth(textureLod(t,v,0.))*699.);}',
@@ -175,7 +175,11 @@ export class Rain {
     r.setRenderTarget(was);
     this.H = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++) this.H[i] = b[i * 4];
-    this.uRh.value = rt.texture;
+    // видеокарте хватает одной высоты на клетку: большую картинку сразу отпускаем
+    const t = new T.DataTexture(this.H, n, n, T.RedFormat, T.FloatType);
+    t.needsUpdate = true;
+    this.uRh.value = t;
+    rt.dispose();
     m.dispose();
   }
   // высота самого верхнего предмета над точкой

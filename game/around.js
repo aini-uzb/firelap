@@ -336,9 +336,9 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
           r0 = 2.1 - 1.75 * u,
           r1 = 2.1 - 1.75 * v,
           f = t % 2 ? 1 : -1;
-        B.bar(-r0 * f, H * u, -r0, r1 * f, H * v, -r1, 0.08, 0x8f969a, MET);
-        B.bar(-r0 * f, H * u, r0, r1 * f, H * v, r1, 0.08, 0x8f969a, MET);
-        B.bar(-r0, H * u, -r0 * f, -r1, H * v, r1 * f, 0.08, 0x8f969a, MET);
+        B.wire(-r0 * f, H * u, -r0, r1 * f, H * v, -r1, 0.08, 0x8f969a, MET);
+        B.wire(-r0 * f, H * u, r0, r1 * f, H * v, r1, 0.08, 0x8f969a, MET);
+        B.wire(-r0, H * u, -r0 * f, -r1, H * v, r1 * f, 0.08, 0x8f969a, MET);
       }
       for (const [yy, w] of [
         [H - 8, 4.6],
@@ -362,7 +362,7 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
           for (let t = 0; t <= 6; t++) {
             const u = t / 6,
               n = [A[0] + (C[0] - A[0]) * u, p[3] + (y - p[3]) * u + yy - 4 * 2.6 * u * (1 - u), A[1] + (C[1] - A[1]) * u];
-            if (l) B.bar(...l, ...n, 0.05, 0x22262a, PNT);
+            if (l) B.wire(...l, ...n, 0.05, 0x22262a, PNT);
             l = n;
           }
         }

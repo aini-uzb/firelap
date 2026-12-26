@@ -1213,9 +1213,16 @@ const depthOnly = (key, o, alphaTest, map = null) => {
   return m;
 };
 // leaf: { k, c, t } своя краска кроны у карты: имя, множитель цвета, просвет на солнце
-export function forest(trees, { A, Q, add, S, leaf = null }) {
+// ночью ближние фонари освещают кроны сбоку и снизу: свет считается по вершинам, в тени и вдали от ламп крона тёмная. Лампы те же, что в воздухе (U.lA)
+const CROWN_N = `vLp=0.;if(uNi>.05){vLp=.075-.045*vCn.y;for(int i=0;i<8;i++){vec4 l=uLA[i];if(l.w<=0.)continue;vec3 d=l.xyz-P_;float r2=dot(d,d);vLp+=max(dot(vCn,d)*inversesqrt(r2)*.6+.42,0.)*smoothstep(-2.5,2.,d.y)*l.w*smoothstep(170.,115.,length(l.xz))*46./(r2+9.);}vLp*=uNi;}`;
+export function forest(trees, { A, Q, add, S, leaf = null, lamps = 0 }) {
   const lit = leaf ? `{vec3 lc=vec3(${leaf.c});diffuseColor.rgb*=lc;reflectedLight.directDiffuse*=lc;reflectedLight.indirectDiffuse*=lc;reflectedLight.directSpecular*=.22;` + CROWN_L.slice(1).replace('.12,.155,.028', leaf.t) : CROWN_L,
-    lk = leaf ? leaf.k : '';
+    lk = (leaf ? leaf.k : '') + (lamps ? 'N' : ''),
+    nU = lamps ? { uNi: U.night, uLA: U.lA } : {},
+    nV = lamps ? 'uniform float uNi;uniform vec4 uLA[8];varying float vLp;' : '',
+    nP = lamps ? 'varying float vLp;' : '',
+    nF = lamps ? '\nreflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.72,.42)*vLp;' : '',
+    nW = p => (lamps ? [['#include <project_vertex>', '#include <project_vertex>\n{vec3 P_=' + p + '-uCam;' + CROWN_N + '}']] : []);
   const sp = A.trees,
     M4 = new T.Matrix4(),
     q0 = new T.Quaternion(),
@@ -1381,16 +1388,17 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
      vec3 transformed=iA.xyz+(rt*position.x+vec3(0.,1.,0.)*position.y)*iA.w;`;
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95, alphaTest: 0.42, side: 2 }), {
       key: (sift ? 'impS' : 'imp') + lk,
-      u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN } },
-      vp,
+      u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN }, ...nU },
+      vp: nV + vp,
       v: [
         [
           '#include <begin_vertex>',
           pos('cameraPosition-iA.xyz') + '{float d_=distance(uCam.xz,iA.xz);vFd=iB.x<5.5?clamp((d_-uNear)*.2+1.,0.,1.):1.;if(vFd<=0.)transformed=vec3(0.,-999.,0.);}',
         ],
         ['#include <shadowmap_vertex>', CROWN_V('iA.w*.95')],
+        ...nW('transformed'),
       ],
-      fp: 'uniform sampler2D tI,tIN;varying vec3 vRt,vFw,vCn;varying float vT,vFd;varying vec2 vI;',
+      fp: nP + 'uniform sampler2D tI,tIN;varying vec3 vRt,vFw,vCn;varying float vT,vFd;varying vec2 vI;',
       f: [
         [
           '#include <map_fragment>',
@@ -1403,7 +1411,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
         ],
         [
           '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\n' + lit,
+          '#include <lights_fragment_end>\n' + lit + nF,
         ],
         ...(sift ? [thriftShadow(0)] : []),
       ],
@@ -1493,12 +1501,13 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
               '#include <begin_vertex>\n' + SWAY + 'vCn=mat3(instanceMatrix)*((position-vec3(0.,uR*1.15,0.))/(uR*.88))/length(instanceMatrix[0].xyz);}',
             ],
             ['#include <shadowmap_vertex>', CROWN_V('uR*.95*length(instanceMatrix[0].xyz)')],
+            ...nW('(instanceMatrix*vec4(transformed,1.)).xyz'),
             // в красном канале цвета у стоящих лежит метка +8; у упавшего дерева её нет, оно не тает
             ['#include <color_vertex>', '#include <color_vertex>\nvFd=0.;\n#ifdef USE_INSTANCING_COLOR\nif(instanceColor.r>4.){vColor.r=instanceColor.r-8.;vFd=clamp((distance(uCam.xz,instanceMatrix[3].xz)-uNear)*.2+1.,0.,1.);}\n#endif'],
           ],
-          vp: 'uniform float uTime,uR,uNear;uniform vec3 uCam;uniform vec4 uGust;varying vec3 vCn;varying float vFd;',
-          fp: 'varying vec3 vCn;varying float vFd;',
-          u: { uTime: U.time, uGust: U.gust, uR: { value: t.R }, uCam: U.cam, uNear: U.nearR },
+          vp: nV + 'uniform float uTime,uR,uNear;uniform vec3 uCam;uniform vec4 uGust;varying vec3 vCn;varying float vFd;',
+          fp: nP + 'varying vec3 vCn;varying float vFd;',
+          u: { uTime: U.time, uGust: U.gust, uR: { value: t.R }, uCam: U.cam, uNear: U.nearR, ...nU },
           f: [
             ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(normal*faceDirection*.55+(viewMatrix*vec4(normalize(vCn+vec3(0.,.15,0.)),0.)).xyz*.65);'],
             // ветка у самой камеры тает и не закрывает машину
@@ -1509,7 +1518,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
             ],
             [
               '#include <lights_fragment_end>',
-              '#include <lights_fragment_end>\n' + lit,
+              '#include <lights_fragment_end>\n' + lit + nF,
             ],
             ...(sift ? [thriftShadow(1)] : []),
           ],

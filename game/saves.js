@@ -63,8 +63,8 @@ const FIX = {
   films: v => (Array.isArray(v) ? v : undefined),
   cam: v => (int(v, 0, 3) ? v : undefined),
 };
-for (const k of ['ghostG', 'ghost3', 'ghost_sea', 'ghost_red']) FIX[k] = v => (Array.isArray(v) ? v : undefined);
-for (const k of ['bestG', 'best3', 'best_sea', 'best_red']) FIX[k] = v => (v === null || (fin(v) && v > 0) ? v : undefined);
+// лучший круг и его разбивка у каждой карты свои: bestG город, best3 лес, best_имя остальные
+const fixOf = k => FIX[k] || (/^best(G|3|_.+)$/.test(k) ? v => (v === null || (fin(v) && v > 0) ? v : undefined) : /^ghost(G|3|_.+)$/.test(k) ? v => (Array.isArray(v) ? v : undefined) : null);
 
 const lsOf = L => ({
   keys() {
@@ -75,15 +75,15 @@ const lsOf = L => ({
 });
 // проверить одну запись: [значение строкой или null, испорчена ли]
 const check = (k, s) => {
-  const f = FIX[k.slice(P.length)];
-  let v;
+  const f = fixOf(k.slice(P.length));
+  let v, r;
   try {
     v = JSON.parse(s);
+    r = f?.(v);
   } catch {
-    return [null, true];
+    return [null, true]; // споткнулись на одной записи: чиним её, а не бросаем остальные
   }
   if (!f) return [s, false];
-  const r = f(v);
   if (r === undefined) return [null, true];
   const t = JSON.stringify(r);
   return [t, t !== JSON.stringify(v)];
