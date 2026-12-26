@@ -3748,5 +3748,66 @@
   "plate": 0.5,
   "ps": 0.7,
   "pp": -2.478
+ },
+ "etron": {
+  "file": "Audi e-tron GT",
+  "wb": 2.9,
+  "mat": {
+   "DiskBlack*": "gloss",
+   "DiskMEtalLight*": "rim",
+   "BodyMainPatterned": "gloss",
+   "HeadlightsGlassEevee": "lens/lensr",
+   "NumberPlate*": "x",
+   "LedLights": "head/brake"
+  },
+  "name": "Audi e-tron GT",
+  "brand": "Audi",
+  "kind": "Электро",
+  "sub": "Тихая, пока не нажмёшь. Пинок в спину с нуля и полный салон экранов",
+  "st": [
+   84,
+   96,
+   74,
+   80,
+   40
+  ],
+  "ph": {
+   "power": 1.38,
+   "aero": 1.15,
+   "drag": 0.86,
+   "gripK": 1.08,
+   "off": 0.9,
+   "turnK": 0.7,
+   "driftK": 0.94,
+   "driftA": 0.94,
+   "tough": 0.88,
+   "ram": 1.18
+  },
+  "snd": "ev",
+  "pr": 22500,
+  "pl": "Е 800 ТТ",
+  "cols": [
+   13421772,
+   5133135,
+   2050614,
+   1513499,
+   9310228
+  ],
+  "col": 13421772,
+  "by": [
+   "Audi e-Tron GT - made with Blender",
+   "gbarzu",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/a48a8c4ac4474c47b8ddf5bba754db40"
+  ],
+  "plate": 0.745,
+  "ps": 0.85,
+  "pp": -2.505,
+  "eye": [
+   0.38,
+   1.18,
+   0.06
+  ],
+  "eng": "нет"
  }
 }
