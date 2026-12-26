@@ -1,5 +1,5 @@
 // Снимок готовой машины без видеокарты: читает game/assets/cars/<код>.glb и рисует её процессором.
-// node tools/blender/peek.mjs код out.raw ширина высота "виды через |" [kit=sp5,sl2] [col=c81018] [hide=w,sp] [lod=0] [pod=1] [off=1] [flat=1] [ss=2]
+// node tools/blender/peek.mjs код out.raw ширина высота "виды через |" [kit=sp5,sl2] [col=c81018] [hide=w,sp] [lod=0] [pod=1] [flat=1] [ss=2]
 // вид: угол,расстояние,высота камеры,z,высота цели,обзор,вбок (как в check/carzoom.js). Пишет сырые точки RGB друг под другом, в картинку их кладёт peek.py
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -14,11 +14,11 @@ const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], F 
 const PC = hex(O.col || 'b80f16'), P2 = hex(O.col2 || '0c0d0f');
 // цвет, шероховатость отражения 0..1 (1 зеркало), доля окраски отражения, сила света
 const M = { paint1: [PC, 0.5, 0], paint2: [P2, 0.45, 0], k: [[0.012, 0.012, 0.014], 0.4, 0], carbon: [[0.012, 0.012, 0.014], 0.4, 0], gloss: [[0.006, 0.006, 0.007], 0.5, 0], trim: [[0.02, 0.02, 0.022], 0.06, 0], chrome: [[0.5, 0.5, 0.52], 1, 1], mirror: [[0.7, 0.7, 0.7], 1, 1], metal: [[0.3, 0.3, 0.32], 0.6, 1], rim: [hex('9a9da2'), 0.5, 1], rimlip: [hex('9a9da2'), 0.6, 1], tyre: [[0.012, 0.012, 0.012], 0.03, 0], disc: [[0.25, 0.25, 0.26], 0.4, 1], caliper: [[0.4, 0.01, 0.01], 0.3, 0], glass: [[0.01, 0.014, 0.014], 0.6, 0, 0.72], lens: [[0.6, 0.6, 0.6], 0.5, 0, 0.12], lensr: [[0.2, 0.004, 0.006], 0.4, 0, 0.5], lenso: [[0.35, 0.06, 0], 0.4, 0, 0.5], head: [[1.2, 1.2, 1.15], 0, 0, 1, 1], brake: [[0.75, 0.01, 0.01], 0.1, 0, 1, 1], signal: [[0.6, 0.12, 0], 0.1, 0, 1, 1], inner: [[0.003, 0.003, 0.003], 0, 0], gap: [[0.002, 0.002, 0.002], 0, 0], accent: [[0.04, 0.03, 0.03], 0.05, 0], pipe: [[0.3, 0.26, 0.22], 0.6, 1], ti: [[0.2, 0.24, 0.4], 0.8, 1], cu: [[0.5, 0.2, 0.08], 0.8, 1], tex: [[0.12, 0.12, 0.12], 0.1, 0], texe: [[0.12, 0.12, 0.12], 0.1, 0] };
-if (O.off) { M.head = [[0.42, 0.44, 0.46], 0.7, 1]; M.brake = [[0.22, 0.006, 0.006], 0.35, 0]; M.signal = [[0.35, 0.09, 0.01], 0.35, 0]; } // off=1: лампы погашены, видно их форму
 const L = [];
 for (const nd of J.nodes) {
   const nm = old ? nd.name.replace(`_k${id}_`, '_Zk').replace(`_${id}`, '_Z').replace('_wheel_', '_Zty_') : nd.name;
   const m = /^L(\d)_Z([a-z]*\d*)_([a-z]+\d?)$/.exec(nm); if (!m || +m[1] !== lod) continue;
+  if (O.skip?.split(',').includes(m[3])) continue; // skip=lens,lensr: без колпаков видно, что внутри фары
   const z = m[2], c = m[3], kk = /^k([a-z]{2}\d+)$/.exec(z); if (kk ? !kit.includes(kk[1]) : hide.has(z) || z == 'y') continue; if (only && !only.has(z) && !kk) continue;
   const p = J.meshes[nd.mesh].primitives[0], P = acc(p.attributes.POSITION), N = acc(p.attributes.NORMAL), A = acc(p.attributes._AO), I = acc(p.indices), K = p.attributes.COLOR_0 != null ? acc(p.attributes.COLOR_0) : null, s = nd.scale[0], t = nd.translation;
   for (let i = 0; i < P.length; i++) P[i] = P[i] * s + t[i % 3];

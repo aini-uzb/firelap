@@ -151,11 +151,13 @@ def pods(P, info, i):
     e = F(.5, (T0 + T1) / 2, .02); info['pod'] = [round(float(x), 4) for x in (yp, zp, th, e[0], e[1], e[2])]
     return f'подъёмные фары {n} гр, ось y {yp:.3f} z {zp:.3f}, открыты на {deg}°, свет {info["pod"][3:]}'
 
-def wheel(P, info, k, box, tilt=(0, .34, -.94)):
+def wheel(P, info, k, box, tilt=(0, .34, -.94), up=(0, 0, 0), black=0):
     """руль, слитый с салоном, становится отдельной деталью и крутится: куски детали k целиком внутри box (x0 x1 y0 y1 z0 z1)"""
     q = P[k]; pc = pieces(q); on = np.zeros(len(pc), bool)
     for n in np.unique(pc): v = q['P'][q['I'][pc == n]].reshape(-1, 3); on |= (pc == n) & bool((v.min(0) > box[::2]).all() and (v.max(0) < box[1::2]).all())
-    w = sub(q, on); P[k] = sub(q, ~on); P['L0_Zst_' + k.split('_')[-1]] = w; c = (w['P'].min(0) + w['P'].max(0)) / 2; info['stc'] = [round(float(x), 3) for x in c]; info['sta'] = list(tilt); return f'руль отделён: {len(w["I"])} гр, место {info["stc"]}'
+    w = sub(q, on); P[k] = sub(q, ~on); w = {**w, 'P': (w['P'] + np.array(up)).astype('f4')}
+    if black: w['col'] = np.tile(np.array((.014, .014, .016), 'f4'), (len(w['P']), 1)) # руль одного цвета с панелью из салона не виден
+    P['L0_Zst_' + ('gloss' if black else k.split('_')[-1])] = w; c = (w['P'].min(0) + w['P'].max(0)) / 2; info['stc'] = [round(float(x), 3) for x in c]; info['sta'] = list(tilt); return f'руль отделён: {len(w["I"])} гр, место {info["stc"]}'
 def lend(P, info, frm, c):
     """руль с другой машины на место c (у модели своего нет); надписи с чужой картинки становятся чёрными"""
     Q, o, _ = cario.load(f'{HERE}/out/lite/{frm}.glb'); d = np.array(c) - np.array(o['stc']); n = 0
@@ -179,7 +181,7 @@ def mount(P, info, i):
     info['on'] = a + (max(set(b), key=b.count) if b else '_'); return 'номер и трубы: ' + info['on']
 
 DO = {
-    'nsx': [lambda P: lamps(P, 'nsx')], 'b1m': [lambda P: lamps(P, 'b1m'), lambda P, info: lend(P, info, 'm4', (.42, .862, .385))], 'p1gtr': [lambda P, info: wheel(P, info, 'L0_Z_accent', (.25, .53, .57, .745, .54, .635))], 'rs5': [lambda P: lamps(P, 'rs5')],
+    'nsx': [lambda P: lamps(P, 'nsx')], 'b1m': [lambda P: lamps(P, 'b1m'), lambda P, info: lend(P, info, 'm4', (.42, .922, .415))], 'p1gtr': [lambda P, info: wheel(P, info, 'L0_Z_accent', (.25, .53, .57, .745, .54, .635), up=(0, .05, -.03), black=1)], 'rs5': [lambda P: lamps(P, 'rs5')],
     'r34': [lambda P: plug(P, 'L0_Zu_paint1', 1, (-2.35, -1.80, .14, .46)), lambda P: plug(P, 'L0_Zu_paint1', -1, (-2.35, -1.80, .14, .46))],
     'm6': [lambda P: calm(P, (.70, .16, .43, -.98, 1.12)), lambda P: calm(P, (.70, .16, .43, -.98, 1.12), l='L1')],
 }
