@@ -1794,6 +1794,7 @@ export class Rival {
         const o = this.ord,
           e = pg + (o?.g ?? -14); // сколько ещё ехать до своего места
         cap = clamp(me.speed + clamp(e * 0.85, e < -70 ? Math.min(-18, me.speed * -0.45) : -18, 34), 0, T.v[i] * K * 1.24 + 9);
+        if (me.speed > 8 && e < -9 && !me.wr) cap = Math.max(cap, 7); // далеко впереди тебя катится потихоньку, а не стоит столбом
         if (o?.v != null) cap = Math.min(cap, o.v);
         if (me.speed < 7 && !me.wr && e < -2.5 && o) this.rvT = Math.min(11, -e * 0.7);
         this.cool -= dt;
