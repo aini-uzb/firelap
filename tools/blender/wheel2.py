@@ -6,6 +6,7 @@ from cario import tris, join
 
 
 def mesh(P, k, V, N, T, ao=1., col=None):
+    if not len(T): return 0
     V, N, T = np.array(V, 'f8'), np.array(N, 'f8'), np.array(T, 'i4'); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
     g = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); f = (g * N[T].mean(1)).sum(1) < 0; T[f] = T[f][:, [0, 2, 1]]
     q = dict(P=V.astype('f4'), N=N.astype('f4'), I=T, ao=np.full(len(V), ao, 'f4'))
