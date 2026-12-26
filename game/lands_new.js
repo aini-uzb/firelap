@@ -18,8 +18,8 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...SEAM,
     id: 'marina',
     forks: [
-      { a: [0, -200], b: [1, 520], c: -34, i: 190, o: 230, n: 'Нижняя улица' },
-      { a: [5, -200], b: [6, 520], c: -34, i: 230, o: 270, n: 'Дорога у вилл' },
+      { a: [0, -200], b: [1, 520], c: -24, i: 230, o: 230, n: 'Нижняя улица' },
+      { a: [5, -200], b: [6, 610], c: -24, i: 230, o: 300, n: 'Дорога у вилл' },
     ],
     apron: (s, L, z, lf) => pit(s, L, lf ? 12 : 26) + (z.id == 'port' ? mid(s, z, lf ? 7 : 33) : z.id == 'town' ? mid(s, z, 33) : 0),
     bridges: [],
@@ -46,7 +46,7 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...RED,
     id: 'arch',
     forks: [
-      { a: [1, -360], b: [2, 200], c: -26, i: 230, o: 190, n: 'Сухое русло' },
+      { a: [1, -360], b: [2, 200], c: -26, i: 420, o: 280, n: 'Сухое русло' },
     ],
     road: level(RED),
     apron: (s, L) => pit(s, L),
@@ -77,8 +77,8 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...RED,
     id: 'motel',
     forks: [
-      { a: [4, -200], b: [4, 520], c: 34, i: 190, o: 230, n: 'Старое шоссе' },
-      { a: [10, -200], b: [10, 520], c: 34, i: 190, o: 230, n: 'Сухое русло' },
+      { a: [4, -200], b: [4, 520], c: 34, i: 280, o: 280, n: 'Старое шоссе' },
+      { a: [10, -200], b: [10, 520], c: 34, i: 280, o: 280, n: 'Сухое русло' },
     ],
     apron: (s, L, z) => pit(s, L) + (z.id == 'motel' ? 12 : 0),
     bridges: [],
@@ -111,8 +111,8 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...LES,
     id: 'ozero',
     forks: [
-      { a: [1, -200], b: [2, 520], c: -34, i: 190, o: 230, n: 'Старая дорога' },
-      { a: [6, -200], b: [7, 360], c: -34, i: 190, o: 230, n: 'Берег' },
+      { a: [1, -200], b: [2, 520], c: -24, i: 230, o: 230, n: 'Старая дорога' },
+      { a: [6, -200], b: [7, 360], c: -34, i: 280, o: 420, n: 'Берег' },
     ],
     apron: (s, L, z) => pit(s, L),
     bridges: [{ a: [4, 95], b: [5, -95], up: 3 }],
@@ -141,7 +141,7 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...LES,
     id: 'pereval',
     forks: [
-      { a: [2, -360], b: [3, 200], c: 26, i: 230, o: 190, n: 'Дно ущелья' },
+      { a: [2, -360], b: [3, 200], c: 26, i: 420, o: 280, n: 'Дно ущелья' },
     ],
     road: level(LES),
     apron: (s, L, z) => pit(s, L),
@@ -175,7 +175,7 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ...SEAM,
     id: 'serpan',
     forks: [
-      { a: [8, -200], b: [9, 520], c: -26, i: 190, o: 230, n: 'Нижняя галерея' },
+      { a: [8, -290], b: [9, 430], c: -24, i: 300, o: 400, n: 'Нижняя галерея' },
     ],
     road: level(SEAM),
     apron: (s, L, z) => pit(s, L),
