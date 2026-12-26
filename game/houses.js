@@ -99,7 +99,7 @@ const TRIMR = `#include <color_fragment>
  else{vec2 q=abs(vTn.y)>.5?vT.xz:vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);q+=vTs.xz;vec2 x=dFdx(q),y=dFdy(q);if(abs(vTn.y)<.5){tT=abs(vTn.x)>.5?zA:vTx;tB=vec3(0.,1.,0.);}vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;vec4 t=waC(${LW.stuc},q,x,y);diffuseColor.rgb*=lu(t.rgb)*WI[${LW.stuc}]*(.80+.24*m.g+.12*n.r)*(1.-.20*smoothstep(.5,.8,n.r));}}`;
 export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone, onRoad, uDl }) {
   const small = !Q.lo && !LITE,
-    B = new Block(),
+    B = new Block(130, RICH ? onRoad : null),
     fac = [],
     trim = [],
     Yv = new T.Vector3(0, 1, 0),
@@ -827,7 +827,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone,
       t.frustumCulled = RICH;
       add(t, 1, 1);
     }
-    B.finish(add, cells, blockMat(A, 1, RICH));
+    B.finish(add, cells, blockMat(A, 1, RICH, RICH ? uDl : null));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
   return { building, finish, glow, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };

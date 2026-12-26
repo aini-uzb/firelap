@@ -193,7 +193,7 @@ export async function buildCity(trk, A, Q) {
       // метр дороги и отступ от её середины; в тоннеле и под домом уличных фонарей нет
       onRoad: (x, z) => {
         const l = locate(trk, x, z, G.loc(x, z).i * trk.ds);
-        return Math.abs(l.d) > 90 || trk.inTun?.(l.s) || G.inGal(l.s, 4) ? null : l;
+        return Math.abs(l.d) > 90 || trk.inTun?.(l.s) || G.inGal(l.s, 4) ? null : { ...l, tx: trk.tx[l.i], tz: trk.tz[l.i] };
       },
       // не заходит ли точка туда, где ездят: на повороте прямая стена ближе к дороге, чем её середина
       off: (x, z) => {
