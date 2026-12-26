@@ -117,6 +117,7 @@ export function player(name, o = {}) {
     constructor(...a) {
       super(...a);
       G.peer = this;
+      if (G.dead) this.destroy(); // окно уже закрыто: вход, который шёл, обрывается вместе с ним
     }
   }
   const G = { name, st: 'menu', map: o.map ?? 0, set: { laps: 1, tod: 3, wet: 0, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 }, log: [], started: [], hits: [], arms: [], broke: [], tossed: [], edits: [], gone: [], left: [], joined: 0, remaps: [] };
@@ -182,6 +183,8 @@ export function player(name, o = {}) {
     clearInterval(iv);
     for (const f of off) f();
     N.R = null;
+    G.dead = 1;
+    if (G.peer && !G.peer.destroyed) G.peer.destroy();
   };
   G.stop = () => clearInterval(iv);
   return G;
