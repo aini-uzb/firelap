@@ -22,7 +22,7 @@
     }
     out.push(n + ': ' + (bad.length ? [...new Set(bad)].join(' | ') : 'чисто'));
   };
-  g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 2; g.OPT.tod = +(tod || 3); g.pickCar(+(car || 0)); g.start(); g.setCur(null); g.todSet(); step(60 * 9);
+  g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 2; g.OPT.tod = +(tod || 3); g.pickCar(+(car || 0)); g.start(); g.setCur(null); g.todSet(); step(60 * 9); for (let i = 0; i < 40; i++) g.draw(); // портреты машин снимаются по одному за несколько кадров
   const S = 1500, NAMES = g.riv.map(c => c.name);
   // чистая расстановка: ты на прямой, соперники где сказано [метры, вбок]
   const set = (P_ = {}, R = [[45, -3], [90, 3], [-30, 2], [140, 0], [200, 2], [260, -2], [330, 0]]) => {
