@@ -4,6 +4,7 @@ import { load } from './race.mjs';
 import { CAREER, MODES } from '../../game/modes.js';
 const [m = '0', up = '4', pace = '1.2', seedS = '1,2'] = process.argv.slice(2), R = load(+m, { up: +up, rules: 1 }), S = R.S;
 CAREER.forEach((cur, no) => {
+  if (process.env.LV) cur = { ...cur, lvl: +process.env.LV }; // проба другой сложности
   const id = MODES[cur.mode].id;
   if ((cur.map || 0) != +m || !(process.env.ID ? id == process.env.ID : /race|elim/.test(id))) return;
   const res = [];
