@@ -342,7 +342,7 @@ export class Net {
       f.cls = m ?? 0;
       for (const e of N) this.cb.met?.(f, e);
     } else if (f.cls == null) f.cls = 0;
-    // что сделал с моими снарядами друг: 1 потеряли цель, 2 съедены. 3: он за дымом, столько секунд в него не целиться
+    // что сделал с моими снарядами друг: 1 потеряли цель, 2 съедены. 3: он за дымом, столько секунд в него не целиться. 4: въехал в мою мину или сетку
     const J = p.jm;
     if (Array.isArray(J)) {
       let m = f.js ?? null;
@@ -350,7 +350,7 @@ export class Net {
         if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
           const nw = m != null;
           m = num(e[0]);
-          if (nw && this.on && Array.isArray(e[2])) this.cb.lost?.(f, clamp(num(e[1]) | 0, 1, 3), e[2].slice(0, 12).map(k => String(k).slice(0, 80)));
+          if (nw && this.on && Array.isArray(e[2])) this.cb.lost?.(f, clamp(num(e[1]) | 0, 1, 4), e[2].slice(0, 12).map(k => String(k).slice(0, 80)));
         }
       f.js = m ?? 0;
     } else if (f.js == null) f.js = 0;

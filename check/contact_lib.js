@@ -742,11 +742,12 @@ export function room(env) {
   const trk = straight(),
     { mk } = arena({ ...env, trk }),
     rows = [];
-  const world = (cars, fps, i) => {
+  // dd: на сколько метров вбок друг виден у нас не там, где он у себя
+  const world = (cars, fps, i, dd = 0) => {
     const w = { i, mail: [], got: [], out: null },
       idx = c => w.W.C.indexOf(c),
       n = { a: 0 };
-    w.W = mk(cars.map((q, j) => ({ ...q, me: j == i, net: j != i })), {
+    w.W = mk(cars.map((q, j) => ({ ...q, me: j == i, net: j != i, d: (q.d || 0) + (j != i ? dd : 0) })), {
       fps,
       hk: {
         room: () => true,
@@ -755,6 +756,7 @@ export function room(env) {
         whom: j => (j < 0 ? null : w.W.C[j]),
         sent: (c, k, back, z) => (idx(c) == i ? (w.out(['arm', k, +(+back || 0).toFixed(1), z, ++n.a]), n.a) : 0),
         clash: e => w.out(['met', ...e]),
+        sprung: k => w.out(['sp', k]),
         hit: (c, k, by, p) => {
           if (idx(c) == i) w.got.push(p.vk ?? k);
           else if (k < 3) w.out(['kick', p.vk ?? k, p.ct ? w.W.A.key(p) : '']);
@@ -769,10 +771,11 @@ export function room(env) {
       him = w.W.C[1 - w.i];
     if (e[0] == 'arm') A.remote(him, e[1], e[2], e[3], e[4]);
     else if (e[0] == 'met') A.told(...e.slice(1));
+    else if (e[0] == 'sp') A.sprung?.(e[1], him);
     else if (!(me.ghost > 0 || me.sh > 0) && !(e[2] && A.spent(e[2]))) w.got.push(e[1]);
   };
-  const play = (cars, script, lag, fps) => {
-    const X = [world(cars, fps[0], 0), world(cars, fps[1], 1)];
+  const play = (cars, script, lag, fps, dd) => {
+    const X = [world(cars, fps[0], 0, dd), world(cars, fps[1], 1, dd)];
     let now = 0;
     X.forEach((w, i) => (w.out = e => X[1 - i].mail.push([now + lag * (0.8 + 0.4 * ((w.sn = ((w.sn || 0) + 1) % 5) / 4)), e, 1 + (e[0] == 'met')])));
     const at = [0, 0],
@@ -789,7 +792,8 @@ export function room(env) {
         w.W.step();
       }
     const nets = w => w.W.A.walls.filter(q => q.hp > 0).map(q => w.W.A.key(q) + ':' + q.hp).sort().join();
-    return { nets: X.map(nets), dead: X.map(w => [...w.W.A.gone].sort().join(' ')), got: X.map(w => w.got.length), left: X.map(w => w.W.A.shots.length) };
+    const mines = w => w.W.A.mines.map(q => w.W.A.key(q)).sort().join();
+    return { nets: X.map(nets), mines: X.map(mines), dead: X.map(w => [...w.W.A.gone].sort().join(' ')), got: X.map(w => w.got.length), left: X.map(w => w.W.A.shots.length) };
   };
   const arm = (k, b) => (A, c, o) => ((c.arm = [k]), (c.sct = 0), (c.mag = k ? 0 : 1), A.fire(c, b, k < 3 || k == 11 ? o : null)),
     back = [{ s: 0, v: 40 }, { s: -90, v: 40 }],
@@ -801,12 +805,17 @@ export function room(env) {
       ['Луч гостя в Сетку: три такта из шести', [{ s: 0, v: 40 }, { s: -60, v: 40 }], [[0.3, 0, arm(14, 1)], [0.75, 1, arm(13, 0)]], r => r.got[0] == 3],
       ['Рой в Щит: ни одного', back, [[0.4, 0, arm(5, 0)], [0.7, 1, arm(11, 0)]], r => !r.got[0]],
       ['ядро навстречу ядру: гаснут оба', [{ s: 0, v: 30 }, { s: -190, v: 30 }], [[0.3, 0, arm(1, 1)], [0.3, 1, arm(1, 0)]], r => !r.got[0] && !r.got[1]],
+      // друг виден на другом экране сбоку от своего настоящего места: решает его собственная машина
+      ['гость въехал в Сетку хозяина у самого края', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 6.4 }], [[0.1, 0, arm(14, 1)]], r => !r.nets[0] && r.got[1] == 1, 2],
+      ['гость объехал Сетку хозяина, хотя у того казалось, что задел', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 8.6 }], [[0.1, 0, arm(14, 1)]], r => !!r.nets[0] && !r.got[1], -2],
+      ['гость въехал в мину хозяина', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 1 }], [[0.1, 0, arm(4, 1)]], r => !r.mines[0] && r.got[1] == 1, 2.5],
+      ['гость объехал мину хозяина, хотя у того казалось, что задел', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 3.2 }], [[0.1, 0, arm(4, 1)]], r => !!r.mines[0] && !r.got[1], -2.5],
     ];
-  for (const [name, cars, script, good] of S)
+  for (const [name, cars, script, good, dd] of S)
     for (const lag of [0.04, 0.12, 0.25])
       for (const fps of [[60, 60], [30, 144], [144, 30]]) {
-        const r = play(cars, script, lag, fps),
-          same = r.nets[0] == r.nets[1] && r.dead[0] == r.dead[1];
+        const r = play(cars, script, lag, fps, dd),
+          same = r.nets[0] == r.nets[1] && r.dead[0] == r.dead[1] && r.mines[0] == r.mines[1];
         rows.push({ name, lag, fps, same, good: good(r), r });
       }
   return rows;

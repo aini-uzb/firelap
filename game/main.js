@@ -2202,7 +2202,8 @@ const NET = new Net({
   // снаряды из этой машины больше не видят цели (1) или съедены (2); 3: друг закрылся дымом на столько секунд
   lost(f, how, L) {
     if (!AR || st != 'race') return;
-    if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
+    if (how == 4) f.car && AR.sprung(L[0], f.car);
+    else if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
     else AR.lose(L, how);
   },
   said(f, i) {
@@ -4521,6 +4522,7 @@ const ARH = {
   },
   // комната: чья машина, номер гонщика (0 хозяин) и обратно, весть о встрече снарядов
   room: () => !!CUR?.net,
+  sprung: k => CUR?.net && k && NET.lose(4, [k]), // въехал в мину или сетку: пусть она пропадёт у всех
   peer: c => (c === P ? NET.me()?.peer : c.net?.p) || '',
   who: c => (!CUR?.net || !c ? -1 : c === P ? NET.order() : c.net ? NET.orderOf(c.net) : -1),
   whom: i => (i < 0 ? null : NET.order() == i ? P : NET.F.find(f => NET.orderOf(f) == i)?.car || null),
