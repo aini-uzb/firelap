@@ -1765,7 +1765,7 @@ export class Rival {
       }
       if (this.hw_ > 0) cap *= 0.9;
       // Белый Акула входит чуть тише, зато на выходе держит полный газ и дорогу шире
-      if (ch.exit) cap *= A.V[l][(i + 10) % T.N] < A.V[l][i] - 0.5 ? 0.972 : 1.02;
+      if (ch.exit) cap *= A.V[l][(i + 10) % T.N] < A.V[l][i] - 0.5 ? 0.955 : 1.035;
       if (this.rush > 0) {
         this.rush -= dt;
         cap *= 1.06;

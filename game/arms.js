@@ -1033,7 +1033,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           c.tgT = this.t;
         }
         c.tgU = this.t;
-        if (this.t - c.tgT < HOLD[lv]) return false;
+        if (this.t - c.tgT < HOLD[lv] * (c.soul?.aim || 1)) return false;
         if (t.me) {
           if (this.t - this.last < hk.gap()) return false;
           this.last = this.t;
@@ -1041,7 +1041,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         return true;
       },
       next = () => {
-        c.fcd = hk.cool() * (0.55 + this.R() * 0.6);
+        c.fcd = hk.cool() * (0.55 + this.R() * 0.6) * (c.soul?.aim || 1);
       },
       L = cars.filter(o => !o.out && !o.hid).sort((a, b) => b.dist - a.dist),
       place = L.indexOf(c);
