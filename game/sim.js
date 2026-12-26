@@ -1847,7 +1847,8 @@ export class Rival {
         this.pace_ ??= 50;
         if (!me.wr && me.speed > 8) this.pace_ += (me.speed - this.pace_) * Math.min(1, dt / 12); // обычный темп игрока, а не то, что он делает сию секунду
         // какую долю лучшей скорости берёт игрок на своём месте трассы: по ней и в поворотах, и на прямых видно, как держаться рядом
-        if ((this.held == 4 || this.near) && !me.wr && me.speed > 8) this.rt_ = (this.rt_ ??= 0.8) + (clamp(me.speed / Math.max(20, A.V[l][Math.floor(me.s / T.ds) % T.N]), 0.35, 1.3) - this.rt_) * Math.min(1, dt / 5);
+        const top = this.held == 4 ? 1e9 : 95; // на длинных прямых линия разрешает и 500 км/ч, а машины столько не едут
+        if ((this.held == 4 || this.near) && !me.wr && me.speed > 8) this.rt_ = (this.rt_ ??= 0.8) + (clamp(me.speed / clamp(A.V[l][Math.floor(me.s / T.ds) % T.N], 20, top), 0.35, 1.3) - this.rt_) * Math.min(1, dt / 5);
         if (this.held == 4) {
           // босс: до последнего километра дуэль идёт рядом, дальше он уезжает во всю силу
           const E = this.end || 1e9,
@@ -1871,7 +1872,7 @@ export class Rival {
           this.hold_ = q > 0.25 ? 1 : 0;
         }
         // карьера: и на последних километрах вырваться вперёд могут, а уехать на полминуты нет: на прямых соляной равнины это решало всё
-        if (this.near && this.held != 4 && pg < -8) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * [1.03, 1.05, 1.08, 1.11][l], cap * 0.6));
+        if (this.near && this.held != 4 && pg < -8) cap = Math.min(cap, Math.max(Math.min(A.V[l][i], top) * (this.rt_ ?? 0.8) * [1.03, 1.05, 1.08, 1.11][l], cap * 0.6));
         if (pg > 14 && !this.fair) cap *= 1 + (0.035 + 0.05 * this.leg) * sstep(14, 90, pg); // отстал: едет на пределе. Легенда ещё и быстрее своей машины: так велел владелец
         this.cool -= dt;
         this.fight(dt, cars, me, go, l, ch, i);
