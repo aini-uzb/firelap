@@ -2,10 +2,10 @@
 Раньше решётка пересекала крашеную стенку, и по краю шли белые клочья.
 python tools/blender/duct.py код [код…]   записи tools/blender/duct/<код>.json: [{"box":[x0,x1,y0,y1], "t":0.012, "r":0.09, "side":"f", "m":["paint1"], "to":"trim", "zmin":1.4, "lip":1}, …]
 box по модулю x и по высоте; r половина самого широкого проёма; side f нос, r корма; zmin не глубже этого места по длине; poly: проём точнее рамки, точки (x, y); lip: t считается от передней кромки губы, а не от краёв проёма
-{"drop":"f_inner","box":[x0,x1,y0,y1,z0,z1]} убрать грани с серединой в коробке (часть имени после Z; rmin только дальше этого радиуса от оси колеса); {"plate":[x0,x1,y0,y1,z],"side":"r","to":"inner"} чёрная стенка в глубине: закрывает просвет
+{"drop":"f_inner","box":[x0,x1,y0,y1,z0,z1]} убрать грани с серединой в коробке (часть имени после Z; rmin только дальше этого радиуса от оси колеса); {"plate":[x0,x1,y0,y1,z],"side":"r","to":"inner"} чёрная стенка в глубине: закрывает просвет (bow выгиб по x², tilt наклон по высоте)
 {"move":"_mirror","box":[x0,x1,y0,y1,z0,z1],"by":[x,y,z]} сдвинуть отдельные куски, целиком лежащие в коробке (x наружу), метры
 {"arch":[z,R], "a":[0,180], "t":0.012, "w":0.06} загнутая внутрь крашеная кромка арки: всё, что глубже края крыла на t, чёрное (зубцы пропадают); z, R ось и радиус колеса, a углы от носа через верх
-{"mat":"b_gloss","box":[x0,x1,y0,y1,z0,z1],"to":"carbon"} другой материал граням с серединой в коробке; {"flat":"u_inner"} плоские нормали: у гнутого листа пропадают ложные блики"""
+{"mat":"b_gloss","box":[x0,x1,y0,y1,z0,z1],"to":"carbon"} другой материал граням с серединой в коробке; {"zone":"w","of":"_tex","box":[…]} куски граней в другую зону (w: снимаются вместе с заводским крылом); {"slide":"khd1","dz":0.1} деталь на капоте или крышке едет вдоль машины и садится по высоте краски; {"patch":"_paint1","box":[…]} заделать рваные дыры в ровной стенке, глядящей к середине машины: плоскость по её граням, заплатка на 1,5 мм за ней и не шире наружной краски; {"lift":"_inner","box":[…],"y":0.24} точки в коробке не ниже этой высоты (подкрылок не торчит из-под бампера); {"flat":"u_inner"} плоские нормали: у гнутого листа пропадают ложные блики"""
 import json, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cario
 from cario import sub, pieces
@@ -93,9 +93,38 @@ def duct(P, L):
             b = o['box']; n = 0
             for k in [k for k in P if re.match(r'L[012]_Z(' + o['mat'] + ')$', k)]:
                 c = P[k]['P'][P[k]['I']].mean(1); c[:, 0] = np.abs(c[:, 0]); m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1)
-                if m.any(): n += int(m.sum()); r = sub(P[k], m); w = sub(P[k], ~m); add(P, re.sub('_[a-z0-9]+$', '_' + o['to'], k), r['P'], r['N'], r['I'], o.get('col', (.02, .02, .022))); P[k] = w
+                if m.any(): n += int(m.sum()); r = sub(P[k], m); w = sub(P[k], ~m); add(P, re.sub('_[a-z0-9]+$', '_' + o['to'], k), r['P'], r['N'], r['I'], None if 'paint' in o['to'] else o.get('col', (.02, .02, .022))); P[k] = w
                 if m.any() and P[k] is None: del P[k]
             log.append(f'{o["mat"]} -> {o["to"]} {n} гр'); continue
+        if 'zone' in o:
+            b = o['box']; n = 0
+            for k in [k for k in P if re.match(r'L[012]_Z(' + o['of'] + ')$', k)]:
+                c = P[k]['P'][P[k]['I']].mean(1); c[:, 0] = np.abs(c[:, 0]); m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1)
+                if not m.any(): continue
+                n += int(m.sum()); r = sub(P[k], m); w = sub(P[k], ~m); to = re.sub('_Z[a-z]*_', '_Z' + o['zone'] + '_', k); add(P, to, r['P'], r['N'], r['I'], o.get('col', (.02, .02, .022)))
+                if 'col' in r: P[to]['col'][-len(r['P']):] = r['col']
+                if w is None: del P[k]
+                else: P[k] = w
+            log.append(f'{o["of"]} в зону {o["zone"]} {n} гр'); continue
+        if 'slide' in o:
+            ks = [k for k in P if re.match(r'L[012]_Z(' + o['slide'] + ')_', k)]; V = np.concatenate([P[k]['P'] for k in ks]); e = .004; z0, x0 = V[:, 2].min() - .3, V[:, 0].min() - .1; H = cario.raster(P, [k for k in P if re.match(r'L0_Z[ht]?_paint', k)], ax=(0, 2, 1), sg=1, x0=x0, x1=V[:, 0].max() + .1, y0=z0, y1=V[:, 2].max() + .3, d=e, near=.2)[0]
+            H = np.where(H < -5, np.median(H[H > -5]), H); H = nd.gaussian_filter(nd.grey_closing(nd.median_filter(H, 5), 55), 3); at = lambda x, z: nd.map_coordinates(H, [(z - z0) / e - .5, (x - x0) / e - .5], order=1, mode='nearest')
+            for k in ks: v = P[k]['P'].copy(); h = at(v[:, 0], v[:, 2]); v[:, 2] += o['dz']; v[:, 1] += at(v[:, 0], v[:, 2]) - h; P[k] = {**P[k], 'P': v.astype('f4')}
+            log.append(f'{o["slide"]} вдоль на {o["dz"]}'); continue
+        if 'patch' in o:
+            b = o['box']; n = 0; e = .005
+            for s in (1, -1):
+                q = P['L0_Z' + o['patch']]; v = q['P'][q['I']] * np.array([s, 1, 1]); f = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]) * s; A = np.linalg.norm(f, axis=1) + 1e-12; c = v.mean(1); m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1) & (f[:, 0] / A < -.8)
+                C = np.concatenate([v[m].reshape(-1, 3)[:, 1:], np.ones((3 * m.sum(), 1))], 1); K = np.linalg.lstsq(C, v[m].reshape(-1, 3)[:, 0], rcond=None)[0]; Z = b[4], b[5]; H = cario.raster(P, ['L0_Z' + o['patch']], ax=(2, 1, 0), sg=s, x0=Z[0], x1=Z[1], y0=b[2], y1=b[3], d=e, near=b[0])[0]
+                h, w = H.shape; y, z = np.mgrid[0:h + 1, 0:w + 1]; y = b[2] + y * e; z = Z[0] + z * e; X = K[0] * y + K[1] * z + K[2] + .0015; ok = H > (X[:-1, :-1] + .004); ok = nd.binary_erosion(ok, iterations=1, border_value=1); i, j = np.nonzero(ok); g = lambda a, c: a * (w + 1) + c
+                T = np.concatenate([np.stack([g(i, j), g(i + 1, j), g(i, j + 1)], 1), np.stack([g(i + 1, j), g(i + 1, j + 1), g(i, j + 1)], 1)]); V = np.stack([X * s, y, z], -1).reshape(-1, 3); u, r = np.unique(T, return_inverse=True); T = r.reshape(-1, 3); T = T if s > 0 else T[:, ::-1]; V = V[u]; N = np.array([-s, K[0] * s, K[1] * s]) / np.sqrt(1 + K[0] ** 2 + K[1] ** 2)
+                f = np.cross(V[T[:1, 1]] - V[T[:1, 0]], V[T[:1, 2]] - V[T[:1, 0]])[0]; T = T if f @ N > 0 else T[:, ::-1]; n += add(P, 'L0_Z' + o['patch'], V, np.tile(N, (len(V), 1)), T, o.get('col'))
+            log.append(f'заплатка {o["patch"]} {n} гр'); continue
+        if 'lift' in o:
+            b = o['box']; n = 0
+            for k in [k for k in P if re.match(r'L[012]_Z(' + o['lift'] + ')$', k)]:
+                V = P[k]['P'].copy(); c = np.abs(V * [1, 0, 0]) + V * [0, 1, 1]; m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1) & (V[:, 1] < o['y']); V[m, 1] = o['y']; n += int(m.sum()); P[k] = {**P[k], 'P': V}
+            log.append(f'поднято {o["lift"]} {n} точек'); continue
         if 'flat' in o:
             for k in [k for k in P if re.match(r'L[012]_Z(' + o['flat'] + ')$', k)]:
                 q = P[k]; T = q['I'].reshape(-1); v = q['P'][q['I']]; f = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]); f /= np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-9)
@@ -136,6 +165,7 @@ def duct(P, L):
             log.append(f'арка {z0}: в {to} {n} гр'); continue
         if 'plate' in o:
             x0, x1, y0, y1, z = o['plate']; sg = -1 if o.get('side') == 'r' else 1; V = np.array([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], 'f8'); T = np.array([(0, 1, 2), (0, 2, 3)]) if sg > 0 else np.array([(0, 2, 1), (0, 3, 2)]); N = np.tile([0., 0, sg], (4, 1))
+            if 'bow' in o: xs = np.linspace(x0, x1, 25); n = len(xs); g = lambda y: np.stack([xs, np.full(n, y), z + o['bow'] * xs * xs + o.get('tilt', 0) * (y - y0)], 1); V = np.concatenate([g(y0), g(y1)]); i = np.arange(n - 1); T = np.concatenate([np.stack([i, i + 1, i + n + 1], 1), np.stack([i, i + n + 1, i + n], 1)]); T = T if sg > 0 else T[:, ::-1]; N = np.tile([0., 0, sg], (2 * n, 1))
             for l in ('L0', 'L1'):
                 for m in (1, -1) if x0 > 0 else (1,): add(P, f'{l}_Z_{o.get("to", "inner")}', V * [m, 1, 1], N, T if m > 0 else T[:, ::-1], (.01, .01, .012))
             log.append('стенка'); continue
