@@ -36,6 +36,7 @@ def chal70(b):
 def charger(b):
     b.wheel('demon', r=1.18, dx=.0); b.light_ao('t?_paint1', (.2, .62, .82, .96, -2.8, -2.55), side=-1); b.rm('sp0_rim', (0, 9, -9, 9, -9, 9)) if 0 else None
     for l in '012': b.P.pop(f'L{l}_Zsp0_rim', None)
+    b.fit_rim('0'); b.fit_rim('1')
     b.center(.0010, .0037); b.rear = 1; b.mir = 0; bx = (-.95, .95, .86, 1.18); R = b.outline('[t_]?_?(lensr|brake)', bx); z = Surf(b, '[t_]?_?lensr', bx, 6, even=1, tol=.012); I = inset(R, .003)
     b.rm('[t]?_(brake|lensr)', (0, .95, .88, 1.16, -2.8, -2.35)); b.rm('trim', (0, .95, .88, 1.16, -2.8, -2.38), near=lambda c: inside(np.concatenate([I]), np.stack([c[:, 0], c[:, 1]], 1)))
     b.sheet('lensr', R, z, 0, .018, lods=(0, 1)); b.sheet('brake', I, z, .030, .018, sx=1.4); b.wall('gloss', I, z, .001, .031, DK, step=.014); M = inset(R, .014, .004); b.tube('brake', M, z, .012, .0075, .008, closed=1, n=5, step=.012)
@@ -93,7 +94,7 @@ def gt3(b):
     D = [(.500, .4785), (.60, .4855), (.70, .4905), (.775, .4925)]; b.tube('head', D, zf, .007, .0055, .005, n=5); b.trace('pd', D, .0052, closed=0)
 def rib(z, d, a, h, ax=1): return lambda X: d + a * np.abs(np.sin(X[:, ax] * np.pi / h)) # рёбра рассеивателя
 def p930(b):
-    b.wheel('gt3', r=.9)
+    b.wheel('gt3', r=.9, dx=-.03, keep=1)
     b.opt['warm'] = 1; b.rear = 1; bx = (0, .76, .505, .602); z = Surf(b, '_lensr', bx, 6, even=1, tol=.006); b.rm('lensr|brake|lens|chrome', (0, .757, .508, .600, -2.12, -1.70)); b.rm('trim', (.385, .475, .516, .594, -2.075, -1.99)); b.rm('trim', (.572, .625, .518, .592, -2.04, -1.96))
     y0, y1 = .5185, .5925; S = [('lenso', 'signal', .622, .742, .010), ('lens', 'brake', .575, .619, .003), ('lensr', 'brake', .490, .572, .004)] # поворот, задний ход, габарит и стоп
     for m, e, x0, x1, r in S:
@@ -103,6 +104,7 @@ def p930(b):
     b.light('bt', .531, .5555, .037, .033, .006); b.light('br', .597, .5555, .018, .033, .005); b.light('bs', .430, .5555, .036, .033, .006, .75)
     b.rear = 0; b.rm('b_tex', (0, 1, .48, .51, 1.8, 2.4)); b.rm('head', (.5, .9, .55, .78, 1.8, 2.0)); b.eye(.668, .660, .088, 1.905, ball=.018, depth=.05, bowl='head', flut=.015, bulge=.8, glass=0, fire='l', glow=.34)
 def rwb(b):
+    b.fit_rim('0')
     b.tuck('t_(gloss|trim)', (0, .72, .74, .95, -2.4, -1.75), rear=1)
     b.rear = 1; b.opt['warm'] = 1; bx = (0, .775, .545, .650); R = b.outline('_(lens|lensr)', (.485, .775, .545, .650)); z = Surf(b, '_(lens|lensr)', bx, 6, even=1, tol=.006); b.rm('lensr|brake|lens|chrome', (0, .775, .545, .652, -2.2, -1.80))
     y0, y1 = .554, .6435; xm = float(R[:, 0].max()) - .002; A = np.array([p for p in resample(R, .004) if p[0] > .628]); A = A[np.argsort(np.arctan2(A[:, 1] - .6, A[:, 0] - .63))]; A = np.clip(A, [0, y0], [9, y1]); A = np.concatenate([[(.627, y0)], A, [(.627, y1)]])
@@ -123,6 +125,7 @@ def delor(b):
         b.light('bl', cx, cy, .074, .042, .012, .30); b.light('ol', cx, cy, .019, .9)
     b.light('bc', .513, .5675, .061, .024, .003, 1.6)
 def afsona(b):
+    b.barrel('0', .311); b.barrel('1', .311); b.rm('head', (0, .12, .2, .6, 1.5, 2.8), to='chrome')
     b.wheel('gt3', r=1.09, dx=-.07)
     b.rear = 0; O = [(.655, .5665), (.70, .5595), (.80, .582), (.875, .602), (.894, .609), (.9035, .652), (.898, .655), (.85, .640), (.75, .606), (.70, .590), (.67, .582)]; zf = Surf(b, '_(lens|head)', (.64, .91, .555, .66), 3, rear=0); q = round_(O, .004, 3)
     b.sheet('gloss', q, zf, lambda X: np.full(len(X), .034), .014, col=(.012, .012, .014), lods=(0, 1, 2)); b.wall('gloss', q, zf, .003, .036, (.02, .02, .022), lods=(0, 1, 2)) # корпус фары: раньше сквозь стекло было видно колесо

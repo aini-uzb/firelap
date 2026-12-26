@@ -106,15 +106,35 @@ class Build:
                         if on[zz // 3] and r @ r > .5: N[zz // 3, zz % 3] = r
                 oi = q['I'].ravel(); U, ix, inv = np.unique(np.concatenate([oi[:, None], np.round(N.reshape(-1, 3) * 60).astype('i4')], 1), axis=0, return_index=True, return_inverse=True); s.P[k] = {**{a: q[a][oi[ix]] for a in q if a not in ('I', 'N')}, 'N': N.reshape(-1, 3)[ix].astype('f4'), 'I': inv.reshape(-1, 3).astype('i4')}
         s.log.append(f'{m} нормали заново')
-    def wheel(s, src, what=('dc0', 'dc1', 'cl0', 'cl1'), r=1., dx=0., cx=None, both=None):
+    def wheel(s, src, what=('dc0', 'dc1', 'cl0', 'cl1'), r=1., dx=0., cx=None, both=None, keep=0):
         """тормозной диск и суппорт взяты у другой машины: колесо у всех стоит одинаково (ось в нуле, x наружу); r размер, dx сдвиг наружу"""
         if src not in s.sk: s.sk[src] = cario.load(f'{BASE}/{src}.glb')[0]
         S = s.sk[src]
         for w in what:
-            for k in [k for k in s.P if re.match(rf'L\d_Z{w}_(disc|caliper)', k)]: del s.P[k]
+            for k in [k for k in s.P if re.match(rf'L\d_Z{w}_(disc|caliper)', k)]:
+                if keep and 'disc' in k: cario.move(s.P, k, np.ones(len(s.P[k]['I']), bool), f'{k[:4]}sp{w[2]}_gloss', (.022, .022, .024)) # лепестки обода лежали в диске тормоза и не крутились с колесом
+                else: del s.P[k]
             f = w if both is None else w[:2] + both
             for k in [k for k in S if re.match(rf'L\d_Z{f}_(disc|caliper)', k)]: q = {a: v.copy() for a, v in S[k].items()}; q['P'] = (q['P'] * np.array([1, r, r]) + np.array([dx, 0, 0])).astype('f4'); s.P[k.replace(f, w)] = q
         s.log.append(f'{" ".join(what)} от {src}')
+    def fit_rim(s, k):
+        """обод колеса k встаёт в центр, а шина подгоняется под его настоящий размер: внутренний край и задняя крышка по краю обода"""
+        for l in s.lods:
+            ks = [n for n in s.P if re.match(rf'L{l}_Zsp{k}_', n)]
+            if not ks: continue
+            if l == 0:
+                q = np.concatenate([s.P[n]['P'] for n in ks]); q = q[q[:, 0] > -.02]; y, z = q[:, 1], q[:, 2]; c = np.zeros(2)
+                for _ in range(10): # окружность по самым дальним точкам каждого сектора
+                    r = np.hypot(y - c[0], z - c[1]); a = ((np.arctan2(z - c[1], y - c[0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24; e = [w[np.argmax(r[w])] for w in (np.nonzero(a == u)[0] for u in range(24)) if len(w)]; Y, Z = y[e], z[e]; h = np.linalg.lstsq(np.stack([Y, Z, np.ones(len(e))], 1), Y * Y + Z * Z, rcond=None)[0]; c = h[:2] / 2; R = float(np.sqrt(h[2] + c @ c))
+            for n in ks: p = s.P[n]['P'].copy(); p[:, 1:] -= c; s.P[n]['P'] = p.astype('f4')
+            for n in [n for n in s.P if re.match(rf'L{l}_Zty{k}_', n)]:
+                p = s.P[n]['P'].copy(); r = np.hypot(p[:, 1], p[:, 2]); r0, r1 = r.min(), r.max(); R1 = R - .002; p[:, 1:] *= ((R1 + (r - r0) / (r1 - r0) * (r1 - R1)) / r)[:, None]; s.P[n]['P'] = p.astype('f4')
+            for n in [n for n in s.P if re.match(rf'L{l}_Zdc{k}_gap', n)]: p = s.P[n]['P'].copy(); p[:, 1:] *= R / np.hypot(p[:, 1], p[:, 2]).max(); s.P[n]['P'] = p.astype('f4')
+        s.info['rr'][int(k)] = round(R, 4); s.log.append(f'обод {k}: центр был {c[0] * 1000:.0f} {c[1] * 1000:.0f} мм, радиус {R:.3f}')
+    def barrel(s, k, r, x0=-.13, x1=.10, col=(.02, .02, .022)): # сплошная бочка обода: сквозь дырявую был виден кузов
+        t = np.linspace(0, 2 * np.pi, 49)[:-1]
+        for l in s.lod((0, 1)):
+            u = t[::1 if l == 0 else 2]; n = len(u); c, h = np.cos(u), np.sin(u); V = np.concatenate([np.stack([np.full(n, x), r * c, r * h], 1) for x in (x0, x1)]); N = np.concatenate([np.stack([np.zeros(n), -c, -h], 1)] * 2); i = np.arange(n); j = (i + 1) % n; m, s.mir = s.mir, 0; s.put(l, 'trim', V, N, np.concatenate([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1)]), col, .5, f'sp{k}'); s.mir = m
     def letters(s, r=.3185): # обрывки букв на боковине шины: колесо красится в мастерской, а буквы от старой шины рваные
         n = 0
         for k in [k for k in s.P if re.match(r'L\d_Zsp\d_', k)]:
