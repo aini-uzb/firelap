@@ -38,7 +38,7 @@
     const hush = () => { for (const e of A.items) e.off = 9; R.forEach(c => { c.fcd = 99; c.pkC = 99; if (!c.keep) c.arm = []; }); g.PL.cars.length = 0; for (const p of A.shots) if (p.win == null) p.win = true; /* каждый двенадцатый выстрел легенды нарочно мимо: здесь случай не нужен */ };
     const go = async (s, f, shots = []) => { for (let i = 0; i < Math.round(s * 60); i++) { hush(); g.advance(1 / 60); if (film) g.draw(); const n = shots.findIndex(q => !q.ok && (typeof q.at == 'function' ? q.at() : i >= q.at * 60)); if (film && n >= 0) { shots[n].ok = 1; await snap(`check/shots/${px}_${shots[n].n}.jpg`); } if (f?.(i)) break; } };
     const key = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true }));
-    const money = () => [g.CASH, st('kill'), st('arm'), st('earn')], nets = () => A.walls.filter(q => q.c === P), ne = () => A.evs.filter(e => e.k && e.b.tx != null);
+    const money = () => [g.CASH, g.RUN?.cash || 0, st('kill'), st('arm'), st('earn')], nets = () => A.walls.filter(q => q.c === P), ne = () => A.evs.filter(e => e.k && e.b.tx != null);
     // 1. Сетка против Роя. Игрок второй, первый слот Сетка, второй Очередь, Рой летит сзади, игрок отпускает X
     {
       put([[640, 1], [-85, 1]]); P.arm = [14, 0]; const m0 = money();

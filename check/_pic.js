@@ -1,0 +1,14 @@
+// временный: одинаковые кадры «Сетка против Роя» в старом и новом коде. args: приставка
+(async () => {
+  const { g, w, run, say, end, args } = (await import('./check/qa_lib.js')).qa(), { flatAt } = await import('./check/contact_lib.js'), px = args[0] || 'new';
+  window.__noin = 1; window.__auto = 0.95; Object.assign(g.OPT, { kc: 0, arm: 1, laps: 5, mode: 0, rv: 2, lvl: 3, wet: 0, tr: 0, tod: +(args[1] || 0) }); const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; await w(120);
+  g.setCur(null); g.start(); g.setCur(null); run(14, () => g.st == 'race');
+  const P = g.P, A = g.AR, H = A.hk, R = g.riv, F = flatAt(g.trk), C = g.cam, hits = []; const h0 = H.hit; H.hit = function (c, k, by, p) { hits.push([c === P ? 'в игрока' : 'в другого', p?.vk ?? k]); return h0.apply(this, arguments); };
+  const put = list => { for (const k of ['shots', 'q', 'mines', 'waves', 'zones', 'ice', 'holes', 'beams', 'walls', 'drg']) if (A[k]) A[k].length = 0; P.wr = null; P.dmg = P.sh = P.ghost = 0; P.place(F, 1); P.vx = Math.sin(P.yaw) * 45; P.vz = Math.cos(P.yaw) * 45; P.speed = 45; P.om.fill(45 / 0.362); P.gear = 4; P.arm = []; R.forEach((c, i) => { const [s, d] = list[i] || [900 + i * 60, -2]; c.wr = null; c.out = c.hid = 0; c.dmg = c.sh = c.ghost = 0; c.place(F + s, d); c.v = 45; c.arm = []; c.fcd = 99; }); g.cc.init = 0; hits.length = 0; };
+  const step = () => { for (const e of A.items) e.off = 9; R.forEach(c => { c.fcd = c.pkC = 99; c.arm = []; }); g.PL.cars.length = 0; g.advance(1 / 60); g.draw(); };
+  const film = async (nm, n, every, view) => { const w0 = A.walls.at(-1); for (let i = 0, k = 0; k < n; i++) { step(); if (i % every == 0) { const c0 = [C.position.clone(), C.quaternion.clone(), C.fov], v = view?.(w0); if (v) { C.position.set(...v[0]); C.up.set(0, 1, 0); C.lookAt(...v[1]); C.fov = 50; C.updateProjectionMatrix(); C.updateMatrixWorld(); g.post.first = true; g.draw(); } say(`${nm} кадр ${k}: ракет ${A.shots.length}, нитей ${A.walls.map(q => q.hp ?? '?').join() || 'нет'}, ударов ${hits.length}, здоровье снято ${P.dmg.toFixed(2)}`); await snap(`check/shots/${px}_${nm}_${String(k++).padStart(2, '0')}.jpg`); if (v) { C.position.copy(c0[0]); C.quaternion.copy(c0[1]); C.fov = c0[2]; C.updateProjectionMatrix(); C.updateMatrixWorld(); } } } };
+  const go = (side) => { put([[640, 1], [-85, 1]]); for (let i = 0; i < 20; i++) step(); P.arm = [14, 0]; A.fire(P, 1); if (!side) g.key.KeyB = 1; for (let i = 0; i < 32; i++) step(); R[1].arm = [11]; A.fire(R[1], 0, P); for (let i = 0; i < (side ? 14 : 22); i++) step(); };
+  go(0); await film('look', 10, 3); g.key.KeyB = 0;
+  go(1); await film('side', 12, 3, q => [[q.x + q.tx * -9 + q.tz * 5.5, q.y + 2.6, q.z + q.tz * -9 - q.tx * 5.5], [q.x + q.tx * 1.5, q.y + 1.1, q.z + q.tz * 1.5]]);
+  window.requestAnimationFrame = raf; return end();
+})();

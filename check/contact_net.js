@@ -11,10 +11,10 @@
   await w(1500); await sync(1); N.ready(1); if (!(await till(() => g.st == 'race', 40))) { bad('гонка не началась'); return end(); }
   const A = g.AR, hk = A.hk, c = F().car, S = flatAt(g.trk), hits = [], blk = [], hit0 = hk.hit; let mark = 0;
   hk.block = (o => function (q, k) { blk.push([q, k]); return o.apply(this, arguments); })(hk.block); const kc = N.cb.kicked; N.cb.kicked = function (...a) { const d = P.dmg, sp = P.vx; const r = kc.apply(this, a); hits.push([a[4], +(P.dmg - d).toFixed(2), a[6]]); return r; };
-  const money = () => [g.CASH, g.UX.stat().kill || 0], drive = d => { P.wr = null; P.dmg = 0; P.sh = P.ghost = P.emp = 0; P.place(S + d, 1); const v = 38; P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om.fill(v / 0.362); P.gear = 4; P.arm = []; for (const e of A.items) e.off = 9; };
+  const money = () => [g.CASH + (g.RUN?.cash || 0), g.UX.stat().kill || 0], drive = d => { P.wr = null; P.dmg = 0; P.sh = P.ghost = P.emp = 0; P.place(S + d, 1); const v = 38; P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om.fill(v / 0.362); P.gear = 4; P.arm = []; for (const e of A.items) e.off = 9; };
   let n = 1; const list = () => A.evs.slice(mark).filter(e => e.k && e.b.tx != null).map(e => A.key(e.a) + ':' + e.k).sort();
   const scene = async (name, host, guest, want) => {
-    await sync(++n); drive(H ? 0 : -75); mark = A.evs.length; if (mark > 40) (A.evs.length = 0), (mark = 0); hits.length = blk.length = 0; const m0 = money(); await sync(++n); await w(250); const t0 = N.since();
+    await sync(++n); drive(H ? 0 : -75); mark = A.evs.length; if (mark > 40) (A.evs.length = 0), (mark = 0); hits.length = blk.length = 0; const m0 = money(); await sync(++n); drive(H ? 0 : -75); hits.length = blk.length = 0; await w(300); const t0 = N.since(); // пока ждали друг друга, машины уехали: ставим ещё раз, теперь вместе
     if (H) host(); else { await till(() => 0, 0.5); guest(); }
     await till(() => N.since() - t0 > 4.2, 8); const mine = list(), nets = A.walls.filter(q => H ? q.c === P : q.c === c).map(q => q.hp).filter(q => q > 0), out = { l: mine, nets }; tell({ ['r' + n]: out }); await sync(++n); await till(() => F().fp['r' + (n - 1)], 10); const his = F().fp['r' + (n - 1)];
     is(`${name}: погашенное одинаково у обоих`, mine, his?.l); is(`${name}: сетка у обоих одна`, nets, his?.nets); say(`${name}: ${mine.length} встреч с сеткой, у хозяина попаданий ${H ? hits.filter(q => q[1] > 0).length : '?'}, урон ${H ? P.dmg.toFixed(2) : '?'}, щит принял ${blk.length}`); is(`${name}: ни денег, ни побед`, money(), m0); want?.(mine);
@@ -27,7 +27,7 @@
   { P.arm = [14]; A.fire(P, 1); await w(500); const L = A.walls.filter(q => q.c === P && q.hp > 0).at(-1), k = L && A.key(L); if (L) { const e = [`${N.F[0].p}.999.0`, k, 1, L.x, L.y, L.z]; N.cb.met(F(), e); const a = L.hp; N.cb.met(F(), e); is('повтор события не снимает нить второй раз', [a, L.hp], [2, 2]); } else bad('сетка для повтора не встала'); }
   // кто кого сбил: у обоих одно и то же. Сначала добил ракетой Тарана, потом друг сам врезался
   const duel = async (name, dmg, guest, host, want) => {
-    await sync(++n); drive(H ? 0 : -75); hits.length = 0; if (H) P.dmg = dmg; const m0 = money(); await sync(++n); await w(250); let card = ''; const t0 = N.since();
+    await sync(++n); drive(H ? 0 : -75); hits.length = 0; if (H) P.dmg = dmg; const m0 = money(); await sync(++n); drive(H ? 0 : -75); hits.length = 0; if (H) P.dmg = dmg; await w(300); let card = ''; const t0 = N.since();
     if (H) host?.(); else { await till(() => 0, 0.4); guest?.(); }
     let wr = 0; await till(() => { if (H ? P.wr : c.wr) wr = 1; if (H && P.wr && !card) card = ['em', 'b', 'small'].map(q => document.querySelector('#dead')?.querySelector(':scope > ' + q)?.textContent).join(' | '); return N.since() - t0 > 3.4; }, 8);
     const m = money(), r = { wr, dk: m[1] - m0[1], dc: Math.round(m[0] - m0[0]), card, feed: [...document.querySelectorAll('.kl')].slice(-1).map(e => e.className + ' ' + e.textContent).join() }; tell({ ['r' + n]: r }); await sync(++n); await till(() => F().fp['r' + (n - 1)], 10); say(`${name}: ${H ? 'хозяин' : 'гость'} ${JSON.stringify(r)}`); want(r, F().fp['r' + (n - 1)]);
