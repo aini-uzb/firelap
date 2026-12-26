@@ -497,7 +497,7 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
   for (let s = G.TA + 24; s < G.TB - 10; s += 34) {
     over(s, 0);
     for (const e of [-1, 1]) {
-      B.cylZ(e * 4.3, 6.35, -1.6, 1.6, 0.52, 12, 0x9aa0a4, MET);
+      B.cylZ(e * 4.3, 6.35, -1.6, 1.6, 0.52, 12, 0xc4c2ba, PNT);
       B.bar(e * 4.3, 6.8, -1, e * 4.3, 7.4, -1, 0.08, 0x4a4f54, MET);
       B.bar(e * 4.3, 6.8, 1, e * 4.3, 7.4, 1, 0.08, 0x4a4f54, MET);
       B.box(e * 12.9 - 0.25, e * 12.9 + 0.25, 4.35, 4.5, -17, 17, 0x5a6167, MET, 63);
