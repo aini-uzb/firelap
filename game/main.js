@@ -385,6 +385,19 @@ function size() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', size);
+// видеокарта перезапустилась (сон компьютера, обновление драйвера): всё, что лежало на ней, пропало, картинка осталась бы чёрной.
+// Прогресс уже записан, игра открывается заново и возвращается в свою комнату. Второй раз за минуту сами не перезапускаемся
+r.domElement.addEventListener('webglcontextlost', e => {
+  if (window.__noctx) return e.preventDefault();
+  try {
+    const t = +sessionStorage.getItem('pk_gl') || 0;
+    sessionStorage.setItem('pk_gl', Date.now());
+    if (Date.now() - t < 6e4) return;
+    store.set('stat', STAT);
+    if (NET.code) sessionStorage.setItem(NET.host ? 'pk_host' : 'pk_join', NET.code);
+  } catch {}
+  setTimeout(() => location.reload(), 400);
+});
 
 // ---------- загрузка с честным прогрессом
 const TOTAL = 56e6;
@@ -2155,6 +2168,8 @@ const NET = new Net({
     // хозяин начал гонку, а у тебя открыты настройки или справка: закрываем, иначе они останутся поверх гонки
     if (!$('sets').hidden) UI2.closeSets();
     if (!$('how').hidden) TUT.close();
+    TUT.hide(); // карточка учебного заезда
+    document.body.classList.remove('tr_');
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
     if (!$('ask').hidden) MENU.askClose();
@@ -5428,7 +5443,7 @@ function step(dt) {
       curG = [];
       P.lapN++;
       if (LAPS() && P.lapN > LAPS()) {
-        P.fin = CUR?.net ? NET.since() : tRace;
+        P.fin = CUR?.net ? +NET.since().toFixed(3) : tRace; // друзьям уходит то же самое число, иначе при финише миллиметр в миллиметр места у всех разные
         endRace();
       } else
         msg(
