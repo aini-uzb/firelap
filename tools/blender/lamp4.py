@@ -38,7 +38,7 @@ def charger(b):
     b.wheel('demon', r=1.18, dx=.0); b.light_ao('t?_paint1', (.2, .62, .82, .96, -2.8, -2.55), side=-1); b.rm('sp0_rim', (0, 9, -9, 9, -9, 9)) if 0 else None
     for l in '012': b.P.pop(f'L{l}_Zsp0_rim', None)
     b.fit_rim('0'); b.fit_rim('1')
-    b.center(.0010, .0037); b.rear = 1; b.mir = 0; bx = (-.95, .95, .86, 1.18); R = b.outline('[t_]?_?(lensr|brake)', bx); z = Surf(b, '[t_]?_?lensr', bx, 6, even=1, tol=.012); I = inset(R, .003)
+    b.center(.0010, .0037); b.clear_tyre(); b.rear = 1; b.mir = 0; bx = (-.95, .95, .86, 1.18); R = b.outline('[t_]?_?(lensr|brake)', bx); z = Surf(b, '[t_]?_?lensr', bx, 6, even=1, tol=.012); I = inset(R, .003)
     b.rm('[t]?_(brake|lensr)', (0, .95, .88, 1.16, -2.8, -2.35)); b.rm('trim', (0, .95, .88, 1.16, -2.8, -2.38), near=lambda c: inside(np.concatenate([I]), np.stack([c[:, 0], c[:, 1]], 1)))
     b.sheet('lensr', R, z, 0, .018, lods=(0, 1)); b.sheet('brake', I, z, .030, .018, sx=1.4); b.wall('gloss', I, z, .001, .031, DK, step=.014); M = inset(R, .014, .004); b.tube('brake', M, z, .012, .0075, .008, closed=1, n=5, step=.012)
     b.tube('gloss', M, z, .030, .0100, .018, closed=1, flat=1, col=DK, step=.014, lods=(0, 1)); b.trace('pt', half(M), .0078, closed=0, eps=.004); b.mir = 1

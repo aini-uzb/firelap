@@ -63,7 +63,7 @@ class Build:
     def count(s): return [sum(len(q['I']) for k, q in s.P.items() if k[1] == str(l) and '_Zk' not in k) for l in (0, 1, 2)]
     def center(s, a, k=0):
         """кузов стоит в модели чуть боком: сдвиг a и поворот k (метр на метр), колёса и обвес на месте"""
-        for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p
+        for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk(?!ar|sk)', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p # арки и пороги обвеса снимались с кривого кузова: едут вместе с ним
         s.log.append(f'кузов поставлен ровно: сдвиг {a * 1000:.1f} мм, поворот {k * 57.3:.2f}°')
     # ---- убрать старое
     def rm(s, m, box, by='mid', to=None, col=None, pan=None, lods=(0, 1, 2), rgb=None, tol=.06, n=None, side=0, near=None, size=None):
@@ -210,6 +210,20 @@ class Build:
             for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
                 p = s.P[k]['P'].copy(); on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]); p[on] += np.stack([np.sign(p[on, 0]) * d[0], np.full(on.sum(), d[1]), np.full(on.sum(), d[2])], 1); s.P[k]['P'] = p.astype('f4'); n += int(on.sum())
         s.log.append(f'{m} сдвинуто {n} точек')
+    def clear_tyre(s, m='[a-z]?_(paint1|trim)', gap=.002, lods=(0, 1)):
+        """край кузова, задетый шиной на полном руле или ходе подвески, отходит от колеса; тот же расчёт, что в blink_fit.py"""
+        src = open(f'{HERE}/blink_fit.py', encoding='utf8').read(); ns = {'np': np, 'math': __import__('math')}; exec(src[src.index('PR = np.array'):src.index('def load')], ns); exec(src[src.index('def inside'):src.index('def tries')], ns); c = s.info; n = 0
+        for _ in range(4):
+            for l in s.lod(lods):
+                for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                    p = s.P[k]['P'].astype('f8').copy()
+                    for j, h in enumerate(c['hubs']):
+                        for a in (np.linspace(-c['st'], c['st'], 9) if j < 2 else (0,)):
+                            for up in (0, c['tr']):
+                                i = np.nonzero((np.abs(p[:, 2] - h[1]) < .55) & (p[:, 0] * h[0] > 0) & (p[:, 1] < 1))[0]; d = ns['inside'](p[i], h, c['RA'][j > 1], c['W'][j > 1], a, up); i, d = i[d > -gap / 2], d[d > -gap / 2]
+                                if len(i): v = p[i][:, 1:] - [c['RA'][j > 1] + up, h[1]]; p[i, 1:] += v / np.linalg.norm(v, axis=1, keepdims=True) * (d + gap)[:, None]; n += len(i)
+                    s.P[k]['P'] = p.astype('f4')
+        s.log.append(f'край арки отведён от шины: {n} точек')
     def letters(s, r=.3185): # обрывки букв на боковине шины: колесо красится в мастерской, а буквы от старой шины рваные
         n = 0
         for k in [k for k in s.P if re.match(r'L\d_Zsp\d_', k)]:
