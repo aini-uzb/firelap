@@ -852,7 +852,7 @@ export async function buildCity(trk, A, Q) {
       fp:
         'uniform sampler2D tN,tSt,tRm,tFr;uniform float uNight;varying vec2 vQ;varying vec3 vWp;float rq=.5,mq=0.;vec3 rE=vec3(0.);' +
         RM +
-        `const int SK[40]=int[40](${SK.join()});const int RO[11]=int[11](0,1,2,3,4,5,6,7,5,4,13);const int FO[11]=int[11](0,1,2,3,4,5,-1,0,6,7,-1);`,
+        `const int SK[40]=int[40](${SK.join()});const int RO[11]=int[11](0,1,2,3,4,5,6,7,5,2,13);const int FO[11]=int[11](0,1,2,3,4,5,-1,0,6,7,6);`,
       f: [
         [
           '#include <color_fragment>',

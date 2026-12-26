@@ -1767,6 +1767,14 @@ export class Play {
     if (this.onRamp(c) || s > T_.L - 90 || s < 30) return;
     this.cars.push(c);
   }
+  // поставить одну машину в нужное место: для проверок и снимков
+  civ1(k, s, d = 0, col = COL[0]) {
+    const c = { tr: 1, k, onc: false, s, off: d, lo: d, d, ln: d, v: 0, tv: 0, lc: 99, fast: 1, col, tax: false, ...KD[k], ghost: 0, alt: 0, yaw: 0, pas: 0, ph: 0, bk: 0, still: 1 };
+    if (this.T.free) (this.along(c), (c.y = this.T.gy(c.x, c.z)));
+    else this.pose(c);
+    this.cars.push(c);
+    return c;
+  }
   drive(c, dt, P, riv) {
     const T_ = this.T;
     let tgt = c.tv,
