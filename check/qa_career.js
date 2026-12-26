@@ -39,7 +39,7 @@
       cut('итоги карьеры ' + (i + 1), $('over'));
       const nx = [...document.querySelectorAll('#over button')].find(b => b.textContent.includes('Дальше'));
       if (i < last) { yes(`${i + 1}: есть «Дальше»`, !!nx); if (nx && i % 2) { nx.click(); await w(30); is(`${i + 1}: «Дальше» запускает следующую`, [g.st, g.M.id, g.OPT.stage], ['grid', g.MODES[C[i + 1].mode].id, i + 1]); } g.UX.SC.cover(() => {}); }
-      else { is('после последней ступени нет «Дальше»', !!nx, false); yes('финал: глава пройдена', /Карьера пройдена|Глава пройдена/.test($('over').textContent), $('over').textContent.slice(0, 200)); await snap('check/shots/qa_final.png'); }
+      else { is('после последней ступени главы «Дальше» ведёт в следующую главу', !!nx, !!C[i + 1]); yes('финал: глава пройдена', /Карьера пройдена|Глава пройдена/.test($('over').textContent), $('over').textContent.slice(0, 200)); await snap('check/shots/qa_final.png'); }
       dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(20); $('tomenu')?.click(); await w(30); is(`${i + 1}: в меню`, g.st, 'menu');
     }
     is('ступеней пройдено', Object.keys(get('career', {})).length, I.length);

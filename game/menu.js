@@ -5,10 +5,12 @@ import { icon, TASKIC } from './icons.js';
 import { DRIVE } from './real.js';
 import { PERK, ICON, kindOf } from './perk.js';
 import { initPages, MAPS } from './pages.js';
+import { initFlow } from './flow.js';
+import { trackOf, km, drawTrack } from './tracks.js';
 import { Fx, glowLine, ring } from './glow.js';
 import { KB } from './keys.js';
 
-const TITLE = { home: 'Играть', way: 'Карьера', mode: 'Режимы', net: 'Друзья', car: 'Гараж', shop: 'Мастерская', task: 'Задания', arms: 'Арсенал', me: 'Гонщик', rec: 'Рекорды', map: 'Трасса', day: 'Испытания дня' },
+const TITLE = { home: 'Играть', way: 'Карьера', mode: 'Режимы', net: 'Друзья', car: 'Гараж', shop: 'Мастерская', task: 'Задания', arms: 'Арсенал', me: 'Гонщик', rec: 'Рекорды', map: 'Трасса и условия', day: 'Испытания дня' },
   // вкладки верхней строки; «Гонщик» открывается плиткой справа, остальные окна живут внутри других
   TABS = ['home', 'way', 'car', 'shop', 'arms', 'net'],
   RING = [...TABS, 'me'],
@@ -220,7 +222,7 @@ export function initMenu(g) {
   const plank = (t, k) => {
     const b = el('button', 'x-key big');
     b.dataset.to = t;
-    b.append(shot(k), el('span', 'x-t', t == 'day' ? 'Испытания' : TITLE[t]), el('span', 'x-d'));
+    b.append(shot(k), el('span', 'x-t', t == 'day' ? 'Испытания' : t == 'map' ? 'Трасса' : TITLE[t]), el('span', 'x-d'));
     b.onclick = () => M.open(t);
     return b;
   };
@@ -237,7 +239,7 @@ export function initMenu(g) {
         way: [next < 0 ? 'Пройдена целиком' : 'Пройдено ' + k + ' из ' + CAREER.length + ', дальше «' + CAREER[next].n + '»', k / CAREER.length],
         mode: [(MODES[OPT.mode] || MODES[0]).n, 0],
         day: [rd ? 'Забери награду' : dn == 3 ? 'На сегодня всё' : 'Сделано ' + dn + ' из 3', dn / 3],
-        map: [(MAPS.find(m => m.id == OPT.map) || MAPS[0]).n + ', ' + TOD[OPT.tod], 0],
+        map: [trackOf(OPT.dmap).n + (trackOf(OPT.dmap).n.length > 12 ? '' : ', ' + TOD[OPT.tod]), 0], // длинное имя стоит одно, иначе строка не помещается
         rec: [lap ? 'Быстрый круг ' + g.time(lap.v) : 'Пока пусто', 0],
       };
     for (const b of root.querySelectorAll('.x-key.big[data-to]')) {
@@ -246,6 +248,7 @@ export function initMenu(g) {
       b.style.setProperty('--p', p.toFixed(3));
       b.querySelector('.dot')?.remove();
       if (b.dataset.to == 'day' && rd) b.append(el('i', 'dot', rd));
+      if (b.dataset.to == 'map') b.querySelector('.x-shot i').style.backgroundImage = `url(assets/tiles/${SHOTS[trackOf(OPT.dmap).k]}.webp)`;
     }
   };
 
@@ -306,7 +309,7 @@ export function initMenu(g) {
         c = CARS[i];
       if (!g.has(i)) return M.note('«' + c.name + '» ещё не куплена: кнопка с ценой под машиной');
       SC.flash(0.12);
-      M.note(c.name + ': выбрана на гонку');
+      M.note(c.name + ': выбрана');
     },
     see: b => faceOf(b),
   });
@@ -436,10 +439,9 @@ export function initMenu(g) {
   const buyKey = () => {
     const i = g.want(),
       c = CARS[i],
-      m = MODES[OPT.mode] || MODES[0],
       has = g.has(i),
       p = c.pr - g.cash();
-    main(m.id == 'race' ? 'Гонка' : m.n, has);
+    start('', has);
     carBuy.hidden = has;
     carShop.hidden = carMain.hidden = !has;
     if (!has) label(carBuy, p > 0 ? 'Не хватает ' + rub(p) : 'Купить за ' + rub(c.pr));
@@ -581,27 +583,21 @@ export function initMenu(g) {
     return d;
   };
   fill('home', 'r', plank('way', 15), plank('mode', 3), plank('day', 9), plank('map', 22 + OPT.map), plank('rec', 5));
-  const maps = {},
-    track = t => {
-      const p = el('div', 'x-pane'),
-        c = maps[t] || (maps[t] = el('canvas', 'x-map'));
-      if (!c.done) {
-        c.width = c.height = 420;
-        c.done = 1;
-        g.map(c);
-      }
-      // место, где пройдёт заезд: снимок, на нём имя карты
-      const at = t == 'way' ? CAREER[wayI].map | 0 : OPT.map,
-        m = MAPS.find(m => m.id == at) || MAPS[0],
-        s = shot(t == 'way' ? wayShot(wayI) : 22 + OPT.map, 'x-place');
-      s.append(el('b', '', m.n));
-      if (at == OPT.map) s.append(c);
-      p.append(s, at == OPT.map ? facts(g.track()) : el('p', 'x-text', m.s));
-      return p;
-    };
+  const track = () => {
+    // место, где пройдёт заезд: снимок, на нём имя карты и схема трассы
+    const p = el('div', 'x-pane'),
+      m = trackOf(CAREER[wayI].map | 0),
+      s = shot(wayShot(wayI), 'x-place'),
+      c = el('canvas', 'x-map');
+    c.width = c.height = 420;
+    drawTrack(c, m);
+    s.append(el('b', '', m.n), c);
+    p.append(s, facts([['Длина', km(m)], ['Высоты', m.lo + '–' + m.hi + ' м'], ['Трамплины', m.ramps]]));
+    return p;
+  };
   // дорога карьеры: светящаяся линия, как карта в гонке. Впереди она тонкая, с засечками шкалы, пройденное горит
   // Глав столько же, сколько карт, у каждой своя дорога: chap открытая глава, CH[chap] номера её ступеней
-  const CH = MAPS.map(m => CAREER.map((_, i) => i).filter(i => (CAREER[i].map | 0) == m.id)),
+  const CH = MAPS.map(m => CAREER.map((_, i) => i).filter(i => (CAREER[i].map | 0) == m.id)).filter(L => L.length),
     chapOf = i => CH.findIndex(L => L.includes(i)),
     ROAD = { p: [], at: [] };
   let chap = Math.max(0, chapOf(OPT.stage)),
@@ -680,17 +676,13 @@ export function initMenu(g) {
         g.save();
         g.head();
       },
-      act: () => $('xgo').click(),
-    }),
-    Dmode = new Pick($('xmodes'), {
-      grid: 1,
-      on: i => {
-        OPT.mode = i;
-        g.save();
-        g.head();
-      },
-      act: () => $('xgo').click(),
-    });
+      }),
+    pickMode = i => {
+      OPT.mode = i;
+      g.save();
+      g.head();
+    },
+    Dmode = new Pick($('xmodes'), { grid: 1, on: pickMode });
   let wayI = OPT.stage;
   const wayPick = i => {
     wayI = i;
@@ -714,9 +706,8 @@ export function initMenu(g) {
     fill('way', 'l', p);
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
-    fill('way', 'r', w, track('way'), key('Ролик главы', () => g.FILM.chapter(chap, MAPS[chap]), 'sm'));
-    const far = (s.map | 0) != OPT.map; // ступень на другой карте: игра её загрузит и сразу поставит на старт
-    main(op ? 'На старт' : 'Закрыто', op, op ? (far ? 'Игра загрузит карту «' + MAPS[chap].n + '», это до минуты' : '') : 'Сначала пройди «' + CAREER[i - 1].n + '»', far ? () => g.drive(i) : null);
+    fill('way', 'r', w, track(), key('Ролик главы', () => g.FILM.chapter(chap, MAPS[chap]), 'sm'));
+    main(op ? 'На старт' : 'Закрыто', op, op ? FL.why() : 'Сначала пройди «' + CAREER[i - 1].n + '»', FL.go);
   };
   const chapBar = $('xchap');
   M.way = () => {
@@ -767,7 +758,7 @@ export function initMenu(g) {
     OPT.mode,
   );
   // условия свободного заезда собраны в окне «Трасса»
-  const condKey = key('Условия и трасса', () => M.open('map'), 'sm');
+  const condKey = key('Трасса и условия', () => M.open('map'), 'sm');
   const modePick = () => {
     const m = MODES[OPT.mode] || MODES[0],
       p = el('div', 'x-pane');
@@ -776,11 +767,9 @@ export function initMenu(g) {
       el('p', 'x-text', m.sub),
       goals(m.goal, g.stars()[m.id] || 0),
       facts([
-        ['Карта', (MAPS.find(q => q.id == OPT.map) || MAPS[0]).n],
-        ['Время', cap(TOD[OPT.tod])],
-        ['Погода', ['Сухо', 'Дождь', 'Ливень', 'Любая'][OPT.wet] || 'Любая'],
-        ...(m.laps ? [['Круги', OPT.laps]] : []),
-        ['Соперники', cap(LVL[OPT.lvl])],
+        ['Сколько длится', m.id == 'elim' ? 'До последнего' : m.id == 'gates' ? 'Пока есть время' : m.time ? '2 минуты' : m.id == 'free' ? 'Сколько хочешь' : m.id == 'duel' ? '1 круг' : 'По кругам'],
+        ['Соперники', m.id == 'race' ? OPT.rv : m.id == 'hunt' ? 'Полиция' : m.n7 || 'Нет'],
+        ['Оружие', /stunt|gates/.test(m.id) ? 'Нет' : 'Есть'],
       ]),
     );
     fill('mode', 'l', p, condKey);
@@ -804,11 +793,26 @@ export function initMenu(g) {
     act = fn;
   };
   M.main = main;
-  go.onclick = () => {
-    if (act) return act();
-    if (tab == 'shop') return;
-    g.launch();
+  // Нажатие засчитывается, только если кнопку нажали и отпустили на этом же экране: второй щелчок по прошлому экрану дальше не проходит.
+  // Своего «по умолчанию» у кнопки нет: не назначено действие, не случится ничего
+  let scr = 0, // номер показанного экрана
+    down = -1;
+  go.addEventListener('pointerdown', () => (down = scr));
+  go.onclick = e => {
+    if (e.detail > 1 || (e.detail && e.isTrusted && down != scr)) return;
+    down = -1;
+    act?.();
   };
+  // зажатая клавиша не нажимает кнопки снова и снова
+  addEventListener(
+    'keydown',
+    e => {
+      if (!e.repeat || !/^(Enter|NumpadEnter|Space)$/.test(e.code) || /TEXTAREA|INPUT/.test(e.target.tagName) || (!g.inMenu() && $('over').hidden)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
 
   // ---------- задания
   M.tasks = () => {
@@ -957,7 +961,7 @@ export function initMenu(g) {
     }
     o.map ??= OPT.map;
     if (N.host) o.map = OPT.map;
-    rw('Карта', 'map', [[0, 'Город'], [1, 'Лес'], [2, 'Море'], [3, 'Каньон']]);
+    rw('Карта', 'map', MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]));
     rw('Время', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]);
     rw('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]);
     rw('Машины города', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]);
@@ -984,7 +988,14 @@ export function initMenu(g) {
   };
 
   // ---------- окна из pages.js
-  const PG = initPages(g, { page, shot, facts, main, note: M.note, open: t => M.open(t), tab: () => tab });
+  // старт того, что выбрано: имя режима на кнопке и, если игре надо перезапуститься, честная строка об этом
+  const start = (t = '', on = true, s = '') => {
+    const m = MODES[OPT.mode] || MODES[0];
+    main(t || (m.id == 'race' ? 'Гонка' : m.n), on, FL.why() || s, FL.go);
+  };
+  M.start = start;
+  const FL = (M.flow = initFlow(g, { page, shot, wayShot, goals, main, note: M.note, open: t => M.open(t), tab: () => tab }));
+  const PG = initPages(g, { page, shot, facts, main, note: M.note, open: t => M.open(t), tab: () => tab, start });
 
   // ---------- искры: где горит край, оттуда они и летят. Места берём из окна раз в треть секунды, а не каждый кадр
   const FX = new Fx(),
@@ -1068,6 +1079,7 @@ export function initMenu(g) {
     if (was && was !== page(t) && was.classList.contains('on')) away(was);
     else if (ch) stop();
     tab = t;
+    scr++;
     root.dataset.w = t;
     root.classList.remove('inroom');
     for (const p of root.querySelectorAll('.x-page')) p.classList.toggle('on', p.dataset.p == t);
@@ -1095,22 +1107,45 @@ export function initMenu(g) {
     PG[t]?.();
     if (t == 'way') roadUI();
     lit();
+    if (ch && !root.hidden) first(t);
     if (was) {
       come(page(t), 70);
       if (!go.hidden && go.textContent != go0) play(go, [{ opacity: 0, scale: 0.94 }, {}], 200, 90);
     }
   };
+  // машины города и детализация переключаются прямо на главной, рядом с кнопкой гонки
+  const quick = el('div', 'x-quick'),
+    quickUI = () => {
+      const at = [...quick.querySelectorAll('button')].indexOf(document.activeElement);
+      quick.replaceChildren(
+        ...[
+          ['Гражданские машины', 'tr', ['Нет', 'Мало', 'Средне', 'Много']],
+          ['Детализация', 'q', ['Низкая', 'Средняя', 'Высокая', 'Ультра']],
+        ].map(([t, k, L]) =>
+          group(
+            t,
+            seg(L.map((n, i) => [i, n]), OPT[k], v => {
+              OPT[k] = v;
+              g.save();
+              g.apply(k);
+              M.head();
+            }),
+          ),
+        ),
+      );
+      if (at >= 0) quick.querySelectorAll('button')[at]?.focus({ preventScroll: true });
+    };
+  page('home').append(quick);
   M.head = () => {
     const c = CARS[OPT.car],
-      m = MODES[OPT.mode] || MODES[0],
-      n = m.id == 'race' ? 'Гонка' : m.n;
+      m = MODES[OPT.mode] || MODES[0];
     M.hub();
     $('xcarn').textContent = c.name;
     heroUI(c);
-    if (tab == 'home') main(n, true, m.sub);
+    if (tab == 'home') start('', true, m.sub), quickUI();
     if (tab == 'car') buyKey();
     if (tab == 'mode') {
-      main('На старт', true);
+      start('На старт');
       modePick();
     }
     if (tab == 'way') {
@@ -1131,6 +1166,12 @@ export function initMenu(g) {
     $('xhs').textContent = c.sub || '';
   };
   $('xbk').onclick = () => M.open(INNER[tab] ? from : 'home');
+  // после смены окна клавиатура не остаётся на кнопке прошлого: с клавиш встаём на выбранную карточку, мышью ни на что
+  const first = t => {
+    const a = document.activeElement;
+    if (a && a !== document.body && !page(t).contains(a) && !a.closest('.x-tabs')) a.blur();
+    if (document.documentElement.dataset.nav) DECK[t]?.card?.focus({ preventScroll: true });
+  };
   // соседняя вкладка: LB и RB на геймпаде
   const turn = d => {
     const i = RING.indexOf(INNER[tab] ? from : tab);
@@ -1175,7 +1216,7 @@ export function initMenu(g) {
     ask.querySelector('.x-askb').replaceChildren(...(go ? [y, n] : [n, y]));
     ask.hidden = false;
     if (!calm) ask.firstElementChild.animate([{ opacity: 0, translate: '0 -2.4rem' }, {}], { duration: 190, easing: 'cubic-bezier(.2,.9,.2,1)' });
-    (go ? y : n).focus();
+    n.focus(); // сначала выделен спокойный ответ: лишний Enter ничего не купит
   };
   M.askClose = () => {
     ask.hidden = true;
@@ -1329,8 +1370,7 @@ export function initMenu(g) {
   const enter = () => {
       const a = document.activeElement;
       if (a && a.tagName == 'BUTTON' && top().contains(a)) a.click();
-      else if (top() != root) nav(0, 1);
-      else if (!go.hidden && !go.disabled) go.click();
+      else nav(0, 1); // ничего не выбрано: сначала показать, где стоим, а нажимать нечего
     },
     back = () => {
       const r = top();
@@ -1362,7 +1402,7 @@ export function initMenu(g) {
       nav(dx, dy);
       return;
     }
-    if (e.code == 'Enter' && document.activeElement?.tagName != 'BUTTON' && !tx && g.inMenu() && top() == root) enter();
+    if (e.code == 'Enter' && document.activeElement?.tagName != 'BUTTON' && !tx && g.inMenu() && top() == root) (e.preventDefault(), enter()); // без отмены браузер тут же нажал бы кнопку, на которую мы только встали
     // скобки меняют машину там, где вверху стоит её имя
     if (g.inMenu() && top() == root && !tx && (tab == 'shop' || tab == 'net') && /^Bracket/.test(e.code)) cars(e.code == 'BracketLeft' ? -1 : 1);
   });
@@ -1378,7 +1418,7 @@ export function initMenu(g) {
         return;
       }
       const p = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
-      if (!p) return;
+      if (!p) return void (pb = Z); // геймпад вернулся: зажатые на нём кнопки не считаются новыми
       const B = i => !!p.buttons[i]?.pressed,
         X = p.axes[0] || 0,
         Y = p.axes[1] || 0,
@@ -1406,7 +1446,7 @@ export function initMenu(g) {
         if (hit('L')) turn(-1);
         if (hit('R')) turn(1);
         // курки меняют машину в гараже, мастерской и комнате
-        if (/car|shop|net/.test(tab)) {
+        if (/^(car|shop|net)$/.test(tab)) {
           if (hit('x')) cars(-1);
           if (hit('y')) cars(1);
         }
