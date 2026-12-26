@@ -507,7 +507,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
     };
   for (let s = 330, n = 0; s < L - 230; s += 290, n++) {
     const sd = n % 2 ? 1 : -1;
-    if (/village|port|town|ghost|alley|modern/.test(zone(s).id)) continue;
+    if (/village|port|town|ghost|alley|modern|sheds/.test(zone(s).id)) continue;
     let p = go(s, sd, 1.9);
     if (trk.solidAt(s) && Math.abs(p.y - p.f.y) < 1.6 && p.y > SEA + 0.6 && !PL.hit(p.x, p.z)) huts.push(M4(p.x, p.y, p.z, p.ry));
     if (n % 3 != 1) continue;

@@ -111,7 +111,7 @@ export function plan(c) {
         [X, Q] = go(x, d / 2 + 7.4),
         [X1, Q1] = go(x, d / 2 + 14.6),
         r = R();
-      if (r < 0.42 && off(X1, Q1, 1.2) && off(X, Q, 3) && !S.some(k => k !== e && Math.hypot(k.x - X, k.z - Q) < k.r + 6)) (o.semi.push([X, hAt(X, Q), Q, e.ry + Math.PI, (R() * 4) | 0]), clear.push([X, Q, 9]));
+      if (r < 0.42 && off(X1, Q1, 1.2) && off(X, Q, 3) && !S.some(k => k !== e && Math.hypot(k.x - X, k.z - Q) < k.r + 8.5)) o.semi.push([X, hAt(X, Q), Q, e.ry + Math.PI, (R() * 4) | 0]);
       else if (r < 0.72)
         for (let j = 0; j < 3; j++) {
           const [a, b] = go(x - 1.6 + j * 1.6 + R() * 0.3, d / 2 + 2.2 + R() * 1.4);
@@ -123,6 +123,7 @@ export function plan(c) {
       }
     }
   }
+  for (const q of o.semi) hold(q[0], q[2], 7); // мачты, посты и ряды контейнеров встают в стороне от прицепов
   // ---------- контейнеры рядами вдоль дороги: три ряда, проезд, ещё три
   const pile = (x, z, ry, n, far) => {
       const y = hAt(x, z);
