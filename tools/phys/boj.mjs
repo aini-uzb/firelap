@@ -15,6 +15,7 @@ export function table(map, opt = {}) {
   const R = load(map, { car: 'C', up: 8, obs: 0, pk: 0, ...opt }), { P, trk: T, AR, PL } = R, S = R.S, hk = AR.hk, L = T.L;
   const B = { R, P, T, AR, S, L };
   T.med = null; // аптечка посреди случая лечила бы цель
+  AR.err = () => 0; // выстрелы соперников здесь точные: меткость по уровням считает metko.mjs
   // победы считает настоящая killOf: деньги, счётчики и строка «кто кого»
   const KS = { get cash() { return B.cash; } };
   B.log = [];
