@@ -4,6 +4,7 @@
   const { g, $, w, say, bad, is, yes, get, vis, end, errs, args } = (await import('./check/qa_lib.js')).qa();
   let s = +args[0] || 1, B = 0; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), pick = L => L[(R() * L.length) | 0], N = +args[1] || 900, log = [], T0 = performance.now(), H = g.SHOP, J = JSON.stringify;
   window.__noin = 1; g.OPT.sm = 0; g.MENU.flow.go = () => log.push('старт'); // в гонку отсюда не едем
+  g.UX.spend(-60000);
   const rubN = t => +(/за ([\d\s\u00a0\u202f]+)\s*₽/.exec(t)?.[1].replace(/\D/g, '') || NaN);
   const own = () => { const L = [...(g.OPT.have || []).map(i => 'машина ' + i)]; for (const c in g.OPT.own || {}) for (const k in g.OPT.own[c]) for (const i of g.OPT.own[c][k]) L.push(`${c} ${k} ${i}`); const U = get('ups', {}); for (const c in U) for (const k in U[c]) for (let i = 0; i < +U[c][k]; i++) L.push(`${c} улучшение ${k} ${i + 1}`); return L; };
   const snapS = () => ({ c: g.CASH, o: own(), d: J(get('done', {})) }), wrong = t => { if (B++ < 8) bad(`шаг ${n}: ${t}. До этого: ${log.slice(-8).join(', ')}`); };

@@ -7541,7 +7541,7 @@ function ui() {
     } catch {}
     if (h || c) {
       tabTo('net');
-      h ? NET.create(h) : NET.join(c, 120);
+      h ? NET.create(h) : NET.join(c, 120, 'Возвращаю в комнату ' + c);
     }
   }
   makeHud();

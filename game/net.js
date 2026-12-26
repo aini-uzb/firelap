@@ -112,7 +112,8 @@ export class Net {
     });
   }
   // sec: сколько секунд ждать хозяина. После смены карты он может грузиться дольше
-  async join(code, sec = 6, auto = 0) {
+  // auto: входим сами, без нажатия. Это строка под кнопками, пока ждём, а кнопки остаются живыми
+  async join(code, sec = 6, auto = '') {
     if (!/^\d{4}$/.test(code)) {
       this.err = 'Код состоит из четырёх цифр';
       this.cb.ui();
@@ -161,7 +162,7 @@ export class Net {
       if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(m | 0, code);
     }, auto);
   }
-  async run(f, auto = 0) {
+  async run(f, auto = '') {
     if (this.busy || (this.job && auto)) return;
     this.busy = !auto;
     if (this.job) {
@@ -170,17 +171,18 @@ export class Net {
       this.cb.ui();
       await this.job;
     }
-    this.auto = auto;
-    this.job = this.work(f);
+    this.auto = auto ? 1 : 0;
+    this.job = this.work(f, auto);
     await this.job;
   }
-  async work(f) {
-    this.err = '';
+  async work(f, note) {
+    this.err = note;
     this.cb.ui();
     try {
       if (this.R) await this.close();
       if (!(await this.open())) throw { message: 'Связь недоступна. Проверь интернет' };
       await f();
+      this.err = '';
     } catch (e) {
       const m = e?.message || '',
         c = e?.code;
@@ -227,13 +229,11 @@ export class Net {
     }
     this.cb.ui();
     if (back) {
-      this.join(code, w == 'soon' ? 90 : 25, 1).then(() => {
+      this.join(code, w == 'soon' ? 90 : 25, w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату').then(() => {
         if (this.job) return;
-        this.err = this.R || !this.err ? '' : 'Связь с комнатой пропала';
+        if (this.err) this.err = 'Связь с комнатой пропала';
         this.cb.ui();
       });
-      this.err = w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату';
-      this.cb.ui();
     }
   }
   // кто в комнате: список ведёт хозяин, остальные ему верят
