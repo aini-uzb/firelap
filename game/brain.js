@@ -30,10 +30,6 @@ export const SOUL = {
   Eagle: { exit: 1, calm: 1 }, // горный: в драку не лезет, вход тише, выход раньше всех
   Rhino: { ram: 2.4, guard: 1.8 }, // хозяин порта: закрывает место и давит бортом
   Cobra: { save: 1, ward: 1, dive: 1 }, // последняя: бережёт нитро, отвечает на каждый выстрел, ныряет на торможении
-  Tiger: { dive: 1, ram: 1.3, guard: 1.2 }, // ныряет на торможении, но бережётся
-  Eagle: { calm: 1, cut: 1, exit: 1 }, // ровный, берёт короткие пути и рано на газу
-  Rhino: { gate: 1, ram: 2 }, // закрывает въезды и таранит
-  Cobra: { ward: 1, save: 1, tow: 1.5 }, // отвечает на выстрелы, копит нитро и бьёт с разгона
 };
 const PLAIN = {};
 
@@ -262,7 +258,7 @@ export function decide(c, cars, o) {
       dv = e.me ? (e.lat || 0) * (e.speed || 0) : (e.dv || 0) + (e.bv || 0) * 0.3;
     if (Math.abs(g) < 5.4) side |= e.d > c.d ? 1 : 2;
     if (g < -3 && g > bg && !e.tr && ev > v - 2) ((bg = g), (back = e));
-    put(g, e.d, clamp(dv, -7, 7), ev, hw + (e.ew || e.hw || 1.02), hl + (e.hl || e.fL || 2.35), e.tr ? 1.1 : 0.45, e);
+    put(g, e.d, clamp(dv, -7, 7), ev, hw + (e.ew || e.hw || 1.02) + (e.tr ? 0 : 0.12), hl + (e.hl || e.fL || 2.35) + (e.tr ? 0 : 0.2), e.tr ? 1.1 : 0.45, e); // кузов чуть с запасом: борт о борт, но не касаясь
   }
   const far = 14 + v * Math.min(2, H);
   if (T.hzS)

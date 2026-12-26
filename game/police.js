@@ -365,7 +365,7 @@ export class Police {
       if (calm || gt || cut || !fr || this.box > 0 || this.dz <= 0) {
         this.dz = 0;
         this.drT = 3;
-      } else if (fr.rl_ > far1 && fr.rl_ < far1 + 70 && this.easy(this.T.lk, this.T.v, Math.floor((((fr.s % this.T.L) + this.T.L) % this.T.L) / this.T.ds) % this.T.N, 60, 17)) {
+      } else if (fr.rl_ > far1 && fr.rl_ < far1 + 70 && gg - fr.rl_ > 40 + P.speed * 2.2 && this.clear(fr.s, 40 + P.speed * 2.2) && this.easy(this.T.lk, this.T.v, Math.floor((((fr.s % this.T.L) + this.T.L) % this.T.L) / this.T.ds) % this.T.N, 60, 17)) {
         const q = R();
         if (AR?.on && q < 0.55 ? this.shoot(fr, [14, 10, 4][(R() * (lv > 0 ? 3 : 2)) | 0], 1, null) : this.lay(fr.s - 4, cl(pd, -this.hw + 2.4, this.hw - 2.4) - 2.5, cl(pd, -this.hw + 2.4, this.hw - 2.4) + 2.5, 0.3, 0, this.mid(fr.s - 4))) {
           this.drops++;
@@ -377,7 +377,7 @@ export class Police {
     // наряд впереди раскатывает цепь через всю дорогу, проезд один
     if ((this.beT -= dt) < 0 && !calm) this.beT = this.line(P, lv) ? BELT[lv] * (0.8 + 0.4 * R()) : 1.2;
     if (this.hk.city && (this.waT -= dt) < 0 && !calm) {
-      const ok = this.clear(P.s + 325, 95) && this.hk.PL.block(P, i => this.easy(this.T.lk, this.T.v, i, 110, 14));
+      const ok = this.clear(P.s + 325, Math.max(95, P.speed * 1.9)) && !(gg < 420) && this.hk.PL.block(P, i => this.easy(this.T.lk, this.T.v, i, 110, 14));
       if (ok?.length) this.gate = ok;
       this.waT = ok ? WALL[lv] * (0.8 + 0.4 * R()) : 1.5;
       if (ok) this.hk.feed('Впереди заслон', 'r');
@@ -409,7 +409,7 @@ export class Police {
       // на развилке ставят только на ту дорогу, которую ты уже выбрал: перед самым выбором это было бы нечестно
       if (K && (K != this.F2 || !this.far(K, P.s) || !this.far(K, s))) continue;
       if (Math.abs(lk[i]) > 0.004 || !this.easy(lk, c0 ? K.v : T_.v, i, 110, 14) || T_.inTun?.(s) || s < 40 || s > T_.L - 40) continue;
-      if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - s)) < 55) || !this.clear(s, 120)) continue;
+      if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - s)) < 55) || !this.clear(s, Math.max(120, 40 + P.speed * 2.2))) continue;
       if (this.hk.PL?.cars.some(c => c.pol && Math.abs(this.wrap(c.s - s)) < 60)) continue;
       const w = GAP[lv],
         k = hw - w / 2 - 0.2,

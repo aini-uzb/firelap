@@ -5,6 +5,8 @@
 (async () => {
   const g = __g, only = window.__args || '', cv = document.getElementById('gl'), T = g.T, out = [], jpg = [];
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.9; g.OPT.line = 0;
+  // внутри qa.js окно меньше карточки: мир рисуется квадратом 1400 на 1400, потом размер возвращается
+  const DW = ['innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(window, k)]), big = innerHeight < 1000; if (big) { for (const [k] of DW) Object.defineProperty(window, k, { get: () => 1400, configurable: true }); dispatchEvent(new Event('resize')); await new Promise(q => setTimeout(q, 200)); }
   const raf = window.requestAnimationFrame, rnd = Math.random; window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 120)); g.PF.start(0, 0); if (g.HU?.gl) g.HU.gl.draw = () => {}; // без приборов
   const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = cv.width; S.height = cv.height; S.style.cssText = 'position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;background:#000'; document.body.append(S);
   const idx = c => g.CARS.findIndex(q => q.id == c), city = !!g.trk.free, G = g.trk.gr, L = g.trk.L, zone = q => { const [k, u] = q.split(':'); if (!city || k == 't') return L * u; let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * u) % L; };
@@ -62,17 +64,19 @@
       w28: { m: 0, t: 2, at: 11200, c: 'L', d: 0, y: 0.04, v: 46, R: [[-5.2, -3.4], [-6, 3.5], [-12, 0.3]], a: 0.06, r: 6.4, h: 0.65, look: [0, 1.3], f: 60 },
       w29: { m: 0, t: 1, at: 2700, c: 'X', col: 0xb00020, d: 0, y: 0, v: 0, a: 0.3, r: 4.9, h: 0.42, look: [0, 1], f: 54, roll: -4 },
     },
-    // новые трассы: пустой кадр места, как у больших карт
-    marina: { marina: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1000, 40, 20, 260, -4], f: 58 } },
-    arch: { arch: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1100, 30, 16, 260, 4], f: 58 } },
-    ozero: { ozero: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1900, 40, 20, 260, -4], f: 58 } },
-    pereval: { pereval: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2300, 40, 24, 260, -4], f: 58 } },
-    serpan: { serpan: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2400, 50, 30, 260, -8], f: 58 } },
-    motel: { motel: { m: 0, t: 2, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [800, 34, 14, 260, 2], f: 58 } },
-    tash: { tash: { m: 0, t: 3, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [640, 0, 9, 330, 26], f: 56 } },
-    fan: { fan: { m: 0, t: 0, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4000, -30, 26, -900, -20], f: 58 } },
-    dry: { dry: { m: 0, t: 1, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2300, 0, 12, 300, 14], f: 58 } },
-    salt: { salt: { m: 0, t: 1, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4560, 20, 10, -700, 8], f: 58 } },
+    // новые трассы: пустой кадр места, по три точки на выбор (вторая и третья с цифрой в конце имени)
+    ...Object.fromEntries(Object.entries({
+      marina: [1, [1000, 40, 20, 260, -4], [300, 55, 15, 200, 6], [1950, 0, 6, 200, 8]],
+      arch: [0, [1330, 0, 6, 140, 12], [1300, -14, 4, 150, 9], [3300, 16, 12, 220, 10]],
+      ozero: [0, [784, 6, 8, 200, 3], [1900, 40, 20, 260, -4], [2874, 24, 14, 200, 0]],
+      pereval: [1, [1601, -2, 10, 180, 0], [2300, 40, 24, 260, -4], [4803, 6, 8, 250, 5]],
+      serpan: [0, [3700, 4, 15, 260, -4], [2400, 50, 30, 260, -8], [1250, 3, 7, 160, 8]],
+      motel: [3, [800, 34, 14, 260, 2], [500, 0, 7, 200, 5], [1650, 10, 8, 220, 4]],
+      tash: [3, [140, -12, 17, 360, 24], [2500, -34, 20, 320, 4], [4950, 0, 20, 320, 26], [7300, 26, 24, 300, 10]],
+      fan: [0, [60, 0, 9, 400, 20], [1600, 34, 20, 300, 0], [4000, -30, 26, -900, -20]],
+      dry: [1, [2300, 0, 12, 300, 14], [820, 0, 10, 250, 14], [1200, -6, 7, 240, 14]],
+      salt: [1, [1180, 4, 5, 160, 16], [8160, 0, 9, 220, 8], [4560, 20, 10, -700, 8]],
+    }).map(([id, [t, ...V]]) => [id, Object.fromEntries(V.map((vw, i) => [id + (i ? i + 1 : ''), { m: 0, t, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw, f: 58 }]))])),
   }[g.trk.land.id];
   const wait = () => new Promise(q => setTimeout(q, 0)), v3 = new T.Vector3();
   for (const [k, q] of Object.entries(K)) {
@@ -91,5 +95,6 @@
       cam(); g.post.first = true; for (let j = 0; j < (q.vw ? 26 : 12); j++) { if (q.vw) cam(); g.draw(); if (j % 4 == 3) await wait(); } g.draw(); x.drawImage(cv, 0, 0); jpg.push(k + ' ' + S.toDataURL('image/jpeg', 0.93)); e.visible = true;
     } catch (er) { out.push(k + ': ' + er.stack.slice(0, 300)); }
   }
-  Math.random = rnd; S.remove(); window.requestAnimationFrame = raf; return { ok: !out.length, out, есть: Object.keys(K).length, jpg };
+  if (big) { for (const [k, d] of DW) Object.defineProperty(window, k, d); dispatchEvent(new Event('resize')); }
+  Math.random = rnd; S.remove(); window.requestAnimationFrame = raf; g.OPT.line = 1; return { ok: !out.length, out, есть: Object.keys(K).length, jpg };
 })();

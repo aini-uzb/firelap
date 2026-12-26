@@ -63,7 +63,7 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
       return this.flat(x, z);
     },
     // на плитке у дороги травы нет, в парке и на внешней дороге обочина живая
-    tuft: (x, z, o, id) => (o > 0.4 || id == 'park' || id == 'ring' ? 1 : 0),
+    tuft: (x, z, o, id, p) => (p > 0.35 ? 0 : o > 0.4 || id == 'park' || id == 'ring' ? 1 : 0),
     apron: (s, L, z) => pit(s, L) + (z.id == 'alley' || z.id == 'modern' ? mid(s, z, 40) : z.id == 'canal' ? mid(s, z, 5) : 0),
     cut: z => [z.up || 0.7, 0.45],
     lakes: [],
@@ -71,8 +71,8 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
     tunnels: [{ a: [5, 130], b: [6, -140] }],
     show: 330,
     forks: [
-      { a: [0, -300], b: [0, 300], c: 38, i: 290, o: 260, h: 5, n: 'Верхний путь' },
-      { a: [4, -240], b: [4, 560], c: -36, i: 230, o: 270, h: -4.6, n: 'Нижняя набережная' },
+      { a: [0, -300], b: [0, 300], c: 38, i: 300, o: 300, h: 5, n: 'Верхний путь' },
+      { a: [4, -240], b: [4, 560], c: -36, i: 280, o: 500, h: -4.6, n: 'Нижняя набережная' },
     ],
     zones: [
       [[12, 120], 'start', { t: [0, 1, 2, 0], den: 0.2, f: 'guard', like: 'start' }],
@@ -260,6 +260,7 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
     road(x, z) {
       return this.flat(x, z);
     },
+    tuft: (x, z, o, id, p) => (p > 0.35 ? 0 : 1), // на бетоне площадок травы нет
     apron: (s, L, z) => pit(s, L) + (z.id == 'box' || z.id == 'sheds' ? mid(s, z, 44) : z.id == 'yard' ? mid(s, z, 60) : 0),
     cut: z => [z.up || 0.7, 0.45],
     lakes: [],
@@ -267,8 +268,8 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
     tunnels: [],
     show: 330,
     forks: [
-      { a: [2, -200], b: [2, 600], c: 34, i: 190, o: 230, h: -4.8, n: 'Нижний проезд' },
-      { a: [5, -280], b: [6, 200], c: 38, i: 270, o: 270, n: 'Меж рядов' },
+      { a: [2, -200], b: [2, 600], c: 34, i: 280, o: 230, h: -4.8, n: 'Нижний проезд' },
+      { a: [5, -280], b: [6, 200], c: 38, i: 350, o: 270, n: 'Меж рядов' },
     ],
     zones: [
       [[10, 120], 'start', { t: [2, 3], den: 0.04, f: 'guard', like: 'start' }],
@@ -335,7 +336,7 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
     bridges: [],
     tunnels: [],
     show: 330,
-    forks: [{ a: [4, -280], b: [5, 200], c: 38, i: 230, o: 270, n: 'Сервисная петля' }],
+    forks: [{ a: [4, -280], b: [5, 200], c: 38, i: 350, o: 270, n: 'Сервисная петля' }],
     zones: [
       [[10, 120], 'start', { t: [2], den: 0.004, f: 'guard', like: 'start' }],
       [[0, -240], 'flat', { t: [2], den: 0, f: 'guard', like: 'heath' }],
