@@ -81,9 +81,10 @@ def shape(kind, w, h, ch, a, y0, Z, bow=.045):
                 wave=lambda x: (y0 + h + .020 * math.cos(3 * math.pi * u(x)) * (1 - u(x) * .3), Z + ch - bow * u(x) ** 2, ch * (1 - .10 * u(x) ** 2), a, .10, .10),
                 hook=lambda x: (y0 + h - .11 * q(x, .80, 1.) ** 1.6, Z + ch - bow * u(x) ** 2, ch * (1 - .20 * q(x, .75, 1.)), a * (1 - .4 * u(x)), .10, .10),
                 lift=lambda x: (y0 + h + .10 * q(x, .78, 1.) ** 1.5, Z + ch - bow * u(x) ** 2, ch * (1 - .30 * q(x, .75, 1.)), a, .10, .09))[kind]
-def aero(B, h=.23, ch=.25, a=.13, w=None, kind='std', bow=.045, dz=0., posts='slab', px=None, pz=None, st=(.18, .62), th=.016, sweep=-.015, end='std', e=(.07, .055), flap=None, gurney=0, fin=0, light=0, mid=0, strakes=0, winglets=0, mat='k', pm='gloss', em='k', bolts_=1, plates=0):
-    """одно крыло целиком: плоскость, стойки, торцы и своя черта"""
+def aero(B, h=.23, ch=.25, a=.13, w=None, kind='std', bow=.045, dz=0., posts='slab', px=None, pz=None, st=(.18, .62), th=.016, sweep=-.015, end='std', e=(.07, .055), flap=None, gurney=0, fin=0, light=0, mid=0, strakes=0, winglets=0, mat='k', pm='gloss', em='k', bolts_=1, plates=0, tk=0):
+    """одно крыло целиком: плоскость, стойки, торцы и своя черта. tk: толщина плоскости в долях хорды, если нужна планка потолще"""
     c = B.c; w = min(c['hw'], w or c['hw']); E = B.edge(c['edge']); me = len(E) // 2; xp, zp = c['post']; xp = px or xp; l_ = dict(wide=.14, side=.115, swan=.05).get(posts, .10); zp = pz or max(zp, float(np.interp(min(xp, c['edge']), E[me:, 0], E[me:, 2])) + l_ + .012); y0 = max(E[:, 1].max(), B.Y(xp, zp)); Z = E[me][2] - .02 + dz; f = shape(kind, w, h, ch, a, y0, Z, bow); g = collections.defaultdict(list); bl = []
+    if tk: f0 = f; f = lambda x: (*f0(x)[:4], tk, f0(x)[5])
     if mid: xm = w * mid; g['k'] += [wing(-w, -xm, f, 13), wing(xm, w, f, 13)]; g['paint1'].append(wing(-xm, xm, f, 17))
     else: g[mat].append(wing(-w, w, f))
     md = lambda p, q, s_: ((p[0] + q[0]) / 2 + s_, (p[1] + q[1]) / 2)

@@ -3472,15 +3472,17 @@
 "sig": {
 "name": "Крыло Daytona",
 "base": "wing",
-"h": 0.46,
-"ch": 0.24,
-"a": 0.06,
+"h": 0.36,
+"ch": 0.27,
+"a": 0.2,
 "kind": "flat",
 "posts": "side",
 "end": null,
 "mat": "paint1",
 "em": "paint1",
-"bolts_": 0
+"bolts_": 0,
+"tk": 0.17,
+"gurney": 0.034
 },
 "kn": {
 "sl": "Губа Daytona",
@@ -4252,14 +4254,21 @@
 "sig": {
 "name": "Серп",
 "base": "wing",
-"h": 0.1,
-"ch": 0.2,
-"a": 0.09,
-"kind": "gull",
-"bow": 0.09,
+"h": 0.105,
+"ch": 0.22,
+"a": 0.12,
+"w": 0.82,
+"kind": "arch",
+"bow": 0.07,
 "posts": "pylon",
-"end": null,
-"light": 0.55
+"end": "round",
+"e": [
+0.022,
+0.022
+],
+"light": 0.55,
+"bolts_": 0,
+"tk": 0.13
 },
 "ey": 0.84,
 "kn": {

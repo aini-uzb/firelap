@@ -22,8 +22,8 @@ def outer(P, l=0): return [k for k in P if k.startswith(f'L{l}_Z') and not k.sta
 
 class View:
     """вид на машину по оси: f спереди, r сзади, l слева (x больше), p справа. u вправо по картинке, v вверх, глубина w растёт к глазу"""
-    def __init__(s, P, info, side='f', d=d):
-        s.P, s.side, s.N, s.d = P, side, outer(P), d
+    def __init__(s, P, info, side='f', d=d, l=0):
+        s.P, s.side, s.N, s.d = P, side, outer(P, l), d
         s.ax = (0, 2, 1) if side == 't' else (0, 1, 2) if side in 'fr' else (2, 1, 0)
         s.sg = 1 if side in 'flt' else -1
         s.u0, s.u1 = (-1.15, 1.15) if side in 'frt' else (info['L'][1] - .05, info['L'][0] + .05)
@@ -247,6 +247,7 @@ def polish(i, src=None, dst=None):
         if not os.path.exists(f): shutil.copyfile(f'{cario.G}/assets/cars.json', f)
     P, info, im = load(src, f if len(i) == 1 else None)
     o = CFG.get(i, {})
+    unflip(P, info, log)
     for op in o.get('do', []): OPS[op[0]](P, info, log, **op[1])
     for sd in 'frlp':
         if sd in o.get('nogr', ''): continue
@@ -257,7 +258,7 @@ def polish(i, src=None, dst=None):
         if n: log.append(f'  матовая проволока: {n} граней')
     if len(i) > 1: liner(P, info, o.get('sill', 0))
     for op in o.get('after', []): OPS[op[0]](P, info, log, **op[1])
-    if len(i) > 1: bury(P, info, log)
+    if len(i) > 1: shards(P, info, log); bury(P, info, log)
     if 'skin' in o: im = skin(P, info, im, o['skin'], log)
     save(dst or i, P, info, im)
     t = lambda l: sum(len(q['I']) for k, q in P.items() if k.startswith(f'L{l}_') and '_Zk' not in k)
@@ -302,6 +303,60 @@ def bury(P, info, log):
             if not f.any(): continue
             u = np.unique(q['I'][f]); X = q['P'].copy(); X[u, V.ax[2]] -= V.sg * .012; P[k] = {**q, 'P': X}; tot += int(f.sum())
     if tot: log.append(f'  изнанка вровень с краской: {tot} граней убрано внутрь')
+
+
+def shards(P, info, log):
+    """обрывки чёрной изнанки бампера (одна-восемь граней), торчащие поверх краски, уходят"""
+    tot = 0; C, gone = {}, {}
+    for k in list(P):
+        q = P[k]
+        if not re.match(r'L0_Z[a-z]?_trim$', k) or 'col' not in q: continue
+        c = pieces(q); n = np.bincount(c); f = (np.abs(q['col'][q['I']].mean(1) - np.array([.02, .021, .022])).max(1) < .002) & (n[c] <= 8)
+        if f.any(): C[k] = (c, f)
+    if not C: return
+    for sd in 'frlpt':
+        W = {k: P.pop(k) for k in list(P) if '_Zw_' in k}; V = View(P, info, sd); D = {k: q for k, q in P.items()}
+        for k, (c, f) in C.items():
+            if k in D:
+                r = sub(P[k], ~f)
+                if r is None: D.pop(k)
+                else: D[k] = r
+        V2 = View(D, info, sd); P.update(W); paint = np.array([k.endswith(('_paint1', '_paint2')) for k in V2.N] + [False])[V2.A]
+        for k, (c, f) in C.items():
+            if k not in V.N or k not in P: continue
+            m = (V.A == V.N.index(k)) & (V.F >= 0); m &= f[np.where(m, V.F, 0)]
+            if not m.any(): continue
+            n = c.max() + 1; al = np.bincount(c[V.F[m]], minlength=n); ov = np.bincount(c[V.F[m & paint & (V.Z - V2.Z < .06)]], minlength=n); g = ((ov > .6 * al) & (al > 0))[c] & f
+            if g.any(): tot += int(g.sum()); C[k] = (c, f & ~g); gone.setdefault(k, []).append(g)
+    for k, L in gone.items():
+        g = np.any(L, 0); r = sub(P[k], ~g)
+        if r is None: del P[k]
+        else: P[k] = r
+    if tot: log.append(f'  обрывки изнанки поверх краски: {tot} граней убрано')
+
+
+def unflip(P, info, log):
+    """грани, вывернутые изнанкой наружу: лежат вровень с соседями, а смотрят внутрь. В игре их не видно, и на кузове дырки. Поворачиваются лицом"""
+    tot = [0, 0.]
+    for l in (0, 1):
+        VS = [View(P, info, sd, l=l) for sd in 'frlpt']
+        for k in outer(P, l):
+            if not re.search('_(paint1|paint2|trim|gloss|carbon|chrome)$', k): continue
+            q = P[k]; v = q['P'][q['I']].astype('f8'); n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]); a = np.linalg.norm(n, axis=1); n /= np.maximum(a, 1e-12)[:, None]; N = len(n); bad, good = np.zeros(N), np.zeros(N)
+            for V in VS:
+                c = np.bincount(V.F[V.A == V.N.index(k)], minlength=N); D = n[:, V.ax[2]] * V.sg; bad += c * (D < -.15); good += c * (D > .15)
+            X, G = bad > good, good > 0
+            if not X.any(): continue
+            u, w = np.unique(np.round(q['P'] * 2000).astype('i8'), axis=0, return_inverse=True); f = w.reshape(-1)[q['I']]; f3 = np.sort(f, 1); _, w3, c3 = np.unique(f3, axis=0, return_inverse=True, return_counts=True); X &= c3[w3.reshape(-1)] == 1 # двойной лист: лицевая сторона там уже есть
+            E = np.sort(np.stack([f, np.roll(f, -1, 1)], 2).reshape(-1, 2), 1); t = np.repeat(np.arange(N), 3); key = E[:, 0] * len(u) + E[:, 1]; o = np.argsort(key, kind='stable'); key, t = key[o], t[o]
+            s = np.nonzero(key[1:] == key[:-1])[0]; A, B = t[s], t[s + 1]; g = (A != B) & (a[A] > 1e-9) & (a[B] > 1e-9); A, B = A[g], B[g]; dt = (n[A] * n[B]).sum(1); m = np.zeros(N, bool)
+            for x, y in ((A, B), (B, A)): m[x[(dt < -.9) & X[x] & G[y] & ~X[y]]] = 1
+            for _ in range(12):
+                for x, y in ((A, B), (B, A)): m[x[(dt > .8) & X[x] & m[y]]] = 1
+            if not m.any(): continue
+            w = sub(q, m); w = {**w, 'I': w['I'][:, ::-1].copy(), 'N': -w['N']}; r = sub(q, ~m); P[k] = w if r is None else join(r, w)
+            if l == 0: tot[0] += int(m.sum()); tot[1] += float(a[m].sum() / 2 * 1e4)
+    if tot[0]: log.append(f'  вывернутые грани: {tot[0]}, {tot[1]:.0f} см2, повёрнуты лицом')
 
 
 def skin(P, info, im, how, log):
@@ -489,14 +544,14 @@ def op_mesh(P, info, log, box=None, kind='hex', p=.024, w=.0035, h=.008, ins=.02
         log.append(f'  новая решётка {SIDE[side]} {u0:.2f}…{u1:.2f}: {len(g["I"])} граней, старых убрано {tot}')
 
 
-def op_patch(P, info, log, box, side='f', mir=0, mat='paint1', pan='b', clean=.03, up=.05, ring=.035, eps=.004, step=.0125, hold=None, poly=None, span=0):
+def op_patch(P, info, log, box, side='f', mir=0, mat='paint1', pan='b', clean=.03, up=.05, ring=.035, eps=.004, step=.0125, hold=None, poly=None, span=0, skip=None):
     """заплата: поверхность в рамке натягивается по кольцу вокруг неё, а выступы (табличка, её рамка) и ямы под ней уходят.
     clean, up: убрать то, что лежит не глубже clean и не выше up от новой поверхности. hold: шаблон деталей, которые остаются.
-    span: вырез в кромке: поверхность тянется поперёк, от левого края рамки к правому, строка в строку"""
+    skip: рамка, по которой не равняться. span: вырез в кромке: поверхность тянется поперёк, от левого края рамки к правому, строка в строку"""
     from scipy.interpolate import RBFInterpolator
     if side == 't' and any('_Zw_' in k for k in P): # крыло закрывает крышку сверху: на время заплаты его нет
-        W = {k: P.pop(k) for k in list(P) if '_Zw_' in k}; op_patch(P, info, log, box, side, mir, mat, pan, clean, up, ring, eps, step, hold, poly, span); P.update(W); return
-    if mir: op_patch(P, info, log, [-box[1], -box[0], box[2], box[3]], side, 0, mat, pan, clean, up, ring, eps, step, hold, poly, span)
+        W = {k: P.pop(k) for k in list(P) if '_Zw_' in k}; op_patch(P, info, log, box, side, mir, mat, pan, clean, up, ring, eps, step, hold, poly, span, skip); P.update(W); return
+    if mir: op_patch(P, info, log, [-box[1], -box[0], box[2], box[3]], side, 0, mat, pan, clean, up, ring, eps, step, hold, poly, span, skip and [-skip[1], -skip[0], *skip[2:]])
     V = View(P, info, side); d = V.d; u0, u1, v0, v1 = box
     ix = lambda u: int(round((u - V.u0) / d))
     R = np.zeros(V.Z.shape, bool); R[int((v0 - V.v0) / d):int((v1 - V.v0) / d), ix(u0):ix(u1)] = 1
@@ -505,6 +560,7 @@ def op_patch(P, info, log, box, side='f', mir=0, mat='paint1', pan='b', clean=.0
         g = Image.new('1', V.Z.shape[::-1]); ImageDraw.Draw(g).polygon([((x - V.u0) / d, (y - V.v0) / d) for x, y in poly], fill=1); R &= np.array(g)
     paint = np.array([bool(re.fullmatch('.*_' + mat, k)) for k in V.N] + [False])
     r = grow(R, ring) & ~R & paint[V.A]
+    if skip: r[int((skip[2] - V.v0) / d):int((skip[3] - V.v0) / d), ix(skip[0]):ix(skip[1])] = 0 # этот кусок кольца не образец (дно ниши под кромкой)
     if r.sum() < 40: log.append('  ПЛОХО: вокруг заплаты нет краски'); return
     y, x = np.nonzero(r); z = V.Z[y, x]; md = np.median(z); g = np.abs(z - md) < .12
     y, x, z = y[g], x[g], z[g]

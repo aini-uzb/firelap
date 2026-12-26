@@ -18,7 +18,7 @@
     if (n % N == 0) { S.width = W * C; S.height = H * Math.ceil(Math.min(N, all.length - n) / C); }
     if (!(await g.need(i))) { out.push('ПЛОХО: не загрузилась ' + c.id); continue; }
     g.pickCar(i); window.requestAnimationFrame = () => 0; await wait(60); g.pv.mz.value = 9;
-    const s = { ...UI.DEF, ...UI.KDF[c.id], own: 1 }; if (col) s.col = parseInt(col.slice(1), 16); const nm = [];
+    const s = { ...UI.DEF, ...UI.KDF[c.id] }; if (col) s.col = parseInt(col.slice(1), 16); const nm = [];
     for (const q of set.split('+')) {
       const k = q.slice(0, 2), L = PT.listOf(c.id, k), want = q.slice(2), it = want ? L.find(v => v.id == +want) : [...L].reverse().find(v => v.id && PT.best(c.id, k, v.id)) || L[L.length - 1];
       if (it?.id) { s[k] = it.id; nm.push(it.name); }
