@@ -263,8 +263,16 @@ export function around({ B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower }) {
         }
         if (q && q < 14 && q % 2) {
           const c = [0xe8321c, 0xffa030, 0xe8321c][(q >> 1) % 3];
-          B.cyl(x, 0, y - 0.62, y - 0.36, 0.13, 0.27, 8, c, LAN, 0);
-          B.cyl(x, 0, y - 0.36, y - 0.1, 0.27, 0.13, 8, c, LAN);
+          if (small) {
+            const r = [0.15, 0.25, 0.305, 0.305, 0.25, 0.15];
+            for (let k = 0; k < 5; k++) B.cyl(x, 0, y - 0.68 + k * 0.112, y - 0.68 + (k + 1) * 0.112, r[k], r[k + 1], 14, c, LAN, 0);
+            B.cyl(x, 0, y - 0.74, y - 0.68, 0.13, 0.15, 10, 0x8a6420, PNT, 0);
+            B.cyl(x, 0, y - 0.12, y - 0.05, 0.15, 0.11, 10, 0x8a6420, PNT);
+            B.bar(x, y - 0.74, 0, x, y - 1.02, 0, 0.035, 0xb5281a, PNT);
+          } else {
+            B.cyl(x, 0, y - 0.62, y - 0.36, 0.13, 0.27, 8, c, LAN, 0);
+            B.cyl(x, 0, y - 0.36, y - 0.1, 0.27, 0.13, 8, c, LAN);
+          }
         }
       }
     }
