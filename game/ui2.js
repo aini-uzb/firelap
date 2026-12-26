@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { dress, RIM2 } from './kit.js';
 import { CarView, CARS } from './car.js';
-import { el as D, key, seg, range, group, cl, rub } from './glass.js';
+import { el as D, key, seg, flip, range, group, cl, rub } from './glass.js';
 import { BY } from './civ.js';
 import { TRACKS } from './tracks.js';
 import { keyPage, stop as keyStop, listening } from './keyui.js';
@@ -692,7 +692,7 @@ export function initUI2(g) {
               OPT[k] = v;
               g.apply(k);
             }, o[3], n)
-          : seg(
+          : (o.length > 6 ? flip : seg)(
               o.map(([v, t]) => [v, t]),
               o.find(([v]) => v == OPT[k])?.[0],
               v => {
@@ -706,6 +706,7 @@ export function initUI2(g) {
                 g.apply(k);
                 dset();
               },
+              o.length > 6 ? n : '',
             ),
       );
       r.append(w);

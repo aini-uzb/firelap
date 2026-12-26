@@ -1,6 +1,6 @@
 // Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
+import { el, key, label, group, seg, flip, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
 import { DRIVE } from './real.js';
 import { PERK, ICON, kindOf } from './perk.js';
@@ -968,17 +968,8 @@ export function initMenu(g) {
       if (L.length < 5) rw('Карта', 'map', L);
       else {
         // карт много: листаются стрелками, в строку они не помещаются
-        const i = Math.max(0, L.findIndex(q => q[0] == o.map)),
-          d = el('div', 'x-row'),
-          s = el('div', 'x-seg step mp'),
-          mk = (t, q, l) => {
-            const b = el('button', 'x-opt', t);
-            b.setAttribute('aria-label', l);
-            b.onclick = () => g.nsetTo('map', L[(i + q + L.length) % L.length][0]);
-            return b;
-          };
-        s.append(mk('‹', -1, 'Прошлая карта'), el('b', '', L[i][1]), mk('›', 1, 'Следующая карта'));
-        d.append(el('span', '', 'Карта'), s);
+        const d = el('div', 'x-row');
+        d.append(el('span', '', 'Карта'), flip(L, o.map, v => g.nsetTo('map', v), 'Карта'));
         rs.append(d);
       }
     }

@@ -79,6 +79,19 @@ export function seg(L, cur, fn, c = '') {
   }
   return d;
 }
+// длинный список: ‹ название ›, листается по кругу. L как у seg, name что листаем (для чтения с экрана)
+export function flip(L, cur, fn, name = '') {
+  const i = Math.max(0, L.findIndex(q => q[0] == cur)),
+    d = el('div', 'x-seg step mp'),
+    mk = (t, q, l) => {
+      const b = el('button', 'x-opt', t);
+      b.setAttribute('aria-label', name + ': ' + l);
+      b.onclick = () => fn(L[(i + q + L.length) % L.length][0]);
+      return b;
+    };
+  d.append(mk('‹', -1, 'назад'), el('b', '', L[i][1]), mk('›', 1, 'дальше'));
+  return d;
+}
 // образцы цвета. none: кнопка «без своего цвета», live: цвет меняется, пока тянешь в палитре, lock: чем открывается
 export function colors(L, cur, fn, o = {}) {
   const d = el('div', 'x-cols');
