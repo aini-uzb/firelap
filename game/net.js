@@ -262,6 +262,7 @@ export class Net {
         f.as = m;
       } else if (f.as == null) f.as = 0;
     }
+    if (p.kb !== undefined) f.kb = Array.isArray(p.kb) ? [String(p.kb[0]).slice(0, 80), clamp(num(p.kb[1], -1) | 0, -1, 15)] : 0;
     if (f.car && Array.isArray(p.s) && p.s.length > 16) f.car.snap(p.s, p.t);
     const k = p.k;
     if (Array.isArray(k) && num(k[0]) > f.ks) {
@@ -438,7 +439,8 @@ export class Net {
     this.R?.presence({ jm: this.jq }).catch(() => {});
   }
   // попадания идут очередью: несколько подряд не затирают друг друга
-  kick(f, vx, vz, big, kk = 1, dm = 1, key = '') {
+  // kk чем попал; удар кузовом это big 0 или 1 и kk 0
+  kick(f, vx, vz, big, kk = 0, dm = 1, key = '') {
     this.kq = (this.kq || []).slice(-9);
     this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2), key]);
     this.R?.presence({ q: this.kq }).catch(() => {});
@@ -503,6 +505,7 @@ export class Net {
         a(P.r || 0),
         P.sh > 0 ? b(P.sh) : 0,
       ];
+      o.kb = w ? P.kb || 0 : 0;
       o.fin = P.fin == null ? null : a(P.fin);
       o.pl = 1;
     } else {
@@ -536,10 +539,12 @@ export class NetCar extends Rival {
   }
   step(dt, go) {
     const S = this.S,
-      n = this.net;
+      n = this.net,
+      F = n.fp?.fin;
     if (!S || n.dm == null) {
       return;
     }
+    this.fin = typeof F == 'number' ? F : null; // черту можно пересечь и кубарем
     const s = S.s,
       age = clamp((now() - n.dm - S.t) / 1000 + 0.012, 0, 0.3),
       T = this.T;
@@ -614,7 +619,5 @@ export class NetCar extends Rival {
     this.d = (this.x - f.x) * f.tz - (this.z - f.z) * f.tx;
     this.gear = clamp(1 + Math.floor(Math.abs(v) / 13), 1, 7);
     this.rpm = 3200 + ((Math.abs(v) % 13) / 13) * 4600;
-    const F = n.fp?.fin;
-    this.fin = typeof F == 'number' ? F : null;
   }
 }

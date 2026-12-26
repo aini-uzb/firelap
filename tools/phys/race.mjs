@@ -15,6 +15,7 @@ const T3 = await import('three'),
   { Arms, ARMS } = await import(G + 'arms.js'),
   { Play } = await import(G + 'play.js'),
   { Police, HUNT } = await import(G + 'police.js'),
+  forks = await import(G + 'forks.js').catch(() => ({})),
   modes = await import(G + 'modes.js'),
   carMod = await import(G + 'car.js').catch(e => (console.error('car.js', e.message), {})),
   brain = await import(G + 'brain.js').catch(() => ({})),
@@ -31,8 +32,9 @@ const cut = (head, end = '\n}') => {
   const b = main.indexOf(end, a);
   return main.slice(a + 1, b + end.length);
 };
-const FN = ['ride', 'rivalTune', 'wreckCar', 'hurt', 'clash', 'impact', 'crashMe', 'respawn', 'killOf', 'armMe', 'modeStep', 'legends', 'dodge', 'grid', 'step', 'endMode', 'trick', 'blast', 'unstick'].filter(n => main.includes('\nfunction ' + n + '('));
-const body = [
+const FN = ['ride', 'rivalTune', 'wreckCar', 'hurt', 'clash', 'impact', 'crashMe', 'respawn', 'killOf', 'armMe', 'modeStep', 'legends', 'dodge', 'grid', 'step', 'endMode', 'trick', 'blast', 'unstick', 'reset', 'ranking', 'endRace', 'finish', 'payout'].filter(n => main.includes('\nfunction ' + n + '('));
+const HEAVY = ['endMode', 'endRace', 'finish', 'payout'], // настоящий итог заезда: только для проверки правил (pravila.mjs)
+  mkBody = rules => [
   cut('const NETPH', '};'),
   cut('const FULL = ', ';'),
   cut('const EDGE = ', ';'),
@@ -44,19 +46,20 @@ const body = [
   cut('const LAPS = ', ';'),
   cut('const smk = ', ';'),
   ...['GSTEP', 'conc'].map(k => cut('const ' + k + ' = ', ';')),
-  ...FN.filter(n => !['killOf', 'trick', 'endMode', 'blast'].includes(n)).map(n => cut('function ' + n + '(')),
+  ...FN.filter(n => !['killOf', 'trick', 'blast'].includes(n) && (rules || !HEAVY.includes(n))).map(n => cut('function ' + n + '(')),
 ].join('\n');
-const own = new Set([...body.matchAll(/^(?:function|const|var|let) ([\w$]+)/gm)].map(m => m[1]).concat(['FULL', 'HALF', 'EDGE', 'edgeOf']));
+const mkOwn = body => new Set([...body.matchAll(/^(?:function|const|var|let) ([\w$]+)/gm)].map(m => m[1]).concat(['FULL', 'HALF', 'EDGE', 'edgeOf']));
 const JS = new Set(['Math', 'Object', 'Set', 'Map', 'Array', 'Number', 'String', 'JSON', 'Infinity', 'NaN', 'undefined', 'isFinite', 'isNaN', 'Symbol', 'Float32Array', 'Date', 'Error', 'console', 'parseInt', 'parseFloat']);
-export const MAPS = [1, 'les', 'sea', 'red'],
-  MN = ['город', 'лес', 'побережье', 'каньон'];
+export const MAPS = [1, 'les', 'sea', 'red', 'marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel', 'tash', 'fan', 'dry', 'salt'],
+  MN = ['город', 'лес', 'побережье', 'каньон', 'марина', 'арка', 'у озера', 'перевал', 'серпантин', 'мотель', 'ташкент', 'фаны', 'сухой порт', 'горизонт'];
 const rng = s => () => ((s = (s + 0x6d2b79f5) | 0), (s = Math.imul(s ^ (s >>> 15), 1 | s) ), (((s ^ (s + Math.imul(s ^ (s >>> 7), 61 | s))) ^ (s >>> 14)) >>> 0) / 4294967296);
 let RS = 1;
 const mr = () => { RS = (RS + 0x6d2b79f5) | 0; let t = Math.imul(RS ^ (RS >>> 15), 1 | RS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 Math.random = mr;
 export const seed = n => { RS = n * 7919 + 13; };
 export function load(map, opt = {}) {
-  const trk = sim.buildTrack(MAPS[map]),
+  const body = mkBody(opt.rules), own = mkOwn(body);
+  const trk = sim.buildTrack(MAPS[map] ?? map),
     scene = new T3.Scene(),
     CITY = map == 0;
   const CARS = carMod.CARS || [{ id: 'C', ph: {} }];
@@ -114,6 +117,7 @@ export function load(map, opt = {}) {
   trk.hzS = [];
   const cam = { position: new T3.Vector3(), matrixWorld: new T3.Matrix4(), fov: 60, getWorldDirection: () => new T3.Vector3(0, 0, 1) };
   const real = {
+    ...forks, starsOf: modes.starsOf, CAREER: modes.CAREER,
     trk, P, riv: [], AR: null, PL, PO: null, PKS: null, OPT, CARS, CITY, CUR: null, M: modes.MODES[0], MODES: modes.MODES, st: 'race', tRace: 0, RUN: {}, ARMS, HUNT,
     UPS: modes.UPS, UPM: modes.UPM, FAVK: perk.FAVK ?? 1.5, PERK: perk.PERK || {}, wearFx: partfx.wearFx || (R => R), fxOf: partfx.fxOf,
     WIT: brain.WIT, soulOf: brain.soulOf, fxNow: () => null, shove: sim.shove, Rival: sim.Rival, Car: sim.Car, frame: sim.frame, groundY: sim.groundY, locate: sim.locate, clamp: sim.clamp, lerp: sim.lerp, sstep: sim.sstep, collide: sim.collide, pilot: sim.pilot,
@@ -121,17 +125,19 @@ export function load(map, opt = {}) {
     KC: null, TUT: null, HU: null, SO: null, SF: { hit: () => 0, land() {}, kind: 0, lift() {}, reset() {} }, RN: null, VO: null, TOLD: {}, STAT: {}, STARS: {}, DONE: {}, spi: 0, spA: [], NK: 1, slow: 0, slowK: 1, hs: 0, calm: 1, shake: 0, cd: 9, lamps: 5, lapT: 0, lapsT: [], bestS: null, bestR: null, bestG: null, curG: [], valid: true, fin: null, overT: 0, touch: 0, msgT: 0, kcAt: 0,
     CF: k => (S.CUR && S.CUR[k] != null ? S.CUR[k] : OPT[k]), store: { get: (k, d) => d, set() {} }, upOf: () => OPT.up ?? 8,
     UI2: null, GRIP: rain.GRIP || [1, 0.93, 0.86], PACE: rain.PACE || [1, 0.95, 0.9],
-    nicks: n => Array.from({ length: n }, (_, i) => 'с' + (i + 1)), NAMES: [], RC: [], RCs: [], views: Array.from({ length: 14 }, () => new Proxy({}, { get: (o, k) => (k === 'g' || k === 'real' ? undefined : nop), set: () => true })), vOf: () => nop, pv: nop, loose: [], sco: [], LT: [], W: { lights: [], F: null }, BG: { done: 1 }, cc: {},
+    myName: () => 'Ты', nicks: n => Array.from({ length: n }, (_, i) => 'с' + (i + 1)), NAMES: [], RC: [], RCs: [], views: Array.from({ length: 14 }, () => new Proxy({}, { get: (o, k) => (k === 'g' || k === 'real' ? undefined : nop), set: () => true })), vOf: () => nop, pv: nop, loose: [], sco: [], LT: [], W: { lights: [], F: null }, BG: { done: 1 }, cc: {},
     blast: () => {}, killOf: () => {}, trick: () => {}, endMode: () => { SIM.end = 1; }, endRace: () => { SIM.end = 1; }, dkPick: () => 0,
     rivalLook: () => {}, netGrid: () => [], gateAt: () => {}, tune: () => S.tuneMe(), curCar: null,
     camD: () => 999, hitDir: () => {}, lookB: () => false, halt: () => false, document: globalThis.document,
   };
+  // имя из правил, которого здесь нет, молча стало бы пустышкой, и проверка врала бы: лучше упасть
+  for (const [, L, f] of main.matchAll(/^import \{([^}]*)\} from '\.\/(sim|forks|brain|modes|police|arms|perk|rain)\.js'/gm)) for (const n of L.split(',').map(s => s.trim().split(' as ').pop()).filter(Boolean)) if (!(n in real) && new RegExp('\\b' + n + '\\b').test(body)) throw Error('race.mjs: нет ' + n + ' из ' + f + '.js');
   const RVq = main.slice(main.indexOf('\nconst RV = [') + 12, main.indexOf('],\n  RC = RV', main.indexOf('\nconst RV = [')) + 1);
   real.RV = new Function('CARS', 'CITY', 'return ' + RVq)(CARS, CITY);
   real.RC = real.RV.map(v => v[1]);
   const S = new Proxy(real, { get: (o, k) => (k in o ? o[k] : nop) });
   const scope = new Proxy(real, { has: (o, k) => typeof k == 'string' && !JS.has(k) && !own.has(k), get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : nop), set: (o, k, v) => ((o[k] = v), true) });
-  const X = new Function('scope', 'with(scope){' + body + '\nreturn {ride,rivalTune,ARH,POH,step,grid,edgeOf,impact,legends}}')(scope);
+  const X = new Function('scope', 'with(scope){' + body + '\nreturn {ride,rivalTune,ARH,POH,step,grid,edgeOf,impact,legends,reset,ranking,crashMe,respawn' + (opt.rules ? ',endRace,endMode' : '') + '}}')(scope);
   real.tuneMe = () => { Object.assign(P, X.ride(real.upOf, () => 0, undefined, undefined, null)); P.wet = real.GRIP[0]; };
   const ph = CARS[OPT.car].g || {};
   if (ph.L) ((P.fL = ph.L[0]), (P.rL = ph.L[1]), (P.hl = Math.max(ph.L[0], -ph.L[1])));
@@ -196,7 +202,7 @@ export function race(R, o) {
       if (q.lap == null && c.dist >= L) q.lap = R.t - (c.dist - L) / Math.max(5, c.v);
     }
     // проехал баллон: мог взять, если баллон лежал, место в баке было, и ехал по дороге
-    if (T.pk) for (const c of riv) { if (c.wr || c.rf || c.air > 0.05) continue; const q = M.get(c); for (const e of pk) { let g = e.s - c.s; if (g > L / 2) g -= L; if (g < -L / 2) g += L; if (g < 0 && g > -c.v * dt * 1.6 && e.off <= 0 && (c.fair ? (c.nf || 0) < 0.76 : (c.cg ?? 1) < 2)) q.can++; } }
+    if (T.pk) for (const c of riv) { if (c.wr || c.rf || c.air > 0.05) continue; const q = M.get(c); for (const e of pk) { let g = e.s - c.s; if (g > L / 2) g -= L; if (g < -L / 2) g += L; if (g < 0 && g > -c.v * dt * 1.6 && e.off <= 0 && (c.fair ? (c.nf || 0) < 0.76 : (c.cg ?? 1) < 2) && (!T.forks || !!forks.lane(T, c.s, c.d) == !!forks.lane(T, e.s, e.d))) q.can++; } }
     if (i % 6 == 0) { const od = riv.filter(c => !c.wr).concat(o.solo || P.wr ? [] : [P]).sort((a, b) => b.dist - a.dist); if (ord) for (let a = 0; a < od.length; a++) for (let b = a + 1; b < od.length; b++) { const x = ord.indexOf(od[a]), y = ord.indexOf(od[b]); if (x > y && y >= 0 && od[a] !== P) pend.set(od[a].vi * 50 + (od[b].vi ?? 49), [R.t, od[a], od[b]]); } ord = od; for (const [k, [t, a, b]] of pend) if (a.dist < b.dist || a.wr || b.wr) pend.delete(k); else if (R.t - t > 2) (over++, pend.delete(k)); }
     if (i % 3 == 0) for (let a = 0; a < riv.length; a++) for (let b = a + 1; b < riv.length; b++) { const A = riv[a], B = riv[b]; if (A.wr || B.wr || A.ghost > 0 || B.ghost > 0 || Math.abs(A.alt - B.alt) > 1.2) continue; const dx = A.x - B.x, dz = A.z - B.z; if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue; const f = Math.abs(dx * Math.sin(A.yaw) + dz * Math.cos(A.yaw)), l = Math.abs(dx * Math.cos(A.yaw) - dz * Math.sin(A.yaw)); if (f < 3.6 && l < 1.5) thru++; }
     o.tick?.(R, i);
