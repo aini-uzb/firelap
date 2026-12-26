@@ -42,6 +42,10 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-paid span { color: var(--dim); }
 .x-paid b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .x-paid + .x-sum { margin-top: 0.8rem; transform-origin: 0 50%; }
+/* пауза: восемь кнопок помещаются по высоте и при крупном интерфейсе */
+.x-modal.pause .x-wing { top: min(5.4rem, 7.4vh); }
+.x-modal.pause .x-wing.l > .x-key { min-height: min(5.2rem, 8.1vh); }
+.x-modal.pause .x-wing.l > .x-key.main { min-height: min(7rem, 10.4vh); }
 /* первые трое: каждый на своей ступени со своей машиной, первый посередине и выше. Верх ступени светится, твоя фиолетовая */
 .x-pod.x-pod { display: grid; grid-template-columns: 1fr 1.16fr 1fr; gap: 0.7rem; align-items: end; min-height: 0; height: 17.6rem; padding: 0 1.4rem; border: 0; }
 .x-pod.x-pod > div { --l: #c9bfe8; --s: 8.2rem; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 0.5rem 0.8rem; align-items: end; align-content: start; min-height: 0; height: var(--s); padding: 1.1rem 0.9rem 0 1.1rem; border: 0; font: 600 1.45rem/1 var(--c); background: linear-gradient(180deg, rgba(150, 120, 230, 0.34), rgba(40, 20, 90, 0.12)); box-shadow: 0 -0.2rem 1.4rem -0.3rem var(--l); }
@@ -54,6 +58,8 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-pod.x-pod.two .p1 { --s: 9.2rem; }
 .x-pod.x-pod.two .p2 { --s: 7.6rem; }
 .x-pod.x-pod.two canvas { width: 100%; }
+.x-pod.x-pod.two > div:only-child { grid-column: 1 / -1; }
+.x-pod.x-pod.two > div:only-child canvas { width: 60%; }
 .x-pod.x-pod .ok small { color: #6dffb0; font-weight: 800; }
 .x-pod.x-pod .me { background: linear-gradient(180deg, rgba(168, 64, 255, 0.85), rgba(255, 60, 240, 0.16)); }
 .x-pod canvas { position: absolute; left: 50%; bottom: calc(100% - 1.1rem); width: 104%; height: auto; transform: translateX(-50%); filter: drop-shadow(0 0.6rem 0.7rem rgba(6, 2, 20, 0.75)); }

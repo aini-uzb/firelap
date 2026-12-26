@@ -57,6 +57,13 @@
       if (!/имя/.test(a) && (r[0] < -1 || r[1] < -1 || r[2] > W + 1 || r[3] > H + 1)) { N.cut++; E.push('за краем ' + a); }
     }
     for (const e of document.querySelectorAll('#hud *, #dead *, #kcT *, #lower *, #tut *, #plc *')) if (e.childNodes.length && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e) && !e.closest('.vz-tag') && getComputedStyle(e).overflowX != 'visible' && e.scrollWidth > e.clientWidth + 1) { N.cut++; E.push('обрезано «' + e.textContent.slice(0, 24) + '»'); }
+    // окна паузы и итогов: кнопки, таблица, награды целиком на экране и друг на друге не лежат
+    if (!$('over').hidden) {
+      const Q = [...document.querySelectorAll('#over .x-name, #over .x-key, #over .x-pane, #over .x-got > div, #gift .gc')].filter(seen).map(e => [(e.className.split(' ')[0] + ' ' + e.textContent.trim().slice(0, 18)).trim(), e.getBoundingClientRect()]);
+      for (const [t, r] of Q) if (r.top < -1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { N.cut++; E.push(`окно: за краем «${t}» на ${Math.round(Math.max(-r.top, -r.left, r.right - innerWidth, r.bottom - innerHeight))}`); }
+      for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) { const A = Q[i][1], B = Q[j][1]; if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 2 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 2) { N.pair++; E.push(`окно: «${Q[i][0]}» на «${Q[j][0]}»`); } }
+      for (const e of document.querySelectorAll('#over *, #gift *')) if (e.childNodes.length && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e) && getComputedStyle(e).overflowX != 'visible' && e.scrollWidth > e.clientWidth + 1) { N.cut++; E.push('окно: обрезано «' + e.textContent.slice(0, 24) + '»'); }
+    }
     if (E.length) bad.push(n + ': ' + [...new Set(E)].join('; ')); return { L, me };
   };
   let size = ''; const done = () => document.getAnimations().forEach(a => { try { if (isFinite(a.effect?.getComputedTiming().endTime) && a.playState == 'running') a.finish(); } catch {} });
@@ -117,6 +124,10 @@
         for (const q of ['smash', 'stunt', 'gates', 'hunt']) await end('65_itogi_' + q, () => { g.RUN.left = 0.05; g.RUN.kill = 3; }, id(q));
       });
       window.__noin = 1; window.__auto = 0.95;
+    },
+    // учебный заезд: каждый шаг по очереди
+    async urok() {
+      await SCENE(async () => { g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); } step(20); await w(300); }); window.__noin = 1; window.__auto = 0.95; $('over').hidden = true;
     },
     async kamery() { for (let i = 1; i < 4; i++) { g.setCam(i); set({ arm: [0, 5, 12], mag: 3 }); await see('25_kamera' + i); } g.setCam(0); step(5); },
     async pauza() { race(0); set(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await see('23_pauza'); $('pbook')?.click(); await w(400); await see('24_arsenal'); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); if (!$('over').hidden) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); step(5); },
