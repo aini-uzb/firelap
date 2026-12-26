@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, fx, SHD, LITE, LOW, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
+import { U, fx, SHD, LITE, LOW, ULTRA, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat } from './surf.js';
 import { wild, rise, zoneAt } from './wild.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, rampH, outside } from './sim.js';
@@ -1221,7 +1221,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
     q0 = new T.Quaternion(),
     Y = new T.Vector3(0, 1, 0),
     V = (x, y, z) => new T.Vector3(x, y, z);
-  const near = Q.lo ? 0 : 36,
+  const near = Q.lo ? 0 : ULTRA ? 62 : 36,
     IGN = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))'; // точечный рисунок смены: картинка и настоящая крона меняются местами на пяти метрах, а не щелчком
   U.nearR = { value: near };
   let iaA,
@@ -1463,7 +1463,8 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
     }
   }
   // ближние деревья настоящей геометрией
-  const near3 = [];
+  const near3 = [],
+    cap3 = ULTRA ? 110 : 40;
   if (near) {
     for (let k = 0; k < 6; k++) {
       const t = sp[k];
@@ -1515,7 +1516,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
         },
       );
       lm.alphaToCoverage = true;
-      const cap = 40,
+      const cap = cap3,
         B = new T.InstancedMesh(t.B, bm, cap),
         L = new T.InstancedMesh(t.L, lm, cap);
       if (sift) {
@@ -1566,7 +1567,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
           for (const t of L) {
             const dx = t.x - cam.x,
               dz = t.z - cam.z;
-            if (dx * dx + dz * dz > (near + 3) ** 2 || dx * dirx + dz * dirz < -11 || n[t.k] >= 40) continue;
+            if (dx * dx + dz * dz > (near + 3) ** 2 || dx * dirx + dz * dirz < -11 || n[t.k] >= cap3) continue;
             M4.compose(V(t.x, t.y, t.z), q0.setFromAxisAngle(Y, t.r), V(t.s, t.s, t.s));
             near3[t.k][0].setMatrixAt(n[t.k], M4);
             near3[t.k][1].setColorAt(
