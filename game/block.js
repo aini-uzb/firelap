@@ -154,17 +154,16 @@ export class Block {
     b.need(4);
     const ux = bx - ax,
       uy = by - ay,
-      uz = bz - az,
-      vx = dx - ax || cx - ax,
-      vy = dy - ay || cy - ay,
-      vz = dz - az || cz - az;
+      uz = bz - az;
     let nx = uy * (dz - az) - uz * (dy - ay),
       ny = uz * (dx - ax) - ux * (dz - az),
       nz = ux * (dy - ay) - uy * (dx - ax);
-    if (!nx && !ny && !nz) {
-      nx = uy * vz - uz * vy;
-      ny = uz * vx - ux * vz;
-      nz = ux * vy - uy * vx;
+    if (nx * nx + ny * ny + nz * nz < 1e-12) {
+      // две соседние точки совпали (это треугольник): наклон берём по диагоналям, иначе он нулевой и грань горит белым
+      const [px, py, pz, qx, qy, qz] = [cx - ax, cy - ay, cz - az, dx - bx, dy - by, dz - bz];
+      nx = py * qz - pz * qy;
+      ny = pz * qx - px * qz;
+      nz = px * qy - py * qx;
     }
     const l = Math.hypot(nx, ny, nz) || 1;
     nx /= l;
