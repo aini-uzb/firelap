@@ -92,9 +92,9 @@ export function initFilm(g) {
     if (window.__noin || window.__auto || window.__test) return false; // проверкам ролики ни к чему
     const S = g.store.get('films', []);
     if (S.includes(id(k))) return false;
-    S.push(id(k));
-    g.store.set('films', S);
-    return F.play(k, o);
+    const ok = await F.play(k, o);
+    if (ok) g.store.set('films', [...g.store.get('films', []), id(k)]); // не успел загрузиться: покажем в следующий раз
+    return ok;
   };
   // глава карьеры: once показывает один раз, иначе по кнопке
   F.chapter = (k, m, once) => F[once ? 'once' : 'play']('map' + k, { cap: 'Глава ' + (k + 1), name: m.n, sub: m.s });

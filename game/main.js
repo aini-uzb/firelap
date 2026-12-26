@@ -1812,7 +1812,7 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
-          c.held = lv > 1 && /race|elim|duel/.test(M.id) ? (i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);

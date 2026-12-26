@@ -218,7 +218,7 @@ def sound(out):
     # голос
     v = lambda i: rd(os.path.join(A, 'voice', f'film_{i}.ogg'))
     for i, b in VO:
-        if b is not None: add(V, v(i), b, 1); continue
+        if b is not None: add(V, v(i), b, 1.25 if i in (3, 5) else 1); continue
         x = v(i); e = np.convolve(np.abs(x).max(1), np.ones(960) / 960, 'same'); on = e > e.max() * 0.06; q, s, L = 0, None, []
         for k in range(0, len(on), 240):
             if on[k]: s = k if s is None else s; q = k
@@ -228,9 +228,10 @@ def sound(out):
         for (s, q), t in zip(L, (8, 10, 12, 14)): y = x[max(0, s - 700): q + 2600].copy(); y[-1500:] *= np.linspace(1, 0, 1500)[:, None]; add(V, y, t + 0.12, 1.08)
     V = filt(V, 'high', 85); V += filt(V, 'high', 3200, 1) * 0.35; e = signal.sosfiltfilt(signal.butter(1, 9, fs=SR, output='sos'), np.abs(V).max(1)); c = np.minimum(1, (0.16 / np.maximum(e, 1e-4)) ** 0.42); V *= c[:, None] * 1.75
     ir = noise(int(1.3 * SR)) * np.exp(-np.arange(int(1.3 * SR)) / SR * 4.6)[:, None]; ir = filt(filt(ir, 'high', 350), 'low', 6500); ir[: int(0.018 * SR)] = 0; ir /= np.sqrt((ir ** 2).sum(0)); wet = np.stack([signal.fftconvolve(V[:, k], ir[:, k])[:n] for k in (0, 1)], 1)
-    duck = 1 - 0.58 * np.clip(signal.sosfiltfilt(signal.butter(1, 5, fs=SR, output='sos'), (np.abs(V).max(1) > 0.035).astype(float)), 0, 1); mix = (M + FX * 0.85) * duck[:, None] + V * 1.05 + wet * 0.16
-    mix = np.tanh(mix * 0.95) ; mix[-int(0.9 * SR):] *= np.linspace(1, 0, int(0.9 * SR))[:, None] ** 1.5; raw = os.path.join(S, 'mix.f32'); mix.astype(np.float32).tofile(raw)
-    subprocess.run([FF, '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', 'loudnorm=I=-13.5:TP=-1:LRA=9,aresample=48000', '-c:a', 'pcm_s16le', out], check=True); os.remove(raw)
+    act = np.clip(signal.sosfiltfilt(signal.butter(1, 5, fs=SR, output='sos'), (np.abs(V).max(1) > 0.035).astype(float)), 0, 1)[:, None]
+    bed = M + FX * 1.0; mid = filt(bed, 'band', [230, 4200], 1); bed = (bed - mid) * (1 - 0.36 * act) + mid * (1 - 0.74 * act)  # под голосом уходит середина, низ и верх остаются: удар не проваливается
+    mix = bed * 0.92 + V * 1.12 + wet * 0.24; mix = np.tanh(mix * 0.8) / 0.92; mix[-int(0.9 * SR):] *= np.linspace(1, 0, int(0.9 * SR))[:, None] ** 1.5; raw = os.path.join(S, 'mix.f32'); mix.astype(np.float32).tofile(raw)
+    subprocess.run([FF, '-y', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', 'loudnorm=I=-14:TP=-1:LRA=11,aresample=48000', '-c:a', 'pcm_s16le', out], check=True); os.remove(raw)
 
 
 def main():

@@ -1800,8 +1800,9 @@ export class Rival {
           this.hold_ = 0;
           if (this.held && pg < -14 && this.dist < (this.end || 1e9) * 0.75) {
             // тебя сбили или ты стоишь: охотник ждёт впереди на тихом ходу, а не уезжает
-            const q = sstep(14, this.held > 1 ? 260 : 80, -pg);
-            cap = Math.min(cap, lerp(cap, Math.max(me.speed, this.held > 1 ? 45 : 24) * (this.held > 1 ? 0.985 : 0.9), q));
+            const H = this.held, // 1 охотник, 2 едет за победой, 3 гонщик: едет наравне, но за горизонт не уезжает
+              q = H > 2 ? sstep(60, 330, -pg) : sstep(14, H > 1 ? 260 : 80, -pg);
+            cap = Math.min(cap, lerp(cap, Math.max(me.speed, H > 1 ? 45 : 24) * (H > 2 ? 1 : H > 1 ? 0.985 : 0.9), q));
             this.hold_ = q > 0.25 ? 1 : 0;
           }
           if (pg > 14) cap *= 1 + 0.035 * sstep(14, 90, pg); // отстал: едет на пределе, но не быстрее, чем может его машина
