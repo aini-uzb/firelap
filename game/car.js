@@ -2091,6 +2091,7 @@ export class CarView {
       if (this.fst) for (const o of this.fst) o.matrixWorld.multiplyMatrices(this.body.matrixWorld, o.userData.m4);
       for (const o of this.fst || A) {
         const m = o.material;
+        if (m === this.blurM) continue; // круг смаза на стоящем колесе невидим, а здесь закрывал диск сплошной тарелкой
         if (LOW) {
           // лёгкий режим: вся машина одной сеткой, стекло тёмное и непрозрачное, прозрачных колпаков фар нет
           if ((!m.transparent || (m.opacity > 0.3 && o.userData.k)) && !/^L\d_(drv|hlm|stw|arm|disc|caliper|[A-Z]k?(in|st|y))_/.test(o.userData.k || '')) rest.push(o);
