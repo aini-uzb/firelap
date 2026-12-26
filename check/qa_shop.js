@@ -1,9 +1,9 @@
 // Все двадцать разделов мастерской на одной машине: каждый вариант примеряется, ставится, деньги считаются верно. args: номер машины
 (async () => {
-  const { g, $, w, say, bad, is, yes, run, get, put, vis, till, cut, end, args } = (await import('./check/qa_lib.js')).qa();
+  const { g, $, w, say, bad, is, yes, run, get, put, vis, till, cut, still, end, args } = (await import('./check/qa_lib.js')).qa();
   const P = await import('./parts.js'), H = g.SHOP, ci = +args[0] || 0, id = g.CARS[ci].id, saved = () => get('opt2', {}), sty = () => g.OPT.sty[id] || {}, own = () => g.OPT.own[id] || {};
   if (g.CARS[ci].ext) { g.OPT.have = [id]; yes('новая машина загрузилась', await g.need(ci)); }
-  g.pickCar(ci); is('на витрине она', g.pv.cfg.id, id); g.CASH = 0; g.UX.spend(0); g.tabTo('shop'); await w(700); say(g.CARS[ci].name);
+  g.pickCar(ci); is('на витрине она', g.pv.cfg.id, id); g.CASH = 0; g.UX.spend(0); g.tabTo('shop'); await w(700); await still(); say(g.CARS[ci].name);
   is('разделов', H.lines.length, 20); const hid = H.lines.filter(l => l.b.hidden).map(l => l.n); say('спрятаны: ' + (hid.join(', ') || 'нет'));
   // 1. без денег ничего платного не взять, всё бесплатное ставится
   let paid = 0, free = 0, total = 0;

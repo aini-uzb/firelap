@@ -31,5 +31,7 @@ export const qa = () => {
     B.length ? bad(n + ': ' + [...new Set(B)].join(' | ')) : say(n + ': чисто');
   };
   const end = () => { if (errs.length) bad('ошибки страницы: ' + [...new Set(errs)].join(' ; ')); return { ok: S.ok, out }; };
-  return { g, $, w, out, say, bad, is, yes, run, get, put, vis, till, cut, end, errs, args: (window.__args || '').split(';') };
+  // окна меню долетели до места: на занятом компьютере это дольше обычного
+  const still = async () => { for (let i = 0; i < 60; i++) { if (!document.getAnimations().some(a => a.playState == 'running' && isFinite(a.effect?.getComputedTiming().endTime))) return; await w(100); } };
+  return { g, $, w, out, say, bad, is, yes, run, get, put, vis, till, cut, still, end, errs, args: (window.__args || '').split(';') };
 };
