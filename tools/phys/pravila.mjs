@@ -2,7 +2,8 @@
 //   node --import ./tools/phys/reg.mjs tools/phys/pravila.mjs [карты через запятую] [часть имени проверки]
 import { load, MAPS } from './race.mjs';
 import { MODES, CAREER, starsOf } from '../../game/modes.js';
-const MN = ['город', 'лес', 'побережье', 'каньон'],
+import { forkAt, lane } from '../../game/forks.js';
+const MN = ['город', 'лес', 'побережье', 'каньон', 'марина', 'арка', 'у озера', 'перевал', 'серпантин', 'мотель', 'ташкент', 'фаны', 'сухой порт', 'горизонт'],
   maps = (process.argv[2] || '0,1,2,3').split(',').map(Number),
   only = process.argv[3] || '';
 let bad = 0, all = 0;
@@ -92,6 +93,29 @@ for (const map of maps) {
     ok(n + ': заезд кончается через 40 с после последнего', S.st != 'race' && Math.abs(S.tRace - all_ - 40) < 0.1, 'через ' + (S.tRace - all_).toFixed(2) + ' с');
     ok(n + ': последнее место и ноль звёзд', S.fin?.t == '8-е место' && S.fin?.s == 0, S.fin?.t);
     ok(n + ': рекорд времени не записан, круг не доехан', !LOG.rec.some(([k]) => /race/.test(k)), JSON.stringify(LOG.rec));
+  });
+  if (R.trk.forks) T('возврат на развилке', n => {
+    let e = [], k = 0;
+    for (const F of R.trk.forks) for (const two of [0, 1]) for (const how of ['сброс', 'авария']) {
+      go({ laps: 1, rv: 1 });
+      P.fkP = two;
+      const s = (F.s0 + F.len * 0.5) % L, i = Math.floor(s / R.trk.ds) % R.trk.N;
+      S.riv[0].place(s + 900, 0);
+      P.place(s, two ? F.C[i] + 2 : 2);
+      P.vx = Math.sin(P.yaw) * 40; P.vz = Math.cos(P.yaw) * 40; P.speed = 40;
+      R.step(DT);
+      const d0 = P.dist, was = !!lane(R.trk, P.s, P.d);
+      if (how == 'сброс') { R.X.reset(); const v = Math.hypot(P.vx, P.vz); if (v > 12.01) e.push('скорость ' + v.toFixed(0)); }
+      else { R.X.crashMe(0, 0, 0); for (let j = 0; j < 6 / DT && P.wr; j++) R.step(DT); }
+      k++;
+      if (!!lane(R.trk, P.s, P.d) != !!two || was != !!two) e.push(F.nm + ' ' + how + ': был на ' + (was ? 'второй' : 'главной') + ', стал на ' + (lane(R.trk, P.s, P.d) ? 'второй' : 'главной'));
+      if (P.dist - d0 > 125 || /* кузов катится на 40 м/с три секунды */ d0 - P.dist > 1) e.push(F.nm + ' ' + how + ': сдвиг ' + (P.dist - d0).toFixed(0) + ' м');
+      const c = lane(R.trk, P.s, P.d), rel = P.d - c; if (Math.abs(rel) > (c ? F.w : 7.5)) e.push(F.nm + ' ' + how + ': мимо дороги ' + rel.toFixed(1));
+      for (let j = 0; j < 3 / DT; j++) R.step(DT);
+      if (P.speed < 8 && !P.wr) e.push(F.nm + ' ' + how + ': не поехал');
+    }
+    P.fkP = 0;
+    ok(n + ': остаётся на своей дороге', !e.length, e.slice(0, 5).join('; ') || k + ' случаев');
   });
   T('соперников', n => {
     for (const rv of [1, 3, 5, 7]) {

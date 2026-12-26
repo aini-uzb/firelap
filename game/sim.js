@@ -1678,7 +1678,10 @@ export class Rival {
     }
   }
   step(dt, go, cars, t) {
-    if (this.T.forks && !this.fkIn) return forkStep(this, dt, go, cars, t, frame);
+    if (this.T.forks && !this.fkIn) {
+      plan(this.T);
+      return forkStep(this, dt, go, cars, t, frame);
+    }
     if (this.wr) {
       this.rf = null;
       return this.stepWreck(dt);
@@ -2042,7 +2045,7 @@ export class Rival {
         else if (g > L / 2) g -= L;
         if (g < 6 || g > far || e.off > 0) return;
         if (eye < 1 && ((e.i ?? e.g ?? 0) * 7.31 + this.ph * 3.7 + (kind == 'nitro' ? 0 : 5)) % 1 > eye) return; // проглядел
-        out.push({ s: e.s, d: e.d, kind, val, x: e, get off() { return e.off; } });
+        out.push({ s: e.s, d: T.mid ? e.d - T.mid(e.s) : e.d, kind, val, x: e, get off() { return e.off; } });
       };
     out.length = 0;
     if (this.hunt || this.emp > 0) return;

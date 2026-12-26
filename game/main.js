@@ -2911,10 +2911,11 @@ function modeStep(dt) {
       if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
         c.rj = c.stk = c.oth = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
-          at = hu && fw ? PO.ahead() : P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
+          ah = fw ? PO.ahead() : 0, // впереди некуда поставить незаметно: приходит сзади
+          at = ah || P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         put(c, at, beside(trk, P, at), trk.line[i]);
-        c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
+        c.v = hu ? (ah ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
         if (hu) appear(c);
       }

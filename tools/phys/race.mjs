@@ -15,6 +15,7 @@ const T3 = await import('three'),
   { Arms, ARMS } = await import(G + 'arms.js'),
   { Play } = await import(G + 'play.js'),
   { Police, HUNT } = await import(G + 'police.js'),
+  forks = await import(G + 'forks.js').catch(() => ({})),
   modes = await import(G + 'modes.js'),
   carMod = await import(G + 'car.js').catch(e => (console.error('car.js', e.message), {})),
   brain = await import(G + 'brain.js').catch(() => ({})),
@@ -49,8 +50,8 @@ const HEAVY = ['endMode', 'endRace', 'finish', 'payout'], // настоящий 
 ].join('\n');
 const mkOwn = body => new Set([...body.matchAll(/^(?:function|const|var|let) ([\w$]+)/gm)].map(m => m[1]).concat(['FULL', 'HALF', 'EDGE', 'edgeOf']));
 const JS = new Set(['Math', 'Object', 'Set', 'Map', 'Array', 'Number', 'String', 'JSON', 'Infinity', 'NaN', 'undefined', 'isFinite', 'isNaN', 'Symbol', 'Float32Array', 'Date', 'Error', 'console', 'parseInt', 'parseFloat']);
-export const MAPS = [1, 'les', 'sea', 'red'],
-  MN = ['город', 'лес', 'побережье', 'каньон'];
+export const MAPS = [1, 'les', 'sea', 'red', 'marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel', 'tash', 'fan', 'dry', 'salt'],
+  MN = ['город', 'лес', 'побережье', 'каньон', 'марина', 'арка', 'у озера', 'перевал', 'серпантин', 'мотель', 'ташкент', 'фаны', 'сухой порт', 'горизонт'];
 const rng = s => () => ((s = (s + 0x6d2b79f5) | 0), (s = Math.imul(s ^ (s >>> 15), 1 | s) ), (((s ^ (s + Math.imul(s ^ (s >>> 7), 61 | s))) ^ (s >>> 14)) >>> 0) / 4294967296);
 let RS = 1;
 const mr = () => { RS = (RS + 0x6d2b79f5) | 0; let t = Math.imul(RS ^ (RS >>> 15), 1 | RS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -116,6 +117,7 @@ export function load(map, opt = {}) {
   trk.hzS = [];
   const cam = { position: new T3.Vector3(), matrixWorld: new T3.Matrix4(), fov: 60, getWorldDirection: () => new T3.Vector3(0, 0, 1) };
   const real = {
+    ...forks, starsOf: modes.starsOf, CAREER: modes.CAREER,
     trk, P, riv: [], AR: null, PL, PO: null, PKS: null, OPT, CARS, CITY, CUR: null, M: modes.MODES[0], MODES: modes.MODES, st: 'race', tRace: 0, RUN: {}, ARMS, HUNT,
     UPS: modes.UPS, UPM: modes.UPM, FAVK: perk.FAVK ?? 1.5, PERK: perk.PERK || {}, wearFx: partfx.wearFx || (R => R), fxOf: partfx.fxOf,
     WIT: brain.WIT, soulOf: brain.soulOf, fxNow: () => null, shove: sim.shove, Rival: sim.Rival, Car: sim.Car, frame: sim.frame, groundY: sim.groundY, locate: sim.locate, clamp: sim.clamp, lerp: sim.lerp, sstep: sim.sstep, collide: sim.collide, pilot: sim.pilot,
@@ -128,6 +130,8 @@ export function load(map, opt = {}) {
     rivalLook: () => {}, netGrid: () => [], gateAt: () => {}, tune: () => S.tuneMe(), curCar: null,
     camD: () => 999, hitDir: () => {}, lookB: () => false, halt: () => false, document: globalThis.document,
   };
+  // имя из правил, которого здесь нет, молча стало бы пустышкой, и проверка врала бы: лучше упасть
+  for (const [, L, f] of main.matchAll(/^import \{([^}]*)\} from '\.\/(sim|forks|brain|modes|police|arms|perk|rain)\.js'/gm)) for (const n of L.split(',').map(s => s.trim().split(' as ').pop()).filter(Boolean)) if (!(n in real) && new RegExp('\\b' + n + '\\b').test(body)) throw Error('race.mjs: нет ' + n + ' из ' + f + '.js');
   const RVq = main.slice(main.indexOf('\nconst RV = [') + 12, main.indexOf('],\n  RC = RV', main.indexOf('\nconst RV = [')) + 1);
   real.RV = new Function('CARS', 'CITY', 'return ' + RVq)(CARS, CITY);
   real.RC = real.RV.map(v => v[1]);
