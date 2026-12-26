@@ -143,10 +143,11 @@ class Build:
             for n in [n for n in s.P if re.match(rf'L{l}_Zdc{k}_gap', n)]: p = s.P[n]['P'].copy(); p[:, 1:] *= R / np.hypot(p[:, 1], p[:, 2]).max(); s.P[n]['P'] = p.astype('f4')
         s.info['rr'][int(k)] = round(R, 4); s.log.append(f'обод {k}: центр был {c[0] * 1000:.0f} {c[1] * 1000:.0f} мм, радиус {R:.3f}')
     def lathe(s, k, mat, prof, col=None, lods=(0, 1), n=56, ao=.6): # тело вращения в колесе k: точки (x наружу, радиус), лицом к оси и наружу
+        dome = prof[-1][1] == 0 and prof[-1][0] > prof[0][0] # колпак: выпуклый, лицом наружу
         for l in s.lod(lods):
             u = np.linspace(0, 2 * np.pi, (n if l == 0 else n // 2) + 1)[:-1]; m = len(u); c, h = np.cos(u), np.sin(u); V, N, T = [], [], []
             for (x0, r0), (x1, r1) in zip(prof, prof[1:]):
-                d = np.array([r1 - r0, x0 - x1]); d = d / np.hypot(*d); d = -d if d[1] > 0 or (abs(d[1]) < 1e-6 and d[0] < 0) else d; g = 2 * m * len(V); i = np.arange(m); j = (i + 1) % m
+                d = np.array([r1 - r0, x0 - x1]); d = d / np.hypot(*d); d = -d if (d[0] < 0 if dome else d[1] > 0 or (abs(d[1]) < 1e-6 and d[0] < 0)) else d; g = 2 * m * len(V); i = np.arange(m); j = (i + 1) % m
                 V.append(np.concatenate([np.stack([np.full(m, x), r * c, r * h], 1) for x, r in ((x0, r0), (x1, r1))])); N.append(np.concatenate([np.stack([np.full(m, d[0]), d[1] * c, d[1] * h], 1)] * 2)); T.append(np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]) + g)
             q, s.mir = s.mir, 0; s.put(l, mat, np.concatenate(V), np.concatenate(N), np.concatenate(T), col, ao, f'sp{k}'); s.mir = q
     def patch_top(s, pan, box, step=.006, lods=(0, 1), mat='paint1', sd=0):
@@ -243,10 +244,10 @@ class Build:
                 V.append((Bf[min(int((top[q] - .3) / d), B.shape[0] - 1), q] - .006, top[q] - .002, z0 + (q + .5) * d)) # верхняя полочка до стекла
             V = np.array(V); e = k + 1; a, b_ = np.meshgrid(np.arange(n - 1), np.arange(e - 1), indexing='ij'); a, b_ = a.ravel(), b_.ravel(); i = a * e + b_; T = np.concatenate([np.stack([i, i + e, i + e + 1], 1), np.stack([i, i + e + 1, i + 1], 1)]); N = np.tile([[-1., .12, 0]], (len(V), 1)); N[e - 1::e] = (-.2, 1, 0); s.put(l, 'trim', V, N, T, col, .8, 'in')
         s.log.append(f'обивка двери: верх {top.min():.3f}..{top.max():.3f}')
-    def cap(s, k, r): # знак в середине колеса: куски целиком ближе r к оси
+    def cap(s, k, r, x=.05): # знак в середине колеса: куски целиком ближе r к оси
         q = s.P.get(k)
         if q is None: return
-        t = tris(q); pc = pieces(q); R = np.zeros(pc.max() + 1); np.maximum.at(R, pc, np.hypot(t[..., 1], t[..., 2]).max(1)); X = np.full(pc.max() + 1, -9.); np.maximum.at(X, pc, t[..., 0].max(1)); on = (R < r)[pc] & (X > .05)[pc]
+        t = tris(q); pc = pieces(q); R = np.zeros(pc.max() + 1); np.maximum.at(R, pc, np.hypot(t[..., 1], t[..., 2]).max(1)); X = np.full(pc.max() + 1, -9.); np.maximum.at(X, pc, t[..., 0].max(1)); on = (R < r)[pc] & (X > x)[pc]
         if on.any(): s.log.append(f'{k[3:]} знак в центре: {cario.move(s.P, k, on, None)}')
     def bits(s, k, r, size): # обрывки надписей на шине: мелкие куски колеса дальше r от оси
         q = s.P.get(k)

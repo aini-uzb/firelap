@@ -87,9 +87,10 @@ def camaro(b):
 def camls(b):
     b.rm('b_carbon', (.3, .8, .08, .27, 2.2, 2.6)); b.letters(); b.wheel('gt3', dx=-.03)
     b.rm('_(gloss|trim|glass|chrome|inner)', (.80, 1.10, .85, 1.15, .2, .65), by='piece'); b.graft('stang', 'mn', (-.010, -.035, .045), to={'paint1': 'gloss'}) # зеркала были смяты в клочья
+    b.rm('_inner', (.66, .98, .455, .66, 1.98, 2.23), by='piece'); b.rm('b_trim', (.80, .90, .59, .75, 2.0, 2.15), by='piece') # тёмные лохмотья между крылышками бампера и у угла фары
     for sd in (1, -1): b.close_side('_gloss', (-1.62, -1.30, .757, .84), sd)
     b.smooth('_gloss', (.75, 1.3, .15, 1.06, -2.3, 2.3)); b.under_side('[a-z]?_(paint1|inner)', (0, 2, .15, 1.0, -2.3, 2.3), by='gloss')
-    b.lathe('0', 'gloss', [(.122, .0245), (.127, 0)]); b.lathe('1', 'gloss', [(.122, .0245), (.127, 0)])
+    b.lathe('0', 'gloss', [(.1000, .0400), (.1110, .0385), (.1130, .034), (.1133, 0)], n=32); b.lathe('1', 'gloss', [(.1000, .0400), (.1110, .0385), (.1130, .034), (.1133, 0)], n=32)
     b.rear = 1; bx = (.25, .9, .84, 1.02); R = b.outline('_(lensr|brake)', bx); z = Surf(b, '_lensr', bx, 5); I = inset(R, .003); b.rm('brake|lensr', (.25, .9, .84, 1.02, -2.5, -2.1)); b.rm('trim|gloss', (.25, .9, .85, 1.01, -2.45, -2.1), near=lambda c: inside(I, np.abs(c[:, :2])))
     b.sheet('lensr', R, z, 0, .014, lods=(0, 1)); b.sheet('brake', I, z, .034, .014, sx=1.4); b.wall('gloss', I, z, .001, .035, DK, step=.012)
     for D in ([(.795, .962), (.770, .915), (.755, .905), (.61, .905)], [(.590, .958), (.565, .915), (.550, .905), (.362, .905)]): D = round_(D, [0, .02, .02, 0])[::1]; b.tube('brake', D, z, .018, .010, .011, n=6); b.tube('gloss', D, z, .034, .0125, .016, flat=1, col=DK); b.trace('pt', D, .0095, closed=0, eps=.002)
@@ -160,11 +161,12 @@ def afsona(b):
 DOOR = dict(chal=(-.84, .98), chal70=(-.84, .94), camls=(-.84, .98), delor=(-.72, .72), afsona=(-.62, .92, .22)) # где не было обивки двери: вдоль машины от и до
 def marks(b, i): # чужие знаки марок на кузове: вместо них свои (FIRELAP или ничейный значок)
     if i in DOOR: b.door(*DOOR[i])
-    if i == 'camls': [b.bits(f'L{l}_Zsp1_rim', .295, .2) for l in '012']
+    if i == 'camls': [b.bits(f'L{l}_Zsp1_rim', .295, .2) for l in '012']; b.smooth('sp[01]_(rim|trim)', ang=42)
     if i == 'camaro':
+        b.smooth('_paint1', (.8, 1.1, .45, .9, .85, 1.95), 60)
         for l in '012':
-            for k in ('sp0_chrome', 'sp0_trim', 'sp1_chrome', 'sp1_trim', 'dc0_disc', 'dc1_disc'): b.cap(f'L{l}_Z{k}', .040)
-        b.lathe('0', 'gloss', [(.0625, .036), (.066, .030), (.067, 0)], n=32); b.lathe('1', 'gloss', [(.0625, .036), (.066, .030), (.067, 0)], n=32)
+            for k in ('sp0_chrome', 'sp0_trim', 'sp1_chrome', 'sp1_trim', 'dc0_disc', 'dc1_disc'): b.cap(f'L{l}_Z{k}', .040, .05 if '0' in k else .008)
+        b.lathe('0', 'gloss', [(.0625, .036), (.066, .030), (.067, 0)], n=32); b.lathe('1', 'gloss', [(.0100, .0355), (.0140, .030), (.0150, 0)], n=32)
     if i == 'stang': b.rm('b_trim', (0, .18, .245, .265, 2.46, 2.53), by='piece', size=.1); b.rm('_gloss', (0, .28, .838, .89, -2.41, -2.34), by='piece', size=.2); b.rear = 1; b.sign('FIRELAP', 0, .864, .036, Surf(b, '_(gloss|paint1|paint2|trim)', (0, .30, .835, .895), 3, even=1), 'chrome', up=.005, gap=.34, w=1.15)
     if i == 'hoon': b.rm('h_gloss', (0, .11, .61, .69, 2.15, 2.19), by='piece'); b.rear = 0; b.badge(0, .652, .036, Flat(2.176), up=.006)
     if i == 'chal70':
