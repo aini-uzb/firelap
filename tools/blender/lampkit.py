@@ -143,10 +143,11 @@ class Build:
             for n in [n for n in s.P if re.match(rf'L{l}_Zdc{k}_gap', n)]: p = s.P[n]['P'].copy(); p[:, 1:] *= R / np.hypot(p[:, 1], p[:, 2]).max(); s.P[n]['P'] = p.astype('f4')
         s.info['rr'][int(k)] = round(R, 4); s.log.append(f'обод {k}: центр был {c[0] * 1000:.0f} {c[1] * 1000:.0f} мм, радиус {R:.3f}')
     def lathe(s, k, mat, prof, col=None, lods=(0, 1), n=56, ao=.6): # тело вращения в колесе k: точки (x наружу, радиус), лицом к оси и наружу
+        dome = prof[-1][1] == 0 and prof[-1][0] > prof[0][0] # колпак: выпуклый, лицом наружу
         for l in s.lod(lods):
             u = np.linspace(0, 2 * np.pi, (n if l == 0 else n // 2) + 1)[:-1]; m = len(u); c, h = np.cos(u), np.sin(u); V, N, T = [], [], []
             for (x0, r0), (x1, r1) in zip(prof, prof[1:]):
-                d = np.array([r1 - r0, x0 - x1]); d = d / np.hypot(*d); d = -d if d[1] > 0 or (abs(d[1]) < 1e-6 and d[0] < 0) else d; g = 2 * m * len(V); i = np.arange(m); j = (i + 1) % m
+                d = np.array([r1 - r0, x0 - x1]); d = d / np.hypot(*d); d = -d if (d[0] < 0 if dome else d[1] > 0 or (abs(d[1]) < 1e-6 and d[0] < 0)) else d; g = 2 * m * len(V); i = np.arange(m); j = (i + 1) % m
                 V.append(np.concatenate([np.stack([np.full(m, x), r * c, r * h], 1) for x, r in ((x0, r0), (x1, r1))])); N.append(np.concatenate([np.stack([np.full(m, d[0]), d[1] * c, d[1] * h], 1)] * 2)); T.append(np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]) + g)
             q, s.mir = s.mir, 0; s.put(l, mat, np.concatenate(V), np.concatenate(N), np.concatenate(T), col, ao, f'sp{k}'); s.mir = q
     def patch_top(s, pan, box, step=.006, lods=(0, 1), mat='paint1', sd=0):
@@ -233,6 +234,35 @@ class Build:
             if tr[0][j][3] >= 0 or cv2.contourArea(c) < 12: continue
             H = [C[v] for v in range(len(C)) if tr[0][v][3] == j and cv2.contourArea(C[v]) > 9e9]; f = lambda c: to(cv2.approxPolyDP(c, .7, True)[:, 0].astype('f8')); s.sheet(mat, f(c), z, -.0009, step, None, lods, hole=[f(h) for h in H], pan=pan)
         s.mir = mir; s.log.append(f'заплатка {m}: погрешность поверхности {z.err * 1000:.2f} мм, граней {s.count()[0] - n}')
+    def door(s, z0, z1, y0=.45, off=.045, h=.03, col=(.03, .03, .033), lods=(0, 1), rail=1): # обивка двери изнутри: повторяет кузов на off глубже, верх по нижнему краю бокового стекла
+        d = .004; f = lambda m: cario.raster(s.P, [k for k in s.P if re.fullmatch(f'L0_Z({m})', k)], ax=(2, 1, 0), sg=1, x0=z0, x1=z1, y0=.3, y1=1.4, d=d, near=-99)[0]; B, G = f('[a-z]?_(paint1|paint2|carbon|gloss|trim)'), f('[a-z]?_glass'); m = B.shape[1]; Y = .3 + (np.arange(B.shape[0]) + .5) * d; see = (G > .3) & (G > B - .002) & (Y[:, None] > .6)
+        top = np.array([Y[np.argmax(see[:, j])] if see[:, j].sum() > 6 else np.nan for j in range(m)]); ok = ~np.isnan(top); j = np.arange(m); top = np.interp(j, j[ok], top[ok]); top = cv2.blur(cv2.medianBlur(top.astype('f4')[None], 5), (31, 1), borderType=cv2.BORDER_REPLICATE)[0]; base = int((.62 - .3) / d); lim = np.array([Y[base + np.argmax(np.append(B[base:, c] < np.median(B[base - 8:base + 8, c]) - .13, True)[:B.shape[0] - base])] if (B[base:, c] < np.median(B[base - 8:base + 8, c]) - .13).any() else 9 for c in range(m)]); top = np.minimum(top, cv2.blur(lim.astype('f4')[None], (9, 1), borderType=cv2.BORDER_REPLICATE)[0] - .012); Bf = cv2.GaussianBlur(np.where(B > .3, B, np.median(B[B > .3])).astype('f4'), (0, 0), 6)
+        for l in s.lod(lods):
+            n, k = int((z1 - z0) / (h * (1, 2)[l])) + 1, 7; J = np.linspace(0, m - 1, n).round().astype(int); V = []
+            for q in J:
+                for v in np.linspace(0, 1, k): y = y0 + (top[q] - .004 - y0) * v; V.append((Bf[min(int((y - .3) / d), B.shape[0] - 1), q] - off + .012 * np.cos(v * 9) * .5, y, z0 + (q + .5) * d))
+                V.append((Bf[min(int((top[q] - .3) / d), B.shape[0] - 1), q] - .006, top[q] - .002, z0 + (q + .5) * d)) # верхняя полочка до стекла
+            V = np.array(V); e = k + 1; a, b_ = np.meshgrid(np.arange(n - 1), np.arange(e - 1), indexing='ij'); a, b_ = a.ravel(), b_.ravel(); i = a * e + b_; T = np.concatenate([np.stack([i, i + e, i + e + 1], 1), np.stack([i, i + e + 1, i + 1], 1)]); N = np.tile([[-1., .12, 0]], (len(V), 1)); N[e - 1::e] = (-.2, 1, 0); s.put(l, 'trim', V, N, T, col, .8, 'in')
+        s.log.append(f'обивка двери: верх {top.min():.3f}..{top.max():.3f}')
+    def cap(s, k, r, x=.05): # знак в середине колеса: куски целиком ближе r к оси
+        q = s.P.get(k)
+        if q is None: return
+        t = tris(q); pc = pieces(q); R = np.zeros(pc.max() + 1); np.maximum.at(R, pc, np.hypot(t[..., 1], t[..., 2]).max(1)); X = np.full(pc.max() + 1, -9.); np.maximum.at(X, pc, t[..., 0].max(1)); on = (R < r)[pc] & (X > x)[pc]
+        if on.any(): s.log.append(f'{k[3:]} знак в центре: {cario.move(s.P, k, on, None)}')
+    def bits(s, k, r, size): # обрывки надписей на шине: мелкие куски колеса дальше r от оси
+        q = s.P.get(k)
+        if q is None: return
+        t = tris(q); pc = pieces(q); n = pc.max() + 1; R = np.full(n, 9.); np.minimum.at(R, pc, np.hypot(t[..., 1], t[..., 2]).min(1)); X = np.full(n, 9.); np.minimum.at(X, pc, t[..., 0].min(1)); lo = np.full((n, 3), 9.); hi = -lo; np.minimum.at(lo, pc, t.min(1)); np.maximum.at(hi, pc, t.max(1)); on = ((R > r) & (X > .05) & ((hi - lo).max(1) < size))[pc]
+        if on.any(): s.log.append(f'{k[3:]} обрывки: {cario.move(s.P, k, on, None)}')
+    def skirt(s, path, low, top, mat='trim', pan='t', step=.012, dn=.02, up=.01, col=None, lods=(0, 1)): # юбка между двумя деталями: путь (x, z) в плане, низ по верхней из точек low, верх по низу детали top; обе стороны
+        def ys(k, X): T = np.concatenate([tris(s.P[q]) for q in s.P if re.fullmatch(f'L0_Z{k}', q)]).astype('f8'); A, B, C = T[:, 0], T[:, 1], T[:, 2]; d = (B[:, 2] - C[:, 2]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 2] - C[:, 2]); d = np.where(np.abs(d) < 1e-12, 1e-12, d); return [(lambda u, v: np.sort((u * A[:, 1] + v * B[:, 1] + (1 - u - v) * C[:, 1])[(u >= 0) & (v >= 0) & (u + v <= 1)]))(((B[:, 2] - C[:, 2]) * (x - C[:, 0]) + (C[:, 0] - B[:, 0]) * (z - C[:, 2])) / d, ((C[:, 2] - A[:, 2]) * (x - C[:, 0]) + (A[:, 0] - C[:, 0]) * (z - C[:, 2])) / d) for x, z in X]
+        X = resample(path, step, 0); lo, hi = ys(low, X), ys(top, X); Q = []
+        for (x, z), a, b in zip(X, lo, hi):
+            b_ = [q for q in b if q > .74]; t = min(b_) if b_ else None; a = [q for q in a if q < (t if t else 9) + .02]
+            if t is not None and a: Q.append((x, z, max(a) - dn, max(t + up, max(a) + .004)))
+        Q = np.array(Q); Q[:, 2:] = cv2.blur(Q[:, 2:].astype('f4'), (1, 3), borderType=cv2.BORDER_REPLICATE); n = len(Q); t = np.gradient(Q[:, :2], axis=0); N = np.stack([-t[:, 1], np.zeros(n), t[:, 0]], 1); N *= np.sign((N * np.stack([Q[:, 0], np.zeros(n), 0 * Q[:, 0]], 1)).sum(1).mean()) or 1; V = np.concatenate([Q[:, [0, 2, 1]], Q[:, [0, 3, 1]]]); i = np.arange(n - 1); T = np.concatenate([np.stack([i, i + 1, i + 1 + n], 1), np.stack([i, i + 1 + n, i + n], 1)])
+        for l in s.lod(lods): s.put(l, mat, V, np.concatenate([N, N]), T, col, .75, pan)
+        s.log.append(f'юбка: точек {n}, высота {(Q[:, 3] - Q[:, 2]).min():.3f}..{(Q[:, 3] - Q[:, 2]).max():.3f}')
     def letters(s, r=.3185): # обрывки букв на боковине шины: колесо красится в мастерской, а буквы от старой шины рваные
         n = 0
         for k in [k for k in s.P if re.match(r'L\d_Zsp\d_', k)]:
