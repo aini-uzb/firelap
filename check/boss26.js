@@ -14,6 +14,7 @@
   }
   if (on('hp')) {
     const P = race(); window.__auto = 0; P.dmg = 0.6; const c = g.riv[0]; c.dmg = 0.4; g.AR.reset(false); for (const o of g.riv) o.ghost = 60; P.ghost = 60;
+    for (const e of g.PL.pk) if (e.t == 1) e.off = 1e9; // аптечки убраны: соперники тоже умеют чиниться на дороге, а здесь проверяем, что само не растёт
     P.place(3000, 0); run(15); yes('своё здоровье само не растёт', P.dmg >= 0.6, P.dmg); yes('у соперника так же', c.dmg >= 0.4 || c.wr, c.dmg);
   }
   if (on('jump')) {

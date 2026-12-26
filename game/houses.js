@@ -80,6 +80,8 @@ const skinOf = (name, seed, zn) => {
 const FAR = [['curtain', CG, 3], ['fins', CG, 1], ['panel', C4, 2], ['flats', C4, 2], ['slab', C3, 2], ['classic', C1, 1.5], ['brick', C2, 1.5]];
 // что за вывески в районе: виды лавок, пусто — любые
 const TRADE = { old: [0, 0, 1, 2, 3, 5, 8, 6, 7], neon: [7, 7, 0, 0, 4, 2, 6, 5], down: [0, 3, 4, 10, 1, 3], biz: [0, 4, 10, 3, 1], shop: [3, 3, 4, 5, 9, 0, 2], sea: [0, 0, 1, 7, 9, 8, 10, 3], uni: [2, 2, 0, 1, 9, 4], stad: [9, 0, 5, 3], tech: [4, 4, 0, 10], sleep: [5, 5, 6, 1, 0, 8] };
+// средний цвет комнаты за стеклом (снимки rooms.webp): таким светом витрина ложится на тротуар
+const GLOW = [[0.18, 0.137, 0.081], [0.26, 0.2, 0.117], [0.71, 0.55, 0.35], [0.65, 0.48, 0.28], [0.16, 0.11, 0.064], [0.83, 0.62, 0.39], [0.62, 0.52, 0.33], [0.16, 0.097, 0.054]];
 const ROOM = [0, 1, 2, 3, 4, 5, 6, 7, 5, 4, 13],
   FRONT = [0, 1, 2, 3, 4, 5, -1, 0, 6, 7, -1],
   FRAME = [0x17191b, 0x1d3a30, 0x1f2f4a, 0x4a1c22, 0xd8d0bf, 0x4a3020, 0x1f4a4c, 0xe6e4de, 0x5a5f63, 0x7a2a1c],
@@ -95,9 +97,9 @@ const TRIMR = `#include <color_fragment>
  if(vTn.y>.5&&min(vTs.x,vTs.z)>3.){vec2 q=vT.xz+vTs.zx,x=dFdx(q),y=dFdy(q);vec3 n=texture2D(tN,vTw.xz*.045).rgb,m=texture2D(tN,vTw.xz*.013).rgb;vec4 t=waC(${LW.btmn},q,x,y);vec2 b=vTs.xz*.5-abs(vT.xz);float ed=min(b.x,b.y);vec3 c=t.rgb*WM[${LW.btmn}]*mix(vec3(.105,.105,.110),vec3(.225,.215,.200),smoothstep(.3,.7,m.g))*(.72+.5*n.g);
   if(ds<90.)wNm=waN(${LW.btmn},q,x,y);c*=1.-.45*exp(-max(ed-.5,0.)*1.6);c=mix(c,vec3(.040,.042,.046),smoothstep(.64,.70,n.b*.6+m.r*.45)*.55);diffuseColor.rgb=mix(c,diffuseColor.rgb,1.-step(.45,ed));}
  else{vec2 q=abs(vTn.y)>.5?vT.xz:vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);q+=vTs.xz;vec2 x=dFdx(q),y=dFdy(q);if(abs(vTn.y)<.5){tT=abs(vTn.x)>.5?zA:vTx;tB=vec3(0.,1.,0.);}vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;vec4 t=waC(${LW.stuc},q,x,y);diffuseColor.rgb*=lu(t.rgb)*WI[${LW.stuc}]*(.80+.24*m.g+.12*n.r)*(1.-.20*smoothstep(.5,.8,n.r));}}`;
-export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone }) {
+export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone, onRoad, uDl }) {
   const small = !Q.lo && !LITE,
-    B = new Block(),
+    B = new Block(130, RICH ? onRoad : null),
     fac = [],
     trim = [],
     Yv = new T.Vector3(0, 1, 0),
@@ -120,6 +122,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
     return { nf, fh: h / nf, nb: Math.max(1, Math.round(w / a.bw)), bw };
   };
   // ---------- первый этаж: лавки
+  const glow = []; // откуда светят витрины: левый край, правый край, цвет. Город складывает их в картинку света у дороги (shoplight.js)
   function shops(l, R, gh, a, col) {
     const { x, z, ry, w, d, y0, zn } = l,
       W = w + 0.3,
@@ -173,6 +176,10 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
         col: fr,
       });
       l.seg.push([u, u + q.w, shut ? 1 : 0]);
+      if (RICH && !shut) {
+        const e = q.w / 2 - 0.25;
+        glow.push([x + k * (m - e) + s * F, z - s * (m - e) + k * F, x + k * (m + e) + s * F, z - s * (m + e) + k * F, q.lob ? [0.5, 0.38, 0.22] : GLOW[ROOM[kind]] || [0.35, 0.3, 0.22]]);
+      }
       // накладное: пилястра на стыке, вывеска, маркиза, дверь
       B.lod(0);
       if (i) B.box(u - 0.17, u + 0.17, 0, gh - 0.1, F, F + 0.13, mix(fr, 0xb8b2a4, 0.5), MAT, 19);
@@ -751,7 +758,20 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
   };
   function finish() {
     const C = new T.Color(),
-      fm = facadeMat(A);
+      fm = facadeMat(A, uDl);
+    if (RICH) {
+      // где на дороге стоит лицо дома: по этим числам фонари освещают стены (facade.js, LAMPW)
+      const p = new T.Vector3();
+      for (const e of fac) {
+        const at = (x, z) => onRoad(p.set(x, 0, z).applyMatrix4(e.m).x, p.z),
+          a = at(-0.5, 0.5),
+          b = a && at(0.5, 0.5),
+          c = b && at(0, -0.5),
+          M = e.m.elements,
+          w = Math.hypot(M[0], M[2]);
+        e.e = c && a.d * b.d > 0 && Math.abs(a.d) < 60 && Math.abs(c.d) > Math.abs(a.d + b.d) / 2 && Math.abs(b.s - a.s) > w * 0.6 && Math.abs(b.s - a.s) < w * 1.7 ? [a.s, b.s, (a.d + b.d) / 2, 1] : [0, 0, 99, 0];
+      }
+    }
     for (const L of parts(fac, e => e.m)) {
       const n = L.length,
         g = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
@@ -761,6 +781,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
         ['iB', 'b'],
         ['iC', 'c'],
         ['iD', 'd'],
+        ...(RICH ? [['iE', 'e']] : []),
       ]) {
         const q = new Float32Array(n * 4);
         L.forEach((e, i) => q.set(e[f], i * 4));
@@ -806,8 +827,8 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
       t.frustumCulled = RICH;
       add(t, 1, 1);
     }
-    B.finish(add, cells, blockMat(A, 1, RICH));
+    B.finish(add, cells, blockMat(A, 1, RICH, RICH ? uDl : null));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
-  return { building, finish, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };
+  return { building, finish, glow, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };
 }

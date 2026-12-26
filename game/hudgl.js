@@ -1,4 +1,4 @@
-// Светящаяся часть приборов: плитки способностей у бампера, трубки нитро и здоровья, прицел, попадания, предупреждения, искры.
+// Светящаяся часть приборов: плитки способностей, крылья нитро и здоровья, прицел, попадания, предупреждения, искры.
 // Рисуется видеокартой одним вызовом поверх готового кадра, в полном разрешении экрана. Вид: docs/ui-fire.md, где что стоит: hud.js
 import * as T from 'three';
 export const K = { TILE: 0, ART: 1, EMPTY: 2, TUBE: 3, LOCK: 4, BURST: 5, ARROWS: 6, GLOW: 7, EDGE: 8, SPARK: 9, STAR: 10 };
@@ -34,22 +34,28 @@ if(ty==0){/* плитка: p1 горит, p2 вспышка, p3 растворе
 }else if(ty==1){/* живая эмблема: ex.x кадр, ex.y строка, ex.z вспышка */
  vec2 uv=p*.5+.5;float n=grid.x,f=ex.x;float a=floor(f),b=mod(a+1.,n);vec4 c=mix(fr(ex.y*n+mod(a,n),uv),fr(ex.y*n+b,uv),fract(f));
  o=c;o.rgb+=c.a*mix(C,W,.7)*ex.z;o.rgb+=c.rgb*k.y;
-}else if(ty==2){/* пустое место */
- vec2 q=p*1.3;float aa=fwidth(q.x)*1.2;float d=rb(q,vec2(1.),.26);float in_=smoothstep(aa,-aa,d),ln=smoothstep(.045+aa,.02-aa,abs(d+.03));o=vec4(C*.10*in_+C*exp(-abs(d)*9.)*in_*.16,in_*.22)+vec4(C*ln*.75,ln*.55);
-}else if(ty==3){/* полоса со срезом, как в Asphalt: k.y сколько есть, k.z сколько было, k.w жжём (0..1); ex.x 0 нитро 1 здоровье, ex.y вспышка, ex.z мигает, ex.w порог двойного */
- float R=hs.x/hs.y;vec2 q=vec2(p.x*R,p.y);float th=ex.x>.5?.30:.40;float sl=.62;float L=R-1.9;float X=q.x+q.y*sl;float aa=1.4/hs.y;
- float in_=smoothstep(aa,-aa,abs(q.y)-th)*smoothstep(aa,-aa,abs(X)-L);float u=(X+L)/(2.*L);float v=k.y;float bl=mix(1.,.45+.55*step(0.,sin(t*13.)),ex.z);
- float bk=in_*.62;vec3 g=vec3(.03,.02,.075)*in_;float fill=smoothstep(aa,-aa,(u-v)*2.*L)*in_;vec3 f;
+}else if(ty==2){/* пустое место: только тонкая светящаяся черта понизу, рамок нет */
+ vec2 q=p*1.3;float aa=fwidth(q.y)*1.2;float w=smoothstep(1.02,.55,abs(q.x));float d=abs(q.y-.95);float ln=smoothstep(.030+aa,.030-aa,d)*w;float gw=exp(-d*9.)*w;float up=exp(-max(.95-q.y,0.)*2.6)*step(q.y,.95)*w;
+ o=vec4(mix(C,W,.55)*ln*.75+C*gw*.42+C*up*.10,ln*.6);
+}else if(ty==3){/* крыло: у середины экрана толстое, к концу сходит на нет, низ ровный. sd<0 зеркально. k.y сколько есть, k.z сколько было, k.w жжём (0..1); ex.x 0 нитро 1 здоровье, ex.y вспышка, ex.z мигает, ex.w порог двойного или щит */
+ float R=hs.x/hs.y;vec2 q=vec2(p.x*R*(sd<0.?-1.:1.),p.y);float sl=.62,L=R-1.9,X=q.x+q.y*sl,aa=1.4/hs.y;float u=(X+L)/(2.*L),uc=clamp(u,0.,1.);
+ float tk=ex.x>.5?.40:.44,th=mix(tk,tk*.42,uc*(.35+.65*uc)),y=q.y-(.44-th);
+ float in_=smoothstep(aa,-aa,abs(y)-th)*smoothstep(aa,-aa,abs(X)-L);float v=k.y;float bl=mix(1.,.45+.55*step(0.,sin(t*13.)),ex.z);float yn=y/th;
+ float bk=in_*mix(.62,.34,uc);vec3 g=vec3(.03,.02,.075)*in_;float fill=smoothstep(aa,-aa,(u-v)*2.*L)*in_;vec3 f;
  if(ex.x<.5){/* пурпурное топливо: потоки бегут к горящему краю */
-  float s1=vn(vec2(q.x*.55-t*(1.6+7.*k.w),q.y*5.+sd)),s2=vn(vec2(q.x*1.6-t*(3.+13.*k.w),q.y*9.));float hd=smoothstep(.55,1.,u/max(v,.001));
-  f=mix(vec3(.27,.05,1.),vec3(.93,.10,.98),smoothstep(0.,1.,u/max(v,.001)));f*=.72+.55*s1;f+=vec3(1.,.55,1.)*pow(s2,2.)*(.18+.9*k.w)*hd;f+=vec3(.5,.3,.6)*smoothstep(-.1,-th,q.y)*.28;
- }else{f=C*(.82+.30*smoothstep(.15,-th,q.y));float c=fract(u*12.);f*=smoothstep(.0,.03,c)*smoothstep(1.,.94,c);float c2=smoothstep(.0,.03,c)*smoothstep(1.,.94,c);fill*=mix(.15,1.,c2);bk=in_*mix(.25,.62,c2);}
- float lost=smoothstep(aa,-aa,(u-k.z)*2.*L)*in_*(1.-fill);g=mix(g,vec3(1.,.93,.95),lost*.92);bk=max(bk,lost*.92);g=mix(g,f,fill);bk=max(bk,fill*.97);g+=W*ex.y*fill*.8;
+  float s1=vn(vec2(q.x*.55-t*(1.6+7.*k.w),q.y*5.+3.)),s2=vn(vec2(q.x*1.6-t*(3.+13.*k.w),q.y*9.));float r=u/max(v,.001),hd=smoothstep(.55,1.,r);
+  f=mix(vec3(.30,.07,1.),vec3(.95,.14,.98),smoothstep(0.,1.,r));f*=.76+.5*s1;f+=vec3(1.,.55,1.)*pow(s2,2.)*(.18+.9*k.w)*hd;
+  /* белое ядро, как у линии на карте */ f+=vec3(1.,.86,1.)*exp(-pow((yn+.15)*3.1,2.))*(.34+.4*k.w)*smoothstep(0.,.5,r);
+ }else{float c=fract(uc*10.),c2=smoothstep(.0,.05,c)*smoothstep(1.,.95,c);f=C*(.80+.20*c2);f+=mix(C,W,.45)*exp(-pow((yn+.2)*3.1,2.))*.34;fill*=mix(.10,1.,c2);bk*=mix(.45,1.,c2);}
+ float lost=smoothstep(aa,-aa,(u-k.z)*2.*L)*in_*(1.-smoothstep(aa,-aa,(u-v)*2.*L));g=mix(g,vec3(1.,.93,.95),lost*.92);bk=max(bk,lost*.92);g=mix(g,f,fill);bk=max(bk,fill*.97);g+=W*ex.y*fill*.8;
  o=vec4(g,bk)*bl;
+ /* мягкий свет вокруг полного */ {float d=max(abs(y)-th,0.);float e=exp(-d*(3.4))*smoothstep(-.6,.4,X+L)*smoothstep(.9,-.5,(u-v)*2.*L)*(1.-in_);vec3 gc=ex.x<.5?mix(vec3(.36,.08,1.),vec3(.85,.2,1.),clamp(u/max(v,.001),0.,1.)):C;o.rgb+=gc*e*(.22+.4*k.w+.5*ex.y)*bl;}
  /* край: белое пламя, при нитро рвётся вперёд */ if(ex.x<.5&&v>.004){float hx=X-(v*2.-1.)*L;float n=vn(vec2(q.x*3.-t*16.,q.y*6.+t*3.))*.6+vn(vec2(q.x*7.-t*30.,q.y*11.))*.4;float ln=mix(.30,1.9,k.w);float w=th*mix(.9,1.5,k.w);
-  float fw=exp(-pow(q.y/(w*(1.-.55*clamp(hx/ln,0.,1.))),2.)*1.5)*smoothstep(ln*(.35+.9*n),0.,hx)*smoothstep(-.9-.6*k.w,.0,hx);float hot=exp(-abs(hx)*mix(9.,3.4,k.w))*exp(-pow(q.y/(w*1.1),2.)*1.6);
-  o.rgb+=(vec3(.95,.25,1.)*fw*(.5+.9*k.w)+W*hot*(.55+.75*k.w))*bl;o.rgb+=vec3(.8,.2,1.)*exp(-length(vec2(hx*.55,q.y*1.2))*2.6)*(.22+.55*k.w)*bl;o.a=max(o.a,clamp(fw*.5+hot*.6,0.,1.)*bl);}
- /* тонкие кромки и порог двойного нитро */ float ed=smoothstep(aa*1.6,0.,abs(abs(q.y)-th-.05))*smoothstep(aa,-aa,abs(X)-L);o=mix(o,vec4(vec3(1.)*.55,.55),ed*.55);if(ex.w>0.){float m=smoothstep(aa*1.5,0.,abs((u-ex.w)*2.*L))*step(abs(q.y),th);o=mix(o,vec4(1.),m*.75);}
+  float fw=exp(-pow(y/(w*(1.-.55*clamp(hx/ln,0.,1.))),2.)*1.5)*smoothstep(ln*(.35+.9*n),0.,hx)*smoothstep(-.9-.6*k.w,.0,hx);float hot=exp(-abs(hx)*mix(9.,3.4,k.w))*exp(-pow(y/(w*1.1),2.)*1.6);
+  o.rgb+=(vec3(.95,.25,1.)*fw*(.5+.9*k.w)+W*hot*(.55+.75*k.w))*bl;o.rgb+=vec3(.8,.2,1.)*exp(-length(vec2(hx*.55,y*1.2))*2.6)*(.22+.55*k.w)*bl;o.a=max(o.a,clamp(fw*.5+hot*.6,0.,1.)*bl);}
+ /* тонкая кромка, к концу гаснет */ float ed=smoothstep(aa*1.6,0.,abs(abs(y)-th-.04))*smoothstep(aa,-aa,abs(X)-L)*mix(.42,.10,uc);o=mix(o,vec4(vec3(.86,.78,1.)*.6,.6),ed);
+ if(ex.x<.5){float m=smoothstep(aa*1.5,0.,abs((u-ex.w)*2.*L))*step(abs(y),th+.04);o=mix(o,vec4(1.),m*.8);}
+ else if(ex.w>0.){/* щит: голубая линия поверх, короче с каждой секундой */ float d=abs(abs(y)-th-.10),m=smoothstep(aa,-aa,(u-ex.w)*2.*L)*smoothstep(aa,-aa,abs(X)-L-.1);o.rgb+=vec3(.45,.85,1.)*exp(-d*7.)*m*.7+W*smoothstep(.05+aa,.05-aa,d)*m*.8;o.a=max(o.a,smoothstep(.05+aa,.05-aa,d)*m*.8);}
 }else if(ty==4){/* прицел: k.y захват 0..1, k.z вспышка, ex.x длина уголка */
  float mn=min(hs.x,hs.y);vec2 q=p*hs/mn,b=hs/mn-.34;float d=rb(q,b,.10);float aa=1.3/mn;vec2 c=abs(q)-(b-ex.x);float m=smoothstep(.0,.10,min(c.x,c.y)+.0);
  float w=.020+.018*k.y;float ln=smoothstep(w+aa,w-aa,abs(d))*m;float gw=exp(-abs(d)*(13.-4.*k.y))*m;o=vec4(mix(C,W,.55+.35*k.z)*ln,ln)+vec4(C*gw*(.42+.5*k.z+.22*k.y),0.);

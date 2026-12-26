@@ -7,7 +7,7 @@ let pads = false, // показываем кнопки геймпада, а не
   bad = false,
   ear = null; // ждём новую клавишу: { id, n, b }
 
-const pad1 = () => [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+const pad1 = () => KB.gamepad();
 const nm = c => (pads ? PAD[c] || 'Кнопка ' + (c + 1) : KB.name(c));
 
 export const listening = () => !!ear;

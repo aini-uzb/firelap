@@ -616,7 +616,7 @@ function mats(A) {
     lens: S({ color: 0xffffff, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.13, depthWrite: false }),
     lensr: S({ color: 0x5c0507, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.46, depthWrite: false }),
     lenso: S({ color: 0xa04400, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.5, depthWrite: false }),
-    signal: S({ color: 0xa85a10, emissive: 0xff9a28, emissiveIntensity: 0.06, roughness: 0.25 }),
+    signal: S({ color: 0x96480c, emissive: 0xff8018, emissiveIntensity: 0.05, roughness: 0.2 }),
   });
 }
 // развернуть сжатую геометрию в координаты кузова
@@ -2373,7 +2373,7 @@ export class CarView {
       Z = Math.cos(h),
       al = c.alt || 0,
       fl = al > 0.3 ? Math.max(0.15, 1 - al * 0.5) : 1,
-      sl = f.ty * fl,
+      sl = (f.ty + (f.fH && c.d * f.fg > f.fb ? f.fT : 0)) * fl, // на второй дороге развилки свой уклон
       bk = f.bank * fl,
       G = this.g;
     const lx = f.tz,

@@ -1,5 +1,5 @@
 // Окна меню вокруг гонщика и заезда: «Гонщик», «Рекорды», «Трасса», «Испытания дня», «Арсенал». Счёт в driver.js, вид в fire.css
-import { el, key, seg, cells, rub, many, calm, group, Pick } from './glass.js';
+import { el, key, seg, flip, cells, rub, many, calm, group, Pick } from './glass.js';
 import { TASKS, CAREER, MODES } from './modes.js';
 import { armBook } from './book.js';
 import { dial } from './glow.js';
@@ -115,11 +115,12 @@ export function initPages(g, K) {
     s.append(el('b', '', trackOf(recM).n));
     side.replaceChildren(
       s,
-      seg(MAPS.map(q => [q.id, q.n]), recM, v => {
+      (MAPS.length > 6 ? flip : seg)(MAPS.map(q => [q.id, q.n]), recM, v => {
+        const fw = document.activeElement?.nextElementSibling; // у стрелок фокус остаётся на той же стрелке
         recM = v;
         A.rec();
-        side.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
-      }, 'two'),
+        side.querySelector(MAPS.length > 6 ? (fw ? '.mp button' : '.mp button:last-child') : '[aria-pressed=true]')?.focus({ preventScroll: true });
+      }, MAPS.length > 6 ? 'Трасса' : 'two'),
       K.facts([
         ['Скорость', n0(s2.top) + ' км/ч'],
         ['Полёт', (s2.air || 0).toFixed(1).replace('.', ',') + ' с'],
@@ -135,7 +136,8 @@ export function initPages(g, K) {
     set = el('div', 'x-pane x-set x-cond'),
     lef = el('div', 'x-mleft'),
     wrap = el('div', 'x-maps'),
-    bar = el('div', 'x-mbar');
+    bar = el('div', 'x-mbar'),
+    about = el('p', 'x-mnote'); // когда трасс много, карточки малы: рассказ о выбранной стоит рядом с фильтром
   let sel = trackOf(OPT.dmap).id,
     flt = 'all',
     list = [];
@@ -187,6 +189,7 @@ export function initPages(g, K) {
             m = L[Math.floor(Math.random() * L.length)];
           if (m) Dmap.go(list.indexOf(m));
         }, 'sm'),
+        about,
       );
   };
   // выбранная карта оживает: на её карточке крутится ролик этой карты
@@ -203,7 +206,7 @@ export function initPages(g, K) {
       v.load();
       v.remove();
     }
-    if (!b || calm || m.kind != 'full') return;
+    if (!b || calm || !m.film) return;
     const v = (vid = el('video', 'x-live'));
     Object.assign(v, { muted: true, loop: true, playsInline: true, src: 'assets/film/map' + m.id + '.webm' });
     v.onplaying = () => v.classList.add('on');
@@ -226,10 +229,14 @@ export function initPages(g, K) {
     YN = [[1, 'Есть'], [0, 'Нет']];
   const info = () => {
     live(1);
+    const now = trackOf(sel),
+      best = g.drv.recs(now.id).lap;
+    about.textContent = now.s + (best ? '. Лучший круг ' + tm(best.v) : '');
     set.replaceChildren(
       el('h3', '', 'Соперники'),
       row('Сколько их', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),
       row('Как они ездят', 'lvl', [[0, 'Новички'], [1, 'Гонщики'], [2, 'Профи'], [3, 'Легенды']]),
+      ...('fair' in OPT ? [row('Темп', 'fair', [[0, 'Как в аркаде'], [1, 'Честный']])] : []), // честный: без прибавок скорости и догоняния
       el('h3', '', 'Дорога'),
       row('Круги', 'laps', [[1, '1'], [2, '2'], [3, '3'], [5, '5']]),
       row('Гражданские машины', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]),
