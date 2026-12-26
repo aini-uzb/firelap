@@ -12,6 +12,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
+import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { LANDN } from './lands.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
@@ -110,6 +111,7 @@ const DEFS = {
   vm: 0.8,
   vc: 1, // громкость диктора
   vq: 1, // и включён ли он
+  fair: 0, // соперники: 0 аркадная погоня, 1 честный темп (те же мотор, бак и шины, что у тебя)
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -1848,6 +1850,7 @@ function grid() {
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
           c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);
@@ -2011,13 +2014,15 @@ function rivalTune(c, lv, i) {
   const k = CARS[RV[c.vi]?.[0]],
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
+  // «Честный темп» (OPT.fair): те же улучшения и детали, что у тебя, без прибавок скорости, догоняния и ожидания. Уровни отличаются только решениями
+  c.fair = OPT.fair && !CUR && !c.hunt ? 1 : 0;
   c.up = {};
-  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
+  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = c.fair ? upOf(x[0]) : lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
   // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
   const mine = CARS[OPT.car].ph,
     ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
   if (ph !== NETPH && mine?.power) for (const q of ['power', 'drag', 'finK', 'accK', 'gripK', 'turnK', 'aero']) ph[q] = (ph[q] || 1) + ((mine[q] || 1) - (ph[q] || 1)) * 0.75;
-  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', lv > 1 ? FULL : lv ? HALF : null));
+  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', c.fair ? (UI2 ? fxNow(CARS[OPT.car], UI2.styleOf(CARS[OPT.car])) : null) : lv > 1 ? FULL : lv ? HALF : null));
   c.finK = R.finK;
   c.accK = R.accK;
   c.pw = R.power;
@@ -2027,9 +2032,13 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
-  c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
-  c.leg = c.hunt || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
+  c.edge = c.hunt ? HUNT.edge[lv] : c.fair ? 1 : edgeOf(lv);
+  c.leg = c.hunt || c.fair || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
   c.cutP = [0.3, 0.42, 0.65, 1][lv] ?? 0.4;
+  c.lv = lv;
+  c.soul = CF('boss') ? soulOf(CF('boss')) : null; // характер босса: brain.js
+  if (c.soul?.cut) c.cutP = 1;
+  if (c.fair) c.skill *= WIT.bend[lv] / [0.86, 0.93, 0.985, 1.02][lv];
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
