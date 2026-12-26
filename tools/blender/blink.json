@@ -3101,5 +3101,115 @@
    "Material.004": "26272b",
    "Material.006": "2a2b2f"
   }
+ },
+ "charger": {
+  "file": "Dodge Charger Widebody",
+  "wb": 3.05,
+  "mat": {
+   "Meshpart40Mtl": "glass",
+   "Meshpart9Mtl": "glass",
+   "Meshpart136Mtl": "x",
+   "F1Mtl": "x",
+   "LightGlass1Mtl": "lens/lensr",
+   "Glass4Mtl": "lens/lensr",
+   "ReverseMisc1Mtl": "brake",
+   "Color1Mtl": "trim",
+   "Diffuser1Mtl": "trim",
+   "Meshpart20Mtl": "glass"
+  },
+  "tint": {
+   "Diffuser1Mtl": "1b1c1f",
+   "Text2Mtl": "1b1c1f",
+   "Meshescinterior1Mtl": "26272b",
+   "Meshescinterior0021Mtl": "26272b",
+   "Meshescinterior0041Mtl": "26272b",
+   "Meshescinterior0101Mtl": "26272b",
+   "Meshescinterior0111Mtl": "26272b",
+   "Meshescinterior0061Mtl": "26272b",
+   "Meshescinterior0071Mtl": "26272b",
+   "Meshescinteriore0011Mtl": "26272b",
+   "Seat2Mtl": "26272b",
+   "Meshessteer100111Mtl": "26272b"
+  },
+  "flip": 1,
+  "name": "Dodge Charger Widebody",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Четыре двери, а зла на целую улицу. Тяжёлая, широкая, рвёт с места",
+  "st": [
+   86,
+   88,
+   60,
+   80,
+   70
+  ],
+  "ph": {
+   "power": 1.3,
+   "aero": 1.05,
+   "drag": 1.0,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.64,
+   "driftK": 1.12,
+   "driftA": 1.08,
+   "tough": 0.82,
+   "ram": 1.25
+  },
+  "snd": "v8s",
+  "pr": 19500,
+  "pl": "Д 717 ЧР",
+  "cols": [
+   9310228,
+   14869218,
+   1513499,
+   2050614,
+   14176000
+  ],
+  "by": [
+   "Dodge Charger Scatpack Widebody",
+   "fvrenbld",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/dodge-charger-scatpack-widebody-1c24796a8a0f4e5baa8e9e349e9a2f6b"
+  ],
+  "col": 9310228,
+  "lift": 0.045,
+  "tuck": [
+   0.03,
+   0.02
+  ],
+  "eye": [
+   0.4,
+   1.34,
+   0.1
+  ],
+  "pipes": [
+   [
+    0.558,
+    0.313,
+    -2.713
+   ],
+   [
+    -0.558,
+    0.313,
+    -2.713
+   ]
+  ],
+  "plate": 0.605,
+  "ps": 0.8,
+  "pp": -2.765,
+  "fix": [
+   {
+    "c": "lens",
+    "face": [
+     0,
+     0.6,
+     1.0,
+     1.2,
+     1.0,
+     1.95
+    ],
+    "to": "trim"
+   }
+  ]
  }
 }
