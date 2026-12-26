@@ -616,7 +616,7 @@ function mats(A) {
     lens: S({ color: 0xffffff, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.13, depthWrite: false }),
     lensr: S({ color: 0x5c0507, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.46, depthWrite: false }),
     lenso: S({ color: 0xa04400, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.5, depthWrite: false }),
-    signal: S({ color: 0x1a0900, emissive: 0xff5a00, emissiveIntensity: 0.25, roughness: 0.25 }),
+    signal: S({ color: 0xa85a10, emissive: 0xff9a28, emissiveIntensity: 0.06, roughness: 0.25 }),
   });
 }
 // развернуть сжатую геометрию в координаты кузова

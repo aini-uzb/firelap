@@ -17,18 +17,18 @@ const cl = (v, a, c) => (v < a ? a : v > c ? c : v), sm = (a, c, x) => { const t
 const RED = [1, 0.028, 0.014], HOT = [1, 0.42, 0.3], WH = mix([0.86, 0.93, 1], [1, 0.86, 0.62], warm);
 const LP = D.lp || null;
 function lampE(X, y, nv, fr, px, dc) {
-  const x = Math.abs(X), L = SH[fr], e = cl(px, 0.0006, 0.03), tl = M4[0] + M4[1] * 7, face = 0.45 + 0.55 * nv; let near = 9, s = [0, 0, 0];
+  const x = Math.abs(X), L = SH[fr], e = cl(px, 0.0006, 0.03), tl = M4[0] + M4[1] * 7, face = 0.45 + 0.55 * nv; let near = 9, bk = 0, s = [0, 0, 0];
   for (const [x1, y1, x2, y2, w0, r, k, g0] of L) {
     let d; if (r < 0) { const qx = Math.abs(x - x1) - x2 + w0, qy = Math.abs(y - y1) - y2 + w0; d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - w0; }
     else { const ex = x2 - x1, ey = y2 - y1, wx = x - x1, wy = y - y1, t = cl((wx * ex + wy * ey) / Math.max(ex * ex + ey * ey, 1e-8), 0, 1), l = Math.hypot(wx - ex * t, wy - ey * t); d = (r > 0 ? Math.abs(l - r) : l) - w0; }
     const w = Math.max(w0, 0.004), on = sm(e, -e, d), c = cl(-d / w, 0, 1), g = Math.exp(-Math.max(d, 0) * 46) * 0.09; near = Math.min(near, d); let q, lv;
     if (k == 1) { lv = tl; q = mix(RED, HOT, c * c * (0.55 + 0.3 * M4[1])); } else if (k == 2) { lv = 0.05 * M4[0] + M4[1] * 8; q = mix(RED, HOT, c * c * 0.8); }
-    else if (k == 3) { lv = M4[2] * 5; q = [1, 0.98, 0.95]; for (let i = 0; i < 3; i++) dc[i] += (0.62 - dc[i]) * on; } else if (k == 4) { lv = 0.1 * M4[0]; q = [1, 0.3, 0.02]; const z = mix(dc, [0.55, 0.18, 0.01], on); dc[0] = z[0]; dc[1] = z[1]; dc[2] = z[2]; }
+    else if (k == 3) { bk = Math.max(bk, on); lv = M4[2] * 5; q = [1, 0.98, 0.95]; for (let i = 0; i < 3; i++) dc[i] += (0.62 - dc[i]) * on; } else if (k == 4) { lv = 0.1 * M4[0]; q = [1, 0.3, 0.02]; const z = mix(dc, [0.55, 0.18, 0.01], on); dc[0] = z[0]; dc[1] = z[1]; dc[2] = z[2]; }
     else if (k == 5) { lv = M4[3] * 5; q = WH.map(v => v * (0.35 + 0.65 * c)); } else if (k == 6) { lv = M4[3] * 3.2; q = WH; } else { lv = 0.25 * M4[3]; q = [1, 0.42, 0.05]; const z = mix(dc, [0.6, 0.25, 0.03], on); dc[0] = z[0]; dc[1] = z[1]; dc[2] = z[2]; }
     const m = lv * g0 * (on * (0.55 + 0.45 * c) + g * (1 - on)); for (let i = 0; i < 3; i++) s[i] = Math.max(s[i], q[i] * m);
   }
   if (!L.length || near > 0.13) { if (fr) s = WH.map(v => v * M4[3] * 4 * (0.12 + 0.88 * nv ** 3)); else if (y > (C.H || 1.2) * 0.76 && x < 0.4) s = mix(RED, HOT, 0.5).map(v => v * M4[1] * 7); else s = mix(RED, HOT, 0.45 * nv ** 5).map(v => v * tl * (0.22 + 0.78 * nv * nv)); }
-  else if (!fr) s = s.map((v, i) => v + RED[i] * tl * 0.035);
+  else if (!fr) s = s.map((v, i) => v + RED[i] * tl * 0.035 * (1 - bk));
   return s.map(v => v * face);
 }
 // цвет, отражение 0..1, 1: отражение окрашено, прозрачность
