@@ -7,7 +7,7 @@
 //   nos   сразу столько нитро        heal   чинит столько
 //   sh    щит, с                     gh     сквозь всё, с
 //   ram   бампер-таран, с            grip   [во сколько раз цепче, с]
-//   smk   дымовая завеса, с          flare  снаряды теряют цель (число: сколько нитро даёт каждый)
+//   smk   дымовая завеса, с          flare  снаряды теряют цель (число: сколько нитро даёт каждый); eat ещё и съедены
 //   dr    занос заряжает нитро впятеро быстрее, с        off  по траве как по дороге, с
 //   mag   притягивает всё полезное, с                    blind впереди никто не стреляет, с
 //   arm   [способность из arms.js, назад]
@@ -46,7 +46,7 @@ export const PERK = {
   tesla: { n: 'Ракетный пакет', t: 'двигатели под днищем: взлетает и ускоряется в воздухе', u: 'e', cd: 18, hop: 5.6, dash: [20, 1.1] },
   ghost: { n: 'Личная охрана', t: 'щит на три с половиной секунды', u: 'a', cd: 26, sh: 3.5 },
   p1gtr: { n: 'Открытое крыло', t: 'три секунды режет воздух и набирает скорость', u: 'w', cd: 20, dash: [10, 3.2] },
-  r32: { n: 'Пожиратель', t: 'съедает летящие снаряды и заправляется от них нитро', u: 'b', cd: 16, flare: 0.3 },
+  r32: { n: 'Пожиратель', t: 'съедает летящие снаряды и заправляется от них нитро', u: 'b', cd: 16, flare: 0.3, eat: 1 },
   rwb: { n: 'Токийская ночь', t: 'занос заряжает нитро, а выход из него выстреливает', u: 'h', cd: 20, dr: 4, dash: [11, 1] },
   gall: { n: 'Рёв десяти цилиндров', t: 'впереди вздрагивают и три секунды не стреляют, а ты ускоряешься', u: 'e', cd: 22, blind: 3, dash: [11, 0.8] },
   kenmeri: { n: 'Магнит удачи', t: 'шесть секунд притягивает баллоны и способности со всей дороги', u: 'n', cd: 18, mag: 6 },
@@ -132,7 +132,7 @@ export class Perks {
       c.tough /= 0.5;
     }
     c.pkG = c.pkR = 0;
-    c.pkD = c.pkW = c.pkGT = c.pkRT = c.pkOT = c.pkF = c.pkL = c.smk = c.pkM = 0;
+    c.hopT = c.pkD = c.pkW = c.pkGT = c.pkRT = c.pkOT = c.pkF = c.pkL = c.smk = c.pkM = 0;
   }
   // числа машины считаются заново: делить уже нечего
   clear(c) {
@@ -161,6 +161,7 @@ export class Perks {
       c.air = 0.06;
       c.rk = null;
       c.pkL = p.glide || 0;
+      c.hopT = p.hop / 5.5 + 0.15 + c.pkL; // пока в прыжке, снаряд проходит под днищем (arms.js, fly1)
     }
     if (p.side) {
       // куда повёрнут руль, а если прямо, то туда, где больше места
@@ -205,7 +206,10 @@ export class Perks {
       c.pkW = 0;
     }
     if (p.heal) c.dmg = Math.max(0, (c.dmg || 0) - p.heal);
-    if (p.smk) c.smk = p.smk;
+    if (p.smk) {
+      c.smk = p.smk;
+      h.veil?.(c, p.smk);
+    }
     if (p.sh) h.shield(c, p.sh);
     if (p.gh) h.ghost(c, p.gh);
     if (p.arm && h.armed()) h.cast(c, p.arm[0], p.arm[1]);
@@ -216,7 +220,7 @@ export class Perks {
       c.pkW = 0;
     }
     if (p.flare != null) {
-      const n = h.jam(c);
+      const n = h.jam(c, p.eat);
       if (c.me && n) c.nos = Math.min(1, c.nos + n * p.flare);
     }
     h.fx(c, p, colOf(p), kindOf(p));
@@ -226,6 +230,10 @@ export class Perks {
     const h = this.h;
     for (const c of h.cars()) {
       const p = c.pk;
+      if (c.isNet && c.smk > 0) {
+        c.smk -= dt; // завеса друга: её срок пришёл по сети
+        h.smoke(c, dt);
+      }
       if (!p || c.isNet) continue;
       if (race && c.pkC > 0) {
         c.pkC -= dt;
@@ -259,6 +267,7 @@ export class Perks {
           h.hover(c, dt);
         }
       } else if (c.pkL > 0) c.pkL = 0;
+      if (c.hopT > 0) c.hopT -= dt;
       if (c.pkS) {
         if ((c.pkS[0] -= dt) <= 0) {
           c.vx -= c.pkS[1] * 0.75;

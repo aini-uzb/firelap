@@ -31,7 +31,9 @@ const SHOT = [9, 6.2, 4.4, 3.2], // раз в сколько секунд стр
   WALL = [25, 20, 17, 14], // и заслон из машин
   SLAM = [3.2, 2.3, 1.7, 1.25], // раз в сколько секунд боковой бьёт бортом
   HURT = [0.06, 0.09, 0.12, 0.15], // сколько прочности снимают шипы
-  FLAT = [2.6, 3.4, 4, 4.6]; // и сколько секунд ехать на пробитых
+  FLAT = [2.6, 3.4, 4, 4.6], // и сколько секунд ехать на пробитых
+  // места в строю: метров впереди тебя, вбок, за сколько секунд экипаж обязан туда доехать. Не успел: отдаёт место другому
+  SPOT = { F: [25, 0, 9], B: [-13, 0, 6], L: [0.9, 2.75, 5], R: [0.9, -2.75, 5], X: [-24, 0, 8] };
 
 export class Police {
   // hk: P, riv, AR, PL, trk, lvl(), city, feed, msg, sparks, snd, appear, on(c, k)
@@ -89,8 +91,9 @@ export class Police {
     this.beT = 11;
     this.waT = 19;
     this.roT = 0;
+    this.gate = null; // проезд в заслоне впереди: [где, вбок, ширина]
     this.box = 0; // сколько секунд уже держат в коробке
-    this.boR = 6; // пауза до следующей коробки
+    this.boR = 5; // пауза до следующей коробки
     this.sl = 0;
     this.pit = 5;
     this.dirty = 1;
@@ -104,25 +107,48 @@ export class Police {
   rel(c) {
     return this.wrap(c.s - this.hk.P.s); // плюс: впереди тебя
   }
-  // кто что делает. Раз назначенное держится, пока не изменился состав, иначе машины метались бы
+  // кто что делает: места раздают так, чтобы весь строй собрался быстрее всего. Своё место держат, пока другой не успеет туда заметно раньше
   roles(A) {
     const P = this.hk.P,
-      free = [...A],
-      take = (r, f) => {
-        if (!free.length) return;
-        let b = 0;
-        free.forEach((c, i) => (f(c) > f(free[b]) ? (b = i) : 0));
-        free[b].role = r;
-        free.splice(b, 1);
-      },
-      keep = r => c => (c.role == r ? 14 : 0);
-    if (A.length > 1) take('F', c => this.rel(c) + keep('F')(c)); // дальше всех впереди: обгоняет и встаёт поперёк
-    if (A.length > 2) take('B', c => -this.rel(c) + keep('B')(c)); // дальше всех сзади: стреляет
-    if (free.length == 1) free[0].role = free[0].d >= P.d ? 'L' : 'R';
-    else {
-      take('L', c => c.d - P.d + keep('L')(c) * 0.1);
-      free.forEach(c => (c.role = 'R'));
+      n = A.length;
+    if (!n) return;
+    const one = A.find(c => c.role == 'L' || c.role == 'R')?.role,
+      sd = one == 'L' && P.d < HALF - 4 ? 'L' : one == 'R' && P.d > 4 - HALF ? 'R' : P.d < 0 ? 'L' : 'R', // с той стороны, где есть место
+      W = n > 3 ? ['F', 'B', 'L', 'R'] : n == 3 ? ['F', 'B', sd] : n == 2 ? ['F', sd] : [sd],
+      cost = (c, r) => {
+        const [g, d] = SPOT[r],
+          e = g - (c.rl_ ?? this.rel(c));
+        return (e > 0 ? e / 15 : -e / 24) + Math.abs(P.d + d - c.d) / 5 - (c.role == r ? 1.6 : 0) + (c.bad == r && this.t < c.badT ? 8 : 0) + (r == 'F' && e > 21 ? 1 : 0);
+      };
+    while (W.length < n) W.push('X'); // лишние едут вторым рядом
+    for (let k = 0, ch = 1; ch && k < 6; k++) {
+      ch = 0;
+      for (let i = 0; i < n; i++)
+        for (let j = i + 1; j < n; j++)
+          if (cost(A[i], W[j]) + cost(A[j], W[i]) < cost(A[i], W[i]) + cost(A[j], W[j]) - 0.01) {
+            [W[i], W[j]] = [W[j], W[i]];
+            ch = 1;
+          }
     }
+    A.forEach((c, i) => {
+      if (c.role != W[i]) c.roT_ = this.t;
+      c.role = W[i];
+    });
+  }
+  // где поставить экипаж впереди: далеко и за поворотом или домами, а не у тебя перед капотом
+  ahead() {
+    const { P } = this.hk,
+      T_ = this.T,
+      G = T_.gr;
+    let at = 0;
+    for (let g = 200 + Math.max(0, P.speed) * 1.1; g < 430; g += 15) {
+      const f = frame(T_, P.s + g, F),
+        a = Math.atan2(f.x - P.x, f.z - P.z) - P.yaw;
+      if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - f.s)) < 30)) continue;
+      at = P.dist + g;
+      if (G?.see ? G.see(P.x, P.z, f.x, f.z, 0) < 1 : Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.42) break;
+    }
+    return at || P.dist + 400;
   }
   shoot(c, k, back, tg) {
     const A = this.hk.AR;
@@ -144,8 +170,22 @@ export class Police {
       R = this.R,
       A = riv.filter(c => c.hunt && !c.wr && !c.out);
     this.t += dt;
+    for (const c of A) {
+      c.rl_ = this.rel(c);
+      // не доехал до места в срок или застрял: меняется с тем, кому ближе
+      const o = c.ord;
+      if (o && o.g != null && Math.abs(c.rl_ - o.g) < 8 && Math.abs(c.d - o.d) < 3) c.roT_ = this.t;
+      if (c.swap || this.t - (c.roT_ ??= this.t) > (SPOT[c.role] || SPOT.X)[2]) {
+        c.swap = 0;
+        c.bad = c.role;
+        c.badT = this.t + 6;
+        c.roT_ = this.t;
+        this.roT = 0;
+        this.late = (this.late || 0) + 1;
+      }
+    }
     if ((this.roT -= dt) < 0 || A.length != this.nA) {
-      this.roT = 2.5;
+      this.roT = 0.6;
       this.nA = A.length;
       this.roles(A);
     }
@@ -154,19 +194,23 @@ export class Police {
     let fr = null,
       side = 0;
     for (const c of A) {
-      c.rl_ = this.rel(c);
       if (c.role == 'F') fr = c;
       if (/[LR]/.test(c.role) && Math.abs(c.rl_) < 5.5 && Math.abs(c.d - P.d) < 4.4) side++;
     }
     // коробка: передний уже впереди, боковые рядом. Передний тормозит, боковые держат
     this.boR -= dt;
+    // впереди заслон или цепь: в проезд не суются и в коробку не берут, дорога к нему свободна
+    if (this.gate && this.wrap(this.gate[0] - P.s) < -12) this.gate = null;
+    const gg = this.gate ? this.wrap(this.gate[0] - P.s) : 1e9,
+      gt = gg < 50 + Math.max(0, P.speed) * 1.2 ? this.gate : null;
     if (this.box > 0) {
       this.box -= dt;
-      if (this.box <= 0 || calm || !fr || fr.rl_ < 1 || fr.rl_ > 45) {
+      if (this.box <= 0 || gt || calm || !fr || fr.rl_ < 1 || fr.rl_ > 45) {
         this.box = 0;
-        this.boR = [14, 9, 6.5, 5][lv];
+        this.boR = [12, 6.5, 4.5, 3.5][lv];
       }
-    } else if (lv > 0 && fr && side && fr.rl_ > 5 && fr.rl_ < 38 && this.boR < 0 && !calm && !cut && P.speed > 14) {
+    } else if (lv > 0 && fr && side && fr.rl_ > 5 && fr.rl_ < 38 && this.boR < 0 && !calm && !cut && !gt && P.speed > 14) {
+      this.door = P.d > 0 ? -1 : 1; // с этой стороны коробка открыта: там больше дороги
       this.box = [0, 3.6, 4.6, 5.4][lv];
       this.boV = P.speed;
       this.boxes++;
@@ -194,6 +238,13 @@ export class Police {
           o.g = 5.6;
           if (g < 13) o.v = this.boV;
         }
+        if (this.box > 0) o.d = P.d - this.door * 0.7;
+        if (gt) {
+          // проскакивает проезд заранее и дальше держится в стороне от него
+          const u = this.wrap(gt[0] - c.s);
+          o.g = 55;
+          o.d = u > -14 ? gt[1] : gt[1] + (gt[1] > 0 ? -1 : 1) * (gt[2] / 2 + 2.2);
+        }
         // обойти не может: едет мимо, а не тебе в корму
         if (g < 4) o.d = P.d + (c.d >= P.d ? 3.1 : -3.1);
       } else if (c.role == 'B') {
@@ -205,6 +256,10 @@ export class Police {
           if (this.pit < -1.6) this.pit = [99, 9, 6.5, 5][lv] * (0.7 + 0.6 * R());
         }
         if (this.pit < -7) this.pit = 4;
+        if (gt) o.g = -20;
+      } else if (c.role == 'X') {
+        o.g = -24 - 5 * (c.vi % 2);
+        o.d = P.d * 0.5 + (c.vi % 2 ? 2 : -2);
       } else {
         const s = c.role == 'L' ? 1 : -1;
         o.g = 0.9;
@@ -214,7 +269,16 @@ export class Police {
           o.g = -7;
           o.d = P.d - s * 1.2;
         }
-        if (slam && Math.abs(g) < 4 && Math.abs(c.d - P.d) < 4) {
+        // открытая сторона коробки: боковой держится у заднего крыла, вырваться можно
+        if (this.box > 0 && s == this.door) {
+          o.g = -6.4;
+          o.d = P.d + s * 3.4;
+        }
+        if (gt) {
+          o.g = s > 0 ? -9 : -14;
+          o.d = P.d + s * 2;
+        }
+        if (slam && !gt && Math.abs(g) < 4 && Math.abs(c.d - P.d) < 4) {
           o.ram = 1;
           this.sl_ = 1;
         }
@@ -251,6 +315,7 @@ export class Police {
     if ((this.beT -= dt) < 0 && !calm) this.beT = this.line(P, lv) ? BELT[lv] * (0.8 + 0.4 * R()) : 1.2;
     if (this.hk.city && (this.waT -= dt) < 0 && !calm) {
       const ok = this.clear(P.s + 325, 95) && this.hk.PL.block(P);
+      if (ok?.length) this.gate = ok;
       this.waT = ok ? WALL[lv] * (0.8 + 0.4 * R()) : 1.5;
       if (ok) this.hk.feed('Впереди заслон', 'r');
     }
@@ -279,6 +344,7 @@ export class Police {
         c.pol = 1;
         c.yaw += d < -1 || !d ? -0.5 : 0.5;
       }
+      this.gate = [s, d, w];
       this.hk.feed('Впереди шипы, проезд ' + (d > 1 ? 'слева' : d < -1 ? 'справа' : 'посередине'), 'r');
       return true;
     }
