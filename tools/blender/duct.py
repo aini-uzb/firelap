@@ -1,10 +1,12 @@
 """Стенки воздухозаборников чёрные, а край краски ровный: крашеная поверхность глубже кромки проёма режется по линии «t метров от кромки» и уходит в чёрный пластик.
 Раньше решётка пересекала крашеную стенку, и по краю шли белые клочья.
 python tools/blender/duct.py код [код…]   записи tools/blender/duct/<код>.json: [{"box":[x0,x1,y0,y1], "t":0.012, "r":0.09, "side":"f", "m":["paint1"], "to":"trim", "zmin":1.4, "lip":1}, …]
-box по модулю x и по высоте; r половина самого широкого проёма; side f нос, r корма; zmin не глубже этого места по длине; poly: проём точнее рамки, точки (x, y); lip: t считается от передней кромки губы, а не от краёв проёма"""
+box по модулю x и по высоте; r половина самого широкого проёма; side f нос, r корма; zmin не глубже этого места по длине; poly: проём точнее рамки, точки (x, y); lip: t считается от передней кромки губы, а не от краёв проёма
+{"drop":"f_inner","box":[x0,x1,y0,y1,z0,z1]} убрать грани с серединой в коробке (часть имени после Z); {"plate":[x0,x1,y0,y1,z],"side":"r","to":"inner"} чёрная стенка в глубине: закрывает просвет
+{"move":"_mirror","box":[x0,x1,y0,y1,z0,z1],"by":[x,y,z]} сдвинуть отдельные куски, целиком лежащие в коробке (x наружу), метры"""
 import json, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cario
-from cario import sub
+from cario import sub, pieces
 from mend import add
 from scipy import ndimage as nd
 HERE = os.path.dirname(os.path.abspath(__file__)); d = .003
@@ -76,6 +78,29 @@ def fine(q, b, zm, sg, F, m=.035):
 def duct(P, L):
     log = []
     for o in L:
+        if 'drop' in o:
+            b = o['box']; n = 0
+            for k in [k for k in P if re.match(r'L[012]_Z(' + o['drop'] + ')$', k)]:
+                c = P[k]['P'][P[k]['I']].mean(1); c[:, 0] = np.abs(c[:, 0]); m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1)
+                if m.any():
+                    n += int(m.sum()); r = sub(P[k], ~m)
+                    if r is None: del P[k]
+                    else: P[k] = r
+            log.append(f'убрано {o["drop"]} {n} гр'); continue
+        if 'move' in o:
+            b = o['box']; n = 0; by = np.array(o['by'], 'f4')
+            for k in [k for k in P if re.match(r'L[012]_Z(' + o['move'] + ')$', k)]:
+                q = P[k]; pc = pieces(q); V = q['P'].copy()
+                for i in np.unique(pc):
+                    u = np.unique(q['I'][pc == i]); v = q['P'][u].copy(); s = 1 if v[:, 0].mean() > 0 else -1; v[:, 0] *= s
+                    if (v.min(0) >= b[::2]).all() and (v.max(0) <= b[1::2]).all(): V[u] = q['P'][u] + by * [s, 1, 1]; n += len(u)
+                P[k] = {**q, 'P': V.astype('f4')}
+            log.append(f'сдвинуто {o["move"]} {n} точек'); continue
+        if 'plate' in o:
+            x0, x1, y0, y1, z = o['plate']; sg = -1 if o.get('side') == 'r' else 1; V = np.array([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], 'f8'); T = np.array([(0, 1, 2), (0, 2, 3)]) if sg > 0 else np.array([(0, 2, 1), (0, 3, 2)]); N = np.tile([0., 0, sg], (4, 1))
+            for l in ('L0', 'L1'):
+                for m in (1, -1) if x0 > 0 else (1,): add(P, f'{l}_Z_{o.get("to", "inner")}', V * [m, 1, 1], N, T if m > 0 else T[:, ::-1], (.01, .01, .012))
+            log.append('стенка'); continue
         b, t, r, sg, ms, to = o['box'], o.get('t', .012), o.get('r', .09), -1 if o.get('side') == 'r' else 1, o.get('m', ['paint1']), o.get('to', 'trim'); at = rim(P, o.get('ref', ms), sg, b, r, o.get('lip', 0)); zm = o.get('zmin', 1.4); n = 0
         for k in [k for k in P if re.match(r'L[012]_Z[a-z]?_(' + '|'.join(ms) + ')$', k)]:
             def F(v): X = np.abs(v[:, 0]); return np.minimum(inside(X, v[:, 1], o['poly']) if 'poly' in o else 9., np.minimum(at(X, v[:, 1]) - v[:, 2] * sg - t, np.minimum.reduce([X - b[0] if b[0] > 0 else X + 1, b[1] - X, v[:, 1] - b[2], b[3] - v[:, 1], v[:, 2] * sg - zm]) * .5)) # вне рамки и далеко в кузове краску не трогаем
