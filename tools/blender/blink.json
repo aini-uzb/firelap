@@ -3211,5 +3211,120 @@
     "to": "trim"
    }
   ]
+ },
+ "defender": {
+  "file": "Land Rover Defender 110",
+  "wb": 2.794,
+  "mat": {
+   "glass": "glass",
+   "Material.006": "lens/lensr",
+   "black_chrome": "trim",
+   "Material.007": "brake",
+   "Material.009": "head",
+   "Material.012": "x"
+  },
+  "tint": {
+   "black_chrome": "1b1c1f",
+   "Material.001": "2a2b2f"
+  },
+  "flip": 1,
+  "eng": "нет",
+  "name": "Land Rover Defender 110",
+  "brand": "Land Rover",
+  "kind": "Внедорожник",
+  "sub": "Дуги, запаска на двери и лестница на крышу. Едет там, где дороги ещё не построили",
+  "st": [
+   58,
+   60,
+   55,
+   100,
+   58
+  ],
+  "ph": {
+   "power": 1.06,
+   "aero": 0.7,
+   "drag": 1.3,
+   "gripK": 0.95,
+   "off": 1.55,
+   "turnK": 0.66,
+   "driftK": 1.0,
+   "driftA": 1.0,
+   "tough": 0.6,
+   "ram": 1.45
+  },
+  "snd": "v8",
+  "pr": 14500,
+  "pl": "О 110 АД",
+  "cols": [
+   5133135,
+   13421772,
+   9072200,
+   1513499,
+   9310228
+  ],
+  "by": [
+   "Land Rover Defender 110",
+   "meeww",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/5773ec04488b46148816b5f7a9f3f44f"
+  ],
+  "col": 5133135,
+  "plate": 0.7,
+  "ps": 0.75,
+  "pp": -2.122,
+  "pipes": [
+   [
+    0.5,
+    0.37,
+    -2.12
+   ],
+   [
+    -0.5,
+    0.37,
+    -2.12
+   ]
+  ],
+  "eye": [
+   -0.48,
+   1.66,
+   0.4
+  ],
+  "fix": [
+   {
+    "c": "brake",
+    "face": [
+     0,
+     1.3,
+     0,
+     3,
+     0,
+     3
+    ],
+    "to": "lens"
+   },
+   {
+    "c": "head",
+    "face": [
+     0,
+     1.3,
+     0,
+     3,
+     -3,
+     0.5
+    ],
+    "to": "lens"
+   }
+  ],
+  "stw": 0,
+  "drv": [
+   -0.49,
+   1.0,
+   0.22
+  ],
+  "tl": [
+   0.75,
+   0.83,
+   -2.15
+  ]
  }
 }
