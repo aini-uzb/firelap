@@ -330,7 +330,8 @@ export class Hud {
     if (this.due('map', 0.03, dt)) this.map();
     const on = (g.st == 'race' || g.st == 'finish') && !g.ph,
       B = document.body.classList,
-      vis = !this.B.hidden && !g.ph && !g.KC && !g.P.wr && !B.contains('intro');
+      vis = !this.B.hidden && g.st != 'finish' && !g.ph && !g.KC && !g.P.wr && !B.contains('intro');
+    cls(this.B, 'fin', g.st == 'finish'); // за чертой говорят место и итоги
     this.al = g.calm ? +vis : cl(this.al + (vis ? dt / 0.22 : -dt / 0.08), 0, 1);
     this.wash(dt, vis);
     this.incoming(dt);
@@ -379,6 +380,8 @@ export class Hud {
     this.cx = this.W / 2;
     this.cy = this.H - (FOOT + PLACE[0][1] / 2) * this.uc;
     this.ry = isFinite(this.ry) ? this.ry + (r - this.ry) * (1 - Math.exp(-dt * 8)) : 0;
+    const v = cl(((P.speed || 0) - 3) / 14, 0, 1);
+    this.gv = isFinite(this.gv) ? this.gv + (v - this.gv) * (1 - Math.exp(-dt * 5)) : v;
   }
 
   // точка у края экрана в сторону угла a: 0 впереди, вправо плюс. Низ посередине занят плитками, поэтому оттуда сдвигаем вбок
@@ -562,10 +565,12 @@ export class Hud {
   }
 
   // ---------- плитки у бампера: первая крупная, она стреляет; остальные ждут справа
+  // Стоящая машина ближе всего к камере, её бампер ниже: крупная плитка на месте чуть меньше и на ходу вырастает
   at(i) {
     const u = this.uc,
-      p = PLACE[Math.min(i, 2)];
-    return [p[0] * u, ((PLACE[0][1] - p[1]) / 2) * u, p[1] * u];
+      p = PLACE[Math.min(i, 2)],
+      s = p[1] * (i ? 1 : 0.79 + 0.21 * this.gv);
+    return [p[0] * u, ((PLACE[0][1] - s) / 2) * u, s * u];
   }
   slots(dt) {
     const { P, AR, st, calm } = this.g,

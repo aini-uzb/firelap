@@ -1,6 +1,6 @@
 // Экран гонки во всех состояниях и размерах: не налезает ли что-нибудь друг на друга, на свою машину и на дорогу впереди, нет ли обрезанных надписей.
 // args: "приставка;размеры;состояния (пусто: все);размеры, в которых снимать кадры;машина". Размер с «*1.3» это крупный интерфейс.
-// Мир идёт только по нашей команде. Состояния: список имён в ST ниже. Итог: число пересечений, обрезков, наездов на машину и на дорогу.
+// Мир идёт только по нашей команде. Состояния: список имён в ST ниже; slova прогоняет все надписи с самыми длинными именами. Итог: число пересечений, обрезков, наездов на машину и на дорогу.
 (async () => {
   const g = __g, [p, sz, only, shot, car] = (window.__args || 'ha;').split(';'), $ = i => document.getElementById(i), w = t => new Promise(q => setTimeout(q, t)), out = [], bad = [];
   const args_ = !!only && 1, SZ = (sz || '1920x1080,1280x720,2560x1080,1920x1080*1.3').split(','), CAP = (shot ?? '1920x1080').split(','), ON = (only || '').split(',').filter(Boolean);
@@ -27,19 +27,24 @@
     if (seen($('hud'))) for (let i = 0; i < G.n; i++) {
       const o = i * 20, [x, y, a, b] = A.subarray(o, o + 4), k = A[o + 8], al = A[o + 7]; if (al < 0.06) continue;
       if (k == 0) L.push(['плитка ' + ++ti, [x - a / 1.62, y - b / 1.62, x + a / 1.62, y + b / 1.62], 'г']);
-      if (k == 2 && al > 0.12) L.push(['пустое место', [x - a / 1.3, y - b / 1.3, x + a / 1.3, y + b / 1.3], 'г']);
+      if (k == 2 && al > 0.12) L.push(['пустое место', [x - a / 1.3, y + b * 0.55, x + a / 1.3, y + b / 1.3], 'г']); // от него видна только черта понизу
       if (k == 3) L.push(['полоса ' + (tu++ ? 'здоровья' : 'нитро'), [x - a + 1.6 * b, y - 0.45 * b, x + a - 1.6 * b, y + 0.45 * b], 'г']);
     }
     return L;
   };
-  // своя машина на экране: восемь углов кузова
-  const V = new g.T.Vector3(), mine = () => {
-    const v = g.pv, P = g.P; if (P.wr || g.KC || g.st == 'menu' || !v.root.visible || g.HU.g.camI) return null; const G = v.g, hw = Math.max(...G.hubs.map(h => Math.abs(h[0]))) + 0.13; v.root.updateMatrixWorld(true); g.cam.updateMatrixWorld(true); let r = [1e9, 1e9, -1e9, -1e9];
-    // то, что видно: бампер на высоте ладони от земли и колёса, которые стоят на земле. Пустая земля под свесом бампера машиной не считается
-    const Z = G.hubs.map(h => h[1]), z0 = Math.max(...Z) + 0.12, z1 = Math.min(...Z) - 0.12, C = []; for (const x of [-hw, hw]) { for (const z of [G.L[0], G.L[1]]) C.push([x, 0.2, z], [x, G.H * 0.6, z]); C.push([x, 0, z0], [x, 0, z1]); }
-    for (const [x, y, z] of C) { V.set(x, y, z).applyMatrix4(v.root.matrixWorld).project(g.cam); if (V.z > 1) return null; const X = (V.x * 0.5 + 0.5) * innerWidth, Y = (0.5 - V.y * 0.5) * innerHeight; r = [Math.min(r[0], X), Math.min(r[1], Y), Math.max(r[2], X), Math.max(r[3], Y)]; }
-    return r;
+  // своя машина на экране по самому кузову и колёсам: точки берутся из сетки, поэтому пустая земля под свесом бампера машиной не считается
+  const V = new g.T.Vector3(), PT = new Map(), pts = v => {
+    if (PT.get(v.root)?.n == v.g.L[0] + ':' + v.g.hubs[0][0]) return PT.get(v.root).a; v.root.updateMatrixWorld(true); const I = v.root.matrixWorld.clone().invert(), M = new g.T.Matrix4(), S = [];
+    v.root.traverse(o => { let q = o; for (; q && q != v.root.parent; q = q.parent) if (!q.visible) return; const m = [o.material].flat()[0], G = o.geometry?.attributes?.position; if (!o.isMesh || !G || !m || m.transparent || m.blending == g.T.AdditiveBlending || m.colorWrite === false) return; S.push([G, M.multiplyMatrices(I, o.matrixWorld).clone(), G.count]); });
+    const all = S.reduce((a, q) => a + q[2], 0), st = Math.max(1, Math.floor(all / 14000)), a = []; for (const [G, m, n] of S) for (let k = 0; k < n; k += st) { V.fromBufferAttribute(G, k).applyMatrix4(m); if (V.y > -0.2 && V.y < 3 && Math.abs(V.x) < 1.6 && Math.abs(V.z) < 4) a.push(V.x, V.y, V.z); }
+    PT.set(v.root, { n: v.g.L[0] + ':' + v.g.hubs[0][0], a }); return a;
   };
+  const mine = () => {
+    const v = g.pv, P = g.P; if (P.wr || g.KC || g.st == 'menu' || g.st == 'finish' || !v.root.visible || g.HU.g.camI) return null; const A = pts(v); v.root.updateMatrixWorld(true); g.cam.updateMatrixWorld(true); const M = new g.T.Matrix4().multiplyMatrices(g.cam.projectionMatrix, g.cam.matrixWorld.clone().invert()).multiply(v.root.matrixWorld), r = [1e9, 1e9, -1e9, -1e9], Q = [];
+    for (let k = 0; k < A.length; k += 3) { V.set(A[k], A[k + 1], A[k + 2]).applyMatrix4(M); if (V.z > 1) continue; const X = (V.x * 0.5 + 0.5) * innerWidth, Y = (0.5 - V.y * 0.5) * innerHeight; Q.push(X, Y); r[0] = Math.min(r[0], X); r[1] = Math.min(r[1], Y); r[2] = Math.max(r[2], X); r[3] = Math.max(r[3], Y); } r.Q = Q; return r;
+  };
+  // сколько точек машины закрыто рамкой, в сотых
+  const hide = (b, me) => { let n = 0; const Q = me.Q; for (let k = 0; k < Q.length; k += 2) if (Q[k] > b[0] + 2 && Q[k] < b[2] - 2 && Q[k + 1] > b[1] + 2 && Q[k + 1] < b[3] - 2) n++; return (n * 200) / Q.length; };
   const over = (a, b, m = 1) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > m && y > m ? x * y : 0; };
   let N = { pair: 0, car: 0, road: 0, cut: 0, st: 0 };
   const SKIP = [/^имя.*\|имя цели/, /^имя над.*\|имя над/];
@@ -47,7 +52,7 @@
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } }
     for (const [a, r] of L) {
-      if (me && !/имя|кто попал/.test(a) && over(r, me, 3)) { N.car++; E.push('на машине ' + a + ' ' + Math.round((over(r, me) / ((r[2] - r[0]) * (r[3] - r[1]))) * 100) + '%'); }
+      const hd = me && !/имя|кто попал/.test(a) ? hide(r, me) : 0; if (hd > 0) { N.car++; E.push(`на машине ${a}: закрыто ${hd.toFixed(1)}% машины`); }
       if (!/имя|кто попал|огни|сбил|название|на черте|обучение/.test(a) && over(r, [W * 0.3, H * 0.25, W * 0.7, H * 0.7], 3)) { N.road++; E.push('на дороге впереди ' + a); }
       if (!/имя/.test(a) && (r[0] < -1 || r[1] < -1 || r[2] > W + 1 || r[3] > H + 1)) { N.cut++; E.push('за краем ' + a); }
     }
@@ -87,6 +92,15 @@
     async smert() { set(); g.crashMe(0, 0, 0, g.riv[1].name, 1); step(6); await see('13_tebya0', 1); step(50); await see('13_tebya'); step(60 * 5); set(); g.crashMe(3, 0, 0); step(40); await see('14_avariya'); step(60 * 5); },
     async sbil() { set({ arm: [1, 7] }, [[55, 1]]); kill(g.riv[0], 1); step(50); await see('15_sbil'); step(60 * 7, calmR); set({ arm: [1, 7] }, [[30, 0]]); g.OPT.kc = 0; kill(g.riv[0], 13); step(10); await see('16_sbil_bez_pokaza', 1); g.OPT.kc = 1; step(60 * 4, calmR); },
     async krug() { set(); g.P.place(g.trk.L - 20, 0); g.P.lapN = 1; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; g.riv.forEach((c, i) => c.place(g.trk.L + 30 - i * 25, ((i % 3) - 1) * 3)); step(40, calmR); await see('17_posledniy', 1); },
+    // все надписи, какие бывают, по одной: середина вместе со строкой справа, потом подсказки дороги. Имена самые длинные
+    async slova() {
+      const N = 'Абдурахмон М', H = g.HU, M = [['Последний круг', '10:41,967, вне трассы, не в счёт'], ['Последний круг', '1:41,967, личный рекорд'], ['Личный рекорд', '1:41,967'], ['Тебя берут!', 'Жми газ'], ['Разворачивайся'], ['Стрелка ведёт к отметке'], ['Возврат на трассу'], ['Застрял?', 'Сейчас вернём на трассу'], ['Воронка!', N + ' тянет тебя'], ['Масло!', 'Держи руль ровно'], ['Мотор заглох', N + ', очередь'], ['Щит выдержал', 'Очередь не прошла'], ['Ударная волна', 'полный бак, двойное нитро'], ['Шипы!', 'Колёса пробиты'], ['Все на финише', 'Осталось 40 секунд'], ['Приземлился на голову!', N + ' разбит'], ['Двойная бочка', 'нитро +34%'], ['Мощный прыжок 2,4 с', 'нитро +25%'], ['Сквозь дом 12 раз', 'Задание выполнено. Открыта краска: Полночь'], [N + ' вылетел', 'Осталось 3'], ['Три звезды!', 'Ступень пройдена'], ['Идеальный старт!', 'газ нажат вовремя'], ['Поехали!', 'Рано: жми газ, когда горят все лампы'], ...g.MODES.map(m => [m.n, m.sub + (m.goal?.[0] ? '. Нужно: ' + m.goal[0].toLowerCase() : '')]), ...g.CAREER.filter(c => c.boss).slice(0, 3).map(c => [c.n, c.t])];
+      set({ arm: [0, 5, 12] }); let i = 0; const L = ['Впереди шипы, проезд посередине', 'Впереди заслон', 'Берут в коробку'];
+      for (const [a, b] of M) { H.clear(); H.note('Крышку сорвало ветром', 'r'); H.say(a, b, 9); H.tick(0.2); done(); look(size + ' «' + a + '»'); if (CAP.includes(size) && [0, 5, 18].includes(i++)) { await draw(2); await snap(`check/shots/${p}_${size.replace(/[x*.]\w+/g, q => q.replace('*', 'k').replace('.', ''))}_50_slovo${i}.jpg`); } }
+      for (const a of L) { H.clear(); H.note(a, 'r'); H.tick(0.2); done(); look(size + ' «' + a + '»'); }
+      for (const [t, c] of [['← Тормози', 'hot'], ['↖ Сквозь дом 190 м', 'rf'], ['→ 1240 м до отметки', ''], ['Занос 145 м, рывок ×3', 'dr d3']]) { H.clear(); H.kill(g.riv[1], g.riv[2], 1); H.note('Впритирку по встречке', 't'); H.cue(t, c); H.gap = 0; H.tick(0.2); done(); look(size + ' «' + t + '»'); if (CAP.includes(size) && c == 'dr d3') { await draw(2); await snap(`check/shots/${p}_${size.replace(/[x*.]\w+/g, q => q.replace('*', 'k').replace('.', ''))}_51_zanos.jpg`); } }
+      H.cue(''); H.clear();
+    },
     async start() { await SCENE(async () => { g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 2; g.start(); step(95); await see('18_nazvanie'); step(60 * 3); while (document.getElementById('lamps').hidden && g.st == 'grid') step(5); step(110); await see('19_ogni'); for (let i = 0; i < 900 && g.st == 'grid'; i++) g.advance(1 / 60); step(8); await see('20_poehali', 1); }); window.__noin = 1; window.__auto = 0.95; },
     async finish() {
       await SCENE(async () => { g.P.arm = []; g.P.lapN = 2; g.P.wr = null; g.P.place(2 * g.trk.L - 6, 0); g.P.lapN = 2; g.P.dist = 2 * g.trk.L - 6; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; g.riv.forEach((c, i) => c.place(2 * g.trk.L - 30 - i * 40, 2)); for (let i = 0; i < 300 && g.st != 'finish'; i++) g.advance(1 / 60); step(70); await see('21_cherta', 1); step(60 * 7); await w(500); await see('22_itogi'); });
