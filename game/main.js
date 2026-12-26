@@ -1859,7 +1859,8 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
-          c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.held = du && CF('boss') ? 4 : M.id == 'elim' && CUR && !CUR.net && lv > 0 && i > 3 ? 5 : lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя; босс держит дуэль до последних километров
+          c.near = CUR && !CUR.net ? 1 : 0;
           if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
