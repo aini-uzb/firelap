@@ -155,13 +155,13 @@ vec2 e=a.zw-a.xy,w=p-a.xy;float l=length(w-e*clamp(dot(w,e)/max(dot(e,e),1e-8),0
 // P место на кузове, nv насколько поверхность смотрит на нас, fr 1 спереди, 0 сзади, 2 света нет, px размер точки экрана в метрах, al непрозрачность поверхности, own 1 сама лампа, 0 колпак или соседняя секция; dc цвет самой лампы
 vec3 lampE(vec3 P,float nv,float fr,float px,float al,float own,inout vec3 dc){
 if(fr>1.5)return vec3(0.);
-vec2 p=vec2(abs(P.x),P.y);float near=9.;vec3 s=vec3(0.),RED=vec3(1.,.028,.014),HOT=vec3(1.,.42,.30),W=lpW*mix(vec3(1.),vec3(1.12,.86,.60),lpK.x);
+vec2 p=vec2(abs(P.x),P.y);float near=9.,bk=0.;vec3 s=vec3(0.),RED=vec3(1.,.028,.014),HOT=vec3(1.,.42,.30),W=lpW*mix(vec3(1.),vec3(1.12,.86,.60),lpK.x);
 int a0=fr>.5?int(lpN.x+.5):0,a1=fr>.5?int(lpN.y+.5):int(lpN.x+.5);float e=clamp(px,.0006,.03),tl=lpM.x+lpM.y*7.,face=(.45+.55*nv)*(1.+clamp(px*26.-.25,0.,1.3));
 for(int i=a0;i<a1;i++){vec4 a=lpA[2*i],b=lpA[2*i+1];float d=lpD(p,a,b),w=max(b.x,.004),on=smoothstep(e,-e,d),c=clamp(-d/w,0.,1.),g=exp(-max(d,0.)*46.)*.09;near=min(near,d);
 float k=b.z;vec3 q;float lv;
 if(k<1.5){lv=tl;q=mix(RED,HOT,c*c*(.55+.3*lpM.y));}
 else if(k<2.5){lv=.05*lpM.x+lpM.y*8.;q=mix(RED,HOT,c*c*.8);}
-else if(k<3.5){lv=lpM.z*5.;q=vec3(1.,.98,.95);dc=mix(dc,vec3(.62),on);}
+else if(k<3.5){bk=max(bk,on);lv=lpM.z*5.;q=vec3(1.,.98,.95);dc=mix(dc,vec3(.62),on);}
 else if(k<4.5){lv=.10*lpM.x;q=vec3(1.,.30,.02);dc=mix(dc,vec3(.55,.18,.01),on);}
 else if(k<5.5){lv=lpM.w*mix(1.6,5.,lpK.z);q=W*(.35+.65*c);}
 else if(k<6.5){lv=lpM.w*3.2;q=W;}
@@ -172,6 +172,6 @@ if(a1==a0||near>.13){ // рисунка здесь нет: горит вся п�
 if(fr>.5)s=W*lpM.w*mix(2.2,4.,lpK.z)*(.12+.88*nv*nv*nv);
 else if(P.y>lpK.y&&p.x<.4)s=mix(RED,HOT,.5)*lpM.y*7.; // верхний стоп-сигнал: только при торможении
 else s=mix(RED,HOT,.45*pow(nv,5.))*tl*(.22+.78*nv*nv);}
-else if(fr<.5)s+=RED*tl*.035;
+else if(fr<.5)s+=RED*tl*.035*(1.-bk);
 return s*face;}
 `;
