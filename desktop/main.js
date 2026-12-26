@@ -188,9 +188,11 @@ async function check(win, web, errs) {
   const out = [], file = val('js') || path.join(CHECK, 'check.js'), shot = val('shot') || path.join(CHECK, 'screen.png');
   let code = 0;
   try {
-    let t = 0;
+    let t = 0, doms = 0, seen = 0; // страниц открылось всего и сколько из них уже дождались: быстрая перезагрузка не теряется
+    web.on('dom-ready', () => doms++);
     const ready = async args => {
-      await new Promise(q => web.once('dom-ready', q));
+      while (doms <= seen) await new Promise(q => setTimeout(q, 40));
+      seen = doms;
       t = Date.now();
       const bp = val('bootprof'); // профиль процессора всей загрузки: --bootprof=имя → check/имя.prof.txt
       if (bp) await prof(web, 'start');

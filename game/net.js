@@ -57,6 +57,11 @@ export class Net {
         const c = String((1000 + Math.random() * 9000) | 0);
         await this.enter(c);
         await this.wait(1300);
+        // код уже набирал кто-то раньше, и его пустая комната закрылась вместе с ним: заводим свою заново
+        if (!this.R) {
+          this.err = '';
+          continue;
+        }
         if (this.others().length) {
           await this.quit();
           continue;
