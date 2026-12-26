@@ -43,6 +43,7 @@ export const U = {
   cb: { value: Array.from({ length: 6 }, () => new T.Vector4()) },
   cn: { value: 0 },
   hl: { value: new T.Vector4() }, // откуда светят свои фары; w: сила
+  resH: { value: 900 }, // высота кадра в точках: по ней провода не тоньше точки (block.js)
   lA: { value: Array.from({ length: 8 }, () => new T.Vector4()) }, // ближайшие горящие фонари: место от камеры и сила (ставит city.js); их ореол считается в воздухе, см. Post.air
   lK: 0, // сила этого света, 0: фонарей нет, проход выключен
   rs: { value: null }, // что закрыто сверху: мосты, тоннель, навесы, кроны
@@ -539,6 +540,7 @@ export class Post {
     this.ray = 1; // сила лучей от солнца
   }
   size(w, h, msaa) {
+    U.resH.value = h;
     const was = !!this.rt;
     if (was && this.rt.width === w && this.rt.height === h && this.rt.samples === msaa) return;
     this.rt?.dispose();

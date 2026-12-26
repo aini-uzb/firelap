@@ -1,7 +1,7 @@
 // Мелкие детали квартала одной сеткой: карнизы, балконы, вывески, крыши. Всё, что стоит в одном квадрате 130 м, рисуется одним вызовом.
 // Две сетки на квадрат: крупное видно издалека, мелкое только вблизи. Точка занимает 24 байта: место, наклон, цвет с видом поверхности, место на картинке улицы.
 import * as T from 'three';
-import { U, fx } from './gfx.js';
+import { U, fx, RICH } from './gfx.js';
 import { LW, wallU } from './tex.js';
 import { CLADR } from './facade.js';
 import { BUMP } from './surf.js';
@@ -39,6 +39,7 @@ K.PERF = 1 + 4 / 16; // лист в дырочку
 K.NET = 1 + 5 / 16; // сетка-рабица
 K.GLC = 3 + 1 / 16; // стекло жилого окна: за ним тёмная комната и штора
 K.XBR = 1 + 6 / 16; // косая решётка
+K.WIRE = 1 + 7 / 16; // провод: лента, которую шейдер поворачивает к камере и держит не тоньше точки кадра, вдали она тает, а не рябит
 const S16 = 65535;
 class Buf {
   constructor(road) {
@@ -218,6 +219,23 @@ export class Block {
         if (i > 1) b.I.push(e, e + i, e + i - 1);
       }
     }
+    return this;
+  }
+  // провод или тонкий прут от точки до точки, w толщина. Без полного режима обычный брус
+  wire(x0, y0, z0, x1, y1, z1, w, col, m = 1) {
+    if (!RICH) return this.bar(x0, y0, z0, x1, y1, z1, w, col, m);
+    const b = this.b,
+      c = rgb(col),
+      l = Math.hypot(x1 - x0, y1 - y0, z1 - z0) || 1,
+      n = [(x1 - x0) / l, (y1 - y0) / l, (z1 - z0) / l];
+    b.need(4);
+    const o = b.n,
+      v = Math.round(w * S16);
+    this._v(b, x0, y0, z0, ...n, c, K.WIRE, S16, v);
+    this._v(b, x1, y1, z1, ...n, c, K.WIRE, S16, v);
+    this._v(b, x1, y1, z1, ...n, c, K.WIRE, 0, v);
+    this._v(b, x0, y0, z0, ...n, c, K.WIRE, 0, v);
+    b.I.push(o, o + 1, o + 2, o, o + 2, o + 3);
     return this;
   }
   // брус от точки до точки
@@ -441,17 +459,17 @@ const LAMPB = `if(vTg.z>.5&&uNight>.05){float h=9.4-vSd.z,k=floor(vSd.x/40.+.5),
         bE+=c*vec3(1.,.70,.40)*uNight*s*125.;wl=.42;}`;
 // lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу
 export function blockMat(A, lamps = 1, rich = 0, uDl = null) {
-  const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0}), {
+  const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }), {
     key: uDl ? 'blockS' : rich ? 'blockR' : 'block3',
-    u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps }, ...(uDl ? { uDl } : {}) },
-    vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;' + (uDl ? 'attribute vec4 aSd;varying vec3 vSd;flat varying vec3 vTg;' : ''),
-    v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;' + (uDl ? 'vSd=vec3(aSd.x*.25,aSd.y*.0025-80.,(aSd.w-1.)*.01-4.);{float a_=aSd.z*9.58752e-5;vTg=vec3(sin(a_),cos(a_),aSd.w);}' : '')]],
+    u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps }, ...(uDl ? { uDl } : {}), ...(rich ? { uH: U.resH } : {}) },
+    vp: (rich ? 'uniform float uH;' : '') + 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;' + (uDl ? 'attribute vec4 aSd;varying vec3 vSd;flat varying vec3 vTg;' : ''),
+    v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;' + (rich ? 'if(abs(color.a*255.-31.)<.5){vec3 tc=cameraPosition-vB,sd=cross(normal,tc);float h=max(uv.y*.5,length(tc)*.75/(projectionMatrix[1][1]*uH));sd*=(uv.x*2.-1.)*h/max(length(sd),1e-4);transformed+=sd;vB+=sd;vBu.y=uv.y*.68/h;vNormal=normalize((viewMatrix*vec4(tc-normal*dot(tc,normal),0.)).xyz);}' : '') + (uDl ? 'vSd=vec3(aSd.x*.25,aSd.y*.0025-80.,(aSd.w-1.)*.01-4.);{float a_=aSd.z*9.58752e-5;vTg=vec3(sin(a_),cos(a_),aSd.w);}' : '')]],
     fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + (uDl ? 'uniform float uDl[6];varying vec3 vSd;flat varying vec3 vTg;' : '') + BUMP + (rich ? CLADR + GRID + 'float bA=1.;vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
     f: [
       [
         '#include <color_fragment>',
         `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
-       ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
+       ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)==15){bA=min(1.,vBu.y);if(bA<.06)discard;bR=.6;bM=.3;}else if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
        else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
        else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
        else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}

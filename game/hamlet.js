@@ -492,7 +492,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
         const a = tip[i][w],
           b = tip[i + 1][w],
           p = u => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - 3 * u * (1 - u), lerp(a[2], b[2], u)];
-        for (let q = 0; q < 6; q++) B.bar(...p(q / 6), ...p((q + 1) / 6), 0.028, 0x1d1f21, MAT);
+        for (let q = 0; q < 6; q++) B.wire(...p(q / 6), ...p((q + 1) / 6), 0.028, 0x1d1f21, MAT);
       }
     }
   }
