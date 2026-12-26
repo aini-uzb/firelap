@@ -726,7 +726,7 @@ body.w-menu #names { z-index: 0; }
 .x-tab2 .no em { color: rgba(255, 255, 255, 0.45); font-size: 2rem; }
 
 /* трасса: слева карты, справа условия */
-.x-page[data-p='map'] .x-grid { grid-template-columns: 1fr 42rem; grid-template-rows: minmax(0, 1fr); bottom: 3.6rem; }
+.x-page[data-p='map'] .x-grid { grid-template-columns: 1fr 49rem; grid-template-rows: minmax(0, 1fr); bottom: 3.6rem; }
 .x-maps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--gap); min-height: 0; margin-bottom: 8.6rem; }
 .x-mapc { --r: 1.3rem; padding: 0; height: 100%; }
 .x-mapc::after { background: #1a0f28; }
@@ -736,6 +736,31 @@ body.w-menu #names { z-index: 0; }
 .x-mapc > .x-map { position: absolute; right: 1.6rem; top: 1.6rem; width: 17rem; height: 17rem; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(14, 7, 34, 0.72) 55%, transparent); }
 .x-mapc > .x-shot { filter: brightness(0.78) saturate(0.85); transition: filter 0.2s; }
 .x-mapc:is(:hover, :focus, [aria-pressed='true']) > .x-shot { filter: none; }
+.x-mleft { display: flex; flex-direction: column; gap: 1rem; min-height: 0; margin-bottom: 8.6rem; }
+.x-mleft > .x-maps { flex: 1 1 0; margin: 0; }
+.x-mbar { display: flex; gap: 0.8rem; align-items: center; }
+.x-mbar[hidden] { display: none; }
+.x-mt > .x-mk { color: #ffd9a6; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* трасс больше четырёх: сетка с прокруткой */
+.x-maps.many { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 24rem; overflow-y: auto; padding-right: 0.8rem; }
+.x-maps.many .x-mt > b { font-size: 2.8rem; }
+.x-maps.many .x-map { width: 10rem; height: 10rem; }
+/* условия: слева что, справа выбор, одной строкой */
+.x-set.x-cond { gap: 0.4rem; padding-block: 1.6rem; }
+.x-set.x-cond .x-grp { grid-template-columns: 15.6rem minmax(0, 1fr); align-items: center; }
+.x-set.x-cond .x-opt { min-height: 3.2rem; padding: 0 0.2rem; }
+.x-set.x-cond .x-grp > .x-cap { white-space: nowrap; }
+.x-set.x-cond .x-seg { grid-auto-columns: minmax(0, 1fr); }
+.x-set.x-cond > h3 { font-size: 2.1rem; margin: 0; }
+/* главная: два переключателя рядом с кнопкой гонки */
+.x-quick { position: absolute; left: calc(var(--edge) + 37.2rem); bottom: 4.6rem; display: grid; grid-auto-flow: column; gap: 1.8rem; }
+.x-quick .x-grp { gap: 0.8rem; }
+.x-quick .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 0 0.8rem rgba(8, 4, 18, 0.9); }
+.x-quick .x-seg { flex-wrap: nowrap; }
+.x-quick .x-opt { padding: 0 0.85rem; font-size: 1.3rem; }
+#menu[data-w='mode'] .x-act { flex-direction: column-reverse; align-items: flex-start; gap: 0.9rem; }
+@media (max-aspect-ratio: 8/5) { .x-quick { display: none; } }
+.x-set.x-cond > h3:not(:first-child) { border-top: 1px solid var(--line); padding-top: 0.9rem; }
 .x-set { display: grid; align-content: space-between; gap: 0.6rem; }
 .x-set .x-grp { gap: 0.7rem; }
 .x-set .x-grp > .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; }
