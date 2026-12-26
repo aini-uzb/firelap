@@ -6,7 +6,7 @@ import numpy as np, cario
 from cario import sub, tris, mid, move, pieces
 from lampkit2 import *
 from grille2 import edge, grille, plug
-from wheel2 import brake, cap, hub_rr, lip, mesh, spokes
+from wheel2 import brake, cap, hub_rr, lip, mesh, resmooth, spokes
 from mirror2 import glass
 from holes2 import sew
 import arch2
@@ -292,7 +292,7 @@ def rs5(P):
     S = [['br' if i < 2 else 'bt', round(.350 + i * .0373, 4), .889, .0118, .036, .003] for i in range(14)]; a = ['pt', .0065, .470, .848, .590, .8335, .845, .8335]
     LIGHT['rs5'] = dict(r=[*S, a], f=[['pd', .0055, .490, .690, .552, .652, .600, .643, .842, .664, .846, .742], ['bl', .640, .686, .036, .020, .006], ['bl', .765, .710, .036, .020, .006]])
     ar = poly([(.302, .913), (.345, .934), (.480, .943), (.700, .947), (.800, .938), (.845, .925), (.866, .880), (.866, .824), (.855, .818), (.590, .822), (.455, .846), (.395, .853), (.352, .868)])
-    return [rear(P, 'rs5', (.28, .90, .78, .97), [(S, .013), ([a], .010)], yaw=30, area=ar, see=r'_(lens|lensr|brake|gloss|trim|chrome)$', on='_lensr$', smooth=6, parts=[([['b.', .3685, .889, .0315, .040, .004]], 'lens')]), to(P, -1, (.35, .60, .80, .87), '_gloss$', None, n=(70, 85)), to(P, -1, (.40, .55, .82, .845), '_brake$', None, n=(8, 12)), to(P, 1, (.66, .95, .72, .76), '_trim$', None, z=(1.3, 1.56), n=(1, 3)), wipe(P, 1, (.45, .9, .6, .82)), to(P, 1, (.46, .88, .62, .80), '_trim$', 'head', z=(1.8, 2.32), by='face', lum=(.2, .5)),
+    return [emblem(P, 'L0_Z_chrome', 1, .56, .69), emblem(P, 'L0_Z_chrome', -1, .93, 1.03), rear(P, 'rs5', (.28, .90, .78, .97), [(S, .013), ([a], .010)], yaw=30, area=ar, see=r'_(lens|lensr|brake|gloss|trim|chrome)$', on='_lensr$', smooth=6, parts=[([['b.', .3685, .889, .0315, .040, .004]], 'lens')]), to(P, -1, (.35, .60, .80, .87), '_gloss$', None, n=(70, 85)), to(P, -1, (.40, .55, .82, .845), '_brake$', None, n=(8, 12)), to(P, 1, (.66, .95, .72, .76), '_trim$', None, z=(1.3, 1.56), n=(1, 3)), wipe(P, 1, (.45, .9, .6, .82)), to(P, 1, (.46, .88, .62, .80), '_trim$', 'head', z=(1.8, 2.32), by='face', lum=(.2, .5)),
         to(P, 1, (.59, .69, .65, .72), '_chrome$', 'head', z=(2.13, 2.15), n=(25, 35)), to(P, 1, (.72, .81, .68, .74), '_chrome$', 'head', z=(2.01, 2.04), n=(20, 32))]
 
 
@@ -343,11 +343,16 @@ def r8(P):
     LIGHT['r8'] = dict(r=[a, b, *S, d], f=[['pd', .0055, .495, .634, .600, .650, .836, .686], ['bd', .848, .627, .0045, .045, .002], ['bd', .741, .624, .0055, .036, .002], ['bl', .794, .622, .017, .027, .008], ['bl', .701, .607, .0125, .0185, .004], ['bl', .660, .605, .0125, .0185, .004], ['bl', .617, .603, .0125, .0185, .004]])
     # клыки губы убраны до низкого ребра; крыло за задним колесом доведено донизу: раньше шина торчала из-за бампера открытой
     fang = warp(P, (.755, .816, .30, .44), lambda x, y, z: (x, .30 + (y - .30) * .10, z), z=(1.87, 2.07)); INFO['hubs'] = [[.896, 1.186], [-.896, 1.186], [.985, -1.596], [-.985, -1.596]]; INFO['W'] = [1.251, 1.12]; sk = 0
+    for k in [k for k in P if re.match(r'L\d_Zb_trim$', k)]: # от клыков оставались торчащие чёрные клинья
+        t = tris(P[k]); X = abs(t[:, :, 0]); m = (X.min(1) > .735) & (X.max(1) < .81) & (t[:, :, 1].min(1) > .17) & (t[:, :, 1].max(1) > .40) & (t[:, :, 1].max(1) < .445) & (t[:, :, 2].min(1) > 1.85) & (t[:, :, 2].max(1) < 2.08); q = sub(P[k], ~m); P[k] = q if q is not None else P[k]
+    for k in [k for k in P if re.match(r'L\d_Z_gloss$', k)]: # зеркальная плита сразу за сотами: теперь матовая и глубже
+        t = tris(P[k]); m = (t[:, :, 2].min(1) > 2.10) & (t[:, :, 2].max(1) < 2.22) & (abs(t[:, :, 0]).max(1) < .48) & (t[:, :, 1].min(1) > .27) & (t[:, :, 1].max(1) < .64); w = sub(P[k], m); q = sub(P[k], ~m)
+        if w is not None and q is not None: P[k] = q; w = dict(w); w.pop('col', None); w['P'] = w['P'] - np.array([0, 0, .035], 'f4'); j = k[:2] + '_Z_inner'; P[j] = cario.join(P[j], w) if j in P else w
     for l in ('L0', 'L1', 'L2'):
         F = sidex(P, -2.3, -1.6, .2, 1.0, lod=l); ys = np.linspace(.2, 1, 81); bx = nd.gaussian_filter1d(np.maximum(F(ys, np.full(81, -2.12)), .80), 3); arc = lambda y: 1.596 + np.sqrt(np.maximum(.412 ** 2 - (y - .38) ** 2, 1e-4))
         def x(y, z): z0 = np.maximum(arc(y) + .02, 1.80); h = np.clip((-z - z0) / (2.115 - z0), 0, 1) ** 1.25; return (1.156 - .05 * np.clip((.8 - y) / .5, 0, 1) ** 1.5) * (1 - h) + (np.interp(y, ys, bx) - .006) * h
         sk += skin(P, x, lambda y, z: np.maximum.reduce([arc(y) + z, .285 + .10 * np.clip((-z - 1.95) / .2, 0, 1) - y, y - .806, -z - 2.112]), (-2.14, -1.70), (.27, .83), lod=l)
-    return [fang, sk, rear(P, 'r8', (.34, .92, .77, .93), [([a, b], .012), (S + [d], .020)], yaw=30, see=r'_lensr$', parts=[([['b.', .800, .860, .034, .019, .005]], 'lens')])]
+    return [emblem(P, 'L0_Zh_chrome', 1, .64, .74, front=1), fang, sk, rear(P, 'r8', (.34, .92, .77, .93), [([a, b], .012), (S + [d], .020)], yaw=30, see=r'_lensr$', parts=[([['b.', .800, .860, .034, .019, .005]], 'lens')])]
 
 
 @car
@@ -355,7 +360,7 @@ def etron(P):
     # корпус фонаря родной и подробный: светят его же детали. Полоса во всю ширину, стрелки, наружный бумеранг; ниже решётка стопа и задний ход
     LIGHT['etron'] = dict(r=[['bt', 0, .868, .62, .024, .004], ['pt', .022, .62, .880, .775, .888], ['pt', .022, .845, .915, .822, .845, .790, .785], ['bs', .690, .777, .125, .036, .006], ['br', .527, .792, .050, .030, .004]],
         f=[['pd', .0095, .800, .672, .748, .729, .912, .772], ['pd', .0085, .575, .689, .716, .725, .684, .690], ['bl', .850, .724, .030, .015, .010], ['bl', .647, .678, .020, .0075, .003]])
-    n = to(P, 1, (.80, .92, .69, .75), '_chrome$', 'head', z=(2.095, 2.135), n=(80, 110)); n += to(P, 1, (.61, .68, .665, .695), '_chrome$', 'head', z=(2.155, 2.34), n=(4, 80)); return [n, soft(P, '_carbon$', (0, 1, .2, .85), z=(1.9, 2.7), deg=60), spokes(P, 0, 'wheel_etron.npz'), spokes(P, 1, 'wheel_etron.npz', dx=-.002)]
+    n = to(P, 1, (.80, .92, .69, .75), '_chrome$', 'head', z=(2.095, 2.135), n=(80, 110)); n += to(P, 1, (.61, .68, .665, .695), '_chrome$', 'head', z=(2.155, 2.34), n=(4, 80)); return [resmooth(P, 'L0_Z_chrome', 40), resmooth(P, 'L0_Zt_chrome', 40), n, soft(P, '_carbon$', (0, 1, .2, .85), z=(1.9, 2.7), deg=60), spokes(P, 0, 'wheel_etron.npz'), spokes(P, 1, 'wheel_etron.npz', dx=-.002)]
 
 
 @car
@@ -423,6 +428,23 @@ def words(P, text, x, y, z, h, w, gap, mat, col, t=.18):
                 T += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
         n += mesh(P, f'L0_Z_{mat}', V, [(s, 0, 0)] * len(V), T, 1., col)
     return n
+
+
+def emblem(P, key, end, y0, y1, n=36, front=0):
+    """четыре кольца Audi: на месте прежних рваных ровные, наклон и изгиб взяты по ним же"""
+    q = P[key]; t = tris(q); m = t[:, :, 2] * end; f = (abs(t[:, :, 0]).max(1) < .145) & (t[:, :, 1].min(1) > y0) & (t[:, :, 1].max(1) < y1) & (m.min(1) > 1.3); p = t[f].reshape(-1, 3).astype('f8')
+    if not f.any(): return 'кольца не найдены'
+    c = (p.max(0) + p.min(0)) / 2; A = np.stack([np.ones(len(p)), p[:, 1] - c[1], (p[:, 0] - c[0]) ** 2], 1); g = np.linalg.lstsq(A, p[:, 2], rcond=None)[0]; v = np.array([0, 1, g[1]]); v /= np.linalg.norm(v); nn = np.array([0, -v[2], v[1]]) * end; nn *= np.sign(nn[2] * end); r = p - [c[0], c[1], g[0]]; r = r - np.stack([0 * r[:, 0], 0 * r[:, 0], g[2] * r[:, 0] ** 2], 1); W = np.ptp(p[:, 0]); D = np.ptp(np.percentile(r @ v, (1, 99))); off = r @ nn; lo, hi = np.percentile(off, (3, 97)); hi = max(hi, lo + .004)
+    b = sub(q, ~f); P.pop(key)
+    if b is not None: P[key] = b
+    if front: D = W / 2.88; v = np.array([0, 1, g[1]]); hi = lo + .004 # круглые для взгляда спереди, хотя капот наклонный
+    R = D / 2; w = .105 * D / 2; S = (W - D) / 3; a = np.arange(n) / n * 2 * np.pi; pr = [(R, lo, 1., -.1), (R - .25 * w, hi - .0008, .8, .7), (R - w, hi, 0, 1), (R - 1.75 * w, hi - .0008, -.8, .7), (R - 2 * w, lo, -1., -.1)]; k = 0
+    for i in range(4):
+        x0 = c[0] - 1.5 * S + i * S; V, N = [], []
+        for rr, h, er, eh in pr:
+            for s_, c_ in zip(np.sin(a), np.cos(a)): x = x0 + rr * c_; V.append(np.array([x, c[1], g[0] + g[2] * (x - c[0]) ** 2]) + v * rr * s_ + nn * (h + (.0004 if i % 2 else 0))); N.append(np.array([c_, 0, 0]) * er + v * s_ * er + nn * eh)
+        k += mesh(P, key, V, N, [u for j in range(len(pr) - 1) for e in range(n) for u in ((j * n + e, j * n + (e + 1) % n, (j + 1) * n + (e + 1) % n), (j * n + e, (j + 1) * n + (e + 1) % n, (j + 1) * n + e))], 1.)
+    return 'кольца %d->%d граней, %.0fx%.0f мм' % (f.sum(), k, W * 1e3, D * 1e3)
 
 
 def flap(P, x0, x1, pts, th=.006, lods=('L0', 'L1'), col=(.012, .012, .013)):
