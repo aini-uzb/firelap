@@ -257,12 +257,11 @@ export function wear(v, k, s) {
   v.calM.color.setHex(s.cal ?? k.cal);
   v.head.emissive.setHex(LAMP[s.lamp][1]);
   v.low = s.low * (v.real ? 0.022 : 0.045); // у настоящих машин арки тесные: ниже двух сантиметров шина встала бы в крыло
-  for (const [q, g] of v.mats || [])
-    if (/^glass/.test(q)) {
-      g.opacity = TINT[s.tint][1];
-      g.color.setHex(TCOL[s.tc]);
-      if (s.tint) g.color.multiplyScalar(0.7);
-    }
+  // стекло у машины одно на весь кузов (glM), шейдер берёт плотность из opacity
+  if (v.glM) {
+    v.glM.opacity = TINT[s.tint][1];
+    v.glM.color.setHex(s.tint || s.tc ? TCOL[s.tc] : 0x05090b);
+  }
   v.xm.color.setHex(s.xc);
   {
     const l = LET[s.lt][1];

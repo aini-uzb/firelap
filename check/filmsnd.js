@@ -1,5 +1,6 @@
-// Звуки для вступления: движок звука игры считает мотор, взрывы, залпы и удары в память. Пишет check/film/s_<имя>.wav, сводит их tools/film/trail.py. Без аргументов
+// Звуки для вступления: движок звука игры считает мотор, взрывы, залпы и удары в память. Пишет check/film/s_<имя>.wav, сводит их tools/film/trail.py. args: начала имён через запятую, пусто все
 (async () => {
+  const only = (window.__args || '').split(',').filter(Boolean);
   const { Sound } = await import('game://play/sound.js'), sfx = await (await fetch('game://play/assets/sfx.json')).json(), out = [], bad = [], sr = 48000, F = [], EB = {}; let B = null;
   const P0 = { speed: 0, rpm: 1100, thr: 0, gear: 3, brk: 0, shiftT: 0, air: 0, nosOn: false, nosM: 0, surf: [0, 0], slipR: 0, slipF: 0, lock: 0, spin: 0, s: 0, vx: 0, vz: 0 }, X0 = { city: true, mat: 'conc', surf: '', wall: 30, zone: 'hwy', scr: 0, side: 1, tun: false }, CAM = { x: 0, z: 0, rx: 1, rz: 0 };
   const wav = async (n, b) => {
@@ -8,13 +9,14 @@
     for (let o = 0; o < u.length; o += 6e6) { let t = ''; const q = u.subarray(o, o + 6e6); for (let k = 0; k < q.length; k += 32768) t += String.fromCharCode(...q.subarray(k, k + 32768)); window.__raw = btoa(t); await snap(`file:film/s_${n}.wav`); }
   };
   async function run(name, p, x, ev, o = {}) {
+    if (only.length && B && !only.some(q => name.startsWith(q))) return;
     const T = (o.T || 2.4) + 0.8, c = new OfflineAudioContext(2, T * sr, sr), S = new Sound(); S.kind = o.car || 'C'; S.eb = EB; S.cam = CAM;
     if (B) { S.b = { ...B.b }; S.vn = B.vn; S.ln = B.ln; S.foley = () => F.forEach(f => S.addF(...f)); } else { S.pack = { ...sfx[0] }; const w = S.addF.bind(S); S.addF = (...f) => { F.push(f); w(...f); }; }
     S.start(c); if (B) for (const k in S.lp) S.lp[k]();
     if (!B) { const n = Object.keys(sfx[0]).length - 1 + F.filter(f => !/^L_/.test(f[0])).length; for (let i = 0; i < 800 && Object.keys(S.b).length < n; i++) await new Promise(q => setTimeout(q, 25)); B = { b: { ...S.b }, vn: S.vn, ln: S.ln }; }
     if (o.solo) S.eg.disconnect();
     const P = { ...P0, ...p }, st = 1 / 60, X = { ...X0, ...x };
-    for (let k = 1; k * st < T - 0.02; k++) c.suspend(k * st).then(() => { P.s += P.speed * st; o.step?.(S, X, k * st - 0.8, st, P); S.update(P, [], CAM, false, o.live ?? true, X); if (ev && k == Math.round(0.8 / st)) ev(S, X, P); c.resume(); });
+    for (let k = 1; k * st < T - 0.02; k++) c.suspend(k * st).then(() => { try { P.s += P.speed * st; o.step?.(S, X, k * st - 0.8, st, P); S.update(P, [], CAM, false, o.live ?? true, X); if (ev && k == Math.round(0.8 / st)) ev(S, X, P); } catch (e) { if (!bad.some(q => q.startsWith(name))) bad.push(name + ': ' + (e.stack || e).slice(0, 300)); } c.resume(); });
     const b = await c.startRendering(), i0 = (0.8 * sr) | 0, cut = new AudioBuffer({ length: b.length - i0, numberOfChannels: 2, sampleRate: sr }); let pk = 0;
     for (const i of [0, 1]) { const a = b.getChannelData(i).subarray(i0); cut.copyToChannel(a, i); for (const v of a) pk = Math.max(pk, Math.abs(v)); } await wav(name, cut); out.push(`${name} ${(T - 0.8).toFixed(1)} с, пик ${pk.toFixed(2)}`); if (!(pk > 0.01)) bad.push('тишина ' + name);
   }
@@ -29,6 +31,6 @@
   await run('boom', {}, {}, S => S.boom(1), { solo: 1, T: 5 }); await run('boom_far', {}, {}, S => S.boom(1, { x: 20, z: -40 }), { solo: 1, T: 4 });
   for (const m of ['metal', 'glass']) await run('wall_' + m, { speed: 12 }, { mat: m }, S => S.wall(20, m, 1, m == 'glass'), { solo: 1, T: 2 });
   await run('land', { speed: 30 }, {}, S => S.land(10, 0, 1.4), { solo: 1, T: 1.6 }); await run('skid', { speed: 40, rpm: 6000, thr: 1, slipR: 0.3 }, {}, null, { solo: 1, T: 2 });
-  for (const [k, v0] of [[0, 142], [1, 84], [15, 70]]) { const p = { k: k > 2 ? 0 : k, vk: k, x: -5, z: 0, h: Math.PI, v: v0 }; await run('fly_' + k, { speed: 40, vz: -40 }, { AR: { on: true, shots: [p], beams: [], holes: [], walls: [], zones: [], drg: [] } }, null, { solo: 1, T: 2, step: (S, X, t) => (p.z = -(v0 - 40) * (t - 0.9)) }); }
+  for (const [k, v0] of [[0, 142], [1, 84], [15, 70]]) { const p = { k: k > 2 ? 0 : k, vk: k, x: -5, z: 0, h: Math.PI, v: v0 }; await run('fly_' + k, { speed: 40, vz: -40 }, { AR: { on: true, shots: [p], beams: [], holes: [], walls: [], zones: [], drg: [], near8: () => [] } }, null, { solo: 1, T: 2, step: (S, X, t) => (p.z = -(v0 - 40) * (t - 0.9)) }); }
   return { ok: !bad.length, out, плохо: bad };
 })();

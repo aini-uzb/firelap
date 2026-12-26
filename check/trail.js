@@ -3,7 +3,7 @@
 (async () => {
   const g = __g, [name, only, still] = (window.__args || 'city').split(';'), fps = 60, cv = document.getElementById('gl'), T = g.trk, L = T.L, out = [], bad = [], P = g.P;
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.93;
-  g.OPT.have = g.CARS.filter(c => c.pr).map(c => c.id);
+  g.OPT.line = 0; g.OPT.have = g.CARS.filter(c => c.pr).map(c => c.id);
   const raf = window.requestAnimationFrame, rnd = Math.random; window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 150)); g.PF.start(0, 0); if (g.HU?.gl) g.HU.gl.draw = () => {};
   const S = document.createElement('div'); S.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000'; document.body.append(S); const ST = document.createElement('style'); ST.textContent = still ? 'body > *:not(canvas) { visibility: hidden !important }' : ''; document.head.append(ST);
   const V3 = g.T.Vector3, G = T.gr, city = !!T.free, Z = q => { if (typeof q == 'number') return q; if (/^r\d/.test(q)) return T.ramps[+q.slice(1) % T.ramps.length].s; const [k, u] = q.split(':'); let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * u) % L; };
@@ -15,10 +15,10 @@
   const riv = i => g.riv[i], boom = (i, vy = 7) => { const c = riv(i); if (!c || c.wr) return; const p = g.views()[c.vi + 1].root.position; g.wreckCar(c, vy, 5, 1); g.blast(p.x, p.y + 0.4, p.z, 12, 1.2); }, use = (c, k, back, tg) => { c.arm = [k]; c.mag = 0; g.AR.fire(c, back ? 1 : 0, tg, 0); };
   // кадр: s метр (или «зона:доля», «r3» трамплин), t секунд записи, v скорость, c машина, r расстановка, tod время суток, w скорость времени, f объектив, roll наклон, sh дрожь
   // камера: car [[откуда],[куда]] и look от машины; road от дороги; fol от дороги возле машины; orb вокруг машины [угол, угол], R, h, ly; fix стоит у дороги [метр, вбок, вверх] и провожает машину; n: вокруг соперника номер n; ev(номер кадра)
-  const nos = { all: () => (P.nx = 1, P.nos = 1) };
+  const lamp = (a, R, c) => { const p = loc(g.pv.root, a); g.FXL.glow(p.x, p.y, p.z, R, c); }, nos = { all: () => (P.nx = 1, P.nos = 1) };
   const FILM = {
     city: { tod: 3, car: 'C', shots: {
-      wheel: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[2.3, 0.42, 2.3], [2.0, 0.4, 1.75]], [[0.6, 0.36, 1.2], [0.6, 0.36, 1.25]]], f: [34, 26], all: () => (g.pv.fire = 1.2) },
+      wheel: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[2.3, 0.42, 2.3], [2.0, 0.4, 1.75]], [[0.6, 0.36, 1.2], [0.6, 0.36, 1.25]]], f: [34, 26], all: () => { g.pv.fire = 1.2; lamp([2.6, 1.5, 2.9], 3.2, [2.6, 2.2, 2.4]); lamp([1.9, 0.25, 0.2], 1.8, [2.4, 0.5, 2.2]); } },
       pipe: { s: 'neon:.2', grid: 1, t: 1.6, r: solo, car: [[[-1.3, 0.5, -4.1], [-0.4, 0.46, -3.5]], [[0.1, 0.5, -1.5], [0.1, 0.5, -1.5]]], f: [38, 32], all: i => { if (i % 9 < 5) g.pv.fire = 2.4; } },
       eyes: { s: 'neon:.2', grid: 1, t: 1.8, r: solo, car: [[[1.9, 0.55, 5.2], [0.9, 0.5, 3.6]], [[0.1, 0.6, 1.4], [0, 0.6, 1.4]]], f: [38, 30] },
       go: { s: 'neon:.25', t: 1.6, v: 4, r: pack, c: 'C', car: [[[-2.9, 0.4, -3.4], [-3.4, 0.6, -5.2]], [[0, 0.5, 0.4], [0, 0.6, 1]]], f: [58, 66], sh: 0.02, all: nos.all, off: 0 },
@@ -33,7 +33,7 @@
       back: { s: 'neon:.7', t: 1.8, v: 54, r: tail, car: [[[1.5, 1.2, 6.6], [-1.3, 1.0, 5.6]], [[0, 0.9, -4], [0, 0.9, -5]]], f: [60, 54], sh: 0.02, ev: { 8: () => use(riv(0), 0, 0, P), 20: () => use(riv(1), 11, 0, P), 52: () => boom(0) } },
       hero: { s: 'down:.25', t: 3, v: 50, r: tail, w: [[0, 1], [0.3, 0.4], [1, 0.25]], car: [[[2.6, 0.5, 8.4], [0.5, 0.42, 4.7]], [[0, 0.65, 0], [0, 0.62, 0.4]]], f: [44, 36], ev: { 30: () => boom(0, 9), 46: () => boom(1, 8), 70: () => boom(2, 9) } } } },
     les: { tod: 0, car: 'r34', shots: {
-      word: { s: 4560, t: 1.6, v: 58, r: pack, road: [[[10, 34, 34], [120, 12, 7]], [[140, -4, 3], [250, 0, 3]]], f: [66, 54], roll: [0.2, -0.02] },
+      word: { s: 4560, t: 1.6, v: 58, r: pack, road: [[[10, 30, 46], [120, 9, 24]], [[150, -4, 3], [270, 0, 2]]], f: [66, 54], roll: [0.2, -0.02] },
       pass: { s: 6050, t: 1.4, v: 62, r: pack, fix: [64, -5.8, 0.5], f: [60, 38], sh: 0.03 },
       swarm: { s: 9100, t: 1.8, v: 54, r: ahead, car: [[[1.5, 1.6, -6.4], [-0.9, 1.3, -5.4]], [[0, 1, 12], [0, 1, 14]]], f: [60, 68], sh: 0.02, ev: { 10: () => use(P, 11, 0), 60: () => boom(0), 74: () => boom(1) } },
       f40: { s: 13060, c: 'f40', t: 1, v: 52, r: solo, orb: [-0.8, -0.2], R: [6.2, 5], h: [0.8, 0.6], ly: 0.55, f: [42, 38] },

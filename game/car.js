@@ -761,7 +761,7 @@ function glassMat(S) {
     },
     {
       dyn: 1,
-      key: 'glassD3',
+      key: 'glassD4',
       u: { uWet: U.cw, uCr: { value: new T.Vector4() }, uTe: { value: 1 }, uT: U.time, uRdP: U.rdP, uRdT: U.rdT, uNight: U.night },
       vp: 'attribute float aD,aE;varying float vD,vE;varying vec3 vG,vGn;',
       v: [['#include <begin_vertex>', '#include <begin_vertex>\nvD=aD;vE=aE;vG=position;vGn=objectNormal;']],
@@ -783,7 +783,7 @@ function glassMat(S) {
         [
           '#include <color_fragment>',
           `{float w=vGn.z*step(0.,vG.z+.35);float strip=smoothstep(.055,.20,vE)*0.;float up=smoothstep(.30,.75,vGn.y);
-     float tint=mix(.80,.56,smoothstep(.15,.55,w));diffuseColor.a=tint;
+     float tint=mix(.80,.56,smoothstep(.15,.55,w));/* тонировка из мастерской: opacity .36 заводское, .96 глухое */diffuseColor.a=mix(tint,.992,clamp((opacity-.40)/.56,0.,1.));
      float hs=0.;if(uCr.x>.01){// трещины от двух мест удара: лучи и кольца, с ростом урона сетка расползается; w: стекло вылетело, по краю остаются зубья
       vec2 q=abs(vGn.x)>.62?vG.zy+vec2(3.,0.):vec2(vG.x,vG.z+vG.y*.6);float pw=max(fwidth(q.x),fwidth(q.y));for(int k=0;k<2;k++){vec2 h=h2(uCr.yz+float(k)*3.7+floor(q.y*.62)*1.3),o=vec2((h.x-.5)*1.1,floor(q.y*.62)/.62+.4+h.y*.8),d=q-o;float L=length(d),R=uCr.x*(k==0?1.7:.9*step(.45,uCr.x));if(L>R)continue;float a=atan(d.y,d.x)*2.4+h.x*9.,i=floor(a),f=a-i,rr=pow(L,.6)*5.+h2(vec2(i,k)).x*.8;float w=max(pw*.9,.0022),e=1.-smoothstep(w*.5,w*1.6,min(abs(f-.5-.12*sin(L*9.+i*3.))*L*.42,abs(fract(rr)-.5)*L*.22+.0015));e*=smoothstep(R,R*.55,L);gCk=1.+i+floor(rr)*13.+float(k)*50.;hs=max(hs,e);diffuseColor.a=mix(diffuseColor.a,.90,e*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.56,.58),e*.9);diffuseColor.a+=.10*smoothstep(R,0.,L)*uCr.x;}
       if(uCr.w>.5&&(vE<=0.||.30-vE>.035+.10*h2(floor(q*13.)+uCr.yz).x))discard;}

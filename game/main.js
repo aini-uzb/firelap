@@ -5136,15 +5136,15 @@ function threat(y) {
     d = Math.sin(b.w - P.yaw) * 1.1,
     X = P.x + sy * s * (L - 0.1) + cy * d,
     Z = P.z + cy * s * (L - 0.1) - sy * d;
-  FXL.wave(P.x, y + 0.06, P.z, 0.35, 7, 0.5 + 0.35 * n, dm3(C, k * 1.1), 0, b.w + Math.PI, -2.2);
+  FXL.wave(P.x, y + 0.06, P.z, 0.3, 4, 0.2 + 0.12 * n, dm3(C, k * 0.9), 0, b.w + Math.PI, -2.2);
   // дуги бегут по дороге к машине с той стороны, откуда летит
   thR = (thR + ftD * (0.9 + 2.2 * n)) % 1;
   if (!calm)
     for (let i = 0; i < 3; i++) {
       const q = (thR + i / 3) % 1;
-      FXL.wave(P.x, y + 0.06, P.z, 0.6 + 6.6 * (1 - q), 8.5, 0.28 + 0.3 * n, dm3(C, b.o * (0.5 + 1.1 * n) * Math.sin(q * 3.1416)), 0, b.w + Math.PI, -1.5);
+      FXL.wave(P.x, y + 0.06, P.z, 0.7 + 6.5 * (1 - q), 9, 0.1 + 0.1 * q, dm3(C, b.o * (0.6 + 0.9 * n) * Math.sin(q * 3.1416) ** 0.7), 0, b.w + Math.PI, -1.5);
     }
-  FXL.glow(X, y + 0.55, Z, 3.4 + 2.2 * n, dm3(C, k * 1.35));
+  FXL.glow(X, y + 0.55, Z, 2.8 + 1.4 * n, dm3(C, k * 0.95));
 }
 // вспышки каждого кадра: свет под снарядами, полосы скорости, искры днища и заноса
 function vfxStep(dt) {

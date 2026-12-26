@@ -56,7 +56,7 @@
     await run(`${k} щит принял`, {}, {}, S => S.block(k), { ...SO, min: -26, max: -9 });
   }
   // полёт мимо: чужой снаряд обгоняет камеру слева на 6 м; тон должен упасть, сторона остаться левой
-  const AR0 = o => ({ on: true, shots: [], beams: [], holes: [], walls: [], zones: [], drg: [], ...o });
+  const AR0 = o => ({ on: true, shots: [], beams: [], holes: [], walls: [], zones: [], drg: [], near8() { return this.walls; }, ...o });
   if (part('fly')) for (const [k, v0] of [[0, 142], [1, 84], [2, 104], [11, 142], [15, 60]]) {
     const p = { k: k > 2 ? 0 : k, vk: k, x: -6, z: 0, h: Math.PI, v: v0 };
     await run(`${k} мимо`, { ...go, vz: -v, vx: 0 }, { AR: AR0({ shots: [p] }) }, null, { ...SO, T: 2.8, min: -30, max: -9, step: (S, X, t) => (p.z = -(v0 - v) * (t - 1.6)) });
