@@ -698,6 +698,8 @@ body.w-menu #names { z-index: 0; }
 @media (min-width: 861px) and (min-height: 521px) {
   #xvars { height: 11.4rem; bottom: 10.5rem; }
   #xvars + .x-ticks { bottom: 9.2rem; }
+  #xvars + .x-ticks.many { bottom: 22.6rem; }
+  #xvars + .x-ticks.many b { font-size: 1.6rem; font-weight: 700; text-shadow: 0 0 0.8rem rgba(12, 7, 20, 0.95), 0 0 0.3rem rgba(12, 7, 20, 0.9); }
   #xvars > .x-card { width: 13rem; padding: 1.1rem 1.1rem 1rem; }
   #xvars > .pic { padding: 0 1.1rem 1rem; }
   #xvars .x-cells { left: 1.1rem; right: 1.1rem; }
