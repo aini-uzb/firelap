@@ -150,7 +150,7 @@
 | Что | Где | Источник |
 |---|---|---|
 | Комнаты, лавки, товар у стекла, шторы | `game/assets/rooms.webp`, `front.webp` | Собраны и сняты в Blender: `tools/env/rooms.py`, фигуры и расстановка свои |
-| Вывески, афиши, двери, граффити | `game/assets/street.webp` | Рисует `tools/env/street.py`. Все названия выдуманы. Шрифты игры (OFL) и системные Georgia, Constantia, Palatino, Impact: в картинке только готовые буквы, сами шрифты не прикладываются |
+| Вывески, афиши, двери, ставни | `game/assets/street.webp` | Рисует `tools/env/street.py`. Все названия выдуманы. Шрифты со свободной лицензией OFL лежат в `tools/env/fonts` и `game/assets/fonts`, в картинке только готовые буквы |
 | Глубина комнат за окном | `game/facade.js` | Своя запись известного приёма: луч взгляда идёт сквозь коробку комнаты (Joost van Dongen, Interior Mapping, 2008). Три слоя «рама, шторы, комната» подсмотрены в [разборе Forza Horizon 4](https://www.gamedeveloper.com/design/game-tech-deep-dive-a-window-into-playground-games-latest-shader-development), код оттуда не брали |
 | Дома, крыши, скалы, горы, озёра | `houses.js`, `around.js`, `wild.js`, `block.js` | Считаются при загрузке, код свой |
 
@@ -174,6 +174,7 @@
 | Экран загрузки | `game/assets/load_*.webp` | Та же сцена, разложена на слои `tools/logo/load.py`. Дождь и капли считает `wet.py` |
 | Снимки карточек меню | `game/assets/tiles/*.webp` | Кадры самой игры: `check/shots.js`, цвет `tools/shots.py` |
 | Буквы меню Sofia Sans Extra Condensed | `game/assets/fonts/fire*.woff2` | [Google Fonts](https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed), OFL, `OFL-sofia-extra.txt` |
+| Буквы вывесок в мире: Cinzel, Italiana, Josefin Sans, Cormorant Garamond, Great Vibes, Poiret One, Bodoni Moda, Tenor Sans | `tools/env/fonts/*.ttf` (в игру попадает только готовая картинка) | [Google Fonts](https://fonts.google.com/), лицензия OFL |
 | Буквы меню Onest | `game/assets/fonts/onest.woff2` | [Google Fonts](https://fonts.google.com/specimen/Onest), OFL, `OFL-onest.txt` |
 | Значок и окно установки | `installer/icon.ico`, `side.bmp`, `small.bmp` | `installer/icon.py` и `installer/art.py` из знака и обложки |
 
