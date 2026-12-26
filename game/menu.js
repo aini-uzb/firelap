@@ -1,6 +1,6 @@
 // Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
+import { el, key, label, group, seg, flip, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
 import { DRIVE } from './real.js';
 import { PERK, ICON, kindOf } from './perk.js';
@@ -37,7 +37,7 @@ export function initMenu(g) {
   // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры в городе, 22 город, 23 лес, 24 побережье, 25 каньон, дальше ступени на открытых картах
   const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon', ...CAREER.slice(14).map((_, i) => 'w' + (i + 15))],
     tile = k => `url(assets/tiles/${typeof k == 'string' ? k : SHOTS[k]}.webp)`, // у новых трасс вместо номера имя картинки
-    wayShot = i => (i < 14 ? 8 + i : 12 + i),
+    wayShot = i => (i < 14 ? 8 + i : i < 29 ? 12 + i : trackOf(CAREER[i].map).k),
     shot = (k, c = 'x-shot') => {
       const s = el('span', c),
         i = el('i');
@@ -968,17 +968,8 @@ export function initMenu(g) {
       if (L.length < 5) rw('Карта', 'map', L);
       else {
         // карт много: листаются стрелками, в строку они не помещаются
-        const i = Math.max(0, L.findIndex(q => q[0] == o.map)),
-          d = el('div', 'x-row'),
-          s = el('div', 'x-seg step mp'),
-          mk = (t, q, l) => {
-            const b = el('button', 'x-opt', t);
-            b.setAttribute('aria-label', l);
-            b.onclick = () => g.nsetTo('map', L[(i + q + L.length) % L.length][0]);
-            return b;
-          };
-        s.append(mk('‹', -1, 'Прошлая карта'), el('b', '', L[i][1]), mk('›', 1, 'Следующая карта'));
-        d.append(el('span', '', 'Карта'), s);
+        const d = el('div', 'x-row');
+        d.append(el('span', '', 'Карта'), flip(L, o.map, v => g.nsetTo('map', v), 'Карта'));
         rs.append(d);
       }
     }

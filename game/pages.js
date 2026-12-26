@@ -1,5 +1,5 @@
 // Окна меню вокруг гонщика и заезда: «Гонщик», «Рекорды», «Трасса», «Испытания дня», «Арсенал». Счёт в driver.js, вид в fire.css
-import { el, key, seg, cells, rub, many, calm, group, Pick } from './glass.js';
+import { el, key, seg, flip, cells, rub, many, calm, group, Pick } from './glass.js';
 import { TASKS, CAREER, MODES } from './modes.js';
 import { armBook } from './book.js';
 import { dial } from './glow.js';
@@ -115,11 +115,12 @@ export function initPages(g, K) {
     s.append(el('b', '', trackOf(recM).n));
     side.replaceChildren(
       s,
-      seg(MAPS.map(q => [q.id, q.n]), recM, v => {
+      (MAPS.length > 6 ? flip : seg)(MAPS.map(q => [q.id, q.n]), recM, v => {
+        const fw = document.activeElement?.nextElementSibling; // у стрелок фокус остаётся на той же стрелке
         recM = v;
         A.rec();
-        side.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
-      }, 'two'),
+        side.querySelector(MAPS.length > 6 ? (fw ? '.mp button' : '.mp button:last-child') : '[aria-pressed=true]')?.focus({ preventScroll: true });
+      }, MAPS.length > 6 ? 'Трасса' : 'two'),
       K.facts([
         ['Скорость', n0(s2.top) + ' км/ч'],
         ['Полёт', (s2.air || 0).toFixed(1).replace('.', ',') + ' с'],
