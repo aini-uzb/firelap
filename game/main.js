@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
 import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
-import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
+import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { LANDN } from './lands.js';
@@ -3205,10 +3205,11 @@ function unstick(dt) {
 function reset() {
   const s = P.dist,
     f = frame(trk, s),
-    o = clamp(P.d, -3, 3);
+    o = clamp(P.d, -3, 3),
+    v0 = Math.min(12, Math.hypot(P.vx, P.vz) * 0.7); // возврат не разгоняет: быстрее, чем ехал, не станешь
   P.place(s, o);
-  P.gear = 2;
-  const v0 = 12;
+  P.gear = v0 > 9 ? 2 : 1;
+  if (riv.some(c => !c.wr && !c.out && Math.hypot(c.x - P.x, c.z - P.z) < 5)) P.ghost = Math.max(P.ghost || 0, 0.8);
   P.vx = Math.sin(P.yaw) * v0;
   P.vz = Math.cos(P.yaw) * v0;
   P.om.fill(v0 / 0.362);
@@ -4060,17 +4061,15 @@ function impact(e) {
       c.bite = U.time.value + 0.9;
       const wk = P.dmg >= 0.9;
       P.dmg = Math.min(1, P.dmg + (HUNT.bite[CF('lvl')] + rv * 0.005) * (P.sh > 0 ? 0.2 : 1) * (P.tough || 1));
-      P.vx += nx * (2 + rv * 0.2);
-      P.vz += nz * (2 + rv * 0.2);
-      // удар в заднее крыло разворачивает
-      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -1.5, 1.5);
+      shove(P, c, nx, nz, rv, 2 + rv * 0.2, 0.35);
+      // удар в заднее крыло разворачивает: чем быстрее сошлись, тем сильнее
+      const q = Math.min(1.5, rv * 0.17);
+      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -q, q);
       shake = Math.min(1, shake + 0.35);
       if (P.dmg >= 1 || wk) crashMe(0, 0, 1, c.name);
     }
   } else if (!c.isNet && !me && e.his > 9 && rv > 9 && !e.rear) {
-    const v = e.his;
-    P.vx += nx * v * 0.25;
-    P.vz += nz * v * 0.25;
+    shove(P, c, nx, nz, rv, e.his * 0.25);
     if (dead) crashMe(0, 0, rv > 24, c.name);
   } else if (dead) crashMe(0, 0, P.nosOn);
 }
@@ -5222,6 +5221,14 @@ function step(dt) {
   if (st == 'grid') SC.warm(dt, cd, I.th);
   I.hold = !go;
   if (go) unstick(dt);
+  // остаток шага, показанный вперёд в прошлом кадре, снимаем
+  if (P.ex_) {
+    P.x -= P.ex_[0];
+    P.z -= P.ex_[1];
+    P.yaw -= P.ex_[2];
+    P.alt = Math.max(0, P.alt - P.ex_[3]);
+    P.ex_ = null;
+  }
   acc += dt;
   let k = 0;
   if (P.wr) {
@@ -5230,10 +5237,16 @@ function step(dt) {
     // докатился до черты кубарем: на итогах машина уже целая
     if (P.wrT > 3.1 && (st == 'race' || (st == 'finish' && P.fin != null))) respawn();
   } else {
-    /* весь кадр целиком, без остатка: иначе мир мелко дрожит относительно машины */ const n = clamp(Math.ceil(dt / H - 0.02), 1, 26),
-      h = Math.min(dt / n, H * 1.02);
-    for (; k < n; k++) P.step(h, I);
-    acc = 0;
+    // шаг всегда 1/240 с: на 30 и на 144 кадрах машина едет одинаково (check: tools/phys/hz.mjs).
+    // Остаток короче шага показываем вперёд по ходу, иначе мир мелко дрожит относительно машины
+    const n = clamp(Math.floor(acc / H + 0.02), 0, 26);
+    for (; k < n; k++) P.step(H, I);
+    acc = clamp(acc - n * H, -H, H);
+    P.ex_ = [P.vx * acc, P.vz * acc, P.r * acc, P.air > 0.03 ? P.va * acc : 0];
+    P.x += P.ex_[0];
+    P.z += P.ex_[1];
+    P.yaw += P.ex_[2];
+    P.alt = Math.max(0, P.alt + P.ex_[3]);
   }
   if (P.ghost > 0) P.ghost -= dt;
   for (const c of riv) {

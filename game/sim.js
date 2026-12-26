@@ -623,6 +623,7 @@ export class Car {
   }
   place(s, d) {
     const f = frame(this.T, s, this.f);
+    this.ex_ = null;
     this.s = f.s;
     this.dist = s;
     this.d = d;
@@ -1028,8 +1029,9 @@ export class Car {
     this.dia = this.br ? 1 : 0;
     this.relocate();
     this.fly(dt);
-    if (T.free && this.air > 0.05) {
-      const a = I.st * 0.22 * dt;
+    // в полёте машина летит туда, куда вылетела: сама к дороге не доворачивает. Рулём можно чуть поправить
+    if (this.air > 0.05) {
+      const a = I.st * (T.free ? 0.22 : 0.3) * dt;
       this.yaw += a;
       const c = Math.cos(a),
         n = Math.sin(a),
@@ -1037,23 +1039,6 @@ export class Car {
       this.vz = this.vz * c - this.vx * n;
       this.vx = X;
       this.r *= 1 - dt * 2.5;
-    }
-    if (this.air > 0.05 && sp > 8 && !T.free) {
-      const h = Math.atan2(f.tx, f.tz),
-        q = Math.atan2(this.vx, this.vz);
-      let e = h - clamp(this.d * 0.02, -0.14, 0.14) - q;
-      e = Math.atan2(Math.sin(e), Math.cos(e));
-      if (Math.abs(e) < 1.2) {
-        const a = (f.k * sp * (help ? 0.95 : 0.6) + e * (help ? 1.6 : 0.6) + I.st * 0.12) * dt,
-          c = Math.cos(a),
-          n = Math.sin(a),
-          X = this.vx * c + this.vz * n,
-          Z = this.vz * c - this.vx * n;
-        this.vx = X;
-        this.vz = Z;
-        this.yaw += a;
-        this.r *= 1 - dt * 2.5;
-      }
     }
     this.susp(dt, this.ax, this.ay, DF);
     this.walls();
@@ -2180,6 +2165,17 @@ const PAD = c => {
   HEFT = c => Math.sqrt((c.rd ? c.rd.ram : c.me ? c.ram : 1) || 1),
   BOUNCE = 1.18, // сколько скорости сближения уходит в толчок: немного упруго
   SPIN = 0.4;
+// добавка к удару: её отдаёт тот, кто бил, и только из того, что осталось от скорости сближения. Из ничего скорость не берётся
+export function shove(P, c, nx, nz, rv, want, part = 0.5) {
+  const mp = HEFT(P),
+    mc = HEFT(c),
+    k = Math.min(want, (part * rv * mc) / (mp + mc)),
+    f = c.f;
+  P.vx += nx * k;
+  P.vz += nz * k;
+  c.push?.((-(nx * f.tx + nz * f.tz) * k * mp) / mc, (-(nx * f.tz - nz * f.tx) * k * mp) / mc, 0);
+  return k;
+}
 export function collide(P, rivals, ev = []) {
   let hit = 0;
   const cs = c => {

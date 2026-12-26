@@ -116,7 +116,7 @@ export function load(map, opt = {}) {
   const real = {
     trk, P, riv: [], AR: null, PL, PO: null, PKS: null, OPT, CARS, CITY, CUR: null, M: modes.MODES[0], MODES: modes.MODES, st: 'race', tRace: 0, RUN: {}, ARMS, HUNT,
     UPS: modes.UPS, UPM: modes.UPM, FAVK: perk.FAVK ?? 1.5, PERK: perk.PERK || {}, wearFx: partfx.wearFx || (R => R), fxOf: partfx.fxOf,
-    WIT: brain.WIT, soulOf: brain.soulOf, fxNow: () => null, Rival: sim.Rival, Car: sim.Car, frame: sim.frame, groundY: sim.groundY, locate: sim.locate, clamp: sim.clamp, lerp: sim.lerp, sstep: sim.sstep, collide: sim.collide, pilot: sim.pilot,
+    WIT: brain.WIT, soulOf: brain.soulOf, fxNow: () => null, shove: sim.shove, Rival: sim.Rival, Car: sim.Car, frame: sim.frame, groundY: sim.groundY, locate: sim.locate, clamp: sim.clamp, lerp: sim.lerp, sstep: sim.sstep, collide: sim.collide, pilot: sim.pilot,
     T: T3, cam, H: 1 / 240, acc: 0, I: { th: 0, br: 0, st: 0, hb: 0, nos: 0 }, dOff: 0, U: { time: { value: 0 }, gust: { value: { z: 0 } } }, window: globalThis, performance: { now: () => SIM.t * 1000 },
     KC: null, TUT: null, HU: null, SO: null, SF: { hit: () => 0, land() {}, kind: 0, lift() {}, reset() {} }, RN: null, VO: null, TOLD: {}, STAT: {}, STARS: {}, DONE: {}, spi: 0, spA: [], NK: 1, slow: 0, slowK: 1, hs: 0, calm: 1, shake: 0, cd: 9, lamps: 5, lapT: 0, lapsT: [], bestS: null, bestR: null, bestG: null, curG: [], valid: true, fin: null, overT: 0, touch: 0, msgT: 0, kcAt: 0,
     CF: k => (S.CUR && S.CUR[k] != null ? S.CUR[k] : OPT[k]), store: { get: (k, d) => d, set() {} }, upOf: () => OPT.up ?? 8,
