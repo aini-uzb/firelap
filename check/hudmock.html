@@ -51,6 +51,11 @@ const S = {
   kill() { live.KC = { c: riv[0] }; document.body.classList.add('kc'); HU.kill(P, riv[0], 1); HU.card($('kcT'), '#2fe07f', 'Ты сбил', riv[0].name, 1, 'Таран, +80 ₽', P, riv[0]); },
 };
 HU.reset(); S[s]?.(); const t0 = performance.now(); let last = t0;
-const go = () => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; HU.frame(dt); r.setRenderTarget(null); r.clear(); HU.draw(); window.__done = n - t0 > TT * 1000; requestAnimationFrame(go); }; go();
+// цена: машины едут, цифры меняются, каждые две секунды событие; мерим только приборы
+const CST = +(Q.get('cost') || 0), C_ = { t: 0, max: 0, k: 0, n: 0, all: 0, calls: 0 };
+const ride = dt => { const k = C_.all++, T = k / 60; P.speed = speed + 9 * Math.sin(T); P.rpm = 5200 + 2600 * Math.sin(T * 1.7); P.nosOn = T % 6 > 3; P.nosM = 1; P.nos = 0.5 + 0.45 * Math.cos(T); g.lapT += dt;
+  for (const c of [P, ...riv]) { c.s += (c == P ? P.speed : speed + 6 * Math.sin(T * 0.7 + c.i)) * dt; c.dist = c.s; const f = frame(trk, c.s), u = (c.s / ds) % 1; c.x = f.x + f.tx * u * ds + f.tz * c.d; c.z = f.z + f.tz * u * ds - f.tx * c.d; c.yaw = Math.atan2(f.tx, f.tz); } pose();
+  if (k % 120 == 0) HU.kill(riv[k % 7], riv[(k + 3) % 7], 1); if (k % 170 == 0) HU.hit(riv[2], 1, 0.5, riv[2].name); if (k % 300 == 0) msg('Последний круг', '1:21,200'); AR.lock = k % 400 < 200 ? riv[0] : null; };
+const go = () => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (CST) ride(1 / 60); const a = performance.now(); HU.frame(CST ? 1 / 60 : dt); r.setRenderTarget(null); r.info.autoReset = false; r.info.reset(); r.clear(); HU.draw(); const e = performance.now() - a; if (CST && C_.all > 60) { C_.t += e; C_.k++; C_.max = Math.max(C_.max, e); C_.n += HU.gl.n; C_.calls = r.info.render.calls; } window.__cost = { ms: C_.t / C_.k, max: C_.max, calls: C_.calls, n: C_.n / C_.k, all: C_.all }; window.__done = CST ? C_.all >= CST : n - t0 > TT * 1000; requestAnimationFrame(go); }; go();
 window.__ok = 1;
 </script></body></html>

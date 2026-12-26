@@ -89,6 +89,8 @@ const RANK = [
   [/^(Поехали|Идеальный старт|Круг |\d+:\d)/, 3, 1.5, ''],
   [/^(Щит выдержал|Ударная волна)/, 2, 0.6, 'good'],
 ];
+// линия дороги на карте: широкий слабый свет, свет поуже, белое ядро
+const ROAD = [['rgba(150,60,255,.22)', 2.9], ['rgba(178,84,255,.62)', 1.55], ['#f3e6ff', 0.72]];
 // этого не говорим: полоса нитро и сама вспыхивает, а сбитого показывает строка с машинами
 const MUTE = /^(Нитро|Нитро в прыжке|Двойное нитро|Воздушный мешок)$/;
 
@@ -1292,23 +1294,20 @@ export class Hud {
     const i0 = P.s / trk.ds / Q.n,
       I = Math.floor(i0),
       w = Math.ceil(300 / trk.ds / Q.n),
-      dr = (a, b, col, lw) => {
-        x.strokeStyle = col;
-        x.lineWidth = lw * u * px;
-        x.beginPath();
-        // одной чертой: у полупрозрачной линии на стыках кусков не видно точек
-        const n = trk.N,
-          i1 = a * Q.n,
-          i2 = b * Q.n;
-        for (let i = i1; i <= i2; i += 3) {
-          const q = ((i % n) + n) % n;
-          i > i1 ? x.lineTo(trk.x[q], trk.z[q]) : x.moveTo(trk.x[q], trk.z[q]);
-        }
-        x.stroke();
-      };
-    dr(I - Math.ceil(w * 0.5), I + w, 'rgba(150,60,255,.22)', 2.9);
-    dr(I - Math.ceil(w * 0.5), I + w, 'rgba(178,84,255,.62)', 1.55);
-    dr(I - Math.ceil(w * 0.5), I + w, '#f3e6ff', 0.72);
+      n = trk.N,
+      i1 = (I - Math.ceil(w * 0.5)) * Q.n,
+      i2 = (I + w) * Q.n;
+    // одной чертой: у полупрозрачной линии на стыках кусков не видно точек. Сам путь собирается один раз, обводится трижды
+    x.beginPath();
+    for (let i = i1; i <= i2; i += 3) {
+      const q = ((i % n) + n) % n;
+      i > i1 ? x.lineTo(trk.x[q], trk.z[q]) : x.moveTo(trk.x[q], trk.z[q]);
+    }
+    for (const [col, lw] of ROAD) {
+      x.strokeStyle = col;
+      x.lineWidth = lw * u * px;
+      x.stroke();
+    }
     // короткие пути жёлтым: видно, где съехать и где вернёшься
     for (const { p, b } of Q.br) {
       let d = b.s0 - P.s;

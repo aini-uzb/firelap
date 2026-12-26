@@ -67,12 +67,12 @@ body:is(.dead, .kc) #hud { transition: none; }
 .vz-li .me i { width: 1.5rem; height: 1.75rem; border-radius: 0; box-shadow: none; background: #fff; clip-path: polygon(50% 0, 98% 100%, 50% 74%, 2% 100%); }
 
 /* ---------- время. Убывает: под ним тает линия */
-.vz-ti { position: absolute; right: calc(3.4rem + var(--sx, 0px)); top: 2.6rem; display: grid; grid-template-columns: auto auto; column-gap: 1.6rem; row-gap: 0.9rem; align-items: center; justify-items: end; text-shadow: var(--sh); contain: layout style; }
-.vz-ti b { grid-column: 2; font: 850 4.2rem/1 Geologica, var(--c); font-variation-settings: var(--it); font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
+.vz-ti { position: absolute; right: calc(3.4rem + var(--sx, 0px)); top: 1.4rem; width: 32rem; height: 7.4rem; padding-top: 1.2rem; box-sizing: border-box; text-align: right; text-shadow: var(--sh); contain: strict; white-space: nowrap; }
+.vz-ti b { position: absolute; right: 0; top: 1.2rem; font: 850 4.2rem/1 Geologica, var(--c); font-variation-settings: var(--it); font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
 .vz-ti.hot b { color: #ff6b84; }
-.vz-ti em { grid-column: 1; grid-row: 1; font: italic 850 2.1rem/1 var(--c); color: #ff8b9b; font-variant-numeric: tabular-nums; }
+.vz-ti em { position: absolute; right: 18.6rem; top: 2.3rem; font: italic 850 2.1rem/1 var(--c); color: #ff8b9b; font-variant-numeric: tabular-nums; }
 .vz-ti em.up { color: #6dffae; }
-.vz .vz-ti u { grid-column: 1/-1; width: 17rem; }
+.vz .vz-ti u { position: absolute; right: 0; top: 6.3rem; width: 17rem; }
 .vz .vz-ti u s { transform-origin: 100% 50%; }
 .vz .vz-ti.hot u s { background: #ffd9de; box-shadow: 0 0 1rem 0.14rem rgba(255, 50, 80, 0.95); }
 
