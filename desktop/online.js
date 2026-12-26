@@ -6,6 +6,7 @@
   const cfg = window.__peerCfg || {}; // свой сервер связи: desktop/settings.json → peer
   const say = m => Object.assign(new Error(m), {});
   const NONET = 'Сервер связи не отвечает. Проверь интернет и попробуй ещё раз';
+  const NOROOM = 'Такой комнаты нет. Проверь код и что друг не закрыл игру';
   const NOP2P = 'Комната найдена, но соединиться с другом не вышло. Включите оба Radmin VPN или другую сеть и попробуйте снова';
 
   // открыть «адрес» на сервере связи; id=null — случайный
@@ -66,6 +67,14 @@
       c.send({ q });
     }
     add(c) {
+      let gone = 0;
+      const bye = () => {
+        if (gone++) return;
+        this.C.delete(c.peer);
+        if (this.dead) return;
+        if (this.hub) { this.L.delete(c.peer); for (const k of this.C.values()) if (k.open) k.send({ x: c.peer }); this.ping(); c.close?.(); }
+        else { this.leave(); for (const o of [...this.cbs]) o.drop?.(this.why || ''); }
+      };
       this.C.set(c.peer, c);
       if (this.hub) {
         for (const o of this.peers()) if (o.peer !== c.peer) this.push(c, o.peer, o.presence);
@@ -82,28 +91,38 @@
             if (this.hub) this.cast(who, d, c.peer);
           }
         if (m.x && !this.hub) { this.L.delete(m.x); this.ping(); }
+        if (m.bye) { this.why = this.hub ? '' : m.bye === 2 ? 'soon' : 'bye'; bye(); }
       });
-      let gone = 0;
-      const bye = () => {
-        if (gone++) return;
-        this.C.delete(c.peer);
-        if (this.dead) return;
-        if (this.hub) { this.L.delete(c.peer); for (const k of this.C.values()) if (k.open) k.send({ x: c.peer }); this.ping(); }
-        else { this.leave(); for (const o of [...this.cbs]) o.drop?.(); }
-      };
       c.on('close', bye);
       c.on('error', bye);
       c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') bye(); });
     }
-    async leave() { if (this.dead) return; this.dead = true; this.p.destroy(); }
+    // уходим сами: сначала говорим об этом друзьям, иначе у них выход не отличить от обрыва связи
+    // now: страница закрывается, ждать отправки нельзя. 2: игра только перезапускается и сейчас вернётся
+    async leave(now) {
+      if (this.dead) return;
+      this.dead = true;
+      for (const c of this.C.values()) try { if (c.open) c.send({ bye: now === 2 ? 2 : 1 }); } catch {}
+      const p = this.p;
+      if (this.C.size && !now) await new Promise(q => setTimeout(q, 60));
+      p.destroy();
+    }
   }
 
   let cur = null;
-  async function join(name) {
+  // as: 'host' только хозяин (адрес занят: ошибка busy), 'guest' только гость (адреса нет: ошибка none), без слова кто первый, тот и узел.
+  // Гость узлом быть не должен: он выйдет, и комната рассыплется у всех
+  async function join(name, as) {
     const id = PREFIX + name;
-    let p, hub = true;
-    try { p = await openPeer(id); }
-    catch (e) { if (e.type !== 'unavailable-id') throw e; hub = false; p = await openPeer(null); }
+    let p, hub = as !== 'guest';
+    if (hub)
+      try { p = await openPeer(id); }
+      catch (e) {
+        if (e.type !== 'unavailable-id') throw e;
+        if (as === 'host') throw Object.assign(e, { busy: 1 });
+        hub = false;
+      }
+    p ||= await openPeer(null);
     const R = new Room(p, hub);
     if (hub) p.on('connection', c => c.on('open', () => (R.C.size < 8 ? R.add(c) : c.close())));
     else {
@@ -112,7 +131,7 @@
         await new Promise((ok, no) => {
           const t = setTimeout(() => no(say(NOP2P)), 15000);
           c.once('open', () => { clearTimeout(t); ok(); });
-          p.on('error', () => { clearTimeout(t); no(say(NOP2P)); });
+          p.on('error', e => { clearTimeout(t); no(Object.assign(say(e.type === 'peer-unavailable' ? NOROOM : NOP2P), { none: e.type === 'peer-unavailable' })); });
         });
       } catch (e) { p.destroy(); throw e; }
       R.add(c);
@@ -120,9 +139,10 @@
     cur = R;
     return R;
   }
-  addEventListener('pagehide', () => cur?.leave());
+  addEventListener('pagehide', () => cur?.leave(window.__again ? 2 : 1));
   // «Подарить миллион» есть только у владельца онлайн-версии, здесь для него пустые заглушки
-  const room = { join, peers: () => [], presence: async () => {}, on() {}, onPeers: () => () => {}, emit: async () => {} };
+  // sure: кто вышел, тот вышел. Соединение прямое, ждать, что друг сам появится снова, незачем
+  const room = { sure: true, join, peers: () => [], presence: async () => {}, on() {}, onPeers: () => () => {}, emit: async () => {} };
   window.claude = { use: async n => (n === 'room' ? room : null) };
   window.__room = room;
 })();

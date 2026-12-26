@@ -141,7 +141,7 @@ vec3 fire(sampler2D s,sampler2D m,float f){float i=min(floor(f),23.),w=clamp(f-i
  return mix(textureLod(s,(c5(i)+clamp(u-fl*w,.01,.99))*.2,lod).rgb,textureLod(s,(c5(i+1.)+clamp(u+fl*(1.-w),.01,.99))*.2,lod).rgb,w);}
 vec3 heat(float h){vec3 c=mix(vec3(1.,.13,.010),vec3(1.,.25,.022),smoothstep(.03,.40,h));c=mix(c,vec3(1.,.42,.07),smoothstep(.36,.72,h));return mix(c,vec3(1.,.66,.26),smoothstep(.72,1.,h));}
 void main(){float Z=ez(gl_FragCoord.xy*rs),sf=clamp((Z-vz)/pr.w,0.,1.);if(sf<=0.)discard;float al=pr.y*sf*(2.-sf);vec3 o=vec3(0.);float A=0.;vec2 e=q*2.-1.;float r=length(e);
- if(ty<2){float f=floor(pr.x),h=float(ty);vec3 s=mix(sm(mod(f,64.),h),sm(mod(f+1.,64.),h),pr.x-f);float k=cl.a;A=smoothstep(k*.85,k*.85+.28+.5*(1.-k),s.g)*smoothstep(1.,.8,max(abs(e.x),abs(e.y)));A*=al;o=cl.rgb*(lt+sunC*(.16+1.05*s.r))*A;}
+ if(ty<2){float f=floor(pr.x),h=float(ty);vec3 s=mix(sm(mod(f,64.),h),sm(mod(f+1.,64.),h),pr.x-f);float k=cl.a;A=smoothstep(k*.80,k*.80+.46+.44*(1.-k),s.g)*smoothstep(1.,.55,r);/* край мягкий: клубы сливаются в дым, а не висят комками ваты */A*=al;o=cl.rgb*(lt+sunC*(.16+1.05*s.r))*A;}
  else if(ty<4){vec3 s=ty==2?fire(tA,tAv,pr.x):fire(tB,tBv,pr.x);float h=s.r*cl.a,hp=1.8;A=s.g*al;vec3 c=heat(h);{float m=max(cl.r,max(cl.g,cl.b));if(m>0.){c=mix(c,mix(pow(cl.rgb/m,vec3(1.35)),vec3(1.),smoothstep(.80,1.10,h)*.55),.88)*.78;h*=.92;hp=2.9;}}
   vec3 sk=vec3(.060,.056,.054)*(lt+sunC*(.10+.95*s.b));o=(c*pow(h,hp)*4.8*ek+sk*(1.-smoothstep(.02,.22,h)))*A;}
  else if(ty==4){float f=floor(pr.x);vec2 u=clamp(q,.012,.988);vec3 s=mix(textureLod(tF,(vec2(mod(f,8.),7.-floor(f/8.))+u)/8.,lod).rgb,textureLod(tF,(vec2(mod(mod(f+1.,64.),8.),7.-floor(mod(f+1.,64.)/8.))+u)/8.,lod).rgb,pr.x-f);s*=s;
@@ -799,6 +799,15 @@ void main(){float T=t-a.w,u=T/max(b.w,.001);q=position.xy;cl=c;ag=u;if(u<0.||u>=
           if (p.m === 0) a *= (1 - u) * (1 - u);
           else if (p.m === 1) a *= 1 - u;
           w = p.k === 5 ? p.h : p.sd;
+        }
+        if (!this.show && p.k < 5) {
+          // дорога должна читаться: клуб, который закрывает середину кадра, после первой вспышки становится прозрачнее
+          const D = Math.max(1, -(E[2] * p.x + E[6] * p.y + E[10] * p.z + E[14])),
+            k = p.s / D - 0.1;
+          if (k > 0) {
+            const X = Math.max(0, Math.abs(E[0] * p.x + E[4] * p.y + E[8] * p.z + E[12]) / D - (k + 0.1) * 0.6);
+            if (X < 0.3) a *= 1 - (p.k < 2 ? 0.62 : 0.5) * Math.min(1, k * 4.5) * (1 - X / 0.3) * Math.min(1, Math.max(0, p.L - p.l - 0.07) / 0.16);
+          }
         }
         if (fo && p.k < 5) {
           // первые мгновения взрыв закрывает всё, потом в дыму открывается окно на машину

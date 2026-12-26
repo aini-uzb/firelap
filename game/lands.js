@@ -1,6 +1,7 @@
 // Открытые карты: путь дороги, холмы, вода, участки. Только числа и формулы, без графики: этот же файл читают физика и мастерская карт (tools/land).
 // Дорога задана вершинами [x, z, радиус поворота]: между ними прямые, в вершинах дуги. Старт в точке (0, -120), едем к +z. Влево это +x.
 import { noise } from './noise.js';
+import { more } from './lands_new.js';
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x)),
   mix = (a, b, t) => a + (b - a) * t;
@@ -24,6 +25,7 @@ export const ridge = (x, z, f, k = 0) => {
 // ---------- карта «Лес и холмы»
 const LES = {
   id: 'les',
+  kin: 'les', // чьи деревья, поверхности и постройки
   half: 7.5,
   start: [0, -120],
   sea: 4, // уровень воды: всё, что ниже, становится озером
@@ -219,6 +221,7 @@ const ISLES = [
 ];
 const SEAM = {
   id: 'sea',
+  kin: 'sea', // чьи деревья, поверхности и постройки
   half: 7.5,
   start: [0, -120],
   sea: 2,
@@ -371,6 +374,7 @@ const RIVER = [
 ];
 const RED = {
   id: 'red',
+  kin: 'red', // чьи деревья, поверхности и постройки
   half: 7.5,
   start: [0, -120],
   sea: 4,
@@ -609,5 +613,8 @@ export const within = (L, Q, s) => {
   return b;
 };
 export const LANDS = { les: LES, sea: SEAM, red: RED };
-// номер карты в сохранении: 0 город, дальше открытые
-export const LANDN = [null, 'les', 'sea', 'red'];
+// новые карты и короткие кольца: lands_new.js. Там же порядок номеров, начиная с четвёртого
+const NEW = more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, seg, poly });
+Object.assign(LANDS, NEW.lands);
+// номер карты в сохранении: 0 город, дальше открытые. Номер навсегда: новое только в конец
+export const LANDN = [null, 'les', 'sea', 'red', ...NEW.order];

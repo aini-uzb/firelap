@@ -689,6 +689,7 @@ export class Play {
       scene.add(this.halo);
     }
     T_.pk = L.filter(e => e.t == 0 && e.s != null && !e.jp);
+    T_.med = L.filter(e => e.t == 1 && e.s != null && !e.jp); // аптечки: битый соперник тоже едет чиниться
     for (const e of L) {
       e.hx = e.x;
       e.hy = e.Y;
@@ -764,12 +765,12 @@ export class Play {
     this.cars.push(c);
   }
   // заслон: две машины поперёк и проезд сбоку
-  block(P) {
+  block(P, easy) {
     const T_ = this.T;
     for (let g = 230; g < 420; g += 10) {
       const s = (((P.dist + g) % T_.L) + T_.L) % T_.L,
         i = Math.floor(s / T_.ds) % T_.N;
-      if (Math.abs(T_.k[i]) > 0.003 || T_.inTun(s) || T_.ramps.some(r => Math.abs(r.s - s) < 40)) continue;
+      if (Math.abs(T_.k[i]) > 0.003 || (easy && !easy(i)) || T_.inTun(s) || T_.ramps.some(r => Math.abs(r.s - s) < 40)) continue;
       const gap = this.R() < 0.5 ? 1 : -1;
       this.cars = this.cars.filter(c => {
         let e = Math.abs(c.s - s);
@@ -799,7 +800,7 @@ export class Play {
         this.pose(c);
         this.cars.push(c);
       }
-      return true;
+      return [s, (gap * (5.55 + HALF)) / 2, HALF - 5.55]; // где свободный проезд
     }
     return false;
   }

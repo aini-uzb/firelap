@@ -72,6 +72,8 @@ SETS = dict(
     les=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q) for q in 'mead need leaf mrok grav pebb farr'.split()],
     sea=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn'), ('g', 'soil')] + [('n', q) for q in 'mead need crok grav pebb farr sand'.split()],
     red=[('g', 'asph'), ('g', 'asp2')] + [('n', q) for q in 'rsol dsrt rrok grav pebb farr sand'.split()],
+    # мощёная карта («Ташкент», «Сухой порт»): город и природа вместе. Быстро, без исходников, из готовых наборов её же собирает mix.py
+    urb=[('g', 'asph'), ('g', 'asp2'), ('g', 'lawn')] + [('n', q) for q in 'mead leaf crok grav pebb farr'.split()] + [('g', 'slab'), ('g', 'pave')],
 )
 LO = 512  # с этой ступени и мельче всё лежит в общем файле и грузится сразу
 

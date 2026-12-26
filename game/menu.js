@@ -1,6 +1,6 @@
 // Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
+import { el, key, label, group, seg, flip, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
 import { DRIVE } from './real.js';
 import { PERK, ICON, kindOf } from './perk.js';
@@ -36,11 +36,12 @@ export function initMenu(g) {
 
   // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры в городе, 22 город, 23 лес, 24 побережье, 25 каньон, дальше ступени на открытых картах
   const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon', ...CAREER.slice(14).map((_, i) => 'w' + (i + 15))],
-    wayShot = i => (i < 14 ? 8 + i : 12 + i),
+    tile = k => `url(assets/tiles/${typeof k == 'string' ? k : SHOTS[k]}.webp)`, // у новых трасс вместо номера имя картинки
+    wayShot = i => (i < 14 ? 8 + i : i < 29 ? 12 + i : trackOf(CAREER[i].map).k),
     shot = (k, c = 'x-shot') => {
       const s = el('span', c),
         i = el('i');
-      i.style.backgroundImage = `url(assets/tiles/${SHOTS[k]}.webp)`;
+      i.style.backgroundImage = tile(k);
       s.append(i);
       s.setAttribute('aria-hidden', 'true');
       return s;
@@ -248,7 +249,7 @@ export function initMenu(g) {
       b.style.setProperty('--p', p.toFixed(3));
       b.querySelector('.dot')?.remove();
       if (b.dataset.to == 'day' && rd) b.append(el('i', 'dot', rd));
-      if (b.dataset.to == 'map') b.querySelector('.x-shot i').style.backgroundImage = `url(assets/tiles/${SHOTS[trackOf(OPT.dmap).k]}.webp)`;
+      if (b.dataset.to == 'map') b.querySelector('.x-shot i').style.backgroundImage = tile(trackOf(OPT.dmap).k);
     }
   };
 
@@ -597,7 +598,8 @@ export function initMenu(g) {
   };
   // дорога карьеры: светящаяся линия, как карта в гонке. Впереди она тонкая, с засечками шкалы, пройденное горит
   // Глав столько же, сколько карт, у каждой своя дорога: chap открытая глава, CH[chap] номера её ступеней
-  const CH = MAPS.map(m => CAREER.map((_, i) => i).filter(i => (CAREER[i].map | 0) == m.id)).filter(L => L.length),
+  const CM = MAPS.filter(m => CAREER.some(s => (s.map | 0) == m.id)), // карты, на которых есть глава: у коротких трасс её нет
+    CH = CM.map(m => CAREER.map((_, i) => i).filter(i => (CAREER[i].map | 0) == m.id)),
     chapOf = i => CH.findIndex(L => L.includes(i)),
     ROAD = { p: [], at: [] };
   let chap = Math.max(0, chapOf(OPT.stage)),
@@ -693,7 +695,7 @@ export function initMenu(g) {
       p = el('div', 'x-pane');
     p.append(
       el('h2', 'x-name', s.n),
-      el('p', 'x-kind' + (s.boss ? ' stop' : ''), MAPS[chap].n + ', ступень ' + (CH[chap].indexOf(i) + 1)),
+      el('p', 'x-kind' + (s.boss ? ' stop' : ''), CM[chap].n + ', ступень ' + (CH[chap].indexOf(i) + 1)),
       el('p', 'x-text', s.t),
       facts([
         ['Заезд', m.n],
@@ -706,7 +708,7 @@ export function initMenu(g) {
     fill('way', 'l', p);
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
-    fill('way', 'r', w, track(), key('Ролик главы', () => g.FILM.chapter(chap, MAPS[chap]), 'sm'));
+    fill('way', 'r', w, track(), CM[chap].film && key('Ролик главы', () => g.FILM.chapter(chap, CM[chap]), 'sm'));
     main(op ? 'На старт' : 'Закрыто', op, op ? FL.why() : 'Сначала пройди «' + CAREER[i - 1].n + '»', FL.go);
   };
   const chapBar = $('xchap');
@@ -715,7 +717,7 @@ export function initMenu(g) {
     if (now >= 0 && now != chap) ((chap = now), layRoad());
     chapBar.replaceChildren(
       seg(
-        CH.map((L, k) => [k, MAPS[k].n + '  ' + L.filter(i => g.career()[i]).length + '/' + L.length]),
+        CH.map((L, k) => [k, (CM.length > 5 ? CM[k].sn : CM[k].n) + '  ' + L.filter(i => g.career()[i]).length + '/' + L.length]),
         chap,
         k => {
           // новая глава: выбрана первая непройденная открытая ступень
@@ -726,7 +728,7 @@ export function initMenu(g) {
           M.way();
           g.head();
           chapBar.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
-          g.FILM.chapter(k, MAPS[k], 1);
+          if (CM[k].film) g.FILM.chapter(k, CM[k], 1);
         },
       ),
     );
@@ -961,7 +963,16 @@ export function initMenu(g) {
     }
     o.map ??= OPT.map;
     if (N.host) o.map = OPT.map;
-    rw('Карта', 'map', MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]));
+    {
+      const L = MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]);
+      if (L.length < 5) rw('Карта', 'map', L);
+      else {
+        // карт много: листаются стрелками, в строку они не помещаются
+        const d = el('div', 'x-row');
+        d.append(el('span', '', 'Карта'), flip(L, o.map, v => g.nsetTo('map', v), 'Карта'));
+        rs.append(d);
+      }
+    }
     rw('Время', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]);
     rw('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]);
     rw('Машины города', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]);
