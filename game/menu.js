@@ -708,7 +708,9 @@ export function initMenu(g) {
     fill('way', 'l', p);
     const w = el('div', 'x-pane x-pay');
     w.append(el('span', 'x-cap', n ? 'За повтор' : 'Награда'), el('b', '', rub(n ? s.pay * 0.15 : s.pay)));
-    fill('way', 'r', w, track(), CM[chap].film && key('Ролик главы', () => g.FILM.chapter(chap, CM[chap]), 'sm'));
+    const tr = track();
+    if (CM[chap].film) tr.firstChild.append(key('Ролик', () => g.FILM.chapter(chap, CM[chap]), 'sm')); // на снимке трассы: под колонкой уже дорога карьеры
+    fill('way', 'r', w, tr);
     main(op ? 'На старт' : 'Закрыто', op, op ? FL.why() : 'Сначала пройди «' + CAREER[i - 1].n + '»', FL.go);
   };
   const chapBar = $('xchap');
