@@ -80,7 +80,11 @@ export function plan(c) {
     }
   // ---------- дома
   const blok = (s, sd, off, h) => put('blok', spot(s, sd, off + h.d / 2), h.w / 2 + 0.6, h.d / 2 + 0.6, { m: 5, out: 4, gap: 1.5, h }),
-    glas = (s, sd, off, h) => put('glas', spot(s, sd, off + h.d / 2), h.w / 2 + 1.5, h.d / 2 + 1.5, { m: 6, out: 4, gap: 5, h }),
+    glas = (s, sd, off, h) => {
+      const p = spot(s, sd, off + h.d / 2);
+      if (Math.hypot(p.x - o.ring.x, p.z - o.ring.z) < 210) h.n = Math.min(h.n, 6); // кольцо не заслоняем
+      return put('glas', p, h.w / 2 + 1.5, h.d / 2 + 1.5, { m: 6, out: 4, gap: 5, h });
+    },
     hB = () => ({ w: 26 + R() * 18, d: 13 + R() * 2, n: 3 + ((R() * 3) | 0), c: P(CREAM), ac: P(TURQ), sg: (R() * 40) | 0, dome: R() < 0.3 }),
     hG = (a, b) => ({ w: 22 + R() * 10, d: 20 + R() * 8, n: a + ((R() * (b - a)) | 0), c: P(TINT), ac: P([0x35ffe0, 0xffb14a, 0x35ffe0]), v: (R() * 3) | 0 }),
     row = (s0, s1, sd, off, f, h, gap) => {
