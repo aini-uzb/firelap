@@ -1934,7 +1934,7 @@ export class Rival {
       const pw = this.pw || 1,
         v_ = this.v / K, // сильнее в K раз: та же машина, но всё происходит в K раз быстрее (скорость ×K, разгон и тормоза ×K²)
         amax =
-          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)) * (v_ < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, v_)) : 1), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90 / (this.finK || 1), 93 / (this.finK || 1), v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
+          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)) * (v_ < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, v_)) : 1), (410000 * pw * (this.fair ? 0.82 : 1) * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90 / (this.finK || 1), 93 / (this.finK || 1), v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
           (DRAG * (this.dragK || 1) * v_ * v_) / MASS -
           f.ty * 9.81 +
           (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, v_)) : 9.4 * (1 - sstep(102, 124, v_))) : 0)) *

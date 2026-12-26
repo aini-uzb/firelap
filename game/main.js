@@ -5344,6 +5344,7 @@ function step(dt) {
       }
       continue;
     }
+    const was = c.dist;
     c.step(
       dt,
       go ? tRace : 0,
@@ -5369,7 +5370,7 @@ function step(dt) {
       vOf(c).repair();
       appear(c);
     }
-    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - Math.min(dt, (c.dist - LAPS() * trk.L) / Math.max(c.v, 5));
+    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - dt * clamp((c.dist - LAPS() * trk.L) / Math.max(c.dist - was, 0.01), 0, 1);
   }
   // все соперники уже на финише: ждём игрока 40 секунд и подводим итог, вечно стоять на трассе нельзя
   if (st == 'race' && LAPS() && !CUR?.net && P.fin == null && !P.wr) {
