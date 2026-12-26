@@ -203,7 +203,7 @@ export function initPages(g, K) {
       v.load();
       v.remove();
     }
-    if (!b || calm || m.kind != 'full') return;
+    if (!b || calm || !m.film) return;
     const v = (vid = el('video', 'x-live'));
     Object.assign(v, { muted: true, loop: true, playsInline: true, src: 'assets/film/map' + m.id + '.webm' });
     v.onplaying = () => v.classList.add('on');
