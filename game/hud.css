@@ -127,7 +127,7 @@ body:is(.dead, .kc) #hud { transition: none; }
 #hud#hud #toast { display: none; }
 
 /* справа под временем */
-#hud#hud #feed { position: absolute; left: auto; right: calc(3.4rem + var(--hx, 0px)); top: 9.4rem; bottom: auto; width: auto; max-width: 56rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.75rem/1 var(--c); text-align: right; }
+#hud#hud #feed { position: absolute; left: auto; right: calc(3.4rem + var(--hx, 0px)); top: 8.7rem; bottom: auto; width: auto; max-width: 56rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.75rem/1 var(--c); text-align: right; }
 #hud#hud #feed div { --t: #c06bff; position: relative; height: 3.2rem; display: flex; align-items: center; gap: 0.8rem; margin: 0; padding: 0 1.4rem 0 5rem; background: radial-gradient(100% 96% at 100% 50%, rgba(9, 5, 34, 0.8), rgba(9, 5, 34, 0.5) 52%, transparent); color: #fff; border: 0; border-radius: 0; text-shadow: var(--sh); box-shadow: none; white-space: nowrap; clip-path: none; animation: vzf 0.24s var(--go); }
 #hud#hud #feed div::after { content: ''; position: absolute; right: 0; top: 12%; bottom: 12%; width: 0.3rem; border-radius: 1rem; background: linear-gradient(var(--t), #fff 50%, var(--t)); box-shadow: 0 0 0.9rem var(--t); }
 #hud#hud #feed .r { --t: #ff3350; color: #ffc4ca; }
@@ -138,13 +138,13 @@ body:is(.dead, .kc) #hud { transition: none; }
 #hud#hud #feed .kl.oth { --t: rgba(200, 190, 235, 0.5); height: 2.8rem; background: linear-gradient(270deg, rgba(9, 5, 34, 0.55), transparent); }
 #hud#hud #feed .kl.oth b { font: italic 650 1.5rem/1.2 var(--c); letter-spacing: 0; color: #cfc8ea; }
 #hud#hud #feed .kl.oth b:last-child { opacity: 0.6; text-decoration: line-through; }
-#hud#hud #feed .kl:is(.my, .die) { height: 5rem; }
+#hud#hud #feed .kl:is(.my, .die) { height: 4.5rem; }
 #hud#hud #feed .kl.my { --t: #2fe07f; background: radial-gradient(100% 86% at 100% 50%, rgba(4, 80, 38, 0.95), rgba(6, 54, 32, 0.7) 52%, transparent); }
 #hud#hud #feed .kl.die { --t: #ff2b3d; background: radial-gradient(100% 86% at 100% 50%, rgba(120, 8, 24, 0.95), rgba(76, 6, 20, 0.7) 52%, transparent); }
 #hud#hud #feed .kl.my :is(b:first-child, em) { color: #8dffbf; }
 #hud#hud #feed .kl.die b:last-child { color: #ff9ca5; }
 .duel { display: inline-flex; align-items: center; gap: 0.3rem; }
-.duel canvas { height: 3.9rem; width: auto; display: block; }
+.duel canvas { height: 3.6rem; width: auto; display: block; }
 /* сбитая машина лежит на крыше, выцветшая */
 .duel .z { transform: scaleY(-1) rotate(9deg); filter: grayscale(0.6) brightness(0.95); }
 .duel > i { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; }

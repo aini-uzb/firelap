@@ -468,6 +468,11 @@ export class Hud {
     for (; nl < 2; nl++) show(this.an[nl], false);
   }
   label(e, t, x, y, o) {
+    // длинное имя не заходит на карту и шкалу внизу и за края экрана
+    const u = this.u,
+      h = (t.length * 0.62 + 0.8) * u,
+      low = y > this.H - 28 * u;
+    x = cl(x, this.sx + (low ? 23 : 1) * u + h, this.W - this.sx - (low ? 28 : 1) * u - h);
     set(e, t);
     show(e, true);
     prop(e, 'opacity', o.toFixed(2));
@@ -584,7 +589,7 @@ export class Hud {
       this.arrange(a);
     }
     const X0 = this.cx + this.kick.x * u,
-      Y0 = this.cy + this.kick.y * u,
+      Y0 = this.cy + Math.min(this.kick.y, 0.7) * u,
       A = this.al,
       emp = P.emp > 0 && !calm ? 0.45 + 0.55 * +(Math.sin(this.fr * 1.7) * Math.sin(this.fr * 0.61) > -0.2) : 1,
       tilt = 0.3;
