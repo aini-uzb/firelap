@@ -5,6 +5,8 @@
 (async () => {
   const g = __g, only = window.__args || '', cv = document.getElementById('gl'), T = g.T, out = [], jpg = [];
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.9; g.OPT.line = 0;
+  // внутри qa.js окно меньше карточки: мир рисуется квадратом 1400 на 1400, потом размер возвращается
+  const DW = ['innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(window, k)]), big = innerHeight < 1000; if (big) { for (const [k] of DW) Object.defineProperty(window, k, { get: () => 1400, configurable: true }); dispatchEvent(new Event('resize')); await new Promise(q => setTimeout(q, 200)); }
   const raf = window.requestAnimationFrame, rnd = Math.random; window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 120)); g.PF.start(0, 0); if (g.HU?.gl) g.HU.gl.draw = () => {}; // без приборов
   const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = cv.width; S.height = cv.height; S.style.cssText = 'position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;background:#000'; document.body.append(S);
   const idx = c => g.CARS.findIndex(q => q.id == c), city = !!g.trk.free, G = g.trk.gr, L = g.trk.L, zone = q => { const [k, u] = q.split(':'); if (!city || k == 't') return L * u; let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * u) % L; };
@@ -93,5 +95,6 @@
       cam(); g.post.first = true; for (let j = 0; j < (q.vw ? 26 : 12); j++) { if (q.vw) cam(); g.draw(); if (j % 4 == 3) await wait(); } g.draw(); x.drawImage(cv, 0, 0); jpg.push(k + ' ' + S.toDataURL('image/jpeg', 0.93)); e.visible = true;
     } catch (er) { out.push(k + ': ' + er.stack.slice(0, 300)); }
   }
-  Math.random = rnd; S.remove(); window.requestAnimationFrame = raf; return { ok: !out.length, out, есть: Object.keys(K).length, jpg };
+  if (big) { for (const [k, d] of DW) Object.defineProperty(window, k, d); dispatchEvent(new Event('resize')); }
+  Math.random = rnd; S.remove(); window.requestAnimationFrame = raf; g.OPT.line = 1; return { ok: !out.length, out, есть: Object.keys(K).length, jpg };
 })();

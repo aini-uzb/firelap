@@ -144,6 +144,16 @@ export function plan(c) {
           hold(p.x, p.z, 3.9);
         }
     }
+  // судейские вышки у шатров
+  if (Z.flat)
+    for (const [u, sd] of [
+      [0.085, 1],
+      [0.33, -1],
+      [0.505, 1],
+      [0.7, 1],
+      [0.845, -1],
+    ])
+      put('judge', spot(Z.flat.s0 + Z.flat.len * u, sd, 13), 5, 4, { m: 4, out: 3, gap: 2 });
   for (const [z, u] of [
     [Z.flat, 0.1],
     [Z.flat, 0.72],
@@ -418,6 +428,12 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
       B.box(-3.4, 3.4, 3.5, 3.8, b, b + 3.4, WHT, PNT);
       rect(-2.2, 2.2, 0.5, 3.4, b + 0.06, 0xffe6bd, WIN);
       for (const u of [-3.1, 3.1]) B.box(u - 0.12, u + 0.12, 0, 3.5, b + 3, b + 3.24, 0xc9d0d0, PNT);
+      // название на крыше, лицом к дороге
+      if (v != 2) {
+        for (let u = -6; u <= 6; u += 3) B.bar(u, top + 0.6, b - 1.6, u, top + 2.4, b - 0.7, 0.14, 0x5a6167, MET);
+        B.box(-6.9, 6.9, top + 0.75, top + 2.65, b - 0.7, b - 0.56, 0x0d2a30, PNT);
+        ad(M4(e.x, e.y, e.z, e.ry), 13.4, 1.68, 2, 0, top + 1.7, b - 0.54);
+      }
     } else if (e.t == 'dome') {
       const r = e.o.h.r;
       at(e.x, e.y, e.z, e.ry);
@@ -529,6 +545,31 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
     side(0);
     B.box(-a + 3, a - 3, 1.7, 1.86, r + 0.2, r + 0.34, TEAL, NEO, 16);
     ad(M4(e.x, e.y, e.z, e.ry), 15, 1.9, 1, 0, 4.1, r * 0.98 + 0.12);
+  }
+  // ---------- судейская вышка: лестница, стеклянная кабина, часы
+  for (const e of PL.S) {
+    if (e.t != 'judge') continue;
+    at(e.x, e.y, e.z, e.ry);
+    for (const x of [-2.4, 2.4]) for (const z of [-1.7, 1.7]) (B.box(x - 0.13, x + 0.13, -e.deep, 5, z - 0.13, z + 0.13, WHT, PNT), B.bar(x, 0.4, z, x, 4.8, -z, 0.1, 0xb9c0c4, MET));
+    for (const z of [-1.7, 1.7]) (B.bar(-2.4, 0.4, z, 2.4, 4.8, z, 0.1, 0xb9c0c4, MET), B.bar(2.4, 0.4, z, -2.4, 4.8, z, 0.1, 0xb9c0c4, MET));
+    B.box(-4.2, 4.2, 5, 5.25, -2.6, 3, 0xb9c0c4, MET);
+    B.box(-3.2, 3.2, 5.25, 6.1, -2.1, 2.1, WHT, PNT);
+    for (let i = 0; i < 4; i++) {
+      const W = i % 2 ? 2.1 : 3.2,
+        q = i % 2 ? 3.2 : 2.1;
+      side(i);
+      rect(-W + 0.1, W - 0.1, 6.1, 7.5, q - 0.08, i ? 0x7fa6b0 : 0xffe6bd, i ? GLS : WIN);
+    }
+    side(0);
+    B.box(-3.6, 3.6, 7.5, 7.75, -2.5, 2.6, 0xd8481e, PNT);
+    for (const z of [2.95]) (B.quad(-4.2, 5.25, z, 4.2, 5.25, z, 4.2, 6.2, z, -4.2, 6.2, z, 0xb9c0c4, HOR), B.quad(4.2, 5.25, z, -4.2, 5.25, z, -4.2, 6.2, z, 4.2, 6.2, z, 0xb9c0c4, HOR));
+    for (let q = 0; q < 9; q++) B.box(-5.6 + q * 0.2, -4.8 + q * 0.2, 0.5 + q * 0.55, 0.58 + q * 0.55, -0.6, 0.6, 0xb9c0c4, MET);
+    B.bar(-5.6, 0, 0.6, -3.8, 5.2, 0.6, 0.12, 0x5a6167, MET);
+    B.bar(-5.6, 0, -0.6, -3.8, 5.2, -0.6, 0.12, 0x5a6167, MET);
+    B.box(-3.2, 3.2, 7.75, 8.75, 1.5, 1.7, 0xd8481e, PNT);
+    ad(M4(e.x, e.y, e.z, e.ry), 6.4, 0.8, 3, 0, 8.25, 1.72);
+    B.box(2.6, 2.75, 7.75, 11, -1.6, -1.45, 0xb9c0c4, MET);
+    B.box(2.52, 2.83, 11, 11.3, -1.68, -1.37, 0xff2a1a, NEO);
   }
   // ---------- насосная: будка, баки, трубы в рассол
   for (const e of PL.S) {
