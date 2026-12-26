@@ -460,6 +460,8 @@ export function frame(T, s, out = {}) {
   out.s = s;
   return out;
 }
+// насколько место s на кольце впереди пройденного пути dist, по короткой стороне
+const apart = (T, s, dist) => ((((s - dist) % T.L) + T.L * 1.5) % T.L) - T.L / 2;
 export function locate(T, x, z, hint) {
   let b = -1,
     bd = 1e9,
@@ -1555,10 +1557,7 @@ export class Rival {
     this.x = b.p[0];
     this.z = b.p[2];
     const l = locate(T, this.x, this.z, this.s);
-    let q = l.s - this.s;
-    if (q > T.L / 2) q -= T.L;
-    if (q < -T.L / 2) q += T.L;
-    this.dist += q;
+    this.dist += apart(T, l.s, this.dist); // пройденный путь всегда сходится с местом на дороге, иначе черту засчитает раньше или позже
     this.s = l.s;
     this.d = l.d;
     frame(T, l.s, this.f);
@@ -1664,6 +1663,7 @@ export class Rival {
       this.rf = null;
       const l = locate(T, this.x, this.z, r.D.s1);
       frame(T, l.s, f);
+      this.dist += apart(T, l.s, this.dist);
       this.s = l.s;
       this.d = clamp(l.d, -HALF + 1, HALF - 1);
       this.dv = this.dy = 0;

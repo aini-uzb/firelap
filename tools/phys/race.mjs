@@ -31,8 +31,9 @@ const cut = (head, end = '\n}') => {
   const b = main.indexOf(end, a);
   return main.slice(a + 1, b + end.length);
 };
-const FN = ['ride', 'rivalTune', 'wreckCar', 'hurt', 'clash', 'impact', 'crashMe', 'respawn', 'killOf', 'armMe', 'modeStep', 'legends', 'dodge', 'grid', 'step', 'endMode', 'trick', 'blast', 'unstick'].filter(n => main.includes('\nfunction ' + n + '('));
-const body = [
+const FN = ['ride', 'rivalTune', 'wreckCar', 'hurt', 'clash', 'impact', 'crashMe', 'respawn', 'killOf', 'armMe', 'modeStep', 'legends', 'dodge', 'grid', 'step', 'endMode', 'trick', 'blast', 'unstick', 'reset', 'ranking', 'endRace', 'finish', 'payout'].filter(n => main.includes('\nfunction ' + n + '('));
+const HEAVY = ['endMode', 'endRace', 'finish', 'payout'], // настоящий итог заезда: только для проверки правил (pravila.mjs)
+  mkBody = rules => [
   cut('const NETPH', '};'),
   cut('const FULL = ', ';'),
   cut('const EDGE = ', ';'),
@@ -44,9 +45,9 @@ const body = [
   cut('const LAPS = ', ';'),
   cut('const smk = ', ';'),
   ...['GSTEP', 'conc'].map(k => cut('const ' + k + ' = ', ';')),
-  ...FN.filter(n => !['killOf', 'trick', 'endMode', 'blast'].includes(n)).map(n => cut('function ' + n + '(')),
+  ...FN.filter(n => !['killOf', 'trick', 'blast'].includes(n) && (rules || !HEAVY.includes(n))).map(n => cut('function ' + n + '(')),
 ].join('\n');
-const own = new Set([...body.matchAll(/^(?:function|const|var|let) ([\w$]+)/gm)].map(m => m[1]).concat(['FULL', 'HALF', 'EDGE', 'edgeOf']));
+const mkOwn = body => new Set([...body.matchAll(/^(?:function|const|var|let) ([\w$]+)/gm)].map(m => m[1]).concat(['FULL', 'HALF', 'EDGE', 'edgeOf']));
 const JS = new Set(['Math', 'Object', 'Set', 'Map', 'Array', 'Number', 'String', 'JSON', 'Infinity', 'NaN', 'undefined', 'isFinite', 'isNaN', 'Symbol', 'Float32Array', 'Date', 'Error', 'console', 'parseInt', 'parseFloat']);
 export const MAPS = [1, 'les', 'sea', 'red'],
   MN = ['город', 'лес', 'побережье', 'каньон'];
@@ -56,6 +57,7 @@ const mr = () => { RS = (RS + 0x6d2b79f5) | 0; let t = Math.imul(RS ^ (RS >>> 15
 Math.random = mr;
 export const seed = n => { RS = n * 7919 + 13; };
 export function load(map, opt = {}) {
+  const body = mkBody(opt.rules), own = mkOwn(body);
   const trk = sim.buildTrack(MAPS[map]),
     scene = new T3.Scene(),
     CITY = map == 0;
@@ -121,7 +123,7 @@ export function load(map, opt = {}) {
     KC: null, TUT: null, HU: null, SO: null, SF: { hit: () => 0, land() {}, kind: 0, lift() {}, reset() {} }, RN: null, VO: null, TOLD: {}, STAT: {}, STARS: {}, DONE: {}, spi: 0, spA: [], NK: 1, slow: 0, slowK: 1, hs: 0, calm: 1, shake: 0, cd: 9, lamps: 5, lapT: 0, lapsT: [], bestS: null, bestR: null, bestG: null, curG: [], valid: true, fin: null, overT: 0, touch: 0, msgT: 0, kcAt: 0,
     CF: k => (S.CUR && S.CUR[k] != null ? S.CUR[k] : OPT[k]), store: { get: (k, d) => d, set() {} }, upOf: () => OPT.up ?? 8,
     UI2: null, GRIP: rain.GRIP || [1, 0.93, 0.86], PACE: rain.PACE || [1, 0.95, 0.9],
-    nicks: n => Array.from({ length: n }, (_, i) => 'с' + (i + 1)), NAMES: [], RC: [], RCs: [], views: Array.from({ length: 14 }, () => new Proxy({}, { get: (o, k) => (k === 'g' || k === 'real' ? undefined : nop), set: () => true })), vOf: () => nop, pv: nop, loose: [], sco: [], LT: [], W: { lights: [], F: null }, BG: { done: 1 }, cc: {},
+    myName: () => 'Ты', nicks: n => Array.from({ length: n }, (_, i) => 'с' + (i + 1)), NAMES: [], RC: [], RCs: [], views: Array.from({ length: 14 }, () => new Proxy({}, { get: (o, k) => (k === 'g' || k === 'real' ? undefined : nop), set: () => true })), vOf: () => nop, pv: nop, loose: [], sco: [], LT: [], W: { lights: [], F: null }, BG: { done: 1 }, cc: {},
     blast: () => {}, killOf: () => {}, trick: () => {}, endMode: () => { SIM.end = 1; }, endRace: () => { SIM.end = 1; }, dkPick: () => 0,
     rivalLook: () => {}, netGrid: () => [], gateAt: () => {}, tune: () => S.tuneMe(), curCar: null,
     camD: () => 999, hitDir: () => {}, lookB: () => false, halt: () => false, document: globalThis.document,
@@ -131,7 +133,7 @@ export function load(map, opt = {}) {
   real.RC = real.RV.map(v => v[1]);
   const S = new Proxy(real, { get: (o, k) => (k in o ? o[k] : nop) });
   const scope = new Proxy(real, { has: (o, k) => typeof k == 'string' && !JS.has(k) && !own.has(k), get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : nop), set: (o, k, v) => ((o[k] = v), true) });
-  const X = new Function('scope', 'with(scope){' + body + '\nreturn {ride,rivalTune,ARH,POH,step,grid,edgeOf,impact,legends}}')(scope);
+  const X = new Function('scope', 'with(scope){' + body + '\nreturn {ride,rivalTune,ARH,POH,step,grid,edgeOf,impact,legends,reset,ranking,crashMe,respawn' + (opt.rules ? ',endRace,endMode' : '') + '}}')(scope);
   real.tuneMe = () => { Object.assign(P, X.ride(real.upOf, () => 0, undefined, undefined, null)); P.wet = real.GRIP[0]; };
   const ph = CARS[OPT.car].g || {};
   if (ph.L) ((P.fL = ph.L[0]), (P.rL = ph.L[1]), (P.hl = Math.max(ph.L[0], -ph.L[1])));

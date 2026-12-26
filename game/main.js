@@ -1886,7 +1886,10 @@ function grid() {
   if (CUR?.net && CUR.tr) PL.flowOn(CUR.tr, () => NET.since()); // в комнате поток у всех один и тот же
   P.fin = null;
   P.name = 'Ты';
-  P.place(-(8.2 + 9 * (n && !riv[0].hunt ? n : 0) + 2.55), n == 1 ? -2.5 : n ? -2.5 : 0);
+  // сразу за последним соперником: их может быть меньше семи (настройка «Соперники»)
+  const slot = riv.length && !riv[0].hunt ? riv.length : 0;
+  P.dnf = 0;
+  P.place(-(8.2 + 9 * slot + 2.55), slot ? (slot % 2 ? -2.5 : 2.5) : n ? -2.5 : 0);
   if (CUR?.net) {
     P.place(...slotAt(NET.order()));
     P.nt = 0;
@@ -4177,7 +4180,7 @@ function respawn() {
   if (M.id == 'hunt') {
     if (--RUN.lives <= 0) return endMode();
   }
-  const i = Math.floor(P.s / trk.ds) % trk.N;
+  const i = ((Math.floor(P.dist / trk.ds) % trk.N) + trk.N) % trk.N; // место возврата, а не место, куда укатился кузов
   P.wr = null;
   P.dmg = 0;
   P.emp = 0;
@@ -4207,6 +4210,12 @@ function appear(c, d = 0) {
     VX.born(c, [dc.r, dc.g, dc.b]);
     if (c === P) snd.back();
   }
+}
+// сколько секунд ему ещё ехать до черты: у самой черты по нынешней скорости, издалека по средней за заезд
+function etaOf(c) {
+  const left = Math.max(0, LAPS() * trk.L - c.dist),
+    v = left < 700 && !c.wr ? c.v ?? c.speed : (c.dist + 10) / Math.max(tRace, 1);
+  return left / clamp(v || 0, 30, 95) + (c.wr ? Math.max(0, 4 - c.wrT) : 0);
 }
 function ranking() {
   return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.dist - a.dist);
@@ -5289,7 +5298,7 @@ function step(dt) {
       vOf(c).repair();
       appear(c);
     }
-    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - (c.dist - LAPS() * trk.L) / Math.max(c.v, 5);
+    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - Math.min(dt, (c.dist - LAPS() * trk.L) / Math.max(c.v, 5));
   }
   // все соперники уже на финише: ждём игрока 40 секунд и подводим итог, вечно стоять на трассе нельзя
   if (st == 'race' && LAPS() && !CUR?.net && P.fin == null && !P.wr) {
@@ -5301,6 +5310,7 @@ function step(dt) {
       else if (Math.ceil(was) != Math.ceil(RUN.late) && RUN.late < 10 && RUN.late > 0) msg(String(Math.ceil(RUN.late)), 'до конца заезда', 0.9);
       if (RUN.late <= 0) {
         P.fin = tRace;
+        P.dnf = 1; // не доехал: место последнее, а время в рекорды не идёт
         endRace();
         return;
       }
@@ -5413,7 +5423,7 @@ function step(dt) {
       curG = [];
       P.lapN++;
       if (LAPS() && P.lapN > LAPS()) {
-        P.fin = CUR?.net ? NET.since() : tRace;
+        P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
         endRace();
       } else
         msg(
@@ -5795,7 +5805,7 @@ function endRace() {
     if (p == 1) stat('win', 1);
   } else {
     const c = riv[0],
-      d = (c.fin ?? tRace + (LAPS() * trk.L - c.dist) / 52) - P.fin;
+      d = (c.fin ?? tRace + etaOf(c)) - P.fin;
     s = d > 3 ? 3 : d > 0 ? 2 : d > -3 ? 1 : 0;
   }
   fin = { t: p == 1 ? 'Победа' : p + '-е место', s, rows: null };
@@ -5828,7 +5838,7 @@ function finish() {
   store.set('stat', STAT);
   if (!CUR?.net && !CUR?.train) {
     // рекорды этой карты; время зависит от числа кругов, поэтому у каждого числа своё
-    if (/race|duel/.test(M.id)) P.fin && DRV.rec(M.id + LAPS(), P.fin);
+    if (/race|duel/.test(M.id)) P.fin && !P.dnf && DRV.rec(M.id + LAPS(), P.fin);
     else DRV.rec(M.id, { elim: RUN.place, smash: smk(), stunt: Math.round(RUN.score || 0), gates: RUN.gate, hunt: fin.s }[M.id]);
   }
   const up = DRV.grew();
@@ -5900,10 +5910,10 @@ function board() {
   else {
     const R = ranking(),
       t0 = R[0].fin ?? tRace;
+    let tp = t0;
     R.forEach((c, i) => {
-      const left = LAPS() * trk.L - c.dist,
-        t = c.fin ?? Math.max(tRace, t0) + Math.max(0.2, left / 52);
-      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
+      const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))); // кто ещё едет: примерное время, порядок всегда сходится с местами
+      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
     });
   }
   SC.board({
