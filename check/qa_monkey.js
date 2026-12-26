@@ -38,7 +38,7 @@
     if (errs.length) { wrong('ошибка страницы ' + errs.splice(0).join(' ; ')); }
     if (!Number.isFinite(P.x + P.z + P.yaw + P.vx + P.dist + P.nos + P.dmg)) { wrong('NaN у игрока'); break; } if (g.riv.some(c => !Number.isFinite(c.x + c.z + c.v))) { wrong('NaN у соперника'); break; } if (!Number.isFinite(g.CASH) || g.CASH < 0) { wrong('счёт ' + g.CASH); break; }
     await null; // классы открытых окон ставятся сразу после нажатия, но не в той же строке
-    const stop = g.UX.pausedNow() && !g.UI2.ph.on; if (stop && !vis('over') && !vis('sets')) wrong('на паузе без окна паузы'); if (!stop && g.st == 'race' && vis('over') && !g.UI2.ph.on) wrong('окно паузы поверх идущей гонки');
+    const stop = g.UX.pausedNow() && !g.UI2.ph.on; if (stop && !vis('over') && !vis('sets') && !vis('book')) wrong('на паузе без окна паузы'); if (!stop && g.st == 'race' && vis('over') && !g.UI2.ph.on) wrong('окно паузы поверх идущей гонки');
     if (g.st == 'menu' && (vis('hud') || vis('over'))) wrong('в меню висят приборы или итоги'); if (g.st != 'menu' && vis('menu') && !g.SC.on) wrong('меню поверх гонки');
     froze = g.st != 'menu' && !g.UX.pausedNow() && !g.UI2.ph.on && g.U.time.value === t ? froze + 1 : 0; if (froze > 25) { wrong('мир стоит без паузы'); froze = 0; }
     if (g.st != was) { if (g.st == 'grid') races++; if (g.st == 'finish') fins++; was = g.st; }

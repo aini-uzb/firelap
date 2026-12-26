@@ -360,14 +360,8 @@ export class Pick {
     this.cur = cl(cur, 0, Math.max(0, L.length - 1));
     L.forEach((b, i) => {
       b.classList.add('x-card');
-      let was = -1;
-      // нажатие мышью сперва даёт фокус, а он уже выбирает: «второй раз» считаем от того, что было выбрано до нажатия
-      b.addEventListener('pointerdown', () => (was = this.cur), true);
-      b.onclick = e => {
-        const w = e.detail ? was : this.cur;
-        if (i == w) this.o.act?.(i);
-        else this.go(i);
-      };
+      // нажатие только выбирает, сколько бы раз его ни повторили: дальше ведёт главная кнопка экрана
+      b.onclick = () => this.go(i);
     });
     this.e.replaceChildren(...L);
     this.lay();

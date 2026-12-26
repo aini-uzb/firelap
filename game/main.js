@@ -14,6 +14,7 @@ import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, cl
 import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { LANDN } from './lands.js';
+import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
@@ -251,7 +252,8 @@ let PKS = null, // изюминки машин: perk.js
 // новые машины покупаются, прежние шесть открыты сразу
 const hasCar = i => !CARS[i]?.pr || Acc.own || !!OPT.have?.includes(CARS[i].id);
 const myCol = () => OPT.sty?.[CARS[OPT.car].id]?.col ?? PAINT[OPT.cols[CARS[OPT.car].id] || 0][1] ?? CARS[OPT.car].col;
-const Q =
+const Q0 = OPT.q, // с какой графикой игра запущена
+  Q =
   LOW
     ? { lo: 1, grass: 0, sh: 1024, sm: 2048, sb: 2048, msaa: 0, pr: 1.5 } // sm: карта теней домов и деревьев вокруг, рисуется раз в три десятка метров
   : OPT.q == 0
@@ -1045,22 +1047,26 @@ async function boot() {
     store.set('tut1', 1);
     TUT.open(1);
   };
-  let go = null;
+  // приехали за заездом на другую карту. Записка одноразовая: старая, чужая или непонятная гонку не заводит, игра просто открывает меню
+  let go = null,
+    ride_ = null;
   try {
     go = sessionStorage.getItem('pk_go');
     sessionStorage.removeItem('pk_go');
   } catch {}
+  if (go != null) ride_ = travelIn(go);
   if (test || window.__test || go != null) {
     $('load').style.opacity = 0;
     setTimeout(() => $('load').remove(), 900);
     if (go == null) hello();
   } else FILM.once('intro', { snd: 1 }).then(() => SC.boot()).then(hello); // первый запуск начинается с ролика
   window.ready = 1;
-  // приехали за ступенью карьеры на другую карту: сразу на старт
-  if (go != null && CAREER[+go] && wayOpen(+go) && (CAREER[+go].map | 0) == OPT.map) {
-    OPT.stage = +go;
-    tabTo('way');
-    UX_.launch();
+  if (ride_) {
+    if (ride_.stage != null) tabTo('way');
+    if (ride_.ok) {
+      MENU.flow.busy = 1;
+      UX_.launch(ride_);
+    }
   }
 }
 const tick = () => new Promise(q => setTimeout(q, 0));
@@ -3087,7 +3093,7 @@ const ACT = {
   swap: () => swapArm(),
   drop: () => dropArm(),
   perk: () => perkGo(),
-  photo: () => !CUR?.net && st == 'race' && UI2.photo(UI2.ph.on ? 0 : 1),
+  photo: () => !CUR?.net && st == 'race' && !BOOK?.isOpen() && $('sets').hidden && UI2.photo(UI2.ph.on ? 0 : 1),
   pause: () => UI2?.setsOpen() || pause(), // под открытыми настройками пауза не снимается
   reset: () => st == 'race' && !P.wr && reset(),
   mute: () => snd.mute(snd.on),
@@ -5885,7 +5891,7 @@ function board() {
   }
   const T_ = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
-    nx = nx_ && (nx_.map | 0) == OPT.map ? nx_ : null, // следующая глава на другой карте начинается из меню
+    nx = nx_ || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
     tm = plank('В меню', null, '', 'home');
   ag.id = 'again';
@@ -5917,6 +5923,7 @@ function board() {
               const i = CAREER.indexOf(CUR) + 1;
               OPT.stage = i;
               save();
+              if ((CAREER[i].map | 0) != OPT.map) return travel({ stage: i }, CAREER[i].map | 0); // следующая ступень на другой карте
               SC.cover(
                 () => {
                   CUR = CAREER[i];
@@ -6858,15 +6865,29 @@ const carUI = () => MENU?.cars(),
   hint = t => MENU?.note(t),
   // первая ступень каждой главы открыта сразу, дальше по порядку
   wayOpen = i => i == 0 || (CAREER[i].map | 0) != (CAREER[i - 1].map | 0) || !!CAR_[i - 1];
-// ступень на другой карте: игра загружает эту карту и сама выезжает на старт
-function driveStage(i) {
-  OPT.stage = i;
-  OPT.map = CAREER[i].map | 0;
+// заезд на другой карте или с другой графикой: игра перезапускается и сама выезжает на старт
+function travel(it, map) {
+  OPT.map = OPT.dmap = map;
   save();
   try {
-    sessionStorage.setItem('pk_go', i);
+    sessionStorage.setItem('pk_go', JSON.stringify({ v: 2, t: Date.now(), by: Acc.name || '', map, ...it }));
   } catch {}
-  location.reload();
+  SC.cover(() => location.reload(), trackOf(map).n, OPT.q != Q0 ? 'Включаю новую графику' : 'Загружаю карту', 9e3);
+}
+function travelIn(s) {
+  let q = null;
+  try {
+    q = JSON.parse(s);
+  } catch {}
+  if (typeof q == 'number') q = { stage: q }; // записка прежней версии
+  if (!q || typeof q != 'object') return null;
+  const i = q.stage,
+    way = i != null;
+  if (way && !(CAREER[i] && wayOpen(i))) return null;
+  if (way) OPT.stage = i;
+  q.ok = q.v == 2 && Date.now() - q.t < 6e5 && q.t <= Date.now() + 1e3 && q.by == (Acc.name || '') && q.map == OPT.map && (!way || (CAREER[i].map | 0) == OPT.map) && hasCar(OPT.car);
+  if (q.ok && !way) MENU.flow.put({ ...q.set, map: OPT.map });
+  return q;
 }
 function headUI() {
   if (st != 'menu' && CUR?.net) return; // гонка с друзьями уже идёт: меню её настройки не трогает
@@ -7112,8 +7133,10 @@ function ui() {
       OPT.mode = i;
       save();
       headUI();
-      this.launch();
+      MENU.flow.go();
     },
+    travel,
+    gfx: () => OPT.q != Q0, // выбрана другая графика: её видно только после перезапуска
     head: headUI,
     fmt: FMT,
     map: trackMap,
@@ -7145,7 +7168,6 @@ function ui() {
     stat: () => STAT,
     stars: () => STARS,
     career: () => CAR_,
-    drive: driveStage,
     mainId: () => OPT.main || CARS[0].id,
     sty: real => UI2.styleOf(CARS[OPT.car], real),
     over: o => UI2.over(o),
@@ -7156,9 +7178,12 @@ function ui() {
       ['Трамплины', trk.ramps.length],
       ['Лучший круг', bestS ? fmt(bestS) : 'нет'],
     ],
-    launch() {
+    // it: намерение от главной кнопки (flow.js), годится один раз. Без него заезда нет
+    launch(it) {
+      if (!it || it.used || st != 'menu') return;
       SHOP.drop();
-      if (WANT != null) return void GAR.bring(WANT).then(() => WANT == null && this.launch()); // машина ещё въезжает
+      if (WANT != null) return void GAR.bring(WANT).then(() => (WANT == null ? this.launch(it) : MENU.flow.done())); // машина ещё въезжает
+      it.used = 1;
       snd.start();
       {
         // свободный заезд: часть мест занимают новые машины. Файлы едут, пока идёт отъезд и опущена шторка
@@ -7171,6 +7196,7 @@ function ui() {
           settle(pv);
           grid();
           mode('grid');
+          MENU.flow.done();
         },
         nm = [CUR ? CUR.n : m.n, CUR ? CUR.t : m.sub];
       // первый запуск, а игрок уже жмёт «Гонка»: отъезда не показываем, шторка с честной полоской ждёт, пока досчитается остальное
