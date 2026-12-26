@@ -6979,7 +6979,7 @@ function draw() {
     const f = FO.f;
     if (f && f.tx != null) {
       U.rdP.value.set(f.x, trk.gy ? trk.gy(f.x, f.z) : f.y, f.z, f.s);
-      U.rdT.value.set(f.tx, f.tz, 0, 0);
+      U.rdT.value.set(f.tx, f.tz, CITY ? 0 : trk.land.lamp ? 1 : 2, 0);
     }
   }
   W.update(cam.position, d3.x, d3.z);

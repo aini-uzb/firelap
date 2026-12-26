@@ -18,7 +18,7 @@ export const U = {
   wet: { value: 0 },
   gust: { value: new T.Vector4(0, 0, 0, 1) },
   rdP: { value: new T.Vector4() },
-  rdT: { value: new T.Vector4(0, 1, 1, 0) },
+  rdT: { value: new T.Vector4(0, 1, 0, 0) }, // z: что вдоль дороги отражает кузов ночью. 0 улица с витринами, 1 только фонари, 2 ничего
   // тени: рядом с машиной, до 230 м и на всю трассу; откуда брать вторую по месту в первой
   sA: { value: null },
   sM: { value: null },
@@ -319,8 +319,8 @@ export function fx(m, o = {}) {
 export const STREET = `uniform vec4 uRdP,uRdT;uniform float uNight;
 float sh1(float p){return fract(sin(p*127.1)*43758.5453);}
 vec3 street(vec3 wp,vec3 r,float rough){vec2 rel=wp.xz-uRdP.xz;float s0=uRdP.w+dot(rel,uRdT.xy),d0=dot(rel,vec2(uRdT.y,-uRdT.x)),rs=dot(r.xz,uRdT.xy),rd=dot(r.xz,vec2(uRdT.y,-uRdT.x)),h0=wp.y-uRdP.y,b=1.+rough*3.;vec3 o=vec3(0.);
- if(r.y>.04){float t=(8.2-h0)/r.y,s=s0+rs*t,d=d0+rd*t;for(int k=0;k<2;k++){float sg=k==0?1.:-1.,q=s-(k==0?0.:40.);float e=abs(fract(q/80.+.5)-.5)*80.;float a=max(0.,e-1.5)/(1.1*b),c=max(0.,abs(d-sg*6.2)-.45)/(.7*b);o+=vec3(1.,.74,.46)*exp(-a*a-c*c)*(9./b)*smoothstep(95.,20.,t);}}
- if(abs(rd)>.03){float sg=sign(rd),t=(sg*15.5-d0)/rd,y=h0+r.y*t,s=s0+rs*t;if(y>.1&&y<30.){float c=floor(s/5.2),f=fract(s/5.2),h=sh1(c+sg*57.),fa=smoothstep(160.,30.,t);float win=smoothstep(.3,.7,y)*smoothstep(4.3,3.7,y)*smoothstep(.02,.02+.05*b,f)*smoothstep(1.,1.-.05*b-.02,f);vec3 w=mix(vec3(1.,.72,.42),vec3(.85,.92,1.),step(.72,h));o+=w*win*(.55+.9*h)*1.15*fa;
+ if(r.y>.04&&uRdT.z<1.5){float t=(8.2-h0)/r.y,s=s0+rs*t,d=d0+rd*t;for(int k=0;k<2;k++){float sg=k==0?1.:-1.,q=s-(k==0?0.:40.);float e=abs(fract(q/80.+.5)-.5)*80.;float a=max(0.,e-1.5)/(1.1*b),c=max(0.,abs(d-sg*6.2)-.45)/(.7*b);o+=vec3(1.,.74,.46)*exp(-a*a-c*c)*(9./b)*smoothstep(95.,20.,t);}}
+ if(abs(rd)>.03&&uRdT.z<.5){float sg=sign(rd),t=(sg*15.5-d0)/rd,y=h0+r.y*t,s=s0+rs*t;if(y>.1&&y<30.){float c=floor(s/5.2),f=fract(s/5.2),h=sh1(c+sg*57.),fa=smoothstep(160.,30.,t);float win=smoothstep(.3,.7,y)*smoothstep(4.3,3.7,y)*smoothstep(.02,.02+.05*b,f)*smoothstep(1.,1.-.05*b-.02,f);vec3 w=mix(vec3(1.,.72,.42),vec3(.85,.92,1.),step(.72,h));o+=w*win*(.55+.9*h)*1.15*fa;
    float sn=smoothstep(4.4,4.55,y)*smoothstep(5.6,5.4,y);vec3 nc=.55+.45*cos(6.2832*(sh1(floor(s/10.4)+sg*31.)+vec3(0.,.33,.67)));o+=nc*nc*sn*1.15*fa*step(.35,h)*smoothstep(.02,.12,f)*smoothstep(.98,.88,f);
    if(y>6.){vec2 q=vec2(s/2.6,y/3.4),i=floor(q),z=fract(q);float on=step(.66,sh1(i.x*3.1+i.y*17.7+sg));o+=mix(vec3(1.,.68,.36),vec3(.7,.84,1.),step(.7,sh1(i.x+i.y*5.3)))*on*step(.22,z.x)*step(z.x,.78)*step(.25,z.y)*step(z.y,.85)*.42*fa;}}}
  return o*uNight;}`;
