@@ -1516,6 +1516,10 @@ export class Rival {
       block: 0,
       dodge: 0,
       band: 0,
+      leg: 0, // легенда: 1, в карьере 0,5. Короткие пути всегда, отстала: едет на пределе и ещё чуть быстрее
+      rush: 0, // секунд: только что появилась позади далеко уехавшего игрока и рвётся вперёд
+      cutP: 0.4, // как часто сворачивает на короткий путь
+      cut: null,
       edge: 1, // во сколько раз он сильнее полностью прокачанной машины игрока: профи и легенды (EDGE в main.js)
       held: false, // охотник: держится рядом с тобой, пока не пора уезжать
       hunt: false,
@@ -1533,7 +1537,7 @@ export class Rival {
     frame(this.T, s, this.f);
     this.s = this.f.s;
     this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
-    this.tr = null;
+    this.tr = this.rf = this.cut = null;
     this.pose();
   }
   pose() {
@@ -1582,8 +1586,23 @@ export class Rival {
     const T = this.T,
       r = this.rf,
       P = r.D.pts,
-      v0 = (Math.min(74, 40 + 30 * this.skill) + (this.nosOn ? 5 : 0)) * Math.min(1.08, this.edge);
-    this.v += clamp(v0 - this.v, -9 * dt, 7 * this.edge ** 2 * dt);
+      v1 = (Math.min(74, 40 + 30 * this.skill) + (this.nosOn ? 5 : 0)) * Math.min(this.leg ? 1.15 : 1.08, this.edge) * (this.rush > 0 ? 1.06 : 1);
+    if (this.rush > 0) this.rush -= dt;
+    // тот, кто впереди в этом же проезде: обходит его стороной, а если тесно, держится сзади
+    let v0 = v1,
+      side = 0;
+    for (const c of cars) {
+      if (c === this || c.wr || c.ghost > 0 || Math.abs((c.alt || 0) - this.alt) > 2.5) continue;
+      const dx = c.x - this.x,
+        dz = c.z - this.z,
+        g = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw),
+        l = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw);
+      if (g < -4 || g > 7 + this.v * 0.5 || Math.abs(l) > 2.5) continue;
+      side = l > 0 || (l == 0 && this.ph > 5) ? -1 : 1;
+      if (g > 0 && g < 8 && Math.abs(l) < 2) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) - 0.5 + (g - 6) * 1.2);
+    }
+    r.o += clamp((side ? clamp(r.o + side * 2.6, -3, 3) : clamp(r.o, -3, 3)) - r.o, -3.4 * dt, 3.4 * dt);
+    this.v = Math.max(0, this.v + clamp(v0 - this.v, -14 * dt, 7 * this.edge ** 2 * dt));
     r.u += this.v * dt;
     let k = r.k;
     while (k < P.length - 2 && P[k + 1][2] < r.u) k++;
@@ -1655,15 +1674,37 @@ export class Rival {
     const T = this.T,
       f = this.f;
     if (this.rf) return this.roof(dt, cars);
-    if (T.dia && !this.hunt && go > this.react && this.air < 0.05)
-      for (const D of T.dia) {
-        let g = this.s - D.s0;
-        if (g >= 0 && g < this.v * dt * 1.5 + 0.2 && this.v > 18 && this.R() < 0.16 + 0.22 * this.skill) {
-          this.rf = { D, u: 0, k: 0, o: clamp(this.d - D.d0, -3, 3), d0: this.dist };
-          this.alt = this.va = 0;
-          return this.roof(dt, cars);
+    // короткий путь: решает один раз метров за сто, заранее перестраивается к съезду и сворачивает. Легенда сворачивает всегда
+    let turn = 1e9;
+    if (T.dia && !this.hunt && go > this.react) {
+      const far = D => {
+        const g = D.s0 - this.s;
+        return g > T.L / 2 ? g - T.L : g < -T.L / 2 ? g + T.L : g;
+      };
+      if (!this.cut)
+        for (const D of T.dia) {
+          const g = far(D);
+          if (g > 0 && g < 60 + this.v * 1.3) {
+            this.cut = { D, on: this.R() < this.cutP };
+            break;
+          }
+        }
+      const q = this.cut;
+      if (q) {
+        const g = far(q.D),
+          e = this.d - q.D.d0;
+        if (g < -16 || g > 220) this.cut = null;
+        else if (q.on) {
+          turn = g;
+          if (g <= 0.2 && this.air < 0.05 && this.v > (this.leg ? 6 : 18) && Math.abs(e) < (this.leg ? 5 : 3.6)) {
+            this.cut = null;
+            this.rf = { D: q.D, u: Math.max(0, -g), k: 0, o: e, d0: this.dist + Math.min(0, g) };
+            this.alt = this.va = 0;
+            return this.roof(dt, cars);
+          }
         }
       }
+    }
     if (go > this.react) {
       const K = this.edge,
         ace = K > 1.1 ? 2 : K > 1.02 ? 1 : 0; // 1 профи, 2 легенда
@@ -1710,6 +1751,10 @@ export class Rival {
         this.nosT = 0;
       }
       if (this.hw_ > 0) cap *= 0.9;
+      if (this.rush > 0) {
+        this.rush -= dt;
+        cap *= 1.06;
+      }
       let want = T.line[i] + this.side;
       if (T.pk && !this.hunt) {
         if ((this.pt = (this.pt || 0) - dt) < 0) {
@@ -1791,7 +1836,7 @@ export class Rival {
             cap = Math.min(cap, lerp(cap, Math.max(me.speed, H > 1 ? 45 : 24) * (H > 2 ? 1 : H > 1 ? 0.985 : 0.9), q));
             this.hold_ = q > 0.25 ? 1 : 0;
           }
-          if (pg > 14) cap *= 1 + 0.035 * sstep(14, 90, pg); // отстал: едет на пределе, но не быстрее, чем может его машина
+          if (pg > 14) cap *= 1 + (0.035 + 0.05 * this.leg) * sstep(14, 90, pg); // отстал: едет на пределе. Легенда ещё и быстрее своей машины: так велел владелец
           if (this.agg && Math.abs(pg) < 3.5 && Math.abs(me.d - this.d) < 4.2 && go > 8 && this.cool < 0 && this.R() < dt * this.agg) {
             this.ram = 0.7;
             this.cool = 6;
@@ -1801,6 +1846,7 @@ export class Rival {
       }
       if (me && !this.hunt && this.block && pg < -3.5 && pg > -20 && me.speed > this.v - 1 && Math.abs(T.lk[i]) < 0.012)
         want = lerp(want, clamp(me.d, -HALF + 1.3, HALF - 1.3), this.block);
+      if (turn < 1e9) want = lerp(want, this.cut.D.d0 + (((this.ph * 7) % 3) - 1) * 0.8, 1 - sstep(30 + this.v * 0.5, 50 + this.v * 1.2, turn)); // к съезду
       const ramming = this.ram > 0 && me;
       if (ramming) this.ram -= dt;
       // от летящего снаряда виляет
@@ -1912,7 +1958,11 @@ export class Rival {
           K *
           K;
       const e = cap - this.v;
-      const a = clamp(e * 3.2 * K, -17 * (this.brkQ || 1) * K * K, amax + (this.sl > 0 ? 2.6 * Math.min(1, this.sl) : 0));
+      const a = clamp(
+        e * 3.2 * K,
+        -17 * (this.brkQ || 1) * K * K,
+        amax + (this.sl > 0 ? 2.6 * Math.min(1, this.sl) : 0) + (this.leg && pg < 1e9 ? 3 * this.leg * sstep(20, 140, pg) : 0) + (this.rush > 0 ? 3 : 0),
+      );
       this.v = Math.max(0, this.v + a * dt);
       this.ax += (a - this.ax) * Math.min(1, dt * 10);
       this.brk = a < -3 ? 1 : 0;

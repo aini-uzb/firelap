@@ -4,6 +4,7 @@ import { Crash, treeKinds } from './crash.js';
 import { FxLayer } from './fxl.js';
 import { Vfx, Jolt } from './vfx.js';
 import { Signs } from './signs.js';
+import { RampLight } from './ramplight.js';
 import { Perf, GpuClock, LV, LVL, gpuKind, gpuName, gpuStart } from './perf.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
@@ -768,6 +769,7 @@ async function boot() {
     roof: trk.gr?.ceil && ((x, z) => (trk.gr.ceil(x, z) > 15 ? 1e9 : trk.gr.ceil(x, z))),
     busy: (x, z, r) => (trk.gr ? !!trk.gr.push(x, z, r, 0) : false) || !!SO?.at(x, z, r, 1.7),
   });
+  new RampLight(scene, trk);
   VX = new Vfx(FXL, U, {
     get P() {
       return P;
@@ -2026,6 +2028,8 @@ function rivalTune(c, lv, i) {
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
   c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
+  c.leg = c.hunt || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
+  c.cutP = [0.3, 0.42, 0.65, 1][lv] ?? 0.4;
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
@@ -2876,6 +2880,36 @@ function modeStep(dt) {
         if (hu) appear(c);
       }
     }
+}
+// Уехал от легенд далеко: они появляются в двухстах метрах позади и едут чуть быстрее тебя. Так велел владелец 26.12.2026
+const LEG = { far: 340, back: 200, wait: 14 };
+function legends(dt) {
+  if (P.wr || P.speed < 15 || CUR?.net || !/^(race|elim|duel)$/.test(M.id) || (RUN.lgT = (RUN.lgT || 0) - dt) > 0) return;
+  RUN.lgT = 0.4; // по одному, чтобы не вышли из воздуха кучей
+  if (LAPS() && LAPS() * trk.L - P.dist < 260) return;
+  let c = null;
+  for (const q of riv)
+    if (q.leg && !q.wr && !q.out && !q.rf && q.fin == null && P.dist - q.dist > LEG.far && !(q.tpT > tRace) && (!c || q.dist > c.dist)) c = q;
+  if (!c) return;
+  const busy = at => {
+    if (riv.some(q => q !== c && !q.out && Math.abs(q.dist - at) < 12)) return 1;
+    const s = ((at % trk.L) + trk.L) % trk.L,
+      near = (q, m) => Math.abs(((q - s + trk.L * 1.5) % trk.L) - trk.L / 2) < m;
+    return PL.cars.some(q => near(q.s, 20)) || trk.ramps.some(r => near(r.s + 5, 14));
+  };
+  let at = P.dist - LEG.back,
+    n = 0;
+  while (n++ < 10 && busy(at)) at -= 13;
+  if (at < 0 || busy(at) || at <= c.dist) return;
+  const i = Math.floor((((at % trk.L) + trk.L) % trk.L) / trk.ds) % trk.N;
+  c.place(at, trk.line[i]);
+  c.v = c.speed = Math.max(P.speed * 1.05 + 1.5, trk.v[i] * 0.85);
+  c.rush = 7;
+  c.nosT = 2;
+  c.tpT = tRace + LEG.wait;
+  c.ghost = 0.6;
+  appear(c);
+  RUN.leg = (RUN.leg || 0) + 1;
 }
 // ---------- итог режима
 function endMode() {
@@ -5292,6 +5326,7 @@ function step(dt) {
     RUN.ht = (RUN.ht || 0) + dt; // само здоровье не растёт ни у кого: чинит только аптечка на дороге
   }
   if (go && st == 'race') modeStep(dt);
+  if (go && st == 'race') legends(dt);
   if (go && st == 'race') {
     const on = P.dist >= (P.lapN - 1) * trk.L;
     if (on || P.lapN > 1) {
