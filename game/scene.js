@@ -447,10 +447,10 @@ export function initScene(g) {
   const lamp = n => {
     if (n < 0) return void (LMP.hidden = true);
     LMP.hidden = false;
-    LMP.classList.remove('go');
+    LMP.classList.remove('grn'); // не go: так зовётся жёлтая кнопка из blur.css, и за огнями вспыхивала её плашка
     [...LMP.children].forEach((e, i) => {
       const y = i < n;
-      if (y && !e.classList.contains('y')) mv(e, [{ transform: 'scaleY(.2)', filter: 'brightness(3)' }, { transform: 'none', filter: 'none' }], 160);
+      if (y && !e.classList.contains('y')) mv(e, [{ filter: 'brightness(2.6)' }, { filter: 'none' }], 220);
       e.classList.toggle('y', y);
     });
   };
@@ -558,7 +558,7 @@ export function initScene(g) {
     const P = g.P;
     P.om[2] = P.om[3] = 0;
     if (!LMP.hidden) {
-      LMP.classList.add('go');
+      LMP.classList.add('grn');
       const A = mv(LMP, [{ opacity: 1, transform: 'translateX(-50%)' }, { opacity: 1, transform: 'translateX(-50%) scale(1.12,1)', offset: 0.35 }, { opacity: 0, transform: 'translateX(-50%) scale(1.5,.1)' }], 420, 0, { fill: 'forwards' });
       const f = () => {
         LMP.hidden = true;
