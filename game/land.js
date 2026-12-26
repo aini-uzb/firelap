@@ -318,7 +318,7 @@ export async function buildLand(trk, A, Q) {
         }
         if (D.tuft && g) {
           const i = n ? Math.abs(n) - 1 : -1;
-          g *= d < 110 ? D.tuft(a * FS, b * FS, i < 0 ? 99 : d - (n > 0 ? trk.wl : trk.wr)[i], i < 0 ? '' : trk.zone(i * ds).id) : 0; // где трава не растёт: место, метров за оградой, участок
+          g *= d < 110 ? D.tuft(a * FS, b * FS, i < 0 ? 99 : d - (n > 0 ? trk.wl : trk.wr)[i], i < 0 ? '' : trk.zone(i * ds).id, K[kc((a - FW / 2 + 0.5) * FS + CX, (b - FH / 2 + 0.5) * FS + CZ) * 4 + 3] / 255) : 0; // где трава не растёт: место, метров за оградой, участок, сколько здесь плитки
         }
         if (g == 1) g = 1 - 0.8 * Math.min(1, cn * 1.25);
         f[p + 2] = g === 1 ? one : g === 0 ? 0 : h64[(g * 64) | 0] || half;
@@ -664,7 +664,7 @@ export async function buildLand(trk, A, Q) {
     add,
     S,
     // у моря хвоя тёмная, а не салатовая; в каньоне листва сухая
-    leaf: { sea: { k: 'Sea', c: '.66,.74,.84', t: '.070,.092,.022' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.kin],
+    leaf: { sea: { k: 'Sea', c: '.68,.60,.70', t: '.048,.052,.016' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.kin],
   });
   await pause();
   const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, MT, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });

@@ -136,7 +136,8 @@ export function initPages(g, K) {
     set = el('div', 'x-pane x-set x-cond'),
     lef = el('div', 'x-mleft'),
     wrap = el('div', 'x-maps'),
-    bar = el('div', 'x-mbar');
+    bar = el('div', 'x-mbar'),
+    about = el('p', 'x-mnote'); // когда трасс много, карточки малы: рассказ о выбранной стоит рядом с фильтром
   let sel = trackOf(OPT.dmap).id,
     flt = 'all',
     list = [];
@@ -156,7 +157,7 @@ export function initPages(g, K) {
       t = el('div', 'x-mt'),
       c = el('canvas', 'x-map'),
       lap = g.drv.recs(m.id).lap;
-    t.append(el('b', '', m.n), el('span', '', m.s), el('span', 'x-mk', km(m) + (lap ? ', лучший круг ' + tm(lap.v) : '')));
+    t.append(el('b', '', TRACKS.length > 4 && m.n.length > 11 ? m.sn : m.n), el('span', '', m.s), el('span', 'x-mk', km(m) + (lap ? ', лучший круг ' + tm(lap.v) : '')));
     c.width = c.height = 340;
     drawTrack(c, m);
     b.append(K.shot(m.k), t, c);
@@ -188,6 +189,7 @@ export function initPages(g, K) {
             m = L[Math.floor(Math.random() * L.length)];
           if (m) Dmap.go(list.indexOf(m));
         }, 'sm'),
+        about,
       );
   };
   // выбранная карта оживает: на её карточке крутится ролик этой карты
@@ -227,6 +229,9 @@ export function initPages(g, K) {
     YN = [[1, 'Есть'], [0, 'Нет']];
   const info = () => {
     live(1);
+    const now = trackOf(sel),
+      best = g.drv.recs(now.id).lap;
+    about.textContent = (now.n.length > 11 ? now.n + '. ' : '') + now.s + (best ? '. Лучший круг ' + tm(best.v) : '');
     set.replaceChildren(
       el('h3', '', 'Соперники'),
       row('Сколько их', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),

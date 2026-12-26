@@ -80,11 +80,23 @@ function plan(c) {
       }
       return [lo, hi];
     },
+    // стены двух домов входят друг в друга: длинные дома на повороте кругами не проверить
+    into = (p, a, b, q) => {
+      const s = Math.sin(q.ry - p.ry),
+        c = Math.cos(q.ry - p.ry),
+        out = (r, w, l, W, L) => {
+          const x = q.x - p.x,
+            z = q.z - p.z;
+          return Math.abs(x * Math.cos(r) - z * Math.sin(r)) > w + W * Math.abs(c) + L * Math.abs(s) || Math.abs(x * Math.sin(r) + z * Math.cos(r)) > l + W * Math.abs(s) + L * Math.abs(c);
+        };
+      return !out(p.ry, a, b, q.a, q.b) && !out(q.ry, q.a, q.b, a, b);
+    },
     // поставить: a, b половины по осям дома, m сколько перепада терпим
     put = (t, p, a, b, o = {}) => {
       const r = Math.hypot(a, b);
       if (!o.free && dAt(p.x, p.z) < Math.abs(p.d) - b - 2) return null; // там уже другая ветка дороги
       if (S.some(q => Math.hypot(q.x - p.x, q.z - p.z) < Math.max(r, q.r) + Math.min(r, q.r) * 0.62 + (o.gap ?? 1))) return null;
+      if (trk.land.own && S.some(q => q.t != '-' && into(p, a, b, q))) return null;
       const [lo, hi] = foot(p.x, p.z, p.ry, a, b);
       if (hi - lo > (o.m ?? 3.2) || lo < SEA + 0.8) return null;
       const e = { t, x: p.x, z: p.z, y: hi + 0.12, ry: p.ry, a, b, r, deep: hi - lo + 1.6, o };
@@ -507,7 +519,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
     };
   for (let s = 330, n = 0; s < L - 230; s += 290, n++) {
     const sd = n % 2 ? 1 : -1;
-    if (/village|port|town|ghost|alley|modern/.test(zone(s).id)) continue;
+    if (/village|port|town|ghost|alley|modern|sheds/.test(zone(s).id)) continue;
     let p = go(s, sd, 1.9);
     if (trk.solidAt(s) && Math.abs(p.y - p.f.y) < 1.6 && p.y > SEA + 0.6 && !PL.hit(p.x, p.z)) huts.push(M4(p.x, p.y, p.z, p.ry));
     if (n % 3 != 1) continue;
@@ -546,9 +558,9 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
       b.finish(o => (g = o.geometry), [], mat, [1, 1]);
       return g;
     },
-    list = (g, M, kind, far) => {
+    list = (g, M, kind, far, cols) => {
       if (!M.length) return;
-      const r = split(g, mat, M, far);
+      const r = split(g, mat, M, far, 1, cols); // cols: свой цвет у каждой штуки, форма тогда белая
       if (kind) M.forEach((m, i) => solid.push({ k: kind, m, ref: r[i] }));
     };
   // своё у карты: побережье или каньон

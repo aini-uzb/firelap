@@ -389,6 +389,29 @@ function size() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', size);
+// видеокарта перезапустилась (сон компьютера, обновление драйвера): всё, что лежало на ней, пропало, картинка осталась бы чёрной.
+// Прогресс уже записан, игра открывается заново и возвращается в свою комнату. Второй раз за минуту сами не перезапускаемся
+r.domElement.addEventListener('webglcontextlost', e => {
+  if (window.__noctx) return e.preventDefault();
+  try {
+    const t = +sessionStorage.getItem('pk_gl') || 0;
+    sessionStorage.setItem('pk_gl', Date.now());
+    if (Date.now() - t < 6e4) return;
+    store.set('stat', STAT);
+  } catch {}
+  setTimeout(() => (again(), location.reload()), 400);
+});
+// игра перезапускается, а комната остаётся: после загрузки каждый возвращается в неё сам, и друзьям уходит не «закрыл комнату», а «сейчас вернётся»
+function again() {
+  if (!NET.code || window.__frozen) return;
+  try {
+    if (sessionStorage.getItem('pk_go')) return; // едем в свой заезд на другую карту
+    sessionStorage.setItem(NET.host ? 'pk_host' : 'pk_join', NET.code);
+    window.__again = 1;
+  } catch {}
+}
+// другая графика и загруженное сохранение перезапускают игру из настроек
+window.navigation?.addEventListener('navigate', e => e.navigationType == 'reload' && window.ready && again());
 
 // ---------- загрузка с честным прогрессом
 const TOTAL = 56e6;
@@ -1859,7 +1882,8 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
-          c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.held = du && CF('boss') ? 4 : M.id == 'elim' && CUR && !CUR.net && lv > 0 && i > 3 ? 5 : lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя; босс держит дуэль до последних километров
+          c.near = CUR && !CUR.net ? 1 : 0;
           if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
@@ -2099,11 +2123,9 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       NET.R.presence({ set: { ...nset(), by: nBy, map: v } }).catch(() => {});
       hint('Меняем карту у всех. Комната останется');
       return void setTimeout(() => {
-        try {
-          sessionStorage.setItem('pk_host', NET.code);
-        } catch {}
         OPT.map = v;
         save();
+        again();
         location.reload();
       }, 1200);
     }
@@ -2135,14 +2157,12 @@ const NET = new Net({
     if (n) n.v.root.visible = false;
     f.lb?.remove();
   },
-  remap(m, code) {
+  remap(m) {
     // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
     if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
-    try {
-      sessionStorage.setItem('pk_join', code);
-    } catch {}
     OPT.map = m;
     save();
+    again();
     location.reload();
   },
   start(o) {
@@ -2169,6 +2189,8 @@ const NET = new Net({
     // хозяин начал гонку, а у тебя открыты настройки или справка: закрываем, иначе они останутся поверх гонки
     if (!$('sets').hidden) UI2.closeSets();
     if (!$('how').hidden) TUT.close();
+    TUT.hide(); // карточка учебного заезда
+    document.body.classList.remove('tr_');
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
     if (!$('ask').hidden) MENU.askClose();
@@ -2201,7 +2223,8 @@ const NET = new Net({
   // снаряды из этой машины больше не видят цели (1) или съедены (2); 3: друг закрылся дымом на столько секунд
   lost(f, how, L) {
     if (!AR || st != 'race') return;
-    if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
+    if (how == 4) f.car && AR.sprung(L[0], f.car);
+    else if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
     else AR.lose(L, how);
   },
   said(f, i) {
@@ -4505,6 +4528,7 @@ const ARH = {
   },
   // комната: чья машина, номер гонщика (0 хозяин) и обратно, весть о встрече снарядов
   room: () => !!CUR?.net,
+  sprung: k => CUR?.net && k && NET.lose(4, [k]), // въехал в мину или сетку: пусть она пропадёт у всех
   peer: c => (c === P ? NET.me()?.peer : c.net?.p) || '',
   who: c => (!CUR?.net || !c ? -1 : c === P ? NET.order() : c.net ? NET.orderOf(c.net) : -1),
   whom: i => (i < 0 ? null : NET.order() == i ? P : NET.F.find(f => NET.orderOf(f) == i)?.car || null),
@@ -5328,6 +5352,7 @@ function step(dt) {
       }
       continue;
     }
+    const was = c.dist;
     c.step(
       dt,
       go ? tRace : 0,
@@ -5353,7 +5378,7 @@ function step(dt) {
       vOf(c).repair();
       appear(c);
     }
-    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - Math.min(dt, (c.dist - LAPS() * trk.L) / Math.max(c.v, 5));
+    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - dt * clamp((c.dist - LAPS() * trk.L) / Math.max(c.dist - was, 0.01), 0, 1);
   }
   // все соперники уже на финише: ждём игрока 40 секунд и подводим итог, вечно стоять на трассе нельзя
   if (st == 'race' && LAPS() && !CUR?.net && P.fin == null && !P.wr) {
@@ -5479,6 +5504,7 @@ function step(dt) {
       P.lapN++;
       if (LAPS() && P.lapN > LAPS()) {
         P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
+        if (CUR?.net) P.fin = +P.fin.toFixed(3); // друзьям уходит это же число, иначе при финише миллиметр в миллиметр места у всех разные
         endRace();
       } else
         msg(P.lapN == LAPS() ? 'Последний круг' : pb ? 'Личный рекорд' : 'Круг ' + P.lapN, fmt(t) + (pb ? (P.lapN == LAPS() ? ', личный рекорд' : '') : valid ? '' : ', вне трассы, не в счёт'), 2.6);
@@ -7100,7 +7126,7 @@ function todSet() {
   // лампу не выключаем, а гасим: число ламп зашито в шейдеры, и смена пересобирала бы их все прямо в гонке
   spot.visible = true;
   spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : 1.25); // в лесу фонарей нет, дорогу показывают только фары
-  U.night.value = [0, 0.42, 1, 0.86][n];
+  U.night.value = (w ? [CITY ? 0.42 : 0.2, 0.58, 1, 0.9] : [0, 0.42, 1, 0.86])[n]; // в дождь и днём горят фонари, витрины и вывески
   U.wet.value = w ? 0.95 : [0, 0.2, 0.68, 0.72][n];
   if (w) RN.amb.set(...Z.rn);
   scene.fog.density = Z.fog[CITY ? 0 : 1];
@@ -7112,6 +7138,7 @@ function todSet() {
   f.vib.value.set(...Z.vib);
   f.csK.value = Z.cs;
   post.ex.uniforms.key.value = Z.key;
+  post.ex.uniforms.lim.value = Z.lm ?? 0.3;
   W.night?.(U.night.value);
   for (const v of views) if (v.pool) v.pool.visible = n >= 2;
   NIGHT = n >= 2;
@@ -7532,7 +7559,7 @@ function ui() {
     } catch {}
     if (h || c) {
       tabTo('net');
-      h ? NET.create(h) : NET.join(c, 120);
+      h ? NET.create(h) : NET.join(c, 120, 'Возвращаю в комнату ' + c);
     }
   }
   makeHud();
@@ -7828,6 +7855,9 @@ function loop(t) {
     /* сколько секунд прошло от общего старта, столько каждый и проехал: слабый или запоздавший компьютер догоняет, никто не едет дольше */ let e =
       NET.since() - (P.nt || 0) - dt;
     if (e > 2.5) {
+      // компьютер замер надолго: машина стояла, но часы заезда и круга шли, как у всех, иначе круг вышел бы короче настоящего и лёг в рекорды
+      tRace += e - 2.5;
+      if (lapT > 0) lapT += e - 2.5;
       P.nt += e - 2.5;
       e = 2.5;
     }

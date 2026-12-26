@@ -337,8 +337,9 @@ export function forkStep(c, dt, go, cars, t, frame) {
     if (g >= q.F.len || g < -500) q = c.fk = null;
     else if (c.hunt && (g < 0 || Math.abs(midAt(T, q.F, c.s)) < q.F.w)) {
       // полиция сворачивает туда же, куда ты
-      const m = cars.find(e => e.me);
-      q.on = !!m && forkAt(T, m.s) == q.F && !!lane(T, m.s, m.d);
+      const m = cars.find(e => e.me),
+        in_ = q.on || g < 0 || Math.abs(c.d - midAt(T, q.F, c.s)) < q.F.w; // сам ещё не на её полотне: ограда второй дороги не должна переставить вбок
+      q.on = in_ && !!m && forkAt(T, m.s) == q.F && !!lane(T, m.s, m.d);
     } else if (q.on && g > 0) {
       const o = midAt(T, q.F, c.s);
       // вытолкнули на главную, пока остров не начался: остаётся на ней
@@ -346,6 +347,10 @@ export function forkStep(c, dt, go, cars, t, frame) {
     }
   }
   if (!q?.on || rel(q.F) < 0) {
+    // ты на второй дороге, экипаж на главной: своё место в строю держит у её края, а не за оградой острова
+    const w = c.hunt && c.ord?.d,
+      G = w && forkAt(T, c.s);
+    if (G && Math.abs(midAt(T, G, c.s)) > G.w) c.ord.d = cl(w, 1.4 - T.half, T.half - 1.4);
     inn();
     // на главной дороге рядом с островом: толкнули боком, дальше ограды не уедет
     const F = forkAt(T, c.s);
@@ -375,7 +380,7 @@ export function forkStep(c, dt, go, cars, t, frame) {
   od.length = 0;
   sft(c, o0);
   const od_ = c.ord?.d;
-  if (od_ != null) c.ord.d = od_ - o0;
+  if (od_ != null) c.ord.d = cl(od_ - o0, 1.4 - F.w, F.w - 1.4);
   for (const e of cars) if (e !== c) sft(e);
   for (const e of T.haz || []) sft(e);
   for (const e of T.hzS || []) sft(e);

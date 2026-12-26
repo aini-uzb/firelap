@@ -1828,11 +1828,25 @@ export class Rival {
         this.hold_ = 0;
         this.pace_ ??= 50;
         if (!me.wr && me.speed > 8) this.pace_ += (me.speed - this.pace_) * Math.min(1, dt / 12); // обычный темп игрока, а не то, что он делает сию секунду
-        if (this.held && pg < -20 && this.dist < (this.end || 1e9) * 0.7) {
+        if (this.held == 4) {
+          // босс: до последнего километра дуэль идёт рядом, дальше он уезжает во всю силу
+          const E = this.end || 1e9;
+          if (pg < -25 && this.dist < Math.max(E * 0.7, E - 750)) {
+            const q = sstep(30, 125, -pg);
+            cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * lerp(1, 0.82, sstep(50, 260, -pg)), cap * 0.52), q));
+            this.hold_ = q > 0.25 ? 1 : 0;
+          } else if (pg < 6) cap = Math.min(cap, Math.max(this.pace_ * [1.05, 1.07, 1.1, 1.13][l], cap * 0.55)); // последний рывок: быстрее тебя, но бак, сбережённый к финишу, ещё решает
+        } else if (this.held == 5) {
+          // «на вылет» в карьере: трое идут с тобой колесо в колесо, и вылетает тот, кто проиграл эту дуэль. Иначе последним всегда был бы ты
+          const q = sstep(-24, 14, -pg);
+          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * 0.95, cap * 0.55), q));
+          this.hold_ = q > 0.25 ? 1 : 0;
+        } else if (this.held && pg < -20 && this.dist < (this.near ? Math.max((this.end || 1e9) * 0.7, (this.end || 1e9) - 2400) : (this.end || 1e9) * 0.7)) {
           const Q = this.held, // 1 охотник, 2 едет за победой, 3 гонщик
             h = HOLDK[l][Q > 1 ? 1 : 0],
-            q = Q > 1 ? sstep(120, 380, -pg) : sstep(24, 130, -pg);
-          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * (Q > 1 ? 1.02 : 0.97), cap * lerp(h[0], h[1], sstep(180, 520, -pg))), q));
+            nr = this.near ? 0.16 : 0, // карьеру проходят и на средней машине: пелотон держится ближе, развязка на последних километрах
+            q = Q > 1 ? (nr ? sstep(70, 240, -pg) : sstep(120, 380, -pg)) : sstep(24, 130, -pg);
+          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * (Q > 1 ? 1.02 : 0.97), cap * (lerp(h[0], h[1], sstep(180, 520, -pg)) - nr)), q));
           this.hold_ = q > 0.25 ? 1 : 0;
         }
         if (pg > 14 && !this.fair) cap *= 1 + (0.035 + 0.05 * this.leg) * sstep(14, 90, pg); // отстал: едет на пределе. Легенда ещё и быстрее своей машины: так велел владелец
@@ -1920,7 +1934,7 @@ export class Rival {
       const pw = this.pw || 1,
         v_ = this.v / K, // сильнее в K раз: та же машина, но всё происходит в K раз быстрее (скорость ×K, разгон и тормоза ×K²)
         amax =
-          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)) * (v_ < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, v_)) : 1), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90 / (this.finK || 1), 93 / (this.finK || 1), v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
+          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)) * (v_ < 45 ? lerp(this.accK || 1, 1, sstep(16, 45, v_)) : 1), (410000 * pw * (this.fair ? 0.82 : 1) * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90 / (this.finK || 1), 93 / (this.finK || 1), v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
           (DRAG * (this.dragK || 1) * v_ * v_) / MASS -
           f.ty * 9.81 +
           (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, v_)) : 9.4 * (1 - sstep(102, 124, v_))) : 0)) *

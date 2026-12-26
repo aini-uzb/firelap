@@ -73,7 +73,7 @@
         this.C.delete(c.peer);
         if (this.dead) return;
         if (this.hub) { this.L.delete(c.peer); for (const k of this.C.values()) if (k.open) k.send({ x: c.peer }); this.ping(); c.close?.(); }
-        else { this.leave(); for (const o of [...this.cbs]) o.drop?.(this.byeHost ? 'bye' : ''); }
+        else { this.leave(); for (const o of [...this.cbs]) o.drop?.(this.why || ''); }
       };
       this.C.set(c.peer, c);
       if (this.hub) {
@@ -91,18 +91,18 @@
             if (this.hub) this.cast(who, d, c.peer);
           }
         if (m.x && !this.hub) { this.L.delete(m.x); this.ping(); }
-        if (m.bye) { this.byeHost = !this.hub; bye(); }
+        if (m.bye) { this.why = this.hub ? '' : m.bye === 2 ? 'soon' : 'bye'; bye(); }
       });
       c.on('close', bye);
       c.on('error', bye);
       c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') bye(); });
     }
     // уходим сами: сначала говорим об этом друзьям, иначе у них выход не отличить от обрыва связи
-    // now: страница закрывается, ждать отправки нельзя
+    // now: страница закрывается, ждать отправки нельзя. 2: игра только перезапускается и сейчас вернётся
     async leave(now) {
       if (this.dead) return;
       this.dead = true;
-      for (const c of this.C.values()) try { if (c.open) c.send({ bye: 1 }); } catch {}
+      for (const c of this.C.values()) try { if (c.open) c.send({ bye: now === 2 ? 2 : 1 }); } catch {}
       const p = this.p;
       if (this.C.size && !now) await new Promise(q => setTimeout(q, 60));
       p.destroy();
@@ -139,7 +139,7 @@
     cur = R;
     return R;
   }
-  addEventListener('pagehide', () => cur?.leave(1));
+  addEventListener('pagehide', () => cur?.leave(window.__again ? 2 : 1));
   // «Подарить миллион» есть только у владельца онлайн-версии, здесь для него пустые заглушки
   // sure: кто вышел, тот вышел. Соединение прямое, ждать, что друг сам появится снова, незачем
   const room = { sure: true, join, peers: () => [], presence: async () => {}, on() {}, onPeers: () => () => {}, emit: async () => {} };
