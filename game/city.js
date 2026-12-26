@@ -564,10 +564,10 @@ export async function buildCity(trk, A, Q) {
         'float shore(vec2 p){float z=p.y,a=-1548.+18.*sin(z/210.)-90.*smoothstep(-900.,-1050.,z)-p.x,b=mix(62.,175.,smoothstep(-1050.,-1380.,p.x))-abs(z+620.-26.*sin(p.x/190.));return max(a,b)-2.;}',
       f: [
         ['#include <color_fragment>', '{float ds=length(vViewPosition);diffuseColor.rgb=seaC(vP.xz,shore(vP.xz),uTime,uRn.y,vec3(.004,.030,.044),vec3(.030,.105,.110),ds);}'],
-        ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.09,.20,uRn.y),.9,wFo);'],
+        ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.09,.20,uRn.y)+.17*smoothstep(50.,600.,length(vViewPosition)),.9,wFo);'],
         [
           '#include <normal_fragment_maps>',
-          '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz,uTime,ds,1.+.8*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.25;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
+          '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz,uTime,ds,.44+.6*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.25;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
         ],
         ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=mix(-1.,1.,wFo);'],
       ],
