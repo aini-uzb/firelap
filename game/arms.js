@@ -1830,19 +1830,31 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     hk.hit(o, 1, d.c, { x: o.x - Math.sin(d.h) * 1.6, y: hk.y(o) + 0.7, z: o.z - Math.cos(d.h) * 1.6, h: d.h, k: 1, vk: 15, dm: 0.62 });
   }
   // машина наехала на мину или поймала её на лету
-  step4(m, c) {
+  step4(m, c, far) {
     const hk = this.hk;
-    if (m.dead || c.wr || c.out || c.hid || c.ghost > 0) return;
+    if (m.dead || (!far && (c.wr || c.out || c.hid || c.ghost > 0))) return;
     m.dead = 1;
+    if (c.me) hk.sprung?.(this.key(m));
     this.boomFx(m.x, m.y + 0.4, m.z, 4, 1.3);
     hk.mine(m);
     if (c.sh > 0) this.blockd(c, 4, m.x, m.y + 0.5, m.z);
     else hk.hit(c, 4, m.c, { x: m.x, y: m.y + 0.2, z: m.z, h: c.yaw, k: 4 });
   }
+  // весть друга: он въехал в мину или сетку с этим именем. Сами за него не решаем: у нас он виден с опозданием на долю секунды,
+  // и ловушка то пропадала бы зря, то оставалась висеть только на одном экране
+  sprung(k, c) {
+    if (!this.on || !k || !c) return;
+    const f = o => this.key(o) === k,
+      m = this.mines.find(f),
+      w = this.walls.find(f);
+    if (m) this.step4(m, c, 1);
+    else if (w) this.trap(w, c, 1);
+  }
   // машина в сетке: одна ловушка на любое число оставшихся нитей
-  trap(w, o) {
+  trap(w, o, far) {
     const hk = this.hk;
-    if (!(w.hp > 0) || w.did.has(o) || o.wr || o.out || o.hid || o.ghost > 0) return;
+    if (!(w.hp > 0) || w.did.has(o) || (!far && (o.wr || o.out || o.hid || o.ghost > 0))) return;
+    if (o.me) hk.sprung?.(this.key(w));
     w.did.add(o);
     w.hp = 0;
     w.L = w.t + 0.55; // поймала: обвисает и пропадает
@@ -1925,7 +1937,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         }
       if (w.t < NETON) continue;
       for (const o of cars) {
-        if ((o === w.c && w.own > 0) || !free(o) || o.ghost > 0 || w.did.has(o) || w.L < FOREVER || Math.abs(hk.y(o) - w.y) > 2.6) continue;
+        if ((room && o.isNet) || (o === w.c && w.own > 0) || !free(o) || o.ghost > 0 || w.did.has(o) || w.L < FOREVER || Math.abs(hk.y(o) - w.y) > 2.6) continue;
         // откуда приехала за шаг. Прыжок сквозь пространство (возврат на трассу, рывок во времени) не путь
         const q = o.was,
           far = q && Math.hypot(o.x - q[0], o.z - q[1]) > (Math.abs(o.speed || 0) + 30) * dt + 1.5,
@@ -1984,7 +1996,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       for (let i = 1; i <= n && !who; i++) {
         const [x, y, z] = i == n ? [m.x, m.y, m.z] : posAt(m, i / n);
         for (const c of cars) {
-          if (!free(c) || c.ghost > 0 || (c === m.c && m.own > 0)) continue;
+          if ((room && c.isNet) || !free(c) || c.ghost > 0 || (c === m.c && m.own > 0)) continue;
           const dx = c.x - x,
             dz = c.z - z,
             fx = Math.sin(c.yaw),

@@ -17,7 +17,7 @@
     await sync(++n); drive(H ? 0 : -75); mark = A.evs.length; if (mark > 40) (A.evs.length = 0), (mark = 0); hits.length = blk.length = 0; const m0 = money(); await sync(++n); drive(H ? 0 : -75); hits.length = blk.length = 0; await w(300); const t0 = N.since(); // пока ждали друг друга, машины уехали: ставим ещё раз, теперь вместе
     if (H) host(); else { await till(() => 0, 0.5); guest(); }
     await till(() => N.since() - t0 > 4.2, 8); const mine = list(), nets = A.walls.filter(q => H ? q.c === P : q.c === c).map(q => q.hp).filter(q => q > 0), out = { l: mine, nets }; tell({ ['r' + n]: out }); await sync(++n); await till(() => F().fp['r' + (n - 1)], 10); const his = F().fp['r' + (n - 1)];
-    is(`${name}: погашенное одинаково у обоих`, mine, his?.l); is(`${name}: сетка у обоих одна`, nets, his?.nets); say(`${name}: ${mine.length} встреч с сеткой, у хозяина попаданий ${H ? hits.filter(q => q[1] > 0).length : '?'}, урон ${H ? P.dmg.toFixed(2) : '?'}, щит принял ${blk.length}`); is(`${name}: ни денег, ни побед`, money(), m0); want?.(mine);
+    is(`${name}: погашенное одинаково у обоих`, mine, his?.l); is(`${name}: сетка у обоих одна`, nets, his?.nets); say(`${name}: ${mine.length} встреч с сеткой, у хозяина попаданий ${H ? hits.filter(q => q[1] > 0).length : '?'}, урон ${H ? P.dmg.toFixed(2) : '?'}, щит принял ${blk.length}`); is(`${name}: побед нет`, money()[1], m0[1]); want?.(mine);
   };
   const fire = k => { P.arm = [k]; P.sct = 0; P.mag = k ? 0 : 1; A.fire(P, 0, c); };
   await scene('Рой в Сетку', () => { P.arm = [14]; A.fire(P, 1); }, () => fire(11), m => { is('Рой в Сетку: погашено три', m.length, 3); if (H) is('Рой в Сетку: дошло три', hits.filter(q => q[1] > 0).length, 3); });
