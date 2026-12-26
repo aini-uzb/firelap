@@ -314,18 +314,23 @@ for (const k in LID) LID[k] = new Set(LID[k].split(' '));
 export function dressReal(V, s, Mt) {
   for (const o of V.xt || []) o.parent?.remove(o);
   V.xt = [];
+  const id = V.X ? V.cfg.id : V.mid;
+  if (V.X) {
+    // заводское крыло новой машины: своё поставили, оно снимается целиком, выбрали «Заводской», вернулось
+    V.fw ||= V.pn.w ? [...V.pn.w.in.children] : [];
+    if (V.fw.length) for (const o of V.fw) s.sp && fits(id, 'sp', s.sp) ? o.parent?.remove(o) : o.parent || V.pan('w').add(o);
+  }
   if (V.pn.w && !V.pn.w.in.children.length) {
     V.pn.w.g.parent?.remove(V.pn.w.g);
     delete V.pn.w;
   }
-  const col = [null, V.p1, null, V.xm][s.xm ?? 0],
-    id = V.X ? V.cfg.id : V.mid;
+  const col = [null, V.p1, null, V.xm][s.xm ?? 0];
   for (const key in KITP) {
     // чего у машины нет в продаже (старое сохранение, друг со старой версией), того на ней и не видно: стоит штатное
     const L = s[key] && fits(id, key, s[key]) ? (V.X ? V.X.kit.get(key + s[key]) : V.constructor.kits.get(id + '_' + key + s[key])) : null;
     if (!L) continue;
     // деталь стоит на той же панели, что и под ней: оторвало бампер, улетела и губа
-    const p = V.pn.t && LID[id]?.has(key + s[key]) ? 't' : KITP[key],
+    const p = V.pn.t && (LID[id]?.has(key + s[key]) || (key == 'sp' && V.X && V.g.lid)) ? 't' : KITP[key],
       to = p == 'w' ? V.pan('w') : (p && V.pn[p]?.in) || V.body;
     for (const [c, n] of L) {
       const g = n.geometry,
@@ -337,6 +342,7 @@ export function dressReal(V, s, Mt) {
       o.castShadow = c != 'gap';
       o.receiveShadow = true;
       o.layers.set(1);
+      if (V.X) o.userData.kit = 1; // петля крышки считается без крыла на ней: hinge() в car.js
       to.add(o);
       V.xt.push(o);
     }
