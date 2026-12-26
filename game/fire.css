@@ -755,16 +755,16 @@ body.w-menu #names { z-index: 0; }
 .x-set.x-cond .x-seg { grid-auto-columns: minmax(0, 1fr); }
 .x-set.x-cond > h3 { font-size: 2.1rem; margin: 0; }
 /* главная: два переключателя рядом с кнопкой гонки */
-.x-quick { position: absolute; left: calc(var(--edge) + 37.2rem); bottom: 4.6rem; display: grid; grid-auto-flow: column; gap: 1.8rem; }
-.x-quick .x-grp { gap: 0.8rem; }
-.x-quick .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 0 0.8rem rgba(8, 4, 18, 0.9); }
-.x-quick .x-seg { flex-wrap: nowrap; }
-.x-quick .x-opt { padding: 0 0.85rem; font-size: 1.3rem; }
+.x-quick { position: absolute; left: calc(var(--edge) + 37.2rem); bottom: 4rem; display: grid; gap: 0.8rem; }
+.x-quick .x-grp { grid-template-columns: 14.6rem auto; align-items: center; gap: 0.8rem; }
+.x-quick .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 0 0.8rem rgba(8, 4, 18, 0.9); white-space: nowrap; }
+.x-quick .x-seg { display: grid; grid-template-columns: repeat(4, 6.9rem); gap: 0.4rem; }
+.x-quick .x-opt { padding: 0; font-size: 1.3rem; min-height: 3.2rem; }
 #menu[data-w='mode'] .x-act { flex-direction: column-reverse; align-items: flex-start; gap: 0.9rem; }
 /* экран 16:10 и уже: рядом с кнопкой места нет, переключатели встают над ней */
 @media (max-aspect-ratio: 8/5) {
-  .x-quick { left: var(--edge); bottom: 16.6rem; grid-auto-flow: row; gap: 1rem; }
-  .x-page[data-p='home'] .x-who { bottom: 33rem; }
+  .x-quick { left: var(--edge); bottom: 16.4rem; }
+  .x-page[data-p='home'] .x-who { bottom: 25.6rem; }
 }
 .x-set.x-cond > h3:not(:first-child) { border-top: 1px solid var(--line); padding-top: 0.9rem; }
 .x-set { display: grid; align-content: space-between; gap: 0.6rem; }
