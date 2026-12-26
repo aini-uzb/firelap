@@ -88,6 +88,12 @@
 | Dodge Challenger SRT Demon | [Dodge Challenger SRT DEMON SDC](https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Ford Capri Zakspeed | [Ford Capri Group B](https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9) | Tiaan.Pretorius | CC BY 4.0 |
 | Chevrolet Camaro Widebody | [Camaro LS-DC™️](https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Ferrari 488 Pista | [2019 Ferrari 488 Pista](https://sketchfab.com/3d-models/2019-ferrari-488-pista-1d1344847d8540e9a6a7f21184ab7769) | Ddiaz Design | CC BY 4.0 |
+| Hoonicorn V2 | [Hoonicorn V2 Rigged Blender](https://sketchfab.com/3d-models/hoonicorn-v2-rigged-blender-6d357b4c3fec4cee932d94de83333b40) | Speed12 | CC BY 4.0 |
+| Audi e-tron GT | [Audi e-Tron GT - made with Blender](https://sketchfab.com/3d-models/a48a8c4ac4474c47b8ddf5bba754db40) | gbarzu | CC BY 4.0 |
+| Koenigsegg Agera RS | [Koenigsegg Agera RS](https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13) | RongstadJ | CC BY 4.0 |
+| Afsona EV | [Afsona, Modern Electric Hyper Car](https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1) | gbarzu | CC BY 4.0 |
+| DeLorean DMC-12 | [Delorean (highpoly)](https://sketchfab.com/3d-models/18ecd0636aaa4373a903b76f9050c291) | Cristianolop | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
