@@ -7126,7 +7126,7 @@ function todSet() {
   // лампу не выключаем, а гасим: число ламп зашито в шейдеры, и смена пересобирала бы их все прямо в гонке
   spot.visible = true;
   spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : 1.25); // в лесу фонарей нет, дорогу показывают только фары
-  U.night.value = [0, 0.42, 1, 0.86][n];
+  U.night.value = (w ? [CITY ? 0.42 : 0.2, 0.58, 1, 0.9] : [0, 0.42, 1, 0.86])[n]; // в дождь и днём горят фонари, витрины и вывески
   U.wet.value = w ? 0.95 : [0, 0.2, 0.68, 0.72][n];
   if (w) RN.amb.set(...Z.rn);
   scene.fog.density = Z.fog[CITY ? 0 : 1];
@@ -7138,6 +7138,7 @@ function todSet() {
   f.vib.value.set(...Z.vib);
   f.csK.value = Z.cs;
   post.ex.uniforms.key.value = Z.key;
+  post.ex.uniforms.lim.value = Z.lm ?? 0.3;
   W.night?.(U.night.value);
   for (const v of views) if (v.pool) v.pool.visible = n >= 2;
   NIGHT = n >= 2;
