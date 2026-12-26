@@ -46,6 +46,7 @@ export async function buildLand(trk, A, Q) {
     V = (x, y, z) => new T.Vector3(x, y, z),
     WI = i => ((i % N) + N) % N,
     TUN = trk.tunnels,
+    GAL = (trk.gals = (D.galleries || []).map(([a, p, b, q]) => ({ s0: trk.vs[a] + p, len: trk.vs[b] + q - trk.vs[a] - p }))), // скальные галереи: свет ламп на дороге тот же, что в тоннеле
     cells = []; // [сетка, x, z, с какого расстояния не видна]
   const add = (m, c, r) => {
     if (c) m.castShadow = true;
@@ -331,7 +332,7 @@ export async function buildLand(trk, A, Q) {
         return [f.x, f.y, f.z, f.tx, f.tz, f.wl + 0.45, f.wr + 0.45, (y(12) - y(-12)) / 24, f.bank, i ? 1 : -1];
       }),
     ),
-    MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS, mouths }, L, TUN);
+    MT = landMats(A, D, { uF, uM, uK, CX, CZ, sx, sz, FS, mouths }, L, [...TUN, ...GAL]);
   // ---------- земля плитками. Соседние плитки разной густоты сходятся без щелей: к краю своего круга лишние точки сползают на места редкой сетки
   const TL = 160,
     CE = Q.lo ? [32, 16, 8, 4] : [64, 32, 16, 8, 4],

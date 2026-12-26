@@ -84,6 +84,12 @@ const M = ['moss1', 'moss3', 'moss4', 'moss5', 'mosb13'],
       mid: [['clfba', 'clfaa'], ['clfaa']],
       fern: 0, thick: 0.4, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(lb*vec3(2.42,1.05,.58),lb*vec3(2.5,1.5,.95),smoothstep(.45,.62,texture2D(tN,vec2(vSw.y*.043,.4)).g));', top: '.330,.150,.072', foot: '.300,.135,.062', topK: [0.42, 0.45], leaf: 'vec3(2.3,1.38,.95)', shore: ['boula', 'nuba', 'slaba'],
     },
+    fan: {
+      zone: { start: [0.012, B, 0.7], cliff: [0.22, RR, 1.25], mount: [0.18, RR, 1.2], heath: [0.2, RR, 1.3], pine: [0.08, [...RR, 'stmpa', 'trnka'], 0.95], camp: [0.05, [...RR, 'stmpa'], 0.9], lake: [0.06, [...B, 'shora', 'nuba'], 0.9] },
+      big: [['clfca', 'mntsa', 'clfba', 'clfaa'], ['mntsa', 'clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['mntsa', 'clfaa']],
+      fern: 0, thick: 0.7, tint: '', top: '.074,.084,.030', foot: '.090,.082,.056', topK: [0.6, 0.45], leaf: 'vec3(1.12,1.04,.86)', shore: ['shora', 'boula', 'moss1'],
+    },
     tash: {
       zone: { start: [0.002, B, 0.5], alley: [0, B, 0.5], canal: [0, B, 0.5], park: [0.05, RR, 0.8], modern: [0, B, 0.5], ring: [0.004, B, 0.6] },
       big: [['clfca', 'clfba', 'mntsa', 'clfaa'], ['clfca', 'clfba', 'clfaa'], ['clfba', 'clfca', 'clfaa']],

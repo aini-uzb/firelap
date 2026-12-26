@@ -209,6 +209,6 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
     ],
   };
   // самостоятельные локации идут следом
-  const O = own({ LES, noise, ridge, cl, ss, mix, bump, poly, pit, mid });
+  const O = own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid });
   return { lands: { ...lands, ...O.lands }, order: ['marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel', ...O.order] };
 }

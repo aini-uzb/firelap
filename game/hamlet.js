@@ -8,6 +8,7 @@ import { tunnel, truss } from './tunnel.js';
 import * as coast from './coast.js';
 import * as desert from './desert.js';
 import * as tash from './tash.js';
+import * as fan from './fan.js';
 import { forkWalls } from './forkroad.js';
 import { HALF, frame, rng, clamp, lerp } from './sim.js';
 const { MAT, MET, PNT, CLO, LMP, NEO, WOOD, STN, CON } = K;
@@ -176,7 +177,7 @@ function plan(c) {
   few(Z.pinia || Z.pine, 1, (s, sd) => put('tower', spot(s, sd, 30), 3, 3, { m: 3, out: 6 }));
   few(Z.heath, 1, (s, sd) => put('tower', spot(s, sd, 18), 3, 3, { m: 4, out: 8 }));
   // мачта на самом высоком месте карты, подальше от дороги
-  if (c.D.kin != 'red' && !c.D.own) {
+  if (c.D.kin != 'red' && !c.D.canal) {
     const [mx, mz] = trk.land.mid,
       [ex, ez] = trk.land.size.map(v => v / 2 - 200);
     let b = null;
@@ -315,7 +316,7 @@ function plan(c) {
   return { S, poles, lamps, bales, quay, sail, hit, X, trees: X?.trees };
 }
 // что своё у карты: побережье и каньон
-const OWN = { sea: coast, red: desert, tash },
+const OWN = { sea: coast, red: desert, tash, fan },
   whose = D => OWN[D.own ?? D.kin]; // у новой локации свои постройки, у короткого кольца постройки его карты
 const cell = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150);
 // каменный мост арками: q участок дороги от s0 длиной len

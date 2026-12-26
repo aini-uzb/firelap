@@ -19,6 +19,7 @@ const kc = (x, z) => cl(((z - CZ) / KS + KH / 2) | 0, 0, KH - 1) * KW + cl(((x -
 trk.near = (x, z) => NF[kc(x, z)];
 const F = []; for (let i = 0; i < N; i++) F.push(frame(trk, i * ds, {}));
 const upAt = (x, z) => { const a = hAt(x - 3, z) - hAt(x + 3, z), b = hAt(x, z - 3) - hAt(x, z + 3); return 6 / Math.hypot(a, 6, b); };
+trk.gals = (D.galleries || []).map(([a, p, b, q]) => ({ s0: trk.vs[a] + p, len: trk.vs[b] + q - trk.vs[a] - p }));
 const K = new Uint8Array(KW * KH * 4), clear = [], t0 = performance.now();
 const P = hamlet.plan({ D, trk, F, hAt, dAt, farD, upAt, L, ds, N, SEA: D.sea, clear, K, kc, vine: new Uint8Array(KW * KH), KW, KH, kx, kz, zone: trk.zone, R: rng(911) });
 const cnt = {}; P.S.forEach(e => (cnt[e.t] = (cnt[e.t] || 0) + 1));
@@ -30,7 +31,7 @@ let tri = 0, inst = 0, m = 0; const solid = [], cells = [], geo = [];
 const add = o => { o.updateMatrix(); const g = o.geometry; geo.push(o); return o; };
 const split = (g, mat, M) => { inst += (g.index.count / 3) * M.length; m++; return M.map(() => ({})); };
 const t1 = performance.now();
-hamlet({ S: new T.Group(), add, inst: split, split, cells, trk, F, G, A: { street: null, noise: null, trees: [] }, Q: {}, D, MT: new Proxy({}, { get: () => new T.MeshStandardMaterial() }), at: () => {}, solid, hAt, dAt, farD, upAt, BR: [], plan: P, zone: trk.zone, K, kc, conc: new T.MeshStandardMaterial() });
+hamlet({ S: new T.Group(), add, inst: split, split, cells, trk, F, G, A: { street: null, noise: null, trees: [] }, Q: {}, D, MT: new Proxy({}, { get: (t, k) => (k == 'ground' || k == 'grass' ? () => new T.MeshStandardMaterial() : new T.MeshStandardMaterial()) }), at: () => {}, solid, hAt, dAt, farD, upAt, BR: [], plan: P, zone: trk.zone, K, kc, conc: new T.MeshStandardMaterial() });
 for (const o of geo) { const q = o.geometry.index?.count / 3 || 2; tri += q; if (o.userData.lod != null) (cnt['слой' + o.userData.lod] = (cnt['слой' + o.userData.lod] || 0) + q); let b = 0; for (const v of o.geometry.attributes.position.array) if (!(Math.abs(v) < 1e5)) b++; if (b) console.log('КРИВЫЕ ЧИСЛА', b); }
 console.log('сетки', geo.length, 'треугольников', Math.round(tri), 'слои', JSON.stringify(Object.fromEntries(Object.entries(cnt).filter(([k]) => k[0] == 'с'))), 'в списках', Math.round(inst), 'твёрдых', solid.length, 'за', Math.round(performance.now() - t1), 'мс', bad ? 'НА ДОРОГЕ ' + bad : 'дорога чистая');
 if (out) writeFileSync(out, JSON.stringify({ mid: D.mid, size: D.size, road: Array.from({ length: N }, (_, i) => [trk.x[i], trk.z[i], trk.wl[i], trk.wr[i]].map(v => +v.toFixed(1))), S: P.S.map(e => [e.t, e.x, e.z, e.ry, e.a, e.b]), trees: P.trees?.map(t => [t.x, t.z]) || [], X: P.X }));
