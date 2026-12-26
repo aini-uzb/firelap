@@ -78,7 +78,7 @@ export function landMats(A, D, F, L, TUN = []) {
     wallN = holes ? `if(cut){vec3 g=normalize(cross(dFdx(vW),dFdy(vW)));g*=sign(g.y+1e-5);if(g.y<.75)gN=normalize(mix(gN,g,smoothstep(.75,.5,g.y)));}` : '',
     C = `vec2(${F.CX.toFixed(2)},${F.CZ.toFixed(2)})`,
     S = `vec2(${F.sx.toFixed(2)},${F.sz.toFixed(2)})`,
-    SEA = D.sea.toFixed(2),
+    SEA = D.sea < 0 ? `(${D.sea.toFixed(2)})` : D.sea.toFixed(2), // со знаком минус в шейдере только в скобках
     H = HALF.toFixed(2),
     hs = { uF: F.uF, uM: F.uM, uK: F.uK, uCam: U.cam };
   // в тоннеле дорога темнее, под лампами тёплые пятна (лампа каждые три секции, tunnel.js)
