@@ -1,12 +1,12 @@
 // Погоня: игрок развернулся и поехал навстречу. Догоняют ли его, долго ли он один и не стоят ли экипажи.
-//   node --import ./tools/phys/reg.mjs tools/phys/nazad.mjs карты уровни темп(м/с) секунд [1 по вторым дорогам]
+//   node --import ./tools/phys/reg.mjs tools/phys/nazad.mjs карты уровни темп(м/с) секунд [1 по вторым дорогам] [зерно]
 import { load } from './race.mjs';
 import { forkAt, midAt, lane } from '../../game/forks.js';
-const [mapS = '0,1', lvS = '1,3', vS = '35', secS = '45', two = '0'] = process.argv.slice(2);
+const [mapS = '0,1', lvS = '1,3', vS = '35', secS = '45', two = '0', sd = '1'] = process.argv.slice(2);
 for (const m of mapS.split(',').map(Number)) {
   const R = load(m, { up: 8 }), T = R.trk;
   for (const lv of lvS.split(',').map(Number)) {
-    R.start({ seed: 1, lvl: lv, arm: 1, tr: 1, mode: 'hunt' });
+    R.start({ seed: +sd, lvl: lv, arm: 1, tr: 1, mode: 'hunt' });
     const P = R.P, S = R.S, pil = S.pilot; S.endMode = () => {};
     const Q = new Map(); let f2 = 0, jump = 0, civ = 0, cw = 0, pop = 0, tm = [], on = 0, near = 0, n = 0, alone = 0, am = 0, wr = 0, w0 = 0, st = 0, t0 = 0, tr = []; const s0 = {};
     S.pilot = (P_, I, pace, off) => {
@@ -19,10 +19,10 @@ for (const m of mapS.split(',').map(Number)) {
       R.step(1 / 60); if (S.RUN) ((S.RUN.lives = 3), (S.RUN.left = 60));
       if (!on && R.t > 12) { on = 1; s0.s = P.dist; }
       for (const c of S.riv) {
-        const q = Q.get(c), D = Math.hypot(c.x - P.x, c.z - P.z), nw = { x: c.x, z: c.z, wr: !!c.wr, uT: c.uT || 0, gh: c.ghost > 0, D };
+        const q = Q.get(c), D = Math.hypot(c.x - P.x, c.z - P.z), nw = { d: c.d, x: c.x, z: c.z, wr: !!c.wr, uT: c.uT || 0, gh: c.ghost > 0, D };
         if (q && !c.wr && !q.wr) {
           const mv = Math.hypot(c.x - q.x, c.z - q.z);
-          if (mv > 8) { if (D < 45) pop++; } else if (mv > (Math.max(c.v, c.rv || 0) + 14) / 60 + 0.25) jump++;
+          if (mv > 8) { if (D < 45) pop++; } else if (mv > (Math.max(c.v, c.rv || 0) + 14) / 60 + 0.25) { jump++; tr.push(`РЫВОК ${mv.toFixed(1)} м t${R.t.toFixed(1)} s${c.s | 0} d${q.d.toFixed(1)}→${c.d.toFixed(1)} v${c.v.toFixed(0)}/${(c.rv || 0).toFixed(0)} bv${c.bv.toFixed(1)} uT${c.uT.toFixed(2)} до меня ${D.toFixed(1)}`); }
           if (nw.uT > 0 && !q.uT) c.t0_ = R.t; if (nw.uT >= 1 && q.uT < 1 && c.t0_) tm.push(R.t - c.t0_);
         }
         if (nw.wr && q && !q.wr && on) cw++;

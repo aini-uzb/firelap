@@ -1848,11 +1848,14 @@ export class Rival {
         if (!me.wr && me.speed > 8) this.pace_ += (me.speed - this.pace_) * Math.min(1, dt / 12); // обычный темп игрока, а не то, что он делает сию секунду
         if (this.held == 4) {
           // босс: до последнего километра дуэль идёт рядом, дальше он уезжает во всю силу
-          const E = this.end || 1e9;
-          if (pg < -25 && this.dist < Math.max(E * 0.7, E - 750)) {
-            const q = sstep(30, 125, -pg);
-            cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * lerp(1, 0.82, sstep(50, 260, -pg)), cap * 0.52), q));
-            this.hold_ = q > 0.25 ? 1 : 0;
+          const E = this.end || 1e9,
+            at = (ch.at ?? 60) + (ch.wave ? ch.wave * Math.sin(t * 0.13) : 0), // у каждого босса своё место в дуэли: кто дверь в дверь, кто впереди, кто в мешке за кормой
+            x = -pg - at;
+          // какую долю своей лучшей скорости берёт игрок: босс едет тем же ходом и в поворотах, и на прямых, поэтому отрыв держится, а не гуляет
+          if (!me.wr && me.speed > 8) this.rt_ = (this.rt_ ??= 0.8) + (clamp(me.speed / Math.max(20, A.V[l][Math.floor(me.s / T.ds) % T.N]), 0.35, 1.3) - this.rt_) * Math.min(1, dt / 5);
+          if (this.dist < Math.max(E * 0.7, E - 750 - Math.max(0, 60 - at) * 3)) {
+            if (x > -60) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * (1 - clamp(x / 260, -0.22, 0.24) - 0.14 * sstep(60, 240, x)), cap * 0.52));
+            this.hold_ = x > -20 ? 1 : 0;
           } else if (pg < 6) cap = Math.min(cap, Math.max(this.pace_ * [1.05, 1.07, 1.1, 1.13][l], cap * 0.55)); // последний рывок: быстрее тебя, но бак, сбережённый к финишу, ещё решает
         } else if (this.held == 5) {
           // «на вылет» в карьере: трое слабых держатся сразу за тобой и давят. Едешь чисто, вылетают они; ошибся, вылетаешь ты
