@@ -539,10 +539,12 @@ export class NetCar extends Rival {
   }
   step(dt, go) {
     const S = this.S,
-      n = this.net;
+      n = this.net,
+      F = n.fp?.fin;
     if (!S || n.dm == null) {
       return;
     }
+    this.fin = typeof F == 'number' ? F : null; // черту можно пересечь и кубарем
     const s = S.s,
       age = clamp((now() - n.dm - S.t) / 1000 + 0.012, 0, 0.3),
       T = this.T;
@@ -617,7 +619,5 @@ export class NetCar extends Rival {
     this.d = (this.x - f.x) * f.tz - (this.z - f.z) * f.tx;
     this.gear = clamp(1 + Math.floor(Math.abs(v) / 13), 1, 7);
     this.rpm = 3200 + ((Math.abs(v) % 13) / 13) * 4600;
-    const F = n.fp?.fin;
-    this.fin = typeof F == 'number' ? F : null;
   }
 }

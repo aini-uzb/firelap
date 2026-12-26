@@ -464,6 +464,8 @@ export function frame(T, s, out = {}) {
   if (T.fk) level(T, out, i, j, t);
   return out;
 }
+// насколько место s на кольце впереди пройденного пути dist, по короткой стороне
+const apart = (T, s, dist) => ((((s - dist) % T.L) + T.L * 1.5) % T.L) - T.L / 2;
 export function locate(T, x, z, hint) {
   let b = -1,
     bd = 1e9,
@@ -659,6 +661,7 @@ export class Car {
     this.wr = null;
     this.nosOn = false;
     this.nosM = this.nx = 0;
+    this.adv = 1;
     this.scr = 0;
     this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
     this.tr = this.did = this.rk = null;
@@ -858,7 +861,11 @@ export class Car {
       const x = this.nx;
       this.nos = Math.max(0, this.nos - dt * (x ? 0.58 : 0.36) * (this.nosK || 1));
       Fx += MASS * (this.nosP || 1) * (x ? 15 : 9.4) * (this.ws[2] > 1 ? 0.5 : 1) * (x ? 1 - sstep(116, 140, u) : 1 - sstep(102, 124, u));
-    } else this.nos = Math.min(1, this.nos + dt * (0.006 + (this.ds && sp > 12 && this.air < 0.05 ? 0.032 : 0)));
+    } else {
+      // занос наполняет бак, только пока машина продвигается по трассе: круги на месте ничего не дают
+      this.adv = (this.adv ?? 1) + ((sp > 6 ? (this.vx * this.f.tx + this.vz * this.f.tz) / sp : 0) - (this.adv ?? 1)) * Math.min(1, dt * 0.7);
+      this.nos = Math.min(1, this.nos + dt * (0.006 + (this.ds && sp > 12 && this.air < 0.05 ? 0.032 * clamp((this.adv - 0.2) / 0.35, 0, 1) : 0)));
+    }
     const rel = this.yaw - Math.atan2(f.tx, f.tz),
       gs = -f.ty * MASS * G;
     Fx += -DRAG * this.drag * u * Math.abs(u) + gs * Math.cos(rel) - f.bank * MASS * G * Math.sin(rel) * 0.0;
@@ -1563,10 +1570,7 @@ export class Rival {
     this.x = b.p[0];
     this.z = b.p[2];
     const l = locate(T, this.x, this.z, this.s);
-    let q = l.s - this.s;
-    if (q > T.L / 2) q -= T.L;
-    if (q < -T.L / 2) q += T.L;
-    this.dist += q;
+    this.dist += apart(T, l.s, this.dist); // пройденный путь всегда сходится с местом на дороге, иначе черту засчитает раньше или позже
     this.s = l.s;
     this.d = l.d;
     frame(T, l.s, this.f);
@@ -1672,13 +1676,17 @@ export class Rival {
       this.rf = null;
       const l = locate(T, this.x, this.z, r.D.s1);
       frame(T, l.s, f);
+      this.dist += apart(T, l.s, this.dist);
       this.s = l.s;
       this.d = clamp(l.d, -HALF + 1, HALF - 1);
       this.dv = this.dy = 0;
     }
   }
   step(dt, go, cars, t) {
-    if (this.T.forks && !this.fkIn) return forkStep(this, dt, go, cars, t, frame);
+    if (this.T.forks && !this.fkIn) {
+      plan(this.T);
+      return forkStep(this, dt, go, cars, t, frame);
+    }
     if (this.wr) {
       this.rf = null;
       return this.stepWreck(dt);
@@ -1762,6 +1770,7 @@ export class Rival {
         this.rush -= dt;
         cap *= 1.06;
       }
+      cap = Math.min(cap, 114 * K); // выше 410 км/ч машины игры не едут и с нитро; сильный соперник быстрее ровно во столько, во сколько он сильнее
       if (turn < 400) cap = Math.min(cap, Math.sqrt(6600 + 26 * Math.max(0, turn))); // к съезду подходит на такой скорости, чтобы вписаться
       // ---------- что видит: сколько секунд до торможения, что лежит на дороге. Десяток раз в секунду, каждый в свой черёд
       const think = (this.thT = (this.thT ?? (this.ph % 1) * 0.1) - dt) <= 0;
@@ -2042,7 +2051,7 @@ export class Rival {
         else if (g > L / 2) g -= L;
         if (g < 6 || g > far || e.off > 0) return;
         if (eye < 1 && ((e.i ?? e.g ?? 0) * 7.31 + this.ph * 3.7 + (kind == 'nitro' ? 0 : 5)) % 1 > eye) return; // проглядел
-        out.push({ s: e.s, d: e.d, kind, val, x: e, get off() { return e.off; } });
+        out.push({ s: e.s, d: T.mid ? e.d - T.mid(e.s) : e.d, kind, val, x: e, get off() { return e.off; } });
       };
     out.length = 0;
     if (this.hunt || this.emp > 0) return;

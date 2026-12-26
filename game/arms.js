@@ -1023,6 +1023,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const d = w => (w.x - cam.x) ** 2 + (w.z - cam.z) ** 2;
     return [...this.walls].sort((a, b) => d(a) - d(b)).slice(0, 8);
   }
+  // тесное место: тоннель, мост, вторая дорога развилки, перед трамплином или съездом. Ловушку здесь не объехать
+  tight(c) {
+    const T_ = this.T,
+      by = (s, a, b) => {
+        let g = s - c.s;
+        if (g > T_.L / 2) g -= T_.L;
+        if (g < -T_.L / 2) g += T_.L;
+        return g > a && g < b;
+      };
+    return (!T_.city && T_.solidAt && !T_.solidAt(c.s)) || !!T_.inTun?.(c.s) || !!lane(T_, c.s, c.d || 0) || !!T_.dia?.some(D => by(D.s0, -6, 34)) || !!T_.ramps?.some(r => by(r.s, 6, 46) && Math.abs(r.d - c.d) < 3);
+  }
   // соперник: защищается от летящего, бережёт щит, минирует под нос, цепляет лидера
   think(c, dt) {
     const hk = this.hk,
@@ -1186,9 +1197,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 12) {
-        // зажигается, когда есть кого снести: впереди, на своей дороге и не дальше, чем догонит
-        const t = place > 0 ? this.aim(c, 0, lv > 0 ? 62 : 90, 0.32) : null;
-        if (t && !(t.sh > 0) && Math.abs(this.side(c, t)) < 9 && this.R() < 0.2 + 0.4 * iq) {
+        // зажигается на прямой, когда есть кого снести: впереди, на своей дороге и не дальше, чем догонит. Новичок жмёт и в повороте.
+        // Без цели только разгон: когда за ним гонятся, а впереди длинная прямая
+        const go = !lv || (c.clr ?? 9) > 1.5,
+          t0 = place > 0 && go ? this.aim(c, 0, lv > 0 ? 62 : 90, 0.32) : null,
+          t = t0 && !(t0.sh > 0) && Math.abs(this.side(c, t0)) < 9 ? t0 : null;
+        if ((t && this.R() < 0.2 + 0.4 * iq) || (place > 0 && lv && (c.clr ?? 0) > 3.2 && c.hot_ > 0 && this.R() < 0.12 + 0.2 * iq)) {
           this.fire(c, 0, t, j);
           return next();
         }
@@ -1208,7 +1222,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           this.fire(c, 1, null, j);
           return next();
         }
-        if (tail && this.R() < 0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) {
+        // профи и легенда ждут тесного места, если за спиной ещё не вплотную и карман не полон
+        const w8 = lv > 1 && A.length < 3 && tail && gp(tail) < -24 && !this.tight(c) ? 0.12 : 1;
+        if (tail && this.R() < (0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) * w8) {
           this.fire(c, 1, null, j);
           return next();
         }
@@ -1253,9 +1269,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
     }
     if (A.length >= 3 && this.R() < 0.025) {
-      // карманы полны: ловушку роняет сзади, остальное тратит, только если впереди есть в кого
+      // карманы полны: ловушку роняет назад, только если за ним едут; остальное тратит, только если впереди есть в кого
       const f = this.aim(c, 0, 170, 0.3),
-        q = A.findIndex(k => k == 4 || k == 10 || k == 14 || k == 7 || (f && k != 5 && k != 9 && k != 8 && k != 6));
+        q = A.findIndex(k => ((tail || !lv) && (k == 4 || k == 10 || k == 14)) || k == 7 || (f && k != 4 && k != 5 && k != 6 && k != 8 && k != 9 && k != 10 && k != 14 && (k != 12 || !lv || (c.clr ?? 9) > 1.5)));
       if (q >= 0) {
         this.fire(c, A[q] == 4 || A[q] == 10 || A[q] == 14 ? 1 : 0, null, q);
         next();

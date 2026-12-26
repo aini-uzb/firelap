@@ -2,6 +2,7 @@
 // Вторая дорога живёт в той же системе «метры вдоль, метры вбок», что и главная: её середина в каждой точке это c метров от середины главной. Поэтому прогресс круга на ней не прыгает,
 // а внутри поворота она честно короче. Числа и формулы без графики, рисует forkroad.js.
 // Запись в карте: forks: [{ a: [вершина, метры], b: [вершина, метры], c: на сколько метров уходит (плюс влево), w: полуширина, i: метров на выезд, o: метров на возврат, n: имя }]
+import { forkWins } from './brain.js';
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x));
 export const E1 = 1.9, // от края главной дороги до ограды острова
@@ -299,7 +300,7 @@ export function forkSpeeds(T, MASS, DOWN) {
   }
 }
 // ---------- соперник на второй дороге: на время шага всё вокруг него считается от её середины, поэтому обгоны, ограда и линия работают как на главной
-const KEY = ['line', 'lk', 'v', 'vb', 'wl', 'wr', 'ramps'],
+const KEY = ['line', 'lk', 'v', 'vb', 'wl', 'wr', 'ramps', 'ai'],
   sv = {},
   od = [];
 export function forkStep(c, dt, go, cars, t, frame) {
@@ -327,7 +328,7 @@ export function forkStep(c, dt, go, cars, t, frame) {
     for (const F of T.forks) {
       const g = -rel(F);
       if (g > 0 && g < 60 + c.v * 2) {
-        q = c.fk = { F, on: c.R() < c.cutP };
+        q = c.fk = { F, on: c.fair && c.lv > 1 ? forkWins(T, F, c) > 0.1 : c.R() < c.cutP }; // в честном темпе считает, где быстрее
         break;
       }
     }
@@ -379,10 +380,12 @@ export function forkStep(c, dt, go, cars, t, frame) {
   for (const e of T.haz || []) sft(e);
   for (const e of T.hzS || []) sft(e);
   frame(T, s0, c.f);
+  T.mid = s => midAt(T, F, s); // что лежит на дороге, он тоже меряет от середины своей
   const dist0 = c.dist;
   try {
     inn();
   } finally {
+    T.mid = null;
     for (const k of KEY) T[k] = sv[k];
     for (let i = 2; i < od.length; i += 2) od[i].d = od[i + 1];
     if (od_ != null) c.ord.d = od_;

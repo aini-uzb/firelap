@@ -36,9 +36,44 @@ const PLAIN = {};
 // ---------- карта трассы для соперников: считается один раз, 0,1 с
 export function plan(T) {
   if (T.ai) return T.ai;
+  for (const F of T.forks || []) F.ai = draft(forkView(T, F)); // у второй дороги развилки своя линия и свои скорости
+  return (T.ai = draft(T));
+}
+// вторая дорога глазами линии: середина, кривизна и длина шага её, всё остальное кольцо как у главной
+function forkView(T, F) {
+  const { N } = T,
+    x = new Float64Array(N),
+    z = new Float64Array(N),
+    k = Float32Array.from(T.k),
+    st = new Float32Array(N).fill(T.ds);
+  for (let i = 0; i < N; i++) {
+    x[i] = T.x[i] + T.tz[i] * F.C[i];
+    z[i] = T.z[i] - T.tx[i] * F.C[i];
+  }
+  for (let j = 0; j < F.M; j++) {
+    const i = (F.I + j) % N;
+    k[i] = F.lk[i] / 0.93;
+    st[i] = F.pts[j + 1][2] - F.pts[j][2];
+  }
+  return { N, ds: T.ds, L: T.L, city: T.city, x, z, tx: T.tx, tz: T.tz, ty: T.ty, k, st, line: F.line, lim: Math.min(HALF, F.w) - 1.45 };
+}
+// сколько секунд от входа в развилку до выхода по этой дороге на скорости соперника
+export function forkWins(T, F, c) {
+  const A = plan(T),
+    l = c.lv ?? 2,
+    g = (c.crn || 1) * c.skill * c.edge,
+    top = Math.max(c.v, 72);
+  let t = 0;
+  for (let j = 0; j < F.M; j++) {
+    const i = (F.I + j) % T.N;
+    t += T.ds / Math.min(top, A.V[l][i] * g) - (F.pts[j + 1][2] - F.pts[j][2]) / Math.min(top, F.ai.V[l][i] * g);
+  }
+  return t;
+}
+function draft(T) {
   const N = T.N,
     ds = T.ds,
-    lim = HALF - 1.45,
+    lim = T.lim ?? HALF - 1.45,
     W = (T.city ? 1.98 : 1.86) * G,
     q = ((T.city ? 1.98 : 1.86) * DOWN) / MASS;
   // лучшая линия: наименьшая кривизна внутри полотна. Широкий вход, вершина, широкий выход; от грубой сетки к мелкой
@@ -122,7 +157,7 @@ export function plan(T) {
           al = u * u * Math.abs(k[i]),
           g = W + q * u * u,
           a = Math.min(dec, Math.sqrt(Math.max(0, g * g - al * al)) * 0.9) + (T.ty[i] || 0) * G;
-        v[i] = Math.min(v[i], Math.sqrt(u * u + 2 * Math.max(1.5, a) * ds));
+        v[i] = Math.min(v[i], Math.sqrt(u * u + 2 * Math.max(1.5, a) * (T.st ? T.st[i] : ds)));
       }
     return v;
   };
@@ -150,7 +185,7 @@ export function plan(T) {
     for (let s = D.s0; s < D.s1; s += ds) t += ds / Math.min(top, V[l][Math.floor((((s % T.L) + T.L) % T.L) / ds) % N] * g);
     return t - D.L / Math.min(74, 40 + 30 * c.skill);
   };
-  return (T.ai = { line, L, K, V, S, lim, gain });
+  return { line, L, K, V, S, lim, gain };
 }
 // какую скорость держит дорога в точке i на отступе d от середины
 export function vAt(A, l, i, d) {
@@ -202,7 +237,7 @@ export function decide(c, cars, o) {
     ch = c.soul || PLAIN,
     H = WIT.far[l],
     now = o.t,
-    lim = HALF - 1.25,
+    lim = A.lim + 0.2,
     i0 = Math.floor(c.s / T.ds),
     wr = g => (g > L / 2 ? g - L : g < -L / 2 ? g + L : g),
     tac = (c.tac ||= { kind: 'line', w: 0, rel: 1, t: 0, till: 0, v: 1e9, a: '', b: '' }),
