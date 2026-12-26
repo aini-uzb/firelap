@@ -11,6 +11,7 @@ from mirror2 import glass
 from holes2 import sew
 import arch2
 from prune2 import prune
+from wing2 import wing
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = f'{HERE}/../../game'
 IDS = 'e30 b1m m4 m6 m8 rs5 r8 etron a45 amggt sl65 ghost delta'.split()
 RED = (.030, .004, .005); RED2 = (.09, .010, .012); BLK = (.012, .012, .014); GREY = (.10, .10, .105)
@@ -308,6 +309,7 @@ def sl65(P):
     rings(P, [(.777, .525, 2.004, .028, .037, .003, 2.008)])
     C = r'_(paint1|chrome)$'; out += [bore(P, .5965, .194, .076, .060, -2.300), soft(P, '_paint1$', (0, .34, .55, .80), z=(-2.5, -1.9), deg=35)]
     to(P, -1, (.55, 1.06, .06, .72), '_tex$', 'trim', (.012, .012, .013), by='face', z=(-1.80, -.80)); to(P, 1, (.50, 1.05, .06, .74), '_tex$', 'trim', (.012, .012, .013), by='face', z=(.85, 1.85)) # серая картинка подкрылков
+    for k in P: P[k]['P'][:, 1] = np.maximum(P[k]['P'][:, 1], .0515) if re.match(r'L\d_Z_tex$', k) else P[k]['P'][:, 1] # днище было на миллиметр ниже нормы
     # соты нижних проёмов ровно по краю, за верхней решёткой тёмная стенка (был виден коричневый отсек)
     return out + [edge(P, 1, (-.56, .56, .08, .36), (0, .20), mid=1), edge(P, 1, (.48, .98, .08, .36), (.68, .24), yaw=25, behind=.05, lim=poly([(.50, .338), (.825, .338), (.888, .20), (.900, .105), (.50, .105)])),
         plug(P, 1, [(-.50, .43), (.50, .43), (.53, .64), (-.53, .64)], deep=.07, mat='trim', mid=1, on='_(paint1|chrome)$', lod=('L0',), gap=.25, g=.08)]
@@ -461,7 +463,7 @@ def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
