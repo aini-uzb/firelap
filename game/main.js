@@ -31,7 +31,7 @@ import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
 import { initShop, sellOff } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
-import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
+import { MODES, TASKS, EXTRA, starsOf, ruleOf, CAREER, UPS, upCost, UPM } from './modes.js';
 import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
 import { fxOf, wearFx } from './partfx.js'; // что детали мастерской дают в езде
 import { buildLand } from './land.js';
@@ -1850,7 +1850,7 @@ let st = 'menu',
 const yOf = c => groundY(c.f, c.d) + (c.alt || 0);
 function grid() {
   if (!BG.done && BG.n) BG.now(); // в гонку можно попасть и мимо шторки
-  M = MODES[CF('mode')] || MODES[0];
+  M = CUR && !CUR.net ? ruleOf(CUR) : MODES[CF('mode')] || MODES[0];
   const lv = CF('lvl'),
     L = [0.86, 0.93, 0.985, 1.02][lv] * PACE[RN ? RN.pick(CF('wet')) : 0], // в дождь осторожнее и соперники
     n = M.id == 'hunt' ? (CITY ? CF('cops') || HUNT.n[lv] : M.n7) : CUR?.train ? 1 : M.n7;
@@ -1889,6 +1889,7 @@ function grid() {
           c.iq = [0.45, 0.8, 0.93, 1][lv];
           c.held = du && CF('boss') ? 4 : M.id == 'elim' && CUR && !CUR.net && lv > 0 && i > 3 ? 5 : lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя; босс держит дуэль до последних километров
           c.near = CUR && !CUR.net ? 1 : 0;
+          if (c.near && M.id == 'elim' && lv > 1) c.dmK = 0.65; // семеро стреляют в одного, а без звезды ступень не пускает дальше
           if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
@@ -2873,9 +2874,10 @@ function modeStep(dt) {
       RUN.gate++;
       // после двадцать второй времени дают всё меньше: и вне карьеры заезд когда-нибудь кончается
       const x = Math.max(0, RUN.gate - 22) * 0.12,
-        add = CITY ? Math.max(3, Math.max(6.1, 10.4 - RUN.gate * 0.32) - x) : Math.max(4, Math.max(7.4, 12.2 - RUN.gate * 0.24) - x);
+        add = (CITY ? Math.max(3, Math.max(6.1, 10.4 - RUN.gate * 0.32) - x) : Math.max(4, Math.max(7.4, 12.2 - RUN.gate * 0.24) - x)) * ((RUN.gate > 8 && M.tight) || 1); // tight: у ступени карьеры после восьмых ворот время возвращают скупее
       RUN.left += add;
       feed('Ворота ' + RUN.gate + ', +' + add.toFixed(1).replace('.', ',') + ' с', 'g');
+      if (RUN.gate == 8 && M.tight) msg('Первая звезда', 'Дальше времени дают меньше', 2);
       snd.UIS.gate();
       gateAt();
     }
@@ -5094,7 +5096,7 @@ const POH = {
   },
   city: CITY,
   lvl: () => CF('lvl'),
-  soft: () => (CUR && !CUR.net ? 1 : 0), // ступень карьеры без звезды не пускает дальше: огонь и удары реже и слабее
+  soft: () => (CUR && !CUR.net ? (CF('lvl') > 2 ? 2 : 1) : 0), // ступень карьеры без звезды не пускает дальше: огонь и удары реже и слабее, на Легендах заметнее всего
   feed: (t, c) => feed(t, c),
   // наехал на цепь: колёса пробиты, машину тянет и носит
   pierce(b, dmg, t) {

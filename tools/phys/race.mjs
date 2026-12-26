@@ -53,6 +53,7 @@ const JS = new Set(['Math', 'Object', 'Set', 'Map', 'Array', 'Number', 'String',
 export const MAPS = [1, 'les', 'sea', 'red', 'marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel', 'tash', 'fan', 'dry', 'salt'],
   MN = ['город', 'лес', 'побережье', 'каньон', 'марина', 'арка', 'у озера', 'перевал', 'серпантин', 'мотель', 'ташкент', 'фаны', 'сухой порт', 'горизонт'];
 const rng = s => () => ((s = (s + 0x6d2b79f5) | 0), (s = Math.imul(s ^ (s >>> 15), 1 | s) ), (((s ^ (s + Math.imul(s ^ (s >>> 7), 61 | s))) ^ (s >>> 14)) >>> 0) / 4294967296);
+const R_TIGHT = +(process.env.TIGHT || 0); // проба запаса времени в «Воротах»
 let RS = 1;
 const mr = () => { RS = (RS + 0x6d2b79f5) | 0; let t = Math.imul(RS ^ (RS >>> 15), 1 | RS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 Math.random = mr;
@@ -117,7 +118,7 @@ export function load(map, opt = {}) {
   trk.hzS = [];
   const cam = { position: new T3.Vector3(), matrixWorld: new T3.Matrix4(), fov: 60, getWorldDirection: () => new T3.Vector3(0, 0, 1) };
   const real = {
-    ...forks, starsOf: modes.starsOf, CAREER: modes.CAREER,
+    ...forks, starsOf: modes.starsOf, ruleOf: s => (R_TIGHT && modes.MODES[s.mode].id == 'gates' ? { ...modes.ruleOf(s), tight: R_TIGHT } : modes.ruleOf(s)), CAREER: modes.CAREER,
     trk, P, riv: [], AR: null, PL, PO: null, PKS: null, OPT, CARS, CITY, CUR: null, M: modes.MODES[0], MODES: modes.MODES, st: 'race', tRace: 0, RUN: {}, ARMS, HUNT,
     UPS: modes.UPS, UPM: modes.UPM, FAVK: perk.FAVK ?? 1.5, PERK: perk.PERK || {}, wearFx: partfx.wearFx || (R => R), fxOf: partfx.fxOf,
     WIT: brain.WIT, soulOf: brain.soulOf, fxNow: () => null, shove: sim.shove, Rival: sim.Rival, Car: sim.Car, frame: sim.frame, groundY: sim.groundY, locate: sim.locate, clamp: sim.clamp, lerp: sim.lerp, sstep: sim.sstep, collide: sim.collide, pilot: sim.pilot,
