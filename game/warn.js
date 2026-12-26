@@ -44,11 +44,12 @@ export class Warn {
     }
     return o;
   }
-  put(o, i) {
+  put(o, i, half) {
     const g = o.c,
-      q = o.L[i];
-    g.x = q.x;
-    g.z = q.z;
+      q = o.L[i],
+      w = half ? o.L[i - 1] : q; // посередине между двумя точками пути
+    g.x = (q.x + w.x) / 2;
+    g.z = (q.z + w.z) / 2;
     g.s = q.s;
     g.d = q.d;
     g.f = q.f;
@@ -197,12 +198,17 @@ export class Warn {
     this.cr = null;
     this.ph = p.hp;
     for (let i = 1 + i0; i <= n; i++) {
-      for (const o of L) this.put(o, i);
-      if (T_) this.put(T_, i);
       if (nets) (q.o[0] = q.x), (q.o[1] = q.y), (q.o[2] = q.z);
-      const r = A.fly1(q, H, C, t0);
+      // первые две трети секунды шаг вдвое мельче: вблизи снаряд доворачивает резко, и грубый счёт путает попадание с промахом
+      for (let m = i - i0 <= 20 ? 1 : 0; m >= 0; m--) {
+        for (const o of L) this.put(o, i, m);
+        if (T_) this.put(T_, i, m);
+        const r = A.fly1(q, i - i0 <= 20 ? H / 2 : H, C, t0);
+        if (!r) continue;
+        if (nets) this.cross(q, nets, i, p.k == 1 ? 0.7 : 0.35);
+        return r === me.c ? i * H : 0;
+      }
       if (nets) this.cross(q, nets, i, p.k == 1 ? 0.7 : 0.35);
-      if (r) return r === me.c ? i * H : 0;
     }
     return 0;
   }
