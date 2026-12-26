@@ -300,7 +300,7 @@ def patchy(P, info, log):
             if not n or not pa: continue
             G = V.cast([k for k in P if k.startswith(f'L{l}_Z') and k.endswith('_glass') and '_Zk' not in k])[0] > V.Z if l == 0 else np.zeros_like(M); ok = np.zeros(n + 1, bool)
             for q, (sl, sz) in enumerate(zip(nd.find_objects(L), np.bincount(L.ravel(), minlength=n + 1)[1:]), 1):
-                if sz < 6 or sz > 2400: continue
+                if sz < 3 or sz > 2400: continue
                 t = tuple(slice(max(a.start - 8, 0), a.stop + 8) for a in sl); m = L[t] == q; r = nd.binary_dilation(m, iterations=2) & ~m; a = (M[t] & r).sum() / r.sum(); g = (G[t] & r & ~M[t]).sum() / r.sum()
                 if a < .75 and not (a > .4 and a + g > .85): continue
                 i = nd.distance_transform_edt(~M[t], return_distances=False, return_indices=True); ok[q] = np.median(np.abs(V.Z[t] - V.Z[t][i[0], i[1]])[m]) < .0035
