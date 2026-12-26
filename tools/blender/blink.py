@@ -123,7 +123,7 @@ class Src:
         """ищет четыре шины, ставит машину на колёса носом вперёд и в настоящий размер"""
         P = s.P
         z = np.ptp(P.reshape(-1, 3)[::7], axis=0).max()
-        s.c = c = blinkio.pieces(P, s.O, z * 2e-6)
+        s.c = c = blinkio.pieces(P, s.O * 0 if s.r.get('join') else s.O, z * 2e-6) # join: шина порезана на предметы, соединяем по точкам
         lo, hi, cnt = s.boxes(c)
         e = hi - lo
         m = (lo + hi) / 2
