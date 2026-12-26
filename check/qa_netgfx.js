@@ -23,6 +23,6 @@
     const rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { k == 'pk_in' || rm.call(this, k); }; RTCDataChannel.prototype.send = () => {}; window.__frozen = 1; window.__bye = 1; setTimeout(() => location.reload(), 300); return { ...end(), next: 'host3;' + code };
   }
   yes('хозяин пропал', await till(() => !N.F.length, 40)); is('ждём его сами', [N.err, N.auto], ['Связь пропала, возвращаю в комнату', 1]); is('своя гонка не прервалась', g.st, 'race'); await snap('check/shots/qng_lost.png');
-  yes('хозяин вернулся, комната та же', await till(() => N.F.length && !N.job, 120), N.err); is('без ошибки', [N.code, N.err], [code, '']); await snap('check/shots/qng_back.png'); g.toMenu(); await w(2500); is('вышли в меню, комната цела', [g.st, N.code, N.F.length], ['menu', code, 1]);
+  yes('хозяин вернулся, комната та же', await till(() => N.F.length && !N.job, 120), N.err); is('без ошибки', [N.code, N.err], [code, '']); await snap('check/shots/qng_back.png'); $('tomenu').onclick(); await w(3000); is('вышли в меню, комната цела', [g.st, N.code, N.F.length], ['menu', code, 1]);
   tell({ qa: 3 }); await see(3); await w(500); N.ready(); yes('и снова гонка вдвоём', await till(() => g.st == 'race' && N.F[0]?.car, 60), g.st); await w(4000); return end();
 })();
