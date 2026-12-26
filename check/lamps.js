@@ -29,6 +29,7 @@
         const v = g.GAR.g.rival(i, col ? parseInt(col, 16) : c.col ?? 0xc81018), VS = g.views(), p = g.pv.root.position, was = g.pv.root.visible; VS.push(v); v.root.visible = true; v.mz.value = 9; v.root.position.copy(p); v.root.quaternion.copy(g.pv.root.quaternion); g.pv.root.visible = false;
         const hid = g.pv.root.children.map(o => [o, o.visible]); for (const [o] of hid) o.visible = false;
         for (let j = 0; j < 14; j++) { g.draw(); await w(30); }
+        v.root.updateMatrixWorld(true); v.uB.value.copy(v.body.matrixWorld).invert(); // машину поставили руками: рисунок ламп считается от её места
         for (const [a, d] of [[PI, 8], [PI, 25], [PI, 60], [0, 25]]) { v.lpU.lpM.value.set(1.3, 0, 0, 1); look(v, yaw, [a, d, 0.95 + d * 0.02, mz, 0.62, (Math.atan(1.5 / d) * 360) / PI]); cap(`соперник ${d} м${v.fOn ? ', дальняя сетка' : ''}`); }
         for (const [o, q] of hid) o.visible = q; g.pv.root.visible = was; VS.splice(VS.indexOf(v), 1); v.root.removeFromParent(); v.dispose?.();
       }

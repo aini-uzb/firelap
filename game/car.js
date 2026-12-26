@@ -616,7 +616,7 @@ function mats(A) {
     lens: S({ color: 0xffffff, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.13, depthWrite: false }),
     lensr: S({ color: 0x5c0507, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.46, depthWrite: false }),
     lenso: S({ color: 0xa04400, roughness: 0.04, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.5, depthWrite: false }),
-    signal: S({ color: 0x1a0900, emissive: 0xff5a00, emissiveIntensity: 0.25, roughness: 0.25 }),
+    signal: S({ color: 0x7a2a04, emissive: 0xff5a00, emissiveIntensity: 0.03, roughness: 0.18 }),
   });
 }
 // развернуть сжатую геометрию в координаты кузова
@@ -1199,9 +1199,9 @@ export class CarView {
       for (const n of new Set([...r, ...f])) {
         const m = M[n];
         if (!m) continue;
-        const { roughness, metalness, clearcoat = 0, clearcoatRoughness = 0, transparent, opacity, depthWrite } = m;
+        const { map, roughness, metalness, clearcoat = 0, clearcoatRoughness = 0, transparent, opacity, depthWrite } = m;
         this.lpX[n] = lens(
-          { color: m.color, roughness, metalness, clearcoat, clearcoatRoughness, transparent, opacity, depthWrite, emissive: 0xffffff },
+          { color: m.color, ...(map ? { map } : {}), roughness, metalness, clearcoat, clearcoatRoughness, transparent, opacity, depthWrite, emissive: 0xffffff },
           f.includes(n) ? (r.includes(n) ? 'step(0.,vLP.z)' : '(vLP.z>0.?1.:2.)') : '(vLP.z>0.?2.:0.)',
           0,
           'x' + (r.includes(n) ? 1 : 0) + (f.includes(n) ? 1 : 0),
@@ -2241,14 +2241,16 @@ export class CarView {
   lampGlow(r) {
     const k = r ? '_lr' : '_lf';
     if (this.g[k]) return this.g[k];
-    const mt = [r ? this.brk : this.head, ...Object.values(this.lpX)],
+    let mt = [r ? this.brk : this.head];
+    const X = Object.values(this.lpX).filter(m => m.userData.lx & (r ? 1 : 2)), // своей лампы в сетке нет: глубину берём у колпака
+     
       T3 = [],
       p = new T.Vector3(),
       inv = new T.Matrix4(),
       a = new T.Matrix4();
     this.body.updateMatrixWorld(true);
     inv.copy(this.body.matrixWorld).invert();
-    this.body.traverse(o => {
+    const go = o => {
       if (!o.isMesh || !o.material || !mt.includes(o.material) || o.isInstancedMesh || (this.podG && o.parent === this.podG)) return;
       const q = o.geometry.attributes.position,
         I = o.geometry.index;
@@ -2257,7 +2259,9 @@ export class CarView {
         p.fromBufferAttribute(q, I ? I.getX(i) : i).applyMatrix4(a);
         T3.push(p.x, p.y, p.z);
       }
-    });
+    };
+    this.body.traverse(go);
+    if (!T3.length && X.length) (mt = X), this.body.traverse(go);
     return (this.g[k] = lampGlow(this.cfg.id, r, T3, this.g));
   }
   lampBox(r) {
