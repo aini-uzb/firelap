@@ -122,7 +122,7 @@ export const CASES = {
       B.at(B.P, s, (i % 3 - 1) * 2, 52); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
       shoot(B, B.P, k, b);
       const d = sum(B, riv[0].name, 'я'); if (d > 0 || k == 12 && riv[0].wr) h++;
-      if (sum(B, 'я') > 0) bad.push('своё ударило хозяина');
+      if (sum(B, 'я', 'я') > 0) bad.push('своё ударило хозяина');
       look && console.log(N[k], b, i, JSON.stringify(B.log));
     }
     return [h, n, bad];
@@ -137,7 +137,7 @@ export const CASES = {
       shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || B.P.icy > 0 || k == 10 && cnt(B, 'я')) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
-      if (sum(B, c.name) > 0) bad.push('своё ударило хозяина');
+      if (sum(B, c.name, c.name) > 0) bad.push('своё ударило хозяина');
       look && console.log('в меня', N[k], b, i, 'предупредил за', ht && wt ? (ht - wt).toFixed(2) : wt, JSON.stringify(B.log));
     }
     if (late) bad.push('без предупреждения ' + late);
