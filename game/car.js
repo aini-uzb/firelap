@@ -318,9 +318,10 @@ for (const [k, r] of [
 for (const c of KINDS) c.g = CFG[c.id];
 // ---------- наклейки: левый борт, правый борт и вид сверху на одном листе
 const FNT = '"Sofia Sans Extra Condensed","Arial Narrow",sans-serif';
-const RNUM = { C: [-0.12, 0.63, 128], G: [0.16, 0.4, 104], L: [0.42, 0.56, 104], A: [0.42, 0.42, 112], W: [0.2, 0.62, 128], X: [0.36, 0.63, 112] },
-  RTOP = { C: [0, -0.42, 104], G: [0, -0.22, 104], L: [0.42, 1.42, 58], A: [0, -0.1, 96], W: [0, -0.1, 104], X: [0, 0.18, 96] };
-function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
+const RNUM = { C: [-0.12, 0.63, 128], G: [0.16, 0.4, 104], L: [0.42, 0.56, 104], A: [0.42, 0.42, 112], W: [0.2, 0.62, 128], X: [0.36, 0.63, 112], p1gtr: [-0.93, 0.68, 68] },
+  // у машин с чёрной или стеклянной крышей номер лежит на капоте, у Mustang сбоку от чёрной полосы
+  RTOP = { C: [0, -0.42, 104], G: [0, -0.22, 104], L: [0.36, 1.63, 58], A: [0, 1.74, 92], W: [0, -0.1, 104], X: [0, 0.18, 96], m4: [0, 1.7, 76], m6: [0, 1.55, 88], rs5: [0, 1.6, 88], chal70: [0, 1.6, 96], rwb: [0, 1.45, 84], stang: [0.5, 1.35, 56], z300: [0, 1.5, 88], a45: [0, 1.5, 84], amggt: [0, 1.35, 92], etron: [0, 1.7, 84], afsona: [0, 1.5, 76], agera: [0, 1.55, 76], charger: [0, 1.62, 72] };
+function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}, inkT = ink) {
   const c = document.createElement('canvas');
   c.width = 2048 * k;
   c.height = 1024 * k;
@@ -329,11 +330,12 @@ function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   const PX = 320,
-    inv = ink == '#0c0d0f' ? '#f2f0ea' : '#0c0d0f';
+    not = c => (c == '#0c0d0f' ? '#f2f0ea' : '#0c0d0f'),
+    inv = not(ink);
   // у цифр обводка другого тона: номер читается на любой краске и поверх любого рисунка
-  const rim = (t, X, Y, h, w) => {
+  const rim = (t, X, Y, h, w, c = ink) => {
     if (t !== num || id == 'S') return;
-    x.strokeStyle = inv;
+    x.strokeStyle = not(c);
     x.lineWidth = h * 0.1;
     x.lineJoin = 'round';
     x.strokeText(t, X, Y, w);
@@ -442,11 +444,11 @@ function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
   // сверху: читается с камеры за машиной
   const X = v => 1820 - v * 200,
     Y = z => 500 - z * 200;
-  const top = (t, xx, z, h, col = ink) => {
+  const top = (t, xx, z, h, col = inkT) => {
     if (id != 'S' && (num === '' || t !== num)) return;
     x.fillStyle = col;
     x.font = 'italic 900 ' + h + 'px ' + FNT;
-    rim(t, X(xx), Y(z), h, 380);
+    rim(t, X(xx), Y(z), h, 380, col);
     x.fillText(t, X(xx), Y(z), 380);
   };
   // на крыше, чтобы номер было видно камере за машиной; у LaFerrari крыша чёрная, поэтому на крышке мотора
@@ -1090,7 +1092,7 @@ export class CarView {
     this.mz = { value: 9 };
     const lum = new T.Color(paint);
     const ink = K.id == 'K' || K.id == 'S' ? '#f2f0ea' : lum.r * 0.3 + lum.g * 0.6 + lum.b * 0.1 > 0.18 ? '#0c0d0f' : '#f2f0ea';
-    this.ink = ink;
+    this.ink = this.inkT = ink;
     this.num = num ?? (K.id == 'K' ? '63' : '');
     this.tD = { value: decal(K.id, this.num, ink, lod ? 0.5 : 1, undefined, X ? G : undefined) };
     this.lvU = livU(K.id, G, this.num); // посадка рисунка по этому кузову
@@ -1116,7 +1118,7 @@ export class CarView {
         ],
         [
           '#include <color_fragment>',
-          '#include <color_fragment>\n' +
+          '#include <color_fragment>\n{' + // закрывается в конце строки ниже
             LIVGL +
             DEC +
             'float fd=length(vViewPosition);float fk=hh(floor(vB*620.)),fw=max(length(dFdx(vB)),length(dFdy(vB)))*620.;diffuseColor.rgb*=1.+(fk-.5)*.2*(1.-smoothstep(.45,1.1,fw));if(vD>.01){float n=vn(vB*vec3(9.,38.,5.))*.6+vn(vB*31.)*.4;scr=smoothstep(.93-vD*.62,1.0-vD*.62,n);float dirt=vD*.45*vn(vB*6.);diffuseColor.rgb=mix(diffuseColor.rgb*(1.-dirt),vec3(.085,.085,.09)*(.7+.6*vn(vB*vec3(12.,50.,7.))),scr);}if(burn>0.){float b=clamp(burn*(.72+.6*vn(vB*4.)),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.014,.013)*(.6+.9*vn(vB*18.)),b);scr=max(scr,b);}if(mz<1.3){float g=-2.95+mz*5.4,w=g-vB.z+(vn(vB*6.)-.5)*.5+(vn(vB*22.)-.5)*.12;if(w<0.)discard;float gl=exp(-w*5.);float gr=smoothstep(.06,.0,min(abs(fract(vB.z*7.)-.5),abs(fract(vB.y*7.)-.5)))*exp(-w*1.5);vec3 mc=diffuseColor.rgb;totalEmissiveRadiance+=(mc/max(max(mc.r,mc.g),max(mc.b,.05))*2.4+.35)*(gl*gl*1.5+gr*.8);}}',
@@ -1348,6 +1350,7 @@ export class CarView {
       }
       if (/^lens/.test(c)) mesh.renderOrder = 4;
       mesh.userData.k = o.name;
+      if (c == 'tex' && K.id == 'p1gtr' && /^.b?$/.test(n)) (this.stk ||= []).push(mesh); // наклейки McLaren и чужой номер 51: вместе с заводской раскраской
       if (n == 'wheel' || n == 'disc') roll.push(mesh);
       else if (/^sp/.test(n)) {
         roll.push(mesh);
@@ -1406,7 +1409,11 @@ export class CarView {
     if (G.stc) this.steer.position.set(...G.stc);
     else {
       const k = G.lie ? 0.84 : 1;
-      this.steer.position.set(dx, dy + 0.365 * k, dz + (G.lie ? 0.4 : 0.44));
+      let y = dy + 0.365 * k,
+        z = dz + 0.44;
+      // из салона верх руля виден градусов на шестнадцать ниже глаз: и руль в кадре, и дорогу не закрывает
+      if (G.lie && G.eye) y = Math.min(y + 0.1, Math.max(y, G.eye[1] - 0.15 - 0.29 * ((z = dz + 0.5) - G.eye[2])));
+      this.steer.position.set(dx, y, z);
       this.steer.rotation.x = -0.34;
     }
     if (!lod && !isC) {
@@ -2239,24 +2246,33 @@ export class CarView {
     this.lv.value.x = k;
     this.lc.value.setHex(c);
     livSet(this.lvU, k, (this.lvS = s));
+    this.setNum(this.num);
   }
-  // номер на бортах меняется на готовой машине; цвет цифр выбирается по нынешней краске
+  // номер на бортах меняется на готовой машине; цвет цифр выбирается по тому, что под ними: краска или второй цвет рисунка
   setNum(n) {
     const c = this.p1.color,
       id = this.cfg.id,
       q = String(n ?? (id == 'K' ? '63' : '')),
-      ink = id == 'K' || id == 'S' ? '#f2f0ea' : c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.18 ? '#0c0d0f' : '#f2f0ea';
-    if (q === this.num && (ink === this.ink || !q)) return;
+      lum = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1,
+      k = this.lv.value.x,
+      a = lum(c),
+      b = lum(this.lc.value),
+      of = v => (id == 'K' || id == 'S' ? '#f2f0ea' : v > 0.18 ? '#0c0d0f' : '#f2f0ea'),
+      ink = of(k == 9 ? (a + b) / 2 : a),
+      inkT = of(k == 9 ? (a + b) / 2 : k == 3 || k == 14 ? b : a);
+    if (q === this.num && ((ink === this.ink && inkT === this.inkT) || !q)) return;
     this.num = q;
     this.ink = ink;
+    this.inkT = inkT;
     const t = this.tD.value;
-    this.tD.value = decal(id, q, ink, this.lod ? 0.5 : 1, undefined, this.X ? this.g : undefined);
+    this.tD.value = decal(id, q, ink, this.lod ? 0.5 : 1, undefined, this.X ? this.g : undefined, inkT);
     t.dispose();
     livNum(this.lvU, q, RNUM[id] || this.g.rn, RTOP[id] || this.g.rt);
   }
   // раскраска, нарисованная на кузове с завода: её видно, пока игрок не выбрал «Своя окраска»
   bare(on) {
     if (!this.X?.tex || !this.g.pat || !this.p1.map === !!on) return;
+    for (const m of this.stk || []) m.visible = !on;
     this.p1.map = on ? null : this.X.tex;
     this.p1.needsUpdate = true;
   }

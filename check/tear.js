@@ -11,7 +11,7 @@
     const fire = () => { V.fire = 1; V.update ? 0 : 0; g.advance(1 / 60); V.fire = 1; return V.flame.visible; }, P0 = V.pn[on[0]], P1 = V.pn[on[1]], er = [];
     if (tex && !pl) er.push('номера нет на машине'); if (pl && P0 && !under(pl, P0.g)) er.push('номер не на своей панели');
     shot(0); if (V.pn.u) g.tearP(V, g.P, 'u'); if (on[0] == 't' && V.pn.t) g.tearP(V, g.P, 't');
-    if (pl && P0 && 'ut'.includes(on[0]) && seen(pl) && under(pl, V.root)) er.push('номер висит в воздухе'); shot(1);
+    if (pl && P0 && 'ut'.includes(on[0]) && seen(pl) && under(pl, V.root)) er.push('номер висит в воздухе'); for (let k = 0; k < 24; k++) { g.advance(1 / 60); if (k % 6 == 0) g.draw(); } shot(1);
     V.repair(); for (const q of g.loose || []) q.o && q.o.parent?.remove(q.o); if (pl && !(seen(pl) && under(pl, V.root))) er.push('после починки номера нет'); shot(2);
     out.push(`${c.id}: номер на «${on[0]}», трубы на «${on[1]}» ${er.length ? 'ПЛОХО: ' + er.join(', ') : 'ok'}`); if (er.length) bad++; if (pic) ext[pre + '_' + c.id] = S.toDataURL('image/jpeg', 0.86); window.requestAnimationFrame = raf; await w(10);
   }
