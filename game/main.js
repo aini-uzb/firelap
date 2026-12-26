@@ -3083,7 +3083,7 @@ const ACT = {
   swap: () => swapArm(),
   drop: () => dropArm(),
   perk: () => perkGo(),
-  photo: () => !CUR?.net && st == 'race' && UI2.photo(UI2.ph.on ? 0 : 1),
+  photo: () => !CUR?.net && st == 'race' && !BOOK?.isOpen() && $('sets').hidden && UI2.photo(UI2.ph.on ? 0 : 1),
   pause: () => UI2?.setsOpen() || pause(), // под открытыми настройками пауза не снимается
   reset: () => st == 'race' && !P.wr && reset(),
   mute: () => snd.mute(snd.on),
