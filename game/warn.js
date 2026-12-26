@@ -65,14 +65,15 @@ export class Warn {
       vz = c.vz || 0,
       va = vx * f0.tx + vz * f0.tz,
       vd = vx * f0.tz - vz * f0.tx,
-      ac = c === this.P ? this.acc : 0,
+      fire = c !== this.P && c.com > 0, // комета тянет всё время, пока горит
+      ac = c === this.P ? this.acc : fire ? this.pull(c, va) : 0,
       sp = Math.hypot(vx, vz),
       cut = this.A.onCut(c.x, c.z),
       free = !cut && Math.abs(c.d) > HALF + 3;
     for (let i = 0; i <= N; i++) {
       const t = i * H,
         q = L[i],
-        u = Math.min(t, 0.6),
+        u = Math.min(t, fire ? 1.5 : 0.6),
         go = va * t + ac * u * (t - u / 2); // разгон держится недолго
       if (cut) {
         const b = cut.b,
@@ -121,6 +122,15 @@ export class Warn {
       q.x = q.f.x + q.f.tz * q.d;
       q.z = q.f.z - q.f.tx * q.d;
     }
+  }
+  // с какой силой комету тянет вперёд прямо сейчас: по тому, как растёт её скорость
+  pull(c, v) {
+    const o = this.G.get(c);
+    if (!o) return 0;
+    if (o.pt != null && this.A.t > o.pt && this.A.t - o.pt < 0.2) o.pa = (o.pa ?? 12) + (cl((v - o.pv) / (this.A.t - o.pt), -10, 30) - (o.pa ?? 12)) * 0.25;
+    o.pt = this.A.t;
+    o.pv = v;
+    return o.pa ?? 12;
   }
   // полёт снаряда вперёд: через сколько секунд ударит в тебя, или 0
   shot(p, cars) {
@@ -209,7 +219,7 @@ export class Warn {
       b = this.ghost(c).L,
       n = Math.min(N, Math.floor(c.com / H));
     if (Math.abs(this.A.hk.y(c) - this.A.hk.y(this.P)) > 2) return 0;
-    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 28) return i * H;
+    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return i * H;
     return 0;
   }
   wave(w) {

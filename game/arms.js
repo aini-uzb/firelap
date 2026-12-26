@@ -571,7 +571,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.shH = 0;
       if (back === 1) this.waves.push(this.tag({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) }));
     } else if (k == 6)
-      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: 0, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
+      // соперник рядом с тобой сначала накачивает вал: иначе предупредить не успеть. Волна против летящего снаряда бьёт сразу
+      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: c.me || vis || c.net || !this.nearMe(c, 34) || this.shots.some(p => p.tg === c && p.c !== c && Math.hypot(p.x - c.x, p.z - c.z) < 45) ? 0 : -0.26, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
     else if (k == 4) {
       const f = back ? -1 : 1,
         v0 = Math.max(0, c.vx * sx + c.vz * sz);
@@ -932,6 +933,11 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (!t) return m;
     return g * [1, 0.55, 0.3, 0.12][lv] < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
   }
+  // ты ближе стольких метров
+  nearMe(c, D) {
+    const m = this.hk.cars()[0];
+    return m?.me && !m.wr && Math.hypot(m.x - c.x, m.z - c.z) < D;
+  }
   // лишнее старое убираем: не больше n на хозяина и lim всего
   trim(L, n, lim) {
     const c = L.at(-1)?.c;
@@ -1062,7 +1068,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           else t = null;
           if (k == 7 && L[0] === me) b = 0;
           if (t && ok(t)) {
-            this.fire(c, b, k == 4 || k == 10 || k == 14 || k == 6 || k == 7 ? null : t, j);
+            this.fire(c, b, k == 6 || k == 7 ? null : t, j);
             return next();
           }
         }
@@ -1391,7 +1397,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           D = Math.hypot(dx, dz) || 1;
         if (D > z.R || Math.abs(hk.y(c) - z.y) > 5) continue;
         hk.holePull(c, z, dt, dx / D, dz / D, D);
-        if (D < 3.4 && !z.did.has(c)) {
+        // за кадр машина проезжает метры: берём самое близкое место внутри шага, а не последнее
+        const u = cl((dx * c.vx + dz * c.vz) / Math.max(1e-6, c.vx * c.vx + c.vz * c.vz), -dt, 0) || 0,
+          Dm = Math.hypot(dx - (c.vx || 0) * u, dz - (c.vz || 0) * u);
+        if (Math.min(D, Dm) < 3.4 && !z.did.has(c)) {
           z.did.add(c);
           hk.holeHit(c, z);
         }

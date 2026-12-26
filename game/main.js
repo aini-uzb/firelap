@@ -4250,8 +4250,8 @@ const ARH = {
   shatter: (x, y, z, k) => VX.shatter(x, y, z, k),
   gust(w) {
     // 70 мс вал прижат к кузову, потом бьёт. Машины города отбрасывает, когда до них дошёл фронт
-    w.t = -WAVE0;
-    VX.later(WAVE0 + 0.07, () => !w.c.wr && blast(w.c.x, yOf(w.c), w.c.z, 16, 0.95, { ch: 1, me: w.c === P, sw: 1 }));
+    w.t = Math.min(w.t, -WAVE0);
+    VX.later(0.07 - w.t, () => !w.c.wr && blast(w.c.x, yOf(w.c), w.c.z, 16, 0.95, { ch: 1, me: w.c === P, sw: 1 }));
   },
   civAt: (x, z, r, y) => PL.at(x, z, r, y),
   belts: () => PO?.belts, // цепи с шипами тоже попадают в предупреждение
