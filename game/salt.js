@@ -1,9 +1,9 @@
 // Карта «Солёный горизонт»: ветряки, солнечная башня с зеркалами, выпарные пруды, соляные горы, технопарк. Вызывает hamlet.js
 import * as T from 'three';
 import { K } from './block.js';
-import { U } from './gfx.js';
+import { U, fx } from './gfx.js';
 import { frame, rng } from './sim.js';
-const { MAT, MET, PNT, GLS, LMP, NEO, CON, WIN, HOR, ROOF } = K,
+const { MAT, MET, PNT, GLS, LMP, NEO, CON, WIN, HOR, ROOF, CLO, WOOD } = K,
   TAU = Math.PI * 2,
   WHT = 0xe6e8e6,
   TEAL = 0x27c4b8,
@@ -12,11 +12,18 @@ export function plan(c) {
   const { trk, hAt, dAt, farD, clear, SEA, K: GK, R, Z, P, fr, spot, put, S, KW, KH, kx, kz } = c,
     L = trk.L,
     D = trk.land,
-    o = { mill: [], pond: [], heap: [], helio: [], sun: null, lamps: [], conv: [], pole: [], trees: [] },
+    o = { mill: [], pond: [], heap: [], helio: [], sun: null, lamps: [], trees: [], rock: [[], [], []], mark: [], pile: [], bird: [[], []], tent: [[], []], flag: [], van: [[], [], []], jet: [[], [], [], []], arch: [], belt: [], pump: [], hall: [], load: [] },
     end = z => z.s0 + z.len,
     hold = (x, z, r) => {
       S.push({ t: '-', x, z, y: hAt(x, z), ry: 0, a: r * 0.7, b: r * 0.7, r, deep: 1, o: {} });
       clear.push([x, z, r + 1]);
+    },
+    // не на дороге и не на второй дороге: за оградой с запасом
+    off = (x, z, m) => {
+      const n = trk.near(x, z);
+      if (n < 0) return 1;
+      const lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0;
+      return dAt(x, z) > (lf ? trk.wl[n] : trk.wr[n]) + m;
     },
     free = (x, z, r) => !S.some(e => Math.hypot(e.x - x, e.z - z) < e.r + r),
     dry = (x, z, r) => [0, 1, 2, 3, 4, 5].every(i => D.brine(x + Math.cos(i * 1.047) * r, z + Math.sin(i * 1.047) * r) > 14);
@@ -91,6 +98,109 @@ export function plan(c) {
         hold(p.x, p.z, r + 2);
       }
   }
+  // ---------- ангары-своды и погрузчики между горами
+  if (Z.works)
+    for (const sd of [1, -1]) {
+      for (let s = Z.works.s0 + 100; s < end(Z.works) - 80; s += 52) if (R() < 0.75 && put('hall', spot(s, sd, 70 + R() * 14), 22, 13, { m: 5, out: 3, gap: 5, h: { w: 42, r: 11 } })) s += 26;
+      for (let s = Z.works.s0 + 40; s < end(Z.works) - 40; s += 34) {
+        const p = spot(s, sd, 8 + R() * 6);
+        if (R() < 0.6 && off(p.x, p.z, 5.5) && free(p.x, p.z, 4)) (o.load.push([p.x, hAt(p.x, p.z), p.z, p.ry + 1.5708 * (R() < 0.5 ? 1 : -1) + (R() - 0.5) * 0.5]), hold(p.x, p.z, 4));
+      }
+    }
+  // галерея транспортёра над дорогой: опоры за оградой
+  if (Z.works) {
+    for (let q = 0; q < Z.works.len - 200; q += 6) {
+      const s = Z.works.s0 + 120 + ((q + Z.works.len * 0.3) % (Z.works.len - 200)),
+        feet = [1, -1].flatMap(sd => [3, 26].map(e => spot(s, sd, e)));
+      if (Math.abs(fr(s).k) > 0.003 || trk.ramps?.some(r => Math.abs(r.s - s) < 80) || !feet.every(p => off(p.x, p.z, 1.6) && free(p.x, p.z, 2.4))) continue;
+      o.belt.push(s);
+      for (const p of feet) hold(p.x, p.z, 2.4);
+      break;
+    }
+  }
+  // ---------- праздник скорости на соли: арка над дорогой, шатры, прицепы с болидами, дома на колёсах, флаги
+  if (Z.flat)
+    for (const [u, sd, len] of [
+      [0.1, -1, 190],
+      [0.1, 1, 120],
+      [0.52, 1, 200],
+      [0.86, -1, 150],
+    ]) {
+      const s0 = Z.flat.s0 + Z.flat.len * u;
+      for (let q = 0; q < len; q += 13) {
+        const p = spot(s0 + q, sd, 15);
+        if (off(p.x, p.z, 7) && dry(p.x, p.z, 7) && free(p.x, p.z, 5.8)) (o.tent[(q / 13) & 1].push([p.x, hAt(p.x, p.z), p.z, p.ry]), hold(p.x, p.z, 5.8));
+      }
+      for (let q = -6, n = 0; q < len + 8; q += 9, n++) {
+        const p = spot(s0 + q, sd, 4.2);
+        if (off(p.x, p.z, 2.4) && free(p.x, p.z, 0.8)) (o.flag.push([p.x, hAt(p.x, p.z), p.z, p.ry + 1.5708]), hold(p.x, p.z, 0.8));
+      }
+      for (const row of [33, 47])
+        for (let q = 0; q < len; q += 8.5) {
+          const p = spot(s0 + q, sd, row + R() * 2),
+            e = R();
+          if (e < 0.16 || !off(p.x, p.z, 9) || !dry(p.x, p.z, 7) || !free(p.x, p.z, 3.9)) continue;
+          (row == 33 ? o.jet[(R() * 4) | 0] : o.van[(R() * 3) | 0]).push([p.x, hAt(p.x, p.z), p.z, p.ry + (R() - 0.5) * 0.2 + (R() < 0.5 ? Math.PI : 0)]);
+          hold(p.x, p.z, 3.9);
+        }
+    }
+  for (const [z, u] of [
+    [Z.flat, 0.1],
+    [Z.flat, 0.72],
+  ]) {
+    const s = z && z.s0 + z.len * u - 26;
+    if (!z || trk.ramps?.some(r => Math.abs(r.s - s) < 90)) continue;
+    o.arch.push(s);
+    for (const sd of [1, -1]) {
+      const p = spot(s, sd, 2.4);
+      hold(p.x, p.z, 2);
+    }
+  }
+  // ---------- старые сваи солеварен в мелкой воде у дамбы, между ними птицы; насосные с трубами на берегу
+  {
+    const wet = (x, z) => D.brine(x, z) < -6;
+    for (let s = 0; s < L; s += 46)
+      for (const sd of [1, -1])
+        for (let row = 0; row < 3; row++) {
+          const q = 10 + row * 15 + R() * 4;
+          if (R() < 0.36) continue;
+          for (let i = 0; i < 9; i++) {
+            const p = spot(s + i * 2.6, sd, q + Math.sin(i * 1.3 + s) * 0.35);
+            if (wet(p.x, p.z) && off(p.x, p.z, 5) && R() < 0.86) o.pile.push([p.x, D.sea - 1.2, p.z, R() * 6, 0.9 + R() * 0.75]);
+          }
+        }
+    for (let s = 20; s < L; s += 58)
+      for (const sd of [1, -1]) {
+        const c0 = spot(s + R() * 40, sd, 16 + R() * 34);
+        if (!wet(c0.x, c0.z) || R() < 0.2) continue;
+        for (let i = 0, n = 5 + R() * 12; i < n; i++) {
+          const x = c0.x + (R() - 0.5) * 22,
+            z = c0.z + (R() - 0.5) * 22;
+          if (wet(x, z) && off(x, z, 7)) o.bird[R() < 0.6 ? 0 : 1].push([x, Math.max(hAt(x, z), D.sea - 0.45), z, R() * 6.28, 0.85 + R() * 0.3]);
+        }
+      }
+    for (let s = 100, last = -1e4; s < L; s += 24)
+      for (const sd of [1, -1]) {
+        const p = spot(s, sd, 17),
+          a = D.brine(p.x, p.z);
+        if (s - last < 420 || a < 8 || a > 26 || !off(p.x, p.z, 9)) continue;
+        const e = put('pump', p, 7, 5, { m: 4, out: 3, gap: 3 });
+        if (e) last = s;
+      }
+  }
+  // ---------- вехи вдоль соляной прямой и глыбы соли: чем дальше от дороги, тем реже
+  for (let s = 180; s < L - 120; s += 50)
+    for (const sd of [1, -1]) {
+      const z = trk.zone(s).id,
+        p = spot(s, sd, 2.6);
+      if ((z == 'flat' || z == 'start' || z == 'dam') && off(p.x, p.z, 1.2) && free(p.x, p.z, 0.9)) o.mark.push([p.x, hAt(p.x, p.z), p.z, p.ry]);
+    }
+  for (let q = 0; q < 1500; q++) {
+    const s = R() * L,
+      p = spot(s, R() < 0.5 ? 1 : -1, 5 + 110 * R() * R());
+    if (trk.zone(s).id == 'tech' || !off(p.x, p.z, 3) || D.brine(p.x, p.z) < 5 || !free(p.x, p.z, 1.6)) continue;
+    o.rock[(R() * 3) | 0].push([p.x, hAt(p.x, p.z) - 0.05, p.z, R() * 6.28, 0.5 + R() * R() * 1.9]);
+  }
   // фонари у дороги
   for (let k = 0, st = D.lamp[0]; (k + 0.5) * st < L; k++) {
     const s = (k + 0.5) * st;
@@ -98,9 +208,49 @@ export function plan(c) {
   }
   return o;
 }
+// полотна: название заезда, завод, лаборатория. Имена выдуманы
+function sheet() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 512;
+  const x = c.getContext('2d'),
+    put = (y, bg, fg, a, b, ac) => {
+      x.fillStyle = bg;
+      x.fillRect(0, y, 1024, 128);
+      x.fillStyle = ac;
+      for (let i = 0; i < 9; i++) (x.beginPath(), x.moveTo(i * 15 + 12, y + 128), x.lineTo(i * 15 + 42, y), x.lineTo(i * 15 + 49, y), x.lineTo(i * 15 + 19, y + 128), x.fill());
+      x.fillStyle = fg;
+      x.font = "italic 900 78px 'Arial Black', Arial, sans-serif";
+      x.textBaseline = 'middle';
+      x.fillText(a, 210, y + 56, 560);
+      x.fillStyle = ac;
+      x.font = '700 27px Arial, sans-serif';
+      x.fillText(b, 214, y + 108, 560);
+      x.fillStyle = fg;
+      x.font = "italic 900 96px 'Arial Black', Arial, sans-serif";
+      x.fillText('95', 830, y + 66, 170);
+    };
+  put(0, '#0d1f24', '#f4f2ec', 'SALT RUN', 'FLYING MILE  /  WHITE LAKE', '#27c4b8');
+  put(128, '#f2efe6', '#123038', 'WHITE CREST', 'SEA SALT WORKS', '#d8a020');
+  put(256, '#123a40', '#ffffff', 'HELIOS LAB', 'SOLAR RESEARCH PARK', '#ffb23e');
+  put(384, '#d8481e', '#fff6e6', 'SALT RUN', 'TIMING  /  SCRUTINEERING  /  PADDOCK', '#ffd9a0');
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }) {
   const { at, side, lod, rect } = k,
-    G = rng(41);
+    G = rng(41),
+    tx = sheet(),
+    sm = fx(new T.MeshStandardMaterial({ map: tx, roughness: 0.7, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.05 })),
+    ads = [], // плоскости с надписями, одной сеткой
+    ad = (m, w, h, n, x, y, z) => {
+      const g = new T.PlaneGeometry(w, h).translate(x, y, z).applyMatrix4(m),
+        uv = g.attributes.uv;
+      for (let i = 0; i < 4; i++) uv.setY(i, 1 - (n + 1 - uv.getY(i)) / 4);
+      ads.push(g);
+    };
   // ---------- ветряк: башня, гондола, винт крутится
   const H = 64,
     tower = form(b => {
@@ -288,6 +438,296 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
       B.cyl(0, 0, 0.9, 1.15, r + 0.2, r + 0.2, 24, TEAL, NEO, 0);
     }
   }
+  // ---------- арка заезда: две фермы за оградой, полотно лицом к едущим
+  for (const s of X.arch) {
+    const f = frame(trk, s, {}),
+      ry = Math.atan2(-f.tx, -f.tz),
+      xl = -(f.wl + 2.4),
+      xr = f.wr + 2.4,
+      y = 7.2,
+      m = M4(f.x, f.y, f.z, ry);
+    at(f.x, f.y, f.z, ry);
+    for (const x of [xl, xr]) {
+      const wx = f.x + Math.cos(ry) * x,
+        wz = f.z - Math.sin(ry) * x,
+        g = Math.min(0, hAt(wx, wz) - f.y) - 1;
+      B.box(x - 1.1, x + 1.1, g, 0.5, -1.1, 1.1, 0xb9b6ad, CON);
+      for (const a of [-0.6, 0.6]) for (const b of [-0.6, 0.6]) B.box(x + a - 0.11, x + a + 0.11, 0.5, y + 3, b - 0.11, b + 0.11, WHT, PNT);
+      for (let q = 0.6; q < y + 2; q += 1.3) for (const b of [-0.6, 0.6]) B.bar(x - 0.6, q, b, x + 0.6, q + 1.2, b, 0.09, 0xb9c0c4, MET);
+      B.box(x - 0.16, x + 0.16, y + 3, y + 5.6, -0.16, 0.16, WHT, PNT);
+      B.quad(x + 0.16, y + 4, 0, x + 2.3, y + 4.2, 0, x + 2.3, y + 5.3, 0, x + 0.16, y + 5.5, 0, 0xd8481e, CLO);
+      B.quad(x + 2.3, y + 4.2, 0, x + 0.16, y + 4, 0, x + 0.16, y + 5.5, 0, x + 2.3, y + 5.3, 0, 0xd8481e, CLO);
+      solid.push({ k: 'col', m: M4(wx, f.y, wz, ry), a: 0.75, b: 0.75, h: 9 });
+    }
+    for (const q of [y, y + 2.8]) B.box(xl, xr, q, q + 0.24, -0.72, 0.72, WHT, PNT);
+    B.box(xl + 0.6, xr - 0.6, y + 0.24, y + 2.8, -0.3, 0.3, 0x0d1f24, PNT);
+    B.box(xl, xr, y - 0.07, y, -0.2, 0.2, TEAL, NEO);
+    ad(m, 20, 2.5, 0, (xl + xr) / 2, y + 1.52, 0.34);
+  }
+  // ---------- галерея транспортёра над дорогой: наклонный короб на опорах, лента, огни
+  for (const s of X.belt) {
+    const f = frame(trk, s, {}),
+      ry = Math.atan2(-f.tx, -f.tz),
+      xl = -(f.wl + 3),
+      xr = f.wr + 3,
+      m = M4(f.x, f.y, f.z, ry),
+      h = x => 8.4 + (x - xl) * 0.055;
+    at(f.x, f.y, f.z, ry);
+    for (const x of [xl - 23, xl, xr, xr + 23]) {
+      const wx = f.x + Math.cos(ry) * x,
+        wz = f.z - Math.sin(ry) * x,
+        g = Math.min(0, hAt(wx, wz) - f.y) - 1;
+      for (const e of [-1, 1]) B.bar(x, g, e * 2.1, x, h(x), e * 1.1, 0.42, 0xd8a020, PNT);
+      for (const u of [0.3, 0.62]) B.bar(x, h(x) * u, -2.1 + 1 * u, x, h(x) * u, 2.1 - 1 * u, 0.24, 0xd8a020, PNT);
+      solid.push({ k: 'col', m: M4(wx, f.y, wz, ry), a: 0.5, b: 2.2, h: 8 });
+    }
+    const a = xl - 30,
+      b = xr + 30,
+      Q = (y0, y1, z, c, kd) => {
+        const d = z > 0 ? 1 : -1;
+        B.quad(d > 0 ? a : b, h(d > 0 ? a : b) + y0, z, d > 0 ? b : a, h(d > 0 ? b : a) + y0, z, d > 0 ? b : a, h(d > 0 ? b : a) + y1, z, d > 0 ? a : b, h(d > 0 ? a : b) + y1, z, c, kd);
+      };
+    for (const e of [-1, 1]) {
+      Q(0, 1.1, e * 1.4, WHT, PNT);
+      Q(1.1, 2.2, e * 1.36, 0x7fa6b0, GLS);
+      Q(2.2, 3.1, e * 1.4, WHT, PNT);
+      Q(0.02, 0.2, e * 1.44, TEAL, NEO);
+    }
+    B.quad(a, h(a) + 3.1, 1.6, b, h(b) + 3.1, 1.6, b, h(b) + 3.1, -1.6, a, h(a) + 3.1, -1.6, 0x9aa1a4, ROOF);
+    B.quad(a, h(a), -1.4, b, h(b), -1.4, b, h(b), 1.4, a, h(a), 1.4, 0x9aa1a4, MET);
+    for (const x of [a, b]) B.box(x - 1.6, x + 1.6, h(x) - 2.2, h(x) + 3.8, -1.9, 1.9, 0xd8a020, PNT);
+    for (const e of [-1, 1]) {
+      const M = m.clone().multiply(new T.Matrix4().makeRotationY(e > 0 ? 0 : Math.PI));
+      ad(M, 13, 1.6, 1, (e * (xl + xr)) / 2, h((xl + xr) / 2) + 1.5, 1.52);
+    }
+  }
+  // ---------- ангар-свод: рёбра, ворота, свет
+  for (const e of PL.S) {
+    if (e.t != 'hall') continue;
+    const { w, r } = e.o.h,
+      a = w / 2,
+      n = 12,
+      p = i => [Math.cos((i / n) * Math.PI) * r, Math.sin((i / n) * Math.PI) * r * 0.92 + 1.4];
+    at(e.x, e.y, e.z, e.ry);
+    B.box(-a, a, -e.deep, 1.4, -r - 0.2, r + 0.2, 0xb9b6ad, CON);
+    for (let i = 0; i < n; i++) {
+      const [z0, y0] = p(i),
+        [z1, y1] = p(i + 1);
+      B.quad(-a, y0, z0, a, y0, z0, a, y1, z1, -a, y1, z1, i > 3 && i < 8 && i % 2 ? 0xb8cdd0 : 0xdfe1de, PNT);
+      B.quad(a, 1.4, 0, a, y1, z1, a, y0, z0, a, y0, z0, 0xcfd6d4, PNT);
+      B.quad(-a, 1.4, 0, -a, y0, z0, -a, y1, z1, -a, y1, z1, 0xcfd6d4, PNT);
+      lod(1);
+      for (let x = -a + 3.5; x < a; x += 7) B.bar(x, y0 + 0.06, z0 * 1.006, x, y1 + 0.06, z1 * 1.006, 0.22, 0xb9c0c4, PNT);
+      lod(0);
+    }
+    for (const d of [-1, 1]) {
+      side(d > 0 ? 1 : 3);
+      rect(-4, 4, 0.2, 6.2, a + 0.08, 0x5a6167, PNT);
+      rect(-3.6, 3.6, 0.3, 5.8, a + 0.12, d > 0 ? 0xffe0b0 : 0x2f4c54, d > 0 ? WIN : PNT);
+      B.box(-4.6, 4.6, 6.3, 6.6, a, a + 1.4, 0xd8a020, PNT);
+    }
+    side(0);
+    B.box(-a + 3, a - 3, 1.7, 1.86, r + 0.2, r + 0.34, TEAL, NEO, 16);
+    ad(M4(e.x, e.y, e.z, e.ry), 15, 1.9, 1, 0, 4.1, r * 0.98 + 0.12);
+  }
+  // ---------- насосная: будка, баки, трубы в рассол
+  for (const e of PL.S) {
+    if (e.t != 'pump') continue;
+    at(e.x, e.y, e.z, e.ry);
+    B.box(-7, 7, -e.deep, 0.4, -5, 5, 0xb9b6ad, CON);
+    B.box(-6, -0.4, 0.4, 4.2, -3.6, 2.6, WHT, PNT);
+    B.box(-6.3, -0.1, 4.2, 4.5, -3.9, 2.9, TEAL, PNT);
+    rect(-5.2, -3.4, 1.4, 3.2, 2.64, 0xffe0b0, WIN);
+    rect(-2.6, -1.3, 0.4, 3, 2.64, 0x5a6167, PNT);
+    for (const z of [-2.4, 1.6]) (B.cyl(3.2, z, 0.4, 5.4, 1.7, 1.7, 18, 0xdfe1de, PNT, 0), B.cyl(3.2, z, 5.4, 6, 1.7, 0.4, 18, 0xb9c0c4, MET), B.cyl(3.2, z, 3.6, 3.9, 1.73, 1.73, 18, TEAL, PNT, 0));
+    for (const x of [1, 5.4]) {
+      B.bar(x, 0.9, 3, x, 0.9, -7, 0.36, 0x2f8f8a, PNT);
+      B.bar(x, 0.9, -7, x, -1.6, -16, 0.36, 0x2f8f8a, PNT);
+    }
+    B.box(-3.4, -3.1, 4.5, 8.5, 0, 0.3, 0xb9c0c4, MET);
+    B.box(-3.45, -3.05, 8.5, 8.9, -0.05, 0.35, 0xff2a1a, NEO);
+  }
+  // ---------- шатёр: четыре стойки, острый верх, прилавок и свет внутри
+  [0xf2efe6, 0x27a89e].forEach((c, i) =>
+    list(
+      form(b => {
+        const w = 4.2;
+        for (const x of [-w, w]) for (const z of [-w, w]) b.box(x - 0.08, x + 0.08, -0.4, 2.9, z - 0.08, z + 0.08, 0xb9c0c4, MET);
+        const P = [
+            [w + 0.25, w + 0.25],
+            [w + 0.25, -w - 0.25],
+            [-w - 0.25, -w - 0.25],
+            [-w - 0.25, w + 0.25],
+          ],
+          I = P.map(([x, z]) => [x * 0.42, z * 0.42]);
+        for (let q = 0; q < 4; q++) {
+          const A = P[q],
+            E = P[(q + 1) % 4],
+            C = I[q],
+            F = I[(q + 1) % 4];
+          b.quad(A[0], 2.8, A[1], E[0], 2.8, E[1], F[0], 3.9, F[1], C[0], 3.9, C[1], c, CLO);
+          b.quad(C[0], 3.9, C[1], F[0], 3.9, F[1], 0, 6, 0, 0, 6, 0, c, CLO);
+          b.quad(A[0], 2.35, A[1], E[0], 2.35, E[1], E[0], 2.8, E[1], A[0], 2.8, A[1], i ? 0xf2efe6 : 0xd8481e, CLO);
+          b.quad(E[0], 2.35, E[1], A[0], 2.35, A[1], A[0], 2.8, A[1], E[0], 2.8, E[1], i ? 0xf2efe6 : 0xd8481e, CLO);
+          b.quad(E[0] * 0.98, 2.79, E[1] * 0.98, A[0] * 0.98, 2.79, A[1] * 0.98, C[0], 3.88, C[1], F[0], 3.88, F[1], 0xffe6c0, CLO);
+        }
+        b.box(-3.6, 3.6, 0, 1.05, 2.6, 3.3, 0xb08a5a, WOOD);
+        b.box(-3.7, 3.7, 1.05, 1.12, 2.5, 3.45, 0xf2efe6, PNT);
+        b.box(-3.9, 3.9, -0.1, 2.5, -4.15, -4.05, i ? 0x1f7f78 : 0xe6e2d6, CLO);
+        for (const x of [-2.2, 0.2, 2.4]) b.box(x - 0.45, x + 0.45, 0, 0.9, -2.4, -1.5, x > 1 ? 0xd8481e : 0x2a5d8a, PNT);
+        b.box(-0.5, 0.5, 2.9, 3, -0.5, 0.5, 0xffe0b0, LMP);
+        b.quad(0, 5.9, 0, 1, 6.3, 0, 0, 6.7, 0, 0, 6.7, 0, 0xd8481e, CLO);
+        b.quad(0, 6.7, 0, 0, 6.7, 0, 1, 6.3, 0, 0, 5.9, 0, 0xd8481e, CLO);
+      }),
+      X.tent[i].map(q => M4(...q)),
+      null,
+      900,
+    ),
+  );
+  // парус-флаг
+  list(
+    form(b => {
+      b.cyl(0, 0, -0.4, 4.9, 0.045, 0.03, 6, 0xb9c0c4, MET, 0);
+      const E = [0.05, 0.62, 0.86, 0.92, 0.86, 0.55, 0.06];
+      for (let i = 0; i < 6; i++) {
+        const y0 = 1 + i * 0.66,
+          y1 = y0 + 0.66,
+          c = [0xd8481e, 0xf2efe6, 0x27a89e][(i >> 1) % 3];
+        b.quad(0, y0, 0.01, E[i], y0, 0.01, E[i + 1], y1, 0.01, 0, y1, 0.01, c, CLO);
+        b.quad(E[i], y0, -0.01, 0, y0, -0.01, 0, y1, -0.01, E[i + 1], y1, -0.01, c, CLO);
+      }
+      b.box(-0.35, 0.35, -0.1, 0.12, -0.35, 0.35, 0x5a6167, CON);
+    }),
+    X.flag.map(q => M4(...q)),
+    null,
+    500,
+  );
+  // ---------- болид для соли: сигара с килем на низком прицепе
+  const tube = (b, P, c, kd, sx = 1) => {
+    for (let j = 0; j < P.length - 1; j++)
+      for (let i = 0; i < 12; i++) {
+        const v = (q, e) => [Math.cos((e / 12) * TAU) * P[q][1] * sx, P[q][2] + Math.sin((e / 12) * TAU) * P[q][1] * 0.8, P[q][0]];
+        b.quad(...v(j, i), ...v(j + 1, i), ...v(j + 1, i + 1), ...v(j, i + 1), c, kd);
+      }
+  };
+  [0xd8481e, 0x1f6fb0, 0xf2efe6, 0xe0a81c].forEach((c, i) =>
+    list(
+      form(b => {
+        tube(b, [[-4.4, 0.05, 1.45], [-3.4, 0.42, 1.4], [-1.6, 0.62, 1.38], [0.8, 0.62, 1.36], [2.6, 0.5, 1.3], [4, 0.26, 1.22], [4.8, 0.03, 1.16]], c, PNT);
+        tube(b, [[-1.2, 0.05, 1.86], [-0.5, 0.3, 1.86], [0.4, 0.3, 1.84], [1.2, 0.04, 1.76]], 0x1c2428, GLS, 0.9);
+        b.box(-0.05, 0.05, 1.6, 2.7, -4.3, -3.2, c, PNT);
+        b.box(-0.64, 0.64, 1.3, 1.5, -1.5, 0.9, 0xf2efe6, PNT, 3);
+        for (const z of [-2.6, 2.4]) for (const e of [-0.52, 0.52]) (b.box(e - 0.1, e + 0.1, 0.78, 1.3, z - 0.2, z + 0.2, 0x17191b, MAT), b.box(e - 0.09, e + 0.09, 0.86, 1.22, z - 0.27, z + 0.27, 0x17191b, MAT));
+        // прицеп
+        b.box(-1.15, 1.15, 0.6, 0.78, -4.4, 4.2, 0x5a6167, MET);
+        b.box(-0.1, 0.1, 0.55, 0.7, 4.2, 6, 0x5a6167, MET);
+        for (const z of [-1.7, -0.7]) for (const e of [-1.2, 1.2]) (b.box(e - 0.12, e + 0.12, 0, 0.62, z - 0.25, z + 0.25, 0x17191b, MAT), b.box(e - 0.11, e + 0.11, 0.1, 0.53, z - 0.34, z + 0.34, 0x17191b, MAT));
+        for (const e of [-1, 1]) b.box(e - 0.12, e + 0.12, 0.6, 0.74, -4.46, -4.4, 0xff2a1a, NEO, 32);
+        b.box(-0.12, 0.12, -0.1, 0.55, 5.6, 5.8, 0x5a6167, MET);
+      }),
+      X.jet[i].map(q => M4(...q)),
+      null,
+      600,
+    ),
+  );
+  // дом на колёсах
+  [0xf2efe6, 0xd6cdb8, 0xbfd2d2].forEach((c, i) => {
+    const s = [0xd8481e, 0x27a89e, 0x1f4f6a][i];
+    list(
+      form(b => {
+        b.box(-1.2, 1.2, 0.6, 3.2, -3.9, 2.4, c, PNT);
+        b.box(-1.15, 1.15, 1.9, 3.1, 2.4, 3.6, c, PNT);
+        b.box(-1.05, 1.05, 0.6, 1.5, 2.4, 4.3, c, PNT);
+        b.quad(-1.02, 1.5, 4.2, 1.02, 1.5, 4.2, 1.02, 2.1, 3.62, -1.02, 2.1, 3.62, 0x12181b, GLS);
+        b.box(-1.22, 1.22, 1.3, 1.62, -3.92, 2.42, s, PNT);
+        for (const z of [-2.7, -0.6]) b.box(-1.23, 1.23, 1.9, 2.6, z - 0.5, z + 0.5, 0x1c2a30, GLS, 3);
+        b.box(1.2, 1.24, 0.75, 2.6, 0.7, 1.5, 0xb9c0c4, PNT, 1);
+        b.quad(1.22, 2.7, 1.9, 1.22, 2.7, -3, 3.4, 2.35, -3, 3.4, 2.35, 1.9, s, CLO);
+        b.quad(1.22, 2.68, -3, 1.22, 2.68, 1.9, 3.4, 2.33, 1.9, 3.4, 2.33, -3, 0xe6dcc8, CLO);
+        for (const z of [-2.9, 1.8]) b.box(3.3, 3.36, 0, 2.35, z - 0.03, z + 0.03, 0xb9c0c4, MET);
+        b.box(-0.5, 0.5, 3.2, 3.45, -1.6, -0.8, 0xb9c0c4, PNT);
+        for (const z of [-2.4, 3.3]) for (const e of [-1.02, 1.02]) (b.box(e - 0.15, e + 0.15, 0, 0.74, z - 0.28, z + 0.28, 0x17191b, MAT), b.box(e - 0.14, e + 0.14, 0.12, 0.62, z - 0.38, z + 0.38, 0x17191b, MAT));
+        for (const e of [-0.8, 0.8]) (b.box(e - 0.2, e + 0.2, 0.95, 1.2, 4.3, 4.33, 0xfff2d8, LMP, 16), b.box(e - 0.12, e + 0.12, 0.9, 1.25, -3.94, -3.9, 0xff2a1a, NEO, 32));
+      }),
+      X.van[i].map(q => M4(...q)),
+      null,
+      600,
+    );
+  });
+  // погрузчик на соляных горах
+  list(
+    form(b => {
+      const c = 0xe0a01c;
+      b.box(-1.2, 1.2, 1, 2.2, -3, 0.2, c, PNT);
+      b.box(-0.85, 0.85, 2.2, 3.7, -1.5, 0, 0x1c2428, GLS);
+      b.box(-0.95, 0.95, 3.7, 3.85, -1.6, 0.1, c, PNT);
+      b.box(-0.9, 0.9, 0.9, 1.6, 0.2, 2.4, c, PNT);
+      for (const e of [-0.8, 0.8]) b.bar(e, 1.7, 0.6, e, 0.8, 3.6, 0.24, c, PNT);
+      b.box(-1.5, 1.5, 0.15, 0.3, 3.4, 4.7, 0x5a6167, MET);
+      b.box(-1.5, 1.5, 0.15, 1.3, 3.3, 3.5, 0x5a6167, MET);
+      b.quad(-1.4, 0.3, 4.6, 1.4, 0.3, 4.6, 1.4, 1.15, 3.5, -1.4, 1.15, 3.5, 0xdedcd6, CON);
+      for (const z of [-2.1, 1.5]) for (const e of [-1.25, 1.25]) (b.box(e - 0.3, e + 0.3, 0, 1.4, z - 0.42, z + 0.42, 0x17191b, MAT), b.box(e - 0.28, e + 0.28, 0.24, 1.16, z - 0.7, z + 0.7, 0x17191b, MAT));
+      b.box(-0.12, 0.12, 3.85, 4.1, -0.9, -0.66, 0xffa02e, NEO);
+    }),
+    X.load.map(q => M4(...q)),
+    null,
+    600,
+  );
+  // ---------- вода и соль: сваи, птицы, глыбы, вехи
+  const sc = q => M4(q[0], q[1], q[2], q[3]).scale(new T.Vector3(q[4], q[4], q[4]));
+  list(
+    form(b => {
+      b.cyl(0, 0, 0, 2.7, 0.15, 0.12, 7, 0x6e6152, WOOD);
+      b.cyl(0, 0, 1.05, 1.42, 0.2, 0.17, 7, 0xd9d6cc, CON, 0);
+    }),
+    X.pile.map(sc),
+    null,
+    420,
+  );
+  X.bird.forEach((Q, i) =>
+    list(
+      form(b => {
+        const c = 0xe0808c,
+          d = 0xc95f70;
+        for (const e of [-0.07, 0.07]) b.box(e - 0.018, e + 0.018, -0.1, 0.72, -0.02, 0.02, d, MAT);
+        tube(b, [[-0.42, 0.02, 0.86], [-0.2, 0.15, 0.84], [0.1, 0.19, 0.85], [0.3, 0.06, 0.93]], c, MAT, 0.85);
+        const N = i ? [[0.28, 0.94], [0.44, 0.7], [0.5, 0.4], [0.56, 0.2]] : [[0.28, 0.94], [0.42, 1.16], [0.34, 1.42], [0.4, 1.58], [0.52, 1.54]];
+        for (let q = 0; q < N.length - 1; q++) b.bar(0, N[q][1], N[q][0], 0, N[q + 1][1], N[q + 1][0], 0.055, c, MAT);
+        const [z, y] = N[N.length - 1];
+        b.bar(0, y, z, 0, y - 0.11, z + 0.1, 0.05, 0x1c1c1a, MAT);
+      }),
+      Q.map(sc),
+      null,
+      260,
+    ),
+  );
+  for (let v = 0; v < 3; v++)
+    list(
+      form(b => {
+        const n = 7,
+          J = (j, i) => {
+            const a = (i / n) * TAU,
+              w = [1, 0.82, 0.4][j] * (0.72 + (((i % n) * 37 + v * 11 + j * 5) % 10) / 22);
+            return [Math.cos(a) * w, [-0.3, 0.42, 0.78][j] * (0.85 + (((i % n) * 13 + v * 7) % 7) / 16) * [1, 0.75, 1.15][v], Math.sin(a) * w * [1, 0.7, 1.2][v]];
+          };
+        for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) b.quad(...J(j, i + 1), ...J(j, i), ...J(j + 1, i), ...J(j + 1, i + 1), [0xd6d3cb, 0xdedbd4, 0xcfcbc2][(i + j) % 3], CON);
+        for (let i = 0; i < n; i++) b.quad(...J(2, i + 1), ...J(2, i), 0, 0.85, 0, 0, 0.85, 0, 0xe0ded8, CON);
+      }),
+      X.rock[v].map(sc),
+      null,
+      420,
+    );
+  list(
+    form(b => {
+      b.quad(-0.45, -0.2, 0.26, 0.45, -0.2, 0.26, 0, 1.5, 0, 0, 1.5, 0, 0xd8481e, CLO);
+      b.quad(0.45, -0.2, 0.26, 0, -0.2, -0.5, 0, 1.5, 0, 0, 1.5, 0, 0xc23a18, CLO);
+      b.quad(0, -0.2, -0.5, -0.45, -0.2, 0.26, 0, 1.5, 0, 0, 1.5, 0, 0xb83616, CLO);
+      b.box(-0.05, 0.05, 1.48, 1.66, -0.05, 0.05, 0xffb23e, NEO);
+    }),
+    X.mark.map(q => M4(...q)),
+    null,
+    700,
+  );
   // ---------- фонарь у дороги: белая дуга
   const LM = [];
   for (const [s, sd] of X.lamps) {
@@ -310,5 +750,9 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
     'lamp',
     900,
   );
-  return () => turn(U.time.value);
+  for (const g of ads) add(new T.Mesh(g, sm), 0, 0);
+  return () => {
+    turn(U.time.value);
+    sm.emissiveIntensity = 0.04 + 0.6 * U.night.value;
+  };
 }

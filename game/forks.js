@@ -148,6 +148,11 @@ export const beside = (T, p, s) => {
   const F = T.forks && forkAt(T, p.s);
   return F && lane(T, p.s, p.d) && forkAt(T, s) == F ? midAt(T, F, s) : 0;
 };
+// едут по разным дорогам одной развилки
+export function split(T, a, b) {
+  const F = forkAt(T, a.s);
+  return !!F && forkAt(T, b.s) == F && !!lane(T, a.s, a.d) != !!lane(T, b.s, b.d);
+}
 // собрать развилки карты. vmax(кривизна) даёт скорость поворота, как у главной дороги
 export function makeForks(D, T, wl, wr) {
   if (!D.forks?.length) return;

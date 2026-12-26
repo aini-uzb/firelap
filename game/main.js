@@ -12,7 +12,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
-import { beside, forkAt, forkTy, lane, midAt, onFork, put } from './forks.js';
+import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
 import { LANDN, LANDS } from './lands.js';
 import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
@@ -2882,8 +2882,10 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
-      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
-        c.rj = c.stk = 0;
+      // ушёл по другой дороге развилки и отстал: подмога выедет на твою
+      c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
+      if (c.rj || c.stk > 1.6 || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
+        c.rj = c.stk = c.oth = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
