@@ -670,6 +670,7 @@ export class Car {
   // ввод: st [-1 вправо..1 влево], th, br, hb
   step(dt, I) {
     if (this.icy > 0) this.icy -= dt;
+    if (this.flat > 0) this.flat -= dt; // пробитые шипами колёса: хуже держат и тянут назад
     if (this.emp > 0) {
       this.emp -= dt;
       I = Object.assign(EM, I);
@@ -794,7 +795,7 @@ export class Car {
         N = this.air > 0.04 ? 0 : this.load[i],
         ref = Math.max(Math.abs(vx), 3.2);
       const mu =
-          MU[su] * (this.icy > 0 ? 0.34 : 1) * this.gripK * (this.wet || 1) * (su > 1 ? offK : 1) * (1 - 0.055 * (N / FS[i] - 1)),
+          MU[su] * (this.icy > 0 ? 0.34 : 1) * (this.flat > 0 ? 0.74 : 1) * this.gripK * (this.wet || 1) * (su > 1 ? offK : 1) * (1 - 0.055 * (N / FS[i] - 1)),
         R = RW;
       let k = (this.om[i] * R - vx) / ref,
         al = Math.atan2(vy, ref);
@@ -973,6 +974,7 @@ export class Car {
       }
       if (this.cu > 0 && th > 0.5) ax += this.cu * (1 - sstep(84, 102, u));
       else if (this.cu < 0 && u > 38) ax += this.cu;
+      if (this.flat > 0 && u > 12) ax -= 2.2 + u * 0.05;
       if (this.br && this.br.boost && sp > 8) ax += 5 * (1 - sstep(66, 82, u));
     }
     if (sp < 0.7 && th < 0.05 && (br > 0.2 || !rev)) {
@@ -1765,16 +1767,19 @@ export class Rival {
           if (pg < -T.L / 2) pg += T.L;
         }
         if (this.hunt) {
-          cap =
-            pg > 6
-              ? Math.min(me.speed + clamp(pg * 0.32, 3, 24), T.v[i] * 1.12 + 6)
-              : pg < -7
-                ? me.speed * 0.72
-                : me.speed + 1.5 + pg * 0.5;
+          // своё место в строю назначает police.js: ord.g метров впереди игрока, ord.d поперёк дороги
+          const o = this.ord,
+            e = pg + (o?.g ?? -14); // сколько ещё ехать до своего места
+          cap = clamp(me.speed + clamp(e * 0.85, -18, 34), 0, T.v[i] * K * 1.24 + 9);
+          if (o?.v != null) cap = Math.min(cap, o.v);
           this.cool -= dt;
-          if (Math.abs(pg) < 9 && this.cool < 0) this.ram = 0.8;
-          if (pg > 9) want = clamp(me.d, -5, 5) * 0.6 + T.line[i] * 0.4;
-          else want = me.d + (this.d >= me.d ? 1 : -1) * 3;
+          if (o?.ram) this.ram = 0.12;
+          if (e > 40 && this.nosT <= 0 && this.nosC < 0 && Math.abs(T.lk[i]) < 0.005) {
+            this.nosT = 1.5;
+            this.nosC = 3;
+          }
+          // далеко: едет своей линией, рядом: на своё место
+          want = lerp(o ? o.d : me.d, T.line[i], sstep(16, 60, Math.abs(e)));
         } else {
           if (this.band && pg < -40) cap *= 1 - this.band * sstep(25, 190, -pg);
           // охотник не уезжает: держится у тебя на прицеле и только в конце гонки едет во всю силу

@@ -806,6 +806,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         hp: k == 1 ? 2 : 1,
         rx: new Map(),
       };
+    if (c.dmK) p_.dm = c.dmK; // у полиции очереди слабее: её много
     this.shots.push(p_);
     return p_;
   }

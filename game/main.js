@@ -13,6 +13,7 @@ import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, le
 import { locate } from './sim.js';
 import { LANDN } from './lands.js';
 import { Arms, ARMS } from './arms.js';
+import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
 import { BFX, WAVE0 } from './bfx.js';
 import { Air } from './air.js';
@@ -238,6 +239,7 @@ const RV = [
   RC = RV.map(v => v[1]),
   RV0 = RV.map(v => [...v]); // прежний состав: на его места в свободном заезде встают новые машины (garage.js)
 let PKS = null, // изюминки машин: perk.js
+  PO = null, // погоня: police.js
   GAR = null,
   WANT = null, // какую машину везём к витрине
   BRW = null; // сборщик шейдеров: нужен и после загрузки, когда привозят новую машину
@@ -711,6 +713,7 @@ async function boot() {
   };
   AR = new Arms(scene, trk, U, ARH);
   PKS = new Perks(PKH);
+  PO = new Police(scene, POH);
   if (trk.free) {
     const G_ = trk.gr;
     CarView.gv = (x, z, y) => {
@@ -1796,7 +1799,7 @@ function grid() {
   M = MODES[CF('mode')] || MODES[0];
   const lv = CF('lvl'),
     L = [0.86, 0.93, 0.985, 1.02][lv] * PACE[RN ? RN.pick(CF('wet')) : 0], // в дождь осторожнее и соперники
-    n = M.id == 'hunt' && CF('cops') && CITY ? CF('cops') : CUR?.train ? 1 : M.n7;
+    n = M.id == 'hunt' ? (CITY ? CF('cops') || HUNT.n[lv] : M.n7) : CUR?.train ? 1 : M.n7;
   if (!CUR?.net)
     RV.forEach((v, i) => {
       if (RC[i] != v[1]) {
@@ -1884,7 +1887,6 @@ function grid() {
     onc: 0,
     on2: 0,
     cash: 0,
-    blk: 20,
     sl: 0,
     kill: 0,
     wrecks: 0,
@@ -1913,9 +1915,10 @@ function grid() {
     AR.dn = CUR?.net && CUR.dn ? 2.6 : 1;
     P.arm = [];
   }
+  PO?.reset(M.id == 'hunt');
   PKS?.reset();
   HU?.reset();
-  P.emp = P.sh = P.shH = P.fan = P.icy = 0;
+  P.emp = P.sh = P.shH = P.fan = P.icy = P.flat = 0;
   if (KC) kcEnd();
   if (!CUR?.net) {
     const sw = !calm;
@@ -1992,7 +1995,7 @@ function rivalTune(c, lv, i) {
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
   c.up = {};
-  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
+  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
   // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
   const mine = CARS[OPT.car].ph,
     ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
@@ -2007,7 +2010,7 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
-  c.edge = c.hunt ? 1 : edgeOf(lv);
+  c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
@@ -2737,19 +2740,16 @@ function modeStep(dt) {
     }
     RUN.on2 = 0;
   }
-  if (M.id == 'hunt' && CITY && (RUN.blk -= dt) < 0) {
-    RUN.blk = PL.block(P) ? 17 + Math.random() * 9 : 2;
-    if (RUN.blk > 5) feed('Впереди заслон', 'r');
-  }
+  if (M.id == 'hunt') PO?.step(dt);
   // стоять и пятиться в погоне нельзя: патруль рядом задерживает за три секунды. Иначе три звезды давали за езду на месте
   if (M.id == 'hunt' && !P.wr) {
     const c = P.speed < 8 && tRace > 4 && riv.find(c => !c.wr && Math.hypot(c.x - P.x, c.z - P.z) < 18);
     RUN.bust = c ? (RUN.bust || 0) + dt : Math.max(0, (RUN.bust || 0) - dt * 2);
-    if (RUN.bust > 0.9 && !(RUN.bw > U.time.value)) {
+    if (RUN.bust > 0.8 && !(RUN.bw > U.time.value)) {
       RUN.bw = U.time.value + 2.4;
       msg('Тебя берут!', 'Жми газ', 1.4);
     }
-    if (RUN.bust > 3) {
+    if (RUN.bust > HUNT.bust[CF('lvl') | 0]) {
       RUN.bust = 0;
       crashMe(0, 0, 1, c.name);
     }
@@ -2816,13 +2816,18 @@ function modeStep(dt) {
       if (g > trk.L / 2) g -= trk.L;
       if (g < -trk.L / 2) g += trk.L;
       const hu = c.hunt;
-      if (c.rj || g < -(hu ? 170 : 70) || g > (hu ? 60 : 330)) {
-        c.rj = 0;
-        const at = P.dist + (hu ? -42 - c.vi * 9 : 90 + Math.random() * 130 + c.vi * 14),
+      // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
+      if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
+      else c.stk = 0;
+      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
+        c.rj = c.stk = 0;
+        const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
+          at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         c.place(at, trk.line[i]);
-        c.v = hu ? Math.max(P.speed, 22) : trk.v[i] * 0.55;
+        c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
+        if (hu) appear(c);
       }
     }
 }
@@ -3940,11 +3945,12 @@ function impact(e) {
   } else if (c.hunt && !(me && e.rear) && !P.nosOn) {
     if (!(c.bite > U.time.value)) {
       c.bite = U.time.value + 0.9;
-      c.cool = 2.2 + Math.random() * 2;
       const wk = P.dmg >= 0.9;
-      P.dmg = Math.min(1, P.dmg + [0.035, 0.045, 0.06, 0.07][CF('lvl')] + rv * 0.005);
+      P.dmg = Math.min(1, P.dmg + (HUNT.bite[CF('lvl')] + rv * 0.005) * (P.sh > 0 ? 0.2 : 1) * (P.tough || 1));
       P.vx += nx * (2 + rv * 0.2);
       P.vz += nz * (2 + rv * 0.2);
+      // удар в заднее крыло разворачивает
+      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -1.5, 1.5);
       shake = Math.min(1, shake + 0.35);
       if (P.dmg >= 1 || wk) crashMe(0, 0, 1, c.name);
     }
@@ -4051,7 +4057,7 @@ function respawn() {
   P.wr = null;
   P.dmg = 0;
   P.emp = 0;
-  P.icy = P.fan = 0;
+  P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
   P.place(P.dist, clamp(trk.line[i], -4, 4));
@@ -4841,6 +4847,51 @@ const perkGo = () => {
   if (st != 'race' || P.wr || !PKS || KC || halt()) return;
   if (!PKS.go(P)) snd.UIS.empty();
 };
+// погоня: что police.js берёт у игры
+const POH = {
+  get P() {
+    return P;
+  },
+  get riv() {
+    return riv;
+  },
+  get AR() {
+    return AR;
+  },
+  get PL() {
+    return PL;
+  },
+  get trk() {
+    return trk;
+  },
+  city: CITY,
+  lvl: () => CF('lvl'),
+  feed: (t, c) => feed(t, c),
+  // наехал на цепь: колёса пробиты, машину тянет и носит
+  pierce(b, dmg, t) {
+    const y = yOf(P);
+    sparks(P.x, y + 0.1, P.z, P.vx * 0.6, P.vz * 0.6, 60, 9);
+    snd.car(14, null);
+    shake = Math.min(1, shake + 0.6);
+    rumble(0.9, 0.7, 260);
+    if (P.sh > 0) {
+      P.shH = 1;
+      return feed('Щит спас колёса', 'g');
+    }
+    P.flat = t;
+    P.vx *= 0.84;
+    P.vz *= 0.84;
+    P.r += (Math.random() < 0.5 ? -1 : 1) * 0.5;
+    P.dmg = Math.min(1, P.dmg + dmg * (P.tough || 1));
+    HU?.hit(null, null, 0.6, 'Шипы');
+    msg('Шипы!', 'Колёса пробиты', 1.4);
+    if (P.dmg >= 1) crashMe(0, 0, 1, 'Шипы');
+  },
+  missed(over) {
+    P.nos = Math.min(1, P.nos + 0.12);
+    feed(over ? 'Перелетел шипы, нитро +12%' : 'Объехал шипы, нитро +12%', 'g');
+  },
+};
 const PKH = {
   cars: () => [P, ...riv],
   idOf: c => (c === P ? CARS[OPT.car].id : c.isNet ? null : CARS[RV[c.vi]?.[0]]?.id),
@@ -5268,6 +5319,13 @@ function step(dt) {
   airStep(dt);
   spinStep(dt);
   PKS?.step(dt, st == 'race');
+  PO?.draw(U.time.value);
+  // обод скребёт по дороге
+  if (P.flat > 0 && P.speed > 7 && P.air < 0.05 && !P.wr) {
+    const s = Math.random() < 0.5 ? 1 : -1,
+      l = Math.random() < 0.5 ? 1.3 : -1.35;
+    sparks(P.x + Math.cos(P.yaw) * s * 0.85 + Math.sin(P.yaw) * l, yOf(P) + 0.06, P.z - Math.sin(P.yaw) * s * 0.85 + Math.cos(P.yaw) * l, P.vx * 0.35, P.vz * 0.35, 3, 3.5);
+  }
   effects(dt);
   vfxStep(dt);
 }
@@ -7514,6 +7572,9 @@ window.__g = {
     return VO;
   },
   ride,
+  get PO() {
+    return PO;
+  },
   get SG() {
     return SG;
   },
