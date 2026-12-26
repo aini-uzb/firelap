@@ -316,7 +316,10 @@ export async function buildLand(trk, A, Q) {
             t = within(L, TUN, i * ds);
           if (t > -11 && t < 9 && d < (n > 0 ? trk.wl[i] : trk.wr[i]) + 2.2) ((cn = -2), (g = 0));
         }
-        if (D.tuft && g) g *= d < 110 ? D.tuft(a * FS, b * FS) : 0; // где трава не растёт
+        if (D.tuft && g) {
+          const i = n ? Math.abs(n) - 1 : -1;
+          g *= d < 110 ? D.tuft(a * FS, b * FS, i < 0 ? 99 : d - (n > 0 ? trk.wl : trk.wr)[i], i < 0 ? '' : trk.zone(i * ds).id) : 0; // где трава не растёт: место, метров за оградой, участок
+        }
         if (g == 1) g = 1 - 0.8 * Math.min(1, cn * 1.25);
         f[p + 2] = g === 1 ? one : g === 0 ? 0 : h64[(g * 64) | 0] || half;
         f[p + 3] = cn < -1.5 ? 0xc000 : cn < 0 ? 0xbc00 : h64[(cn * 64) | 0];
