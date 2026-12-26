@@ -4,7 +4,7 @@
 // Листы check/shots/<приставка>_<код>.jpg
 (async () => {
   const g = __g, T = await import('three'), UI = await import('game://play/ui2.js'), LV = await import('game://play/livery.js');
-  const [ids = 'all', pat = 'all', num = '63', col = '1c4f9c', lc = 'f2efe6', sty = '', pre = 'lv', bad = ''] = (window.__args || '').split(';');
+  const ag = (window.__args || '').split(';'), [ids, pat, num, col, lc, sty, pre, bad] = ['all', 'all', '63', '1c4f9c', 'f2efe6', '', 'lv', ''].map((d, i) => ag[i] || d);
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); window.__noin = 1; document.querySelectorAll('#how').forEach(e => (e.hidden = true));
   const wait = ms => new Promise(q => setTimeout(q, ms)), W = 384, H = 176, r = g.r, scene = g.scene, L = pat == 'all' ? UI.LIV.map((_, i) => i).slice(1) : pat.split(',').map(Number), ST = sty ? JSON.parse(sty) : {}, out = [], res = {};
   g.OPT.tod = 0; g.OPT.wet = 0; g.todSet(); g.OPT.have = g.CARS.filter(c => c.pr).map(c => c.id);

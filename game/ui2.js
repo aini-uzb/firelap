@@ -280,6 +280,7 @@ export function wear(v, k, s) {
   v.blurM.color.setHex(rc).multiplyScalar(0.62);
   v.calM.color.setHex(s.cal ?? k.cal);
   v.head.emissive.setHex(LAMP[s.lamp][1]);
+  v.lpU?.lpW.value.copy(v.head.emissive); // этим же цветом светят дальние виды
   v.low = s.low * (v.real ? 0.022 : 0.045); // у настоящих машин арки тесные: ниже двух сантиметров шина встала бы в крыло
   // стекло у машины одно на весь кузов (glM), шейдер берёт плотность из opacity
   if (v.glM) {
