@@ -79,8 +79,15 @@ def lbgtr(P, info, log):
     A, a = (.7189, .8512, -2.1895), (.333, .320, -.887); B, b = (.5019, .8281, -2.2789), (.236, .318, -.918)
     log.append(f'фонари: вырезано граней {hole(P, A, a, .1035, -.12, .004) + hole(P, B, b, .0805, -.10, .004)}')
     rtail(P, A, a, .105, (.0865, .011), (.046, 'brake'), cone='chrome', squash=.97, rim=CH, ccol=(.42, .42, .44), cup='gloss'); rtail(P, B, b, .0815, (.0665, .0095), (.034, 'brake'), cone='chrome', rim=CH, d=.045, ccol=(.42, .42, .44)); far2(P, [(A, a, .100), (B, b, .078)], up=.006)
+def graft(P, src, m, to, pan=None, scale=1., col=None, lods='012'):
+    """деталь с другой своей машины (её чистая основа): детали m, сдвиг to (наружу, вверх, вперёд)"""
+    s = f'{fix3.B}/{src}.glb'; Q, _, _ = cario.load(s if os.path.exists(s) else src); n = 0
+    for k in parts(Q, m, lods):
+        w = dict(Q[k]); p = w['P'].astype('f8'); sg = np.sign(p[:, :1].mean()); w['P'] = (p * scale + [sg * to[0], to[1], to[2]]).astype('f4'); b = k if pan is None else f'{k[:4]}{pan}_{k.split("_")[-1]}'; po.put(P, b, po.dress(w, b, col)); n += len(w['I'])
+    return n
 @fix
 def s14(P, info, log):
+    log.append(f'зеркал не было совсем: поставлены по форме двери (с R34, та же посадка), граней {graft(P, "r34", "[mn]_.*", (-.031, -.030, .035))}')
     take(P, '_head', (.5, .65, .57, .70, 2.1, 2.2)); log.append(f'лампы наугад убраны: {undome(P)}, отражатели: {refl(P, .27, .80, .575, .70, 1.95, 2.3, r"_trim")}')
     proj(P, .569, .634, .036, 2.150); bulb(P, .418, .621, .016); far2(P, [((.418, .621, 2.215), (.1, .3, .95), .048)], 'head', 0)
     log.append(f'секция заднего хода вместо белой наклейки: {take(P, "[a-z]*_trim", (.16, .28, .76, .845, -2.15, -2.10), "brake", "mid", test=lambda q, c, p: q["col"][q["I"]].mean((1, 2)) > .2)}')
