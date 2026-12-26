@@ -6,6 +6,8 @@ export function initFilm(g) {
   let box = null,
     end = null,
     pre = null;
+  // новое вступление увидит и тот, кто уже смотрел старое
+  const id = k => (k == 'intro' ? 'intro27' : k);
   const video = k => {
     const v = el('video');
     v.preload = 'auto';
@@ -14,7 +16,7 @@ export function initFilm(g) {
   };
   // вступление начинаем читать ещё под экраном загрузки
   F.ready = k => {
-    if (!calm && !window.__noin && !window.__auto && !window.__test && !g.store.get('films', []).includes(k)) pre = { k, v: video(k) };
+    if (!calm && !window.__noin && !window.__auto && !window.__test && !g.store.get('films', []).includes(id(k))) pre = { k, v: video(k) };
   };
   const skip = e => {
     if (e.type == 'keydown' && /^(F\d+|Shift|Control|Alt|Meta)/.test(e.key)) return;
@@ -89,8 +91,8 @@ export function initFilm(g) {
   F.once = async (k, o) => {
     if (window.__noin || window.__auto || window.__test) return false; // проверкам ролики ни к чему
     const S = g.store.get('films', []);
-    if (S.includes(k)) return false;
-    S.push(k);
+    if (S.includes(id(k))) return false;
+    S.push(id(k));
     g.store.set('films', S);
     return F.play(k, o);
   };

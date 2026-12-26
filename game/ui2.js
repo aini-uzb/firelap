@@ -517,6 +517,7 @@ export function initUI2(g) {
           ],
         ],
         ['vm', 'Громкость музыки', [0, 1.6, 0.05, v => Math.round(v * 100) + '%']],
+        ['_in', 'Вступление'],
       ],
     ],
     ['Сохранение', []],
@@ -645,6 +646,12 @@ export function initUI2(g) {
     l.append(key('Готово', closeSets, 'main x-done'));
     for (const [k, n, o, re] of SETS[sec][1]) {
       const w = D('div', 'x-row');
+      if (k == '_in') {
+        if (!g.FILM || !g.inMenu()) continue; // посреди гонки фильм ни к чему
+        w.append(D('span', '', n), key('Смотреть', () => (closeSets(), g.FILM.play('intro', { snd: 1 })), 'sm'));
+        r.append(w);
+        continue;
+      }
       if (k == '_pf') {
         const x = D('p', 'x-text');
         const up = () => {

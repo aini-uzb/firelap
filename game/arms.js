@@ -1688,6 +1688,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         p.z += (Math.cos(p.h) * p.v * dt) / n;
         for (const c of cars) {
           if (c === p.c || c.wr || c.out || c.hid || c.ghost > 0) continue;
+          if (p.fr && p.win && p.tg?.me && !p.c?.me && !c.me) continue; // точный выстрел по тебе обходит чужие машины
           const dx = c.x - p.x,
             dz = c.z - p.z,
             a = Math.abs(this.hk.y(c) + 0.55 - p.y);
