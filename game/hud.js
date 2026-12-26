@@ -1557,8 +1557,9 @@ export class Hud {
       return;
     }
     if (this.gone()) return;
-    this.trim((this.S1 ? 1 : 2) - 1, p);
-    if (L.length >= (this.S1 ? 1 : 2)) return;
+    const max = this.S1 || this.ct_ ? 1 : 2;
+    this.trim(max - 1, p);
+    if (L.length >= max) return;
     const e = s ? mk('div', c, null) : t;
     if (s) mk('span', '', e, s);
     this.fe.append(e);
@@ -1589,7 +1590,8 @@ export class Hud {
     const m = this.S1,
       L = this.NL,
       dead = this.gone();
-    if (m) {
+    if (m && dead && m.w); // приборов не видно: важное дождётся, пока они вернутся
+    else if (m) {
       m.on += dt;
       if ((m.t -= dt) <= 0) {
         this.S1 = null;
@@ -1608,6 +1610,7 @@ export class Hud {
     if (t) {
       set(e, t);
       if (e.className !== this.cc_) e.className = this.cc_;
+      if (L.length > 1) this.trim(1);
     }
     prop(e, 'opacity', t ? '1' : '0');
   }
