@@ -622,7 +622,7 @@ export async function buildLand(trk, A, Q) {
       const x = V().crossVectors(Y, t).normalize(),
         u = V().crossVectors(t, x),
         M = new T.Matrix4().makeBasis(x.multiplyScalar(sd), u, t.multiplyScalar((sd * l) / 4)).setPosition(c);
-      SEC[q][i >> 1] = { k: bare(i, sd) ? 'none' : k, i, m: M, lk: [] };
+      SEC[q][i >> 1] = bare(i, sd) ? { k: 'conc', i, m: M, lk: [], no: 1 } : { k, i, m: M, lk: [] };
     }
   }
   // ---------- арка, трибуны, баннеры, трамплины

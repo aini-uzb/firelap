@@ -1,6 +1,6 @@
 // Развилки открытых карт: вторая дорога целиком, сброс R и авария на ней, заряды, полиция. Дальше по цепочке автопилот остаётся на второй дороге. args: "секунд погони;1 оставить автопилот на главной"
 (async () => {
-  const { g, say, bad, yes, run, end, args } = (await import('./check/qa_lib.js')).qa(), FK = await import('./game/forks.js'), P = g.P, T = g.trk, H = g.AR.hk;
+  const { g, say, bad, yes, run, end, args } = (await import('./check/qa_lib.js')).qa(), FK = await import('./forks.js'), P = g.P, T = g.trk, H = g.AR.hk;
   if (!T.forks) return say('на этой карте одна дорога'), end();
   window.__noin = 1; window.__auto = 0.93; g.OPT.kc = 0; g.OPT.arm = 1; g.OPT.laps = 3; g.OPT.mode = 0; g.setCur(null); g.start(); run(14, () => g.st == 'race');
   const L = T.L, side = c => FK.lane(T, c.s, c.d), idx = s => Math.floor((((s % L) + L) % L) / T.ds) % T.N;

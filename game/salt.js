@@ -137,7 +137,8 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
     // винты смотрят в одну сторону, на ветер
     RY = 0.6,
     MM = X.mill.map(q => M4(q[0], q[1], q[2], RY));
-  list(tower, MM, 'pole', 3200);
+  list(tower, MM, null, 3200);
+  for (const m of MM) solid.push({ k: 'col', m, a: 1.8, b: 1.8, h: 12 });
   const RT = new T.InstancedMesh(rotor, mat, Math.max(1, X.mill.length)),
     m0 = new T.Matrix4(),
     m1 = new T.Matrix4(),
