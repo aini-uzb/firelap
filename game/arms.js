@@ -940,11 +940,11 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (Math.hypot(o.x - c.x, o.z - c.z) < 9) side++;
     }
     // профи и легенды охотятся на тебя: сразу берут подходящий заряд, сами решают, вперёд он летит или назад, и не тратят его на других, пока ты рядом
-    // но не всей решёткой разом: в тебя целятся двое (легенды втроём), остальные воюют между собой и меняются каждые несколько секунд
+    // но не всей решёткой разом: в тебя целятся трое (легенды вчетвером), остальные воюют между собой и меняются каждые несколько секунд
     const me = lv > 1 && !c.hunt ? cars.find(o => o.me) : null;
     if (me && !(this.t < c.foT)) {
       c.foT = this.t + 3 + 3 * this.R();
-      c.foc = cars.filter(o => o !== c && !o.me && !o.hunt && o.foc && !o.wr && !o.out && this.t < o.foT && !(o.dist < me.dist - 330)).length < lv ? 1 : 0;
+      c.foc = cars.filter(o => o !== c && !o.me && !o.hunt && o.foc && !o.wr && !o.out && this.t < o.foT && Math.abs(o.dist - me.dist) < 330).length < lv + 1 ? 1 : 0; // кто далеко, места не занимает
     }
     if (me && c.foc && ok_(me)) {
       const g = this.gapTo(c, me),
