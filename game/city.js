@@ -3124,8 +3124,12 @@ export async function buildCity(trk, A, Q) {
     hAt,
     F,
     night,
-    c: [CX, CZ],
-    ex: 900,
+    // середина и половина ширины всего города: по ним снимаются карта «что закрыто от дождя» и дальние тени
+    ...(() => {
+      const lo = q => Math.min(...F.map(f => f[q])),
+        hi = q => Math.max(...F.map(f => f[q]));
+      return { c: [(lo('x') + hi('x')) / 2, (lo('z') + hi('z')) / 2], ex: Math.max(hi('x') - lo('x'), hi('z') - lo('z')) / 2 + 90 };
+    })(),
     parked: park_,
     cones: S.userData.cones,
     posts,

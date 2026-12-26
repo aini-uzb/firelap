@@ -190,7 +190,7 @@ const C = T.ShaderChunk;
       ? ''
       : `vec3 u=q*uMs.xyz+uMo;vec2 n=abs(u.xy-.5)*2.;float g=smoothstep(.90,.99,max(n.x,n.y));if(u.z>1.||u.z<0.)g=1.;
    if(g<1.)F=pcf3(uSM,vec2(uMs.w),u,(.05+.16*sl)/${(SHD.mid.far - 1).toFixed(1)});if(g>0.)`
-  }{vec3 w=vDirectionalShadowCoord[1].xyz;float B=(w.z>1.||min(w.x,w.y)<0.||max(w.x,w.y)>1.)?1.:${LITE ? 'textureLod(uSB,vec3(w.xy,w.z-(.35+.5*sl)/' : 'pcf3(uSB,directionalLightShadows[1].shadowMapSize,w,(.35+.5*sl)/'}${(SHD.far.far - 1).toFixed(1)})${LITE ? ',0.)' : ''};${LITE ? 'F=B;' : 'F=mix(F,B,g);'}}S=mix(S,F,k);}
+  }{vec3 w=vDirectionalShadowCoord[1].xyz;float B=(w.z>1.||min(w.x,w.y)<0.||max(w.x,w.y)>1.)?1.:${LITE ? 'textureLod(uSB,vec3(w.xy,w.z-(.55+.75*sl)/' : 'pcf3(uSB,directionalLightShadows[1].shadowMapSize,w,(.45+.62*sl)/'}${(SHD.far.far - 1).toFixed(1)})${LITE ? ',0.)' : ''};${LITE ? 'F=B;' : 'F=mix(F,B,g);'}}S=mix(S,F,k);}
   directLight.color*=S;}`}
  #endif
 ${LOW ? '' : `

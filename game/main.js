@@ -261,7 +261,7 @@ const Q0 = OPT.q, // с какой графикой игра запущена
   : OPT.q == 0
     ? { lo: 1, grass: 0, sh: 1024, sb: 1024, msaa: 0, pr: 1 }
     : OPT.q == 1
-      ? { lo: 0, grass: 9000, sh: 2048, sb: 2048, msaa: 2, pr: 1 }
+      ? { lo: 0, grass: 9000, sh: 2048, sb: OPT.map ? 2048 : 3072, msaa: 2, pr: 1 }
       : OPT.q == 3
         ? { lo: 0, grass: 30000, sh: 4096, sb: 8192, msaa: 4, pr: 2 }
         : LITE
@@ -606,7 +606,8 @@ async function boot() {
   };
   sA = mk(Q.sh, SHD.near.half, 0, 1, SHD.near.far);
   sA.shadow.normalBias = 0.012;
-  sB = mk(Q.sb, CITY ? 900 : 1180, 0, 1, SHD.far.far);
+  // дальние тени города: одна карта на всю трассу, снимается один раз. Раньше она закрывала только середину, и на окраинах дальше 130 м теней не было
+  sB = mk(Q.sb, CITY ? W.ex : 1180, 0, 1, SHD.far.far);
   sB.shadow.normalBias = 0.12;
   sB.shadow.autoUpdate = false;
   scene.add(sA, sA.target, sB, sB.target);
@@ -680,7 +681,7 @@ async function boot() {
     calm,
     noise: A.noise,
     water: A.fxWater,
-    area: CITY ? [...W.c, W.ex || 900] : [...trk.land.mid, Math.max(...trk.land.size) / 2],
+    area: CITY ? [...W.c, W.ex] : [...trk.land.mid, Math.max(...trk.land.size) / 2],
     snd,
     vOf,
     yOf,
