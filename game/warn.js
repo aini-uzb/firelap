@@ -181,7 +181,7 @@ export class Warn {
     return o.pa ?? 12;
   }
   // полёт снаряда вперёд: через сколько секунд ударит в тебя, или 0
-  shot(p, cars) {
+  shot(p, cars, n = N, i0 = 0) {
     const A = this.A,
       me = this.ghost(this.P),
       own = p.c && this.ghost(p.c),
@@ -195,7 +195,7 @@ export class Warn {
       nets = this.nets(p);
     this.cr = null;
     this.ph = p.hp;
-    for (let i = 1; i <= N; i++) {
+    for (let i = 1 + i0; i <= n; i++) {
       for (const o of L) this.put(o, i);
       if (T_) this.put(T_, i);
       if (nets) (q.o[0] = q.x), (q.o[1] = q.y), (q.o[2] = q.z);
@@ -204,6 +204,23 @@ export class Warn {
       if (r) return r === me.c ? i * H : 0;
     }
     return 0;
+  }
+  // ствол горит, снаряд вылетит через q.t секунд: примеряем этот выстрел
+  soon(q, cars) {
+    const i = Math.max(0, Math.round(q.t / H)),
+      o = this.ghost(q.c),
+      m = this.ghost(this.P);
+    this.put(o, i);
+    this.put(m, i);
+    const p = this.A.shell(o.c, q.k, m.c, q.back, 0, q.ct?.er || 0);
+    if (q.o) {
+      Object.assign(p, q.o);
+      p.h += q.o.dh;
+      p.y += 0.4;
+    }
+    p.c = q.c;
+    p.tg = this.P;
+    return this.shot(p, cars, N, i);
   }
   // чужие для снаряда p целые сетки, до которых он может долететь
   nets(p) {
@@ -345,14 +362,11 @@ export class Warn {
       if (p.c === P || !reach(p.x, p.z, (Math.max(p.v, p.fr ? 520 : 0) + v) * N * H)) continue;
       // не по тебе и летит прочь: не заденет
       if (p.tg !== P && (P.x - p.x) * Math.sin(p.h) + (P.z - p.z) * Math.cos(p.h) < -4 && !p.fr) continue;
-      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars));
+      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars, p.tg === P ? N : 27)); // летит в другого и заденет тебя по дороге: дальше секунды не угадать
     }
     // ствол уже горит, снаряд вылетит через миг
     for (const q of A.q)
-      if (q.soon && q.tg === P && !q.c.wr) {
-        const D = Math.hypot(P.x - q.c.x, P.z - q.c.z);
-        see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : Math.max(0, q.t) + Math.max(0.03, (D - 5) / 115)), 1);
-      }
+      if (q.soon && q.tg === P && !q.c.wr && !q.ct?.er) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : this.soon(q, cars)));
     for (const d of A.drg) if (d.c !== P && d.hp > 0 && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
     this.shield(out); // сетка за спиной погасит первых: о них молчим
