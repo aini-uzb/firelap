@@ -2150,9 +2150,19 @@ const NET = new Net({
     grid();
     mode('grid');
   },
-  armed(f, k, b, z) {
+  armed(f, k, b, z, n) {
     const c = f.car;
-    if (c && AR && st == 'race') AR.remote(c, k, b, z);
+    if (c && AR && st == 'race') AR.remote(c, k, b, z, n);
+  },
+  // весть о встрече: снаряд ka, преграда kb, сколько потеряли. Вторая такая же ничего не меняет
+  met(f, e) {
+    if (AR && st == 'race') AR.told(...e);
+  },
+  // снаряды из этой машины больше не видят цели (1) или съедены (2); 3: друг закрылся дымом на столько секунд
+  lost(f, how, L) {
+    if (!AR || st != 'race') return;
+    if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
+    else AR.lose(L, how);
   },
   said(f, i) {
     feed(NET.name(f) + ': ' + SAY[i], 't');
@@ -2164,8 +2174,9 @@ const NET = new Net({
   edited(f, k, v) {
     nsetTo(k, v, NET.name(f));
   },
-  kicked(vx, vz, big, f, kk, dm = 1) {
+  kicked(vx, vz, big, f, kk, dm = 1, key = '') {
     if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
+    if (key && (AR?.spent(key) || (P.hopT > 0 && P.alt > 0.55))) return; // у нас этот снаряд уже погашен или прошёл под прыжком
     if (big > 1) {
       const l = Math.hypot(vx, vz) || 1;
       // стрелок это машина друга: приборы показывают, с какой стороны прилетело
@@ -4239,12 +4250,12 @@ const ARH = {
       if (!c.fT && Math.random() < 0.6) c.bm = 0.35 + Math.random() * 0.6;
     }
   },
-  // снаряд попал в машину города
-  civ(p) {
-    if (p.k == 1) SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
-    const c = PL.at(p.x, p.z, 0.7, p.y);
-    if (!c || p.cv?.has(c)) return false;
-    (p.cv || (p.cv = new Set())).add(c);
+  // ядро по пути сбивает вещи у дороги
+  poke(p) {
+    SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
+  },
+  // снаряд попал в машину города c. Кого он задел, решает arms.js (fly1, meet)
+  civ(p, c) {
     const nx = Math.sin(p.h),
       nz = Math.cos(p.h),
       y = (c.y || 0) + 0.6,
@@ -4264,7 +4275,6 @@ const ARH = {
       stat('tram', 1);
       feed('Машина отлетела', 't');
     }
-    return p.k == 0;
   },
   cars: () => [P, ...riv],
   y: c => yOf(c),
@@ -4459,7 +4469,34 @@ const ARH = {
   },
   sent(c, k, back, z) {
     if (c === P && TUT?.on) TG.shot = { k, b: back };
-    if (c === P && CUR?.net) NET.arm(k, back, z);
+    if (c === P && CUR?.net) return NET.arm(k, back, z);
+  },
+  // комната: чья машина, номер гонщика (0 хозяин) и обратно, весть о встрече снарядов
+  room: () => !!CUR?.net,
+  peer: c => (c === P ? NET.me()?.peer : c.net?.p) || '',
+  who: c => (!CUR?.net || !c ? -1 : c === P ? NET.order() : c.net ? NET.orderOf(c.net) : -1),
+  whom: i => (i < 0 ? null : NET.order() == i ? P : NET.F.find(f => NET.orderOf(f) == i)?.car || null),
+  clash: e => NET.clash(e),
+  // снаряд погашен сеткой, волной или другим снарядом: вспышка в точке встречи, звон, короткая строчка. Ни денег, ни сбитых за это нет
+  stop(e) {
+    const { a, b } = e,
+      wall = b.tx != null,
+      wave = b.R != null,
+      d = Math.hypot(e.x - P.x, e.z - P.z);
+    VX.stop(e, wall ? 14 : wave ? 6 : (b.vk ?? (b.kd == 1 ? 15 : b.kd == 2 ? 4 : b.k)));
+    if (d < 170 && !e.land) snd.stop(wall ? 14 : wave ? 6 : 0, e);
+    if (!e.k) return;
+    const by = b.c === P ? (wall ? 'Сетка' : wave ? 'Волна' : '') : '';
+    if (by && a.kd != null && !e.land) {
+      if (wave) stat('blk', 1);
+      const n = a.kd == 1 ? 'дракона' : a.kd == 2 ? 'мину' : a.k == 1 ? 'таран' : a.k == 2 ? 'разряд' : 'ракету';
+      if (!(RUN.stT > U.time.value) || a.k == 1 || a.kd == 1) feed(by + (a.hp > 0 ? ' ослабила ' : ' погасила ') + n, 'g');
+      RUN.stT = U.time.value + 0.6; // залп роя: одна строчка на всех
+    } else if (!wall && !wave && !e.land && a.kd != null && (a.c === P || b.c === P)) {
+      const q = a.c === P ? b : a; // чужой снаряд
+      if (!(RUN.stT > U.time.value)) feed(q.hp > 0 ? 'Встречный выстрел ослабил снаряд' : 'Снаряд сбит встречным', 'g');
+      RUN.stT = U.time.value + 0.6;
+    }
   },
   block(c, k) {
     const d = Math.hypot(c.x - P.x, c.z - P.z);
@@ -4469,10 +4506,6 @@ const ARH = {
       msg('Щит выдержал', ARMS[k].n + ' не прошёл', 1.1);
       stat('blk', 1);
     } else if (d < 90) feed(c.name + ' закрылся щитом');
-  },
-  save(p) {
-    feed('Волна сбила ' + (p.k == 1 ? 'таран' : p.k == 2 ? 'разряд' : 'выстрел'), 'g');
-    stat('blk', 1);
   },
   mine(m) {
     const d = Math.hypot(m.x - P.x, m.z - P.z);
@@ -4612,7 +4645,7 @@ const ARH = {
     if (c === P) return armMe(k, by, nx, nz, p.dm || 1, kk);
     JT.kick(c, kk, nx, nz);
     if (c.isNet) {
-      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1);
+      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1, p.ct ? AR.key(p) : ''); // ключ снаряда: если у друга он уже погашен, удара нет
       if (mine) {
         c.mh = [U.time.value, kk];
         hitMark(c, k == 1, kk);
@@ -5024,28 +5057,36 @@ const PKH = {
   cast(c, k, b) {
     const me = c === P;
     let z = null;
-    if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
-    else if (k == 7) z = AR.storm(c, b);
-    else AR.use(c, k, b, null);
+    const ct = AR.cast(c, () => {
+      if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
+      else if (k == 7) z = AR.storm(c, b);
+      else AR.use(c, k, b, null);
+    });
     if (Math.hypot(c.x - P.x, c.z - P.z) < 170) snd.arm(k, 0.8, me ? null : c, b);
     castFx(c, k, b);
-    if (me && CUR?.net) NET.arm(k, b, z);
+    if (me) AR.say(ct, k, b, z);
   },
-  // всё, что летит в машину, теряет её из виду
-  jam(c) {
+  // обманка (348 TB): всё, что летит в машину, теряет её из виду, но само остаётся в воздухе. Пожиратель (R32), eat: летящие снаряды съедены,
+  // каждый один раз; те, что ещё в стволе, только теряют цель
+  jam(c, eat) {
     let n = 0;
+    const K = [];
     for (const p of [...AR.shots, ...AR.q]) {
-      if (p.tg !== c) continue;
-      n++;
-      p.tg = null;
-      p.fr = 0;
-      p.win = null;
-      if (p.x == null) continue;
-      p.l = Math.min(p.l, 0.7);
-      p.h += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
-      VX.pop(p.x, p.y, p.z, p.k, 1.1);
+      if (p.tg !== c || p.dead) continue;
+      const fly = p.x != null;
+      if (fly || !eat) n++;
+      if (fly) {
+        K.push(AR.key(p));
+        VX.pop(p.x, p.y, p.z, p.vk ?? p.k, 1.1);
+      }
+      AR.drop1(p, eat && fly ? 2 : 1);
     }
+    if (c === P && CUR?.net && K.some(k => k)) NET.lose(eat ? 2 : 1, K.filter(k => k));
     return n;
+  },
+  // дымовая завеса: друзья в комнате тоже теряют тебя из прицела
+  veil(c, t) {
+    if (c === P && CUR?.net) NET.lose(3, [t]);
   },
   threat: c => AR.shots.some(p => p.tg === c && Math.hypot(p.x - c.x, p.z - c.z) < 36),
   side: c => [P, ...riv].some(o => o !== c && !o.wr && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 4.6),

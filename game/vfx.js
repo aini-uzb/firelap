@@ -382,6 +382,44 @@ export class Vfx {
       }
   }
 
+  // Перехват: снаряд погашен сеткой, волной или другим снарядом. Короткая искра ровно в точке встречи, без огня и дыма: дорогу не закрывает.
+  // У сетки вдобавок гаснет нить: ток бежит от места удара к кольям, потом нить темнеет (th рисует bfx.js)
+  stop(e, k) {
+    const { a, b, x, y, z } = e,
+      L = this.L;
+    if (b.tx != null) {
+      const th = (b.th ||= [1, 1, 1]);
+      for (let i = b.hp; i < Math.min(3, b.hp + Math.max(e.k, a.com > 0 ? 3 : 0)); i++) th[i] = 2.6;
+      b.hx = cl(((x - b.x) * b.tz - (z - b.z) * b.tx) / b.w, -1, 1);
+      b.ht = Math.max(b.ht || 0, 0.3);
+    }
+    if (e.land || this.far(x, z) > 190) return;
+    const C = PC[k] || PC[0],
+      Q = LC[k] || LC[0],
+      ka = a.kd == 1 ? 15 : a.kd == 2 ? 4 : a.R != null ? 6 : a.wl != null ? 13 : (a.vk ?? a.k ?? 0),
+      A = PC[ka] || C,
+      hv = e.k > 1 || a.hp > 0 ? 1.35 : 1,
+      gone = !(a.hp > 0);
+    this.flash(x, y, z, 1.7 * hv, mul(C, 1.15), 0.1);
+    L.lamp(x, y + 0.3, z, 6 * hv, mul(Q, 1.5), 0.22);
+    // обруч поперёк полёта и искры цвета погашенного снаряда: видно, что именно погасло
+    this.hoop(x, y, z, a.h ?? 0, 0.15, 1.15 * hv, C, 0.2, 0.06);
+    if (gone || a.wl != null) this.sp(x, y, z, 0, 0, 14 * hv, 7, mix(A, HOT, 0.2), y - 0.7, 0.8, 0.35);
+    if (b.tx != null) {
+      // ток по гаснущей нити к обоим кольям
+      const n = Math.min(3, Math.max(1, e.k)),
+        s0 = b.hx * b.w;
+      for (let i = 0; i < n; i++) {
+        const h = b.y + 0.44 + 0.84 * Math.min(2, b.hp + i),
+          at = s => [b.x + b.tz * s, h, b.z - b.tx * s];
+        for (const s of [-1, 1]) {
+          L.bolt(x, y, z, ...at(s0 + (s * b.w - s0) * 0.5), Q, 0.06, 0.12, 0.12, 0);
+          L.bolt(...at(s0 + (s * b.w - s0) * 0.5), ...at(s * b.w), Q, 0.05, 0.2, 0.1, 0);
+        }
+      }
+    } else if (b.R == null) L.bolt(x - 0.8, y - 0.4, z, x + 0.8, y + 0.5, z, mul(LC[ka] || Q, 0.8), 0.04, 0.09, 0.3, 1);
+  }
+
   // ---------- такт 1: заряд и выстрел
   // c машина, k способность (-1 выстрел из очереди, -11 ракета роя), bk назад
   cast(c, k, bk = 0) {
@@ -738,7 +776,7 @@ export class Vfx {
         g = this.hk.gnd(p.x, p.z, p.y - 0.7),
         age = p.t0 || 0,
         gr = Math.min(1, 0.35 + age * 9), // снаряд надувается за 70 мс
-        z = (p.sz || 1) * gr,
+        z = (p.sz || 1) * gr * (p.k == 1 ? 0.55 + 0.15 * p.hp : 1), // ослабленное ядро меньше
         up = p.c === this.hk.P && !p.back ? 0.85 * (1 - Math.exp(-age * 12)) * Math.exp(-age * 2.6) : 0,
         py = p.y + up, // свой снаряд сначала поднимается над крышей: из-за машины его видно сразу
         H = p.H || (p.H = [[p.x - sx * 0.6, py, p.z - sz * 0.6]]);
@@ -869,8 +907,8 @@ export class Vfx {
         sz = Math.cos(b.h),
         n = b.len,
         ya = b.y + (b.c === hk.P && !b.back ? 0.5 : 0), // свой луч выходит над капотом
-        E = [b.x + sx * n, b.y + 0.1, b.z + sz * n],
-        g = hk.gnd(E[0], E[2], b.y - 0.7);
+        E = [b.x + sx * n, b.y + 0.1 + (b.sl || 0) * n, b.z + sz * n],
+        g = hk.gnd(E[0], E[2], E[1] - 0.8);
       const line = (k, w, a, sd) => {
         L.begin(k, sd);
         for (let i = 0; i <= 10; i++) {
@@ -913,6 +951,11 @@ export class Vfx {
         px = s => e.x + w.tz * o * s,
         pz = s => e.z - w.tx * o * s;
       if (w.ht > 0) w.ht -= dt;
+      {
+        // нити: горит столько, сколько сетка ещё удержит; погасшая вспыхивает и темнеет
+        const th = (w.th ||= [1, 1, 1]);
+        for (let i = 0; i < 3; i++) th[i] = i < w.hp ? 1 : th[i] * Math.exp(-dt * 7);
+      }
       if (w.t < 0) {
         // полёт: узел светит дорогу, за кольями тянутся ленты, внутри трещат разряды
         const g = this.hk.gnd(e.x, e.z, e.y),
@@ -953,7 +996,7 @@ export class Vfx {
         }
         L.shock(w.x, w.y + 1.2, w.z, 9, 0.7, 0.3);
       }
-      const u = Math.min(1, (w.L - w.t) * 3);
+      const u = Math.min(1, (w.L - w.t) * 3) * (0.55 + 0.15 * w.hp); // потраченная сетка светит слабее
       if (u <= 0) continue;
       // сила в кольях: горячая головка, жила вдоль стержня, свет полосой по дороге
       L.glow(w.x - w.tz * w.w, w.y + 0.9, w.z + w.tx * w.w, 6.5, mul(Q, (0.75 + 0.25 * R()) * u), w.tz * w.w * 2, 0, -w.tx * w.w * 2);
