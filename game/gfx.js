@@ -167,7 +167,7 @@ const C = T.ShaderChunk;
         // свет своих фар упирается в машины впереди
         .replace(
           'getSpotLightInfo( spotLight, geometryPosition, directLight );',
-          'getSpotLightInfo( spotLight, geometryPosition, directLight );\n#ifdef CSHON\nif(uHl.w>0.&&uCn>1&&dot(directLight.color,vec3(1.))>.0015)directLight.color*=carSh(cshP,uHl.xyz,1);\n#endif',
+          'getSpotLightInfo( spotLight, geometryPosition, directLight );\n{vec3 sd_=geometryPosition-spotLight.position;float sl_=length(sd_);directLight.color*=1.-.80*smoothstep(.02,.24,dot(sd_,viewMatrix[1].xyz)/max(sl_,.01))*smoothstep(60.,16.,sl_);}\n#ifdef CSHON\nif(uHl.w>0.&&uCn>1&&dot(directLight.color,vec3(1.))>.0015)directLight.color*=carSh(cshP,uHl.xyz,1);\n#endif',
         ) + '\n#if NUM_SPOT_LIGHTS > 0\nreflectedLight.directSpecular/=1.+2.2*max(reflectedLight.directSpecular.r,max(reflectedLight.directSpecular.g,reflectedLight.directSpecular.b));\n#endif\n' + s.slice(cut); // свои фары в стекле стены прямо впереди давали белый шар на полэкрана
   }
   const a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'),
