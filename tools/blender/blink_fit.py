@@ -5,7 +5,7 @@ python tools/blender/blink_fit.py eye [supra]   что видит водител
 import json, math, os, struct, sys
 import numpy as np
 D = os.path.dirname(os.path.abspath(__file__))
-G = f'{D}/../../game/assets/cars'
+G = os.environ.get('CARDIR') or f'{D}/../../game/assets/cars'
 REC = json.load(open(f'{D}/blink.json', encoding='utf8'))
 # профиль шины: полуширина на данном радиусе (для радиуса .362, ширина 1), тот же, что в fit_check.py
 PR = np.array([(.262, .100), (.286, .1375), (.300, .1395), (.318, .1415), (.334, .1400), (.346, .1335), (.3555, .1215), (.3600, .0920), (.3620, .0400), (.3621, 0)])

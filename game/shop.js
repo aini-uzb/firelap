@@ -9,6 +9,7 @@ import { DEF, KDF, COL, NEO, FIN, RIMS, LIV, LET, FLM, XM, TINT, LAMP } from './
 import { PERK } from './perk.js';
 import { fxOf, sayFx } from './partfx.js';
 import { KNOB, can, WHY } from './livery.js';
+import { UPM, upCost } from './modes.js';
 
 // разделы: ключ, название, группа, место на машине, короткое имя под значком
 const SEC = [
@@ -128,9 +129,22 @@ export function keepOwn(OPT, CARS) {
   return true;
 }
 
+// машину сняли с игры: за неё саму деньги вернул main.js, а здесь улучшения и детали к ней. Второй раз возвращать нечего, записей больше нет
+export function sellOff(OPT, ups, CARS) {
+  let back = 0;
+  for (const { id, off, pr } of CARS) {
+    if (!off) continue;
+    for (const k in ups[id]) for (let l = 0; l < Math.min(ups[id][k], UPM); l++) back += upCost(l);
+    if (pr) for (const k in OPT.own?.[id]) for (const i of OPT.own[id][k]) back += cost(id, k, i);
+    delete ups[id];
+    if (OPT.own) delete OPT.own[id];
+  }
+  return back;
+}
+
 export function initShop(g, MENU) {
   const $ = i => document.getElementById(i),
-    { OPT, CARS, UPS, UPM, upCost, snd, cc, SC } = g,
+    { OPT, CARS, UPS, snd, cc, SC } = g,
     UIS = SC.UIS,
     lines = $('xlines'),
     con = $('xcon'),

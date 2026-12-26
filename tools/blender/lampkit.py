@@ -43,8 +43,9 @@ def inside(P, X):
     return c
 class Surf:
     """гладкая поверхность z(|x|, y), подогнанная под то, что уже есть на машине"""
-    def __init__(s, b, keys, box, deg=3, rear=1, even=0, tol=.008, poly=None, l='L0'):
+    def __init__(s, b, keys, box, deg=3, rear=1, even=0, tol=.008, poly=None, l='L0', pts=None):
         d = .003; x0, x1, y0, y1 = box; ks = [k for k in b.P if re.fullmatch(f'{l}_Z{keys}', k)]; assert ks, keys; D = cario.raster(b.P, ks, ax=(0, 1, 2), sg=-1 if rear else 1, x0=x0, x1=x1, y0=y0, y1=y1, d=d, near=-99)[0]; i, j = np.nonzero(D > -5); X = np.stack([x0 + (j + .5) * d, y0 + (i + .5) * d], 1); z = D[i, j] * (-1 if rear else 1)
+        if pts is not None: X, z = pts
         if poly is not None: m = inside(poly, X); X, z = X[m], z[m]
         s.o = X.mean(0) * [0 if even else 1, 1]; s.s = np.abs(X - s.o).max(0); s.E = [(a, c) for a in range(deg + 1) for c in range(deg + 1 - a) if not (even and a % 2)]; s.lo, s.hi = X.min(0), X.max(0); s.rear = rear; m = np.ones(len(X), bool)
         for _ in range(6):
@@ -63,7 +64,7 @@ class Build:
     def count(s): return [sum(len(q['I']) for k, q in s.P.items() if k[1] == str(l) and '_Zk' not in k) for l in (0, 1, 2)]
     def center(s, a, k=0):
         """кузов стоит в модели чуть боком: сдвиг a и поворот k (метр на метр), колёса и обвес на месте"""
-        for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p
+        for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk(?!ar|sk)', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p # арки и пороги обвеса снимались с кривого кузова: едут вместе с ним
         s.log.append(f'кузов поставлен ровно: сдвиг {a * 1000:.1f} мм, поворот {k * 57.3:.2f}°')
     # ---- убрать старое
     def rm(s, m, box, by='mid', to=None, col=None, pan=None, lods=(0, 1, 2), rgb=None, tol=.06, n=None, side=0, near=None, size=None):
@@ -160,19 +161,19 @@ class Build:
             use = cv2.dilate(hole.astype('u1'), np.ones((3, 3), 'u1')) > 0; c = np.pad(use, 1); v = np.zeros((ny + 1, nx + 1), bool); v[:-1, :-1] |= use; v[1:, :-1] |= use; v[:-1, 1:] |= use; v[1:, 1:] |= use; hv = np.pad(hole, ((1, 1), (1, 1))); inn = hv[:-1, :-1] | hv[1:, :-1] | hv[:-1, 1:] | hv[1:, 1:]
             a, b_ = np.nonzero(v); idx = -np.ones(v.shape, int); idx[a, b_] = np.arange(len(a)); X = np.stack([x0 - m + b_ * h, z0 - m + a * h], 1); y = f(X); e = 1e-3; dx = (f(X + [e, 0]) - f(X - [e, 0])) / 2 / e; dz = (f(X + [0, e]) - f(X - [0, e])) / 2 / e; y = y - np.where(inn[a, b_], 0, .0012); p, q = np.nonzero(use); T = np.concatenate([np.stack([idx[p, q], idx[p, q + 1], idx[p + 1, q + 1]], 1), np.stack([idx[p, q], idx[p + 1, q + 1], idx[p + 1, q]], 1)])
             mir, s.mir = s.mir, s.mir and not sd; s.put(l, mat, np.stack([X[:, 0] * (sd or 1), y, X[:, 1]], 1), np.stack([-dx * (sd or 1), np.ones(len(X)), -dz], 1), T, None, .95, pan); s.mir = mir; s.log.append(f'дыра L{l} {pan or "кузов"}: {int(hole.sum() * h * h * 1e4)} см2')
-    def close_side(s, m, box, sd, lods=(0, 1), weld=6e-4, g=.0015):
-        """сквозная дырка в боку (при сжатии потерялись грани): рамка z от до, y от до; дыра затягивается гранями по её же краям, поэтому блик идёт дальше без шва"""
+    def close_side(s, m, box, sd, lods=(0, 1), weld=6e-4, g=.0015, end=0):
+        """сквозная дырка в боку (при сжатии потерялись грани): рамка z от до, y от до; дыра затягивается гранями по её же краям, поэтому блик идёт дальше без шва. end=1: то же на носу или корме (рамка x от до, y от до; sd -1 корма)"""
         n = 0; z0, z1, y0, y1 = box
         for l in s.lod(lods):
             k = f'L{l}_Z{m}'; q = s.P.get(k)
             if q is None: continue
-            D = cario.raster(s.P, [k], ax=(2, 1, 0), sg=sd, x0=z0, x1=z1, y0=y0, y1=y1, d=g, near=-99)[0]; ref = cv2.GaussianBlur(np.where(D > .5, D, np.median(D[D > .5])).astype('f4'), (0, 0), 12); w = np.unique(np.round(q['P'] / weld).astype('i8'), axis=0, return_inverse=True)[1].ravel(); t = q['I']; E = {}
+            o = [2, 1, 0] if end else [0, 1, 2]; q0, q = q, {**q, 'P': q['P'][:, o], 'N': q['N'][:, o]}; D = cario.raster({k: q}, [k], ax=(2, 1, 0), sg=sd, x0=z0, x1=z1, y0=y0, y1=y1, d=g, near=-99)[0]; ref = cv2.GaussianBlur(np.where(D > .5, D, np.median(D[D > .5])).astype('f4'), (0, 0), 12); w = np.unique(np.round(q['P'] / weld).astype('i8'), axis=0, return_inverse=True)[1].ravel(); t = q['I']; E = {}
             for a in range(3):
                 for u, v in zip(w[t[:, a]].tolist(), w[t[:, (a + 1) % 3]].tolist()): E[min(u, v), max(u, v)] = E.get((min(u, v), max(u, v)), 0) + 1
             B = {x for e, c in E.items() if c == 1 for x in e}; p = q['P']; i = np.array([j for j in range(len(p)) if w[j] in B and z0 < p[j, 2] < z1 and y0 < p[j, 1] < y1 and p[j, 0] * sd > .5 and q['N'][j, 0] * sd > .2], int); i = i[np.unique(w[i], return_index=True)[1]]
             if len(i) < 3: continue
             T = Delaunay(p[i][:, [2, 1]]).simplices; c = p[i][T]; W = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) / np.array([[3], [6], [6], [6]]); X = np.einsum('ab,nbc->nac', W, c); a = np.clip(((X[..., 1] - y0) / g).astype(int), 0, D.shape[0] - 1); b = np.clip(((X[..., 2] - z0) / g).astype(int), 0, D.shape[1] - 1); on = (D[a, b] < X[..., 0] * sd - .012).sum(1) >= 3; T = i[T[on]]
-            f = np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]); T = np.where((f[:, 0] * sd < 0)[:, None], T[:, ::-1], T); s.P[k] = {**q, 'I': np.concatenate([t, T]).astype('i4')}; n += len(T)
+            f = np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]); T = np.where((f[:, 0] * sd * (-1 if end else 1) < 0)[:, None], T[:, ::-1], T); s.P[k] = {**q0, 'I': np.concatenate([t, T]).astype('i4')}; n += len(T)
         s.log.append(f'{m} дыра в боку: {n} граней'); return n
     def mirror_copy(s, a, b, also=None):
         """зеркало b (m или n) становится отражением зеркала a: у машины они стояли на разных местах двери"""
@@ -210,6 +211,28 @@ class Build:
             for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
                 p = s.P[k]['P'].copy(); on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]); p[on] += np.stack([np.sign(p[on, 0]) * d[0], np.full(on.sum(), d[1]), np.full(on.sum(), d[2])], 1); s.P[k]['P'] = p.astype('f4'); n += int(on.sum())
         s.log.append(f'{m} сдвинуто {n} точек')
+    def clear_tyre(s, m='[a-z]?_(paint1|trim)', gap=.002, lods=(0, 1)):
+        """край кузова, задетый шиной на полном руле или ходе подвески, отходит от колеса; тот же расчёт, что в blink_fit.py"""
+        src = open(f'{HERE}/blink_fit.py', encoding='utf8').read(); ns = {'np': np, 'math': __import__('math')}; exec(src[src.index('PR = np.array'):src.index('def load')], ns); exec(src[src.index('def inside'):src.index('def tries')], ns); c = s.info; n = 0
+        for _ in range(4):
+            for l in s.lod(lods):
+                for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                    p = s.P[k]['P'].astype('f8').copy()
+                    for j, h in enumerate(c['hubs']):
+                        for a in (np.linspace(-c['st'], c['st'], 9) if j < 2 else (0,)):
+                            for up in (0, c['tr']):
+                                i = np.nonzero((np.abs(p[:, 2] - h[1]) < .55) & (p[:, 0] * h[0] > 0) & (p[:, 1] < 1))[0]; d = ns['inside'](p[i], h, c['RA'][j > 1], c['W'][j > 1], a, up); i, d = i[d > -gap / 2], d[d > -gap / 2]
+                                if len(i): v = p[i][:, 1:] - [c['RA'][j > 1] + up, h[1]]; p[i, 1:] += v / np.linalg.norm(v, axis=1, keepdims=True) * (d + gap)[:, None]; n += len(i)
+                    s.P[k]['P'] = p.astype('f4')
+        s.log.append(f'край арки отведён от шины: {n} точек')
+    def inlay(s, m, behind, box, mat='paint1', pan=None, deg=4, step=.008, d=.001, lods=(0, 1)): # вырезанные насквозь буквы и щели на носу или корме (s.rear): там, где вместо m видно behind, ставится лист по той же поверхности
+        x0, x1, y0, y1 = box; mir, s.mir = s.mir, 0; n = s.count()[0]
+        ka, kb = ([k for k in s.P if re.fullmatch(f'L0_Z{q}', k)] for q in (m, behind)); I = cario.raster(s.P, ka + kb, ax=(0, 1, 2), sg=-1 if s.rear else 1, x0=x0, x1=x1, y0=y0, y1=y1, d=d, near=-99); D = I[0] * (-1 if s.rear else 1); gx, gy = np.meshgrid(x0 + (np.arange(D.shape[1]) + .5) * d, y0 + (np.arange(D.shape[0]) + .5) * d); on = (D > -5) & (D < 5) & (I[1] < len(ka)); on[:, ::2] = False; on[::2] = False; z = Surf(s, m, (0, max(abs(x0), abs(x1)), y0, y1), deg, rear=s.rear, even=1, tol=.004, pts=(np.stack([np.abs(gx[on]), gy[on]], 1), D[on].astype('f8'))); deep = (z(np.stack([gx.ravel(), gy.ravel()], 1)).reshape(D.shape) - D) * (-1 if s.rear else 1) > .005; deep |= (np.abs(D) > 5) | (I[1] >= len(ka))
+        g = cv2.dilate(cv2.morphologyEx(deep.astype('u1'), cv2.MORPH_OPEN, np.ones((2, 2), 'u1')), np.ones((9, 9), 'u1')); C, tr = cv2.findContours(g, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); to = lambda c: np.stack([x0 + (c[:, 0] + .5) * d, y0 + (c[:, 1] + .5) * d], 1)
+        for j, c in enumerate(C):
+            if tr[0][j][3] >= 0 or cv2.contourArea(c) < 12: continue
+            H = [C[v] for v in range(len(C)) if tr[0][v][3] == j and cv2.contourArea(C[v]) > 9e9]; f = lambda c: to(cv2.approxPolyDP(c, .7, True)[:, 0].astype('f8')); s.sheet(mat, f(c), z, -.0009, step, None, lods, hole=[f(h) for h in H], pan=pan)
+        s.mir = mir; s.log.append(f'заплатка {m}: погрешность поверхности {z.err * 1000:.2f} мм, граней {s.count()[0] - n}')
     def letters(s, r=.3185): # обрывки букв на боковине шины: колесо красится в мастерской, а буквы от старой шины рваные
         n = 0
         for k in [k for k in s.P if re.match(r'L\d_Zsp\d_', k)]:
@@ -235,6 +258,33 @@ class Build:
                     if e not in a: a[e] = np.full((len(a['P']),) + o[e].shape[1:], {'ao': .9, 'col': .02}.get(e, 0), 'f4')
             q = {**{e: np.concatenate([t[e], q[e]]) for e in t if e != 'I'}, 'I': np.concatenate([t['I'], q['I'] + len(t['P'])]).astype('i4')}
         s.P[k] = q
+    def sign(s, text, x, y, h, zf, mat='chrome', up=.004, gap=.12, slant=.12, w=1., col=None, pan=None, lods=(0, 1), wght=800): # объёмная надпись своим шрифтом игры (OFL): середина (x, y), высота букв h, вылет up
+        import io; from fontTools.ttLib import TTFont; from fontTools.varLib.instancer import instantiateVariableFont; from PIL import Image, ImageDraw, ImageFont
+        q = io.BytesIO(); f = instantiateVariableFont(TTFont(f'{HERE}/../../game/assets/fonts/fire.woff2'), {'wght': wght}); f.flavor = None; f.save(q); q.seek(0); F = ImageFont.truetype(q, 400); L, at = [], 0.
+        for ch in text: # очертания берутся с картинки: штрихи букв в шрифте лежат внахлёст
+            im = Image.new('L', (700, 700)); ImageDraw.Draw(im).text((100, 100), ch, 255, F); C, tr = cv2.findContours((np.array(im) > 127).astype('u1'), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+            for j, c in enumerate(C):
+                if tr[0][j][3] < 0: L.append([np.array([[1, -1]]) * cv2.approxPolyDP(C[v], 1.6, True)[:, 0].astype('f8') + (at, 0) for v in [j] + [v for v in range(len(C)) if tr[0][v][3] == j]])
+            at += F.getlength(ch) * (1 + gap)
+        A = np.concatenate([q for c in L for q in c]); lo, hi = A.min(0), A.max(0); k = h / (hi[1] - lo[1]); sg = -1 if s.rear else 1; to = lambda c: np.stack([x + sg * ((c[:, 0] - (lo[0] + hi[0]) / 2) * k * w + slant * (c[:, 1] - (lo[1] + hi[1]) / 2) * k), y + (c[:, 1] - (lo[1] + hi[1]) / 2) * k], 1); m, s.mir = s.mir, 0; o = s.count()[0]
+        for c in L:
+            c, *H = [to(q) for q in c]; s.letter(mat, c, H, zf, -up, h * .3, col, lods, pan)
+            for q, u in [(c, 1)] + [(q, 0) for q in H]: s.wall(mat, q, zf, -up, .002, col, lods, step=h * .2, out=u, pan=pan, ao=.85)
+        s.mir = m; s.log.append(f'надпись {text}: ширина {(hi[0] - lo[0]) * k * w:.3f}, граней {s.count()[0] - o}')
+    def letter(s, mat, c, H, zf, d, step, col, lods, pan): # плоская буква: углы остаются на месте, лишних точек внутри нет
+        def fine(c): n = len(c); return np.concatenate([c[i] + (c[(i + 1) % n] - c[i]) * np.arange(max(1, int(np.ceil(np.linalg.norm(c[(i + 1) % n] - c[i]) / step))))[:, None] / max(1, int(np.ceil(np.linalg.norm(c[(i + 1) % n] - c[i]) / step))) for i in range(n)])
+        B = [fine(ccw(q)) for q in (c, *H)]; X = np.concatenate(B); T = Delaunay(X + np.random.default_rng(3).uniform(-1e-7, 1e-7, X.shape)).simplices; m = X[T].mean(1); ok = inside(B[0], m)
+        for q in B[1:]: ok &= ~inside(q, m)
+        for l in s.lod(lods): V, N = s.frame(X, zf, d); s.put(l, mat, s.lift(l, V, zf), N, T[ok], col, .95, pan)
+    def plate(s, x, y, w, h, zf, pan='', up=.008, back=.014): # номерная рамка со своей надписью
+        O = rr(x - w / 2, x + w / 2, y - h / 2, y + h / 2, .010); I = rr(x - w / 2 + .010, x + w / 2 - .010, y - h / 2 + .010, y + h / 2 - .010, .006); m, s.mir = s.mir, 0; c = (.022, .022, .025); L = (0, 1)
+        s.sheet('gloss', O, zf, -up - .003, .03, c, L, hole=[I], pan=pan); s.wall('gloss', O, zf, -up - .003, back, c, L, out=1, pan=pan, step=.02); s.wall('gloss', I, zf, -up - .003, -up, c, (0,), pan=pan, step=.02); s.sheet('trim', I, zf, -up, .03, (.03, .03, .034), L, pan=pan); s.mir = m
+        s.sign('FIRELAP', x, y, min(h * .34, w * .125), lambda X: zf(X) + (1 if s.rear else -1) * -up, 'chrome', up=.0015, gap=.12, pan=pan)
+    def badge(s, x, y, r, zf, rim='chrome', core='gloss', col=None, pan=None, up=.003, sq=1.): # ничейный значок: круглая шайба с тремя косыми полосами
+        m, s.mir = s.mir, 0; P = circ(x, y, r, 28, ry=r * sq); I = circ(x, y, r * .84, 28, ry=r * .84 * sq); lods = (0, 1)
+        s.sheet(rim, P, zf, -up, r, None, lods, hole=[I], pan=pan); s.wall(rim, P, zf, -up, .003, None, lods, step=r * .25, out=1, pan=pan); s.wall(rim, I, zf, -up, -up * .3, None, lods, step=r * .3, pan=pan); s.sheet(core, I, zf, -up * .3, r, col, lods, pan=pan)
+        for q, h in ((-.34, .40), (0, .52), (.34, .40)): c = np.array([(q - .11 - h * .28, -h), (q + .11 - h * .28, -h), (q + .11 + h * .28, h), (q - .11 + h * .28, h)]) * (r, r * sq) + (x, y); s.sheet(rim, c, zf, -up * 1.1, r, None, lods, pan=pan); s.wall(rim, c, zf, -up * 1.1, 0, None, (0,), step=r, out=1, pan=pan)
+        s.mir = m
     def frame(s, X, zf, d):
         """точки поверхности на глубине d (число или функция от X) и нормаль наружу"""
         w = 1. if s.rear else -1.; D = d if callable(d) else (lambda Y: np.full(len(Y), d)); z = lambda Y: zf(Y) + w * D(Y); e = 1e-4; ex, ey = np.array([e, 0]), np.array([0, e]); X = np.asarray(X, 'f8').reshape(-1, 2); a = z(X)

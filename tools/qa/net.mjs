@@ -315,4 +315,24 @@ await part(15, 'хозяин сменил графику: игра переза�
   D.kill(), E2.kill();
 });
 
+await part(16, 'игра вылетела посреди комнаты', async () => {
+  const [A, B, C] = await pair('Хозяин', 'Гость', 'Третий'),
+    code = A.N.code;
+  is('в комнате отметка, куда вернуться', [A.ses.get('pk_in'), B.ses.get('pk_in')], ['h' + code, 'j' + code]);
+  A.crash();
+  is('после вылета отметка осталась', A.ses.get('pk_in'), 'h' + code);
+  await till(() => B.N.auto && C.N.auto, 10);
+  is('гости возвращаются сами', [B.N.err, B.ses.get('pk_in') ?? null], ['Связь пропала, возвращаю в комнату', null]);
+  await wait(40000);
+  const A2 = player('Хозяин');
+  await A2.N.create(code);
+  await till(() => [A2, B, C].every(g => g.N.F.length == 2), 15);
+  is('хозяин загружался сорок секунд: все снова вместе', [A2.N.F.length, B.N.F.length, C.N.F.length, B.N.err, C.N.err], [2, 2, 2, '', '']);
+  await C.N.quit();
+  is('вышел сам: возвращаться некуда', C.ses.get('pk_in') ?? null, null);
+  A2.kill();
+  is('закрыл игру: тоже', A2.ses.get('pk_in') ?? null, null);
+  B.kill(), C.kill();
+});
+
 end();

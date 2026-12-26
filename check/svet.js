@@ -3,7 +3,9 @@
 // Пятое слово аргумента: имена проб из VARS через +, каждая снимается с того же места после обычного кадра (имя_проба)
 // Место: район:доля, метр дороги, T0 и T1 въезд и выезд тоннеля со сдвигом (T1-40). Камеры: h погоня с машинами, остальные как в env.js (l e+ e- n+ n- u+ u- f)
 (async () => {
-  const g = __g, [p, list, hud, pre, vars] = (window.__args || 'sv').split(';'), out = [], cv = document.getElementById('gl');
+  const g = __g, [p, list, hud, pre, vars, qu] = (window.__args || 'sv').split(';'), out = [], cv = document.getElementById('gl');
+  // шестое слово: качество 0..3, игра перезагружается с ним и продолжает
+  if (qu && g.OPT.q != +qu) { localStorage.setItem('pk_opt2', JSON.stringify({ ...JSON.parse(localStorage.getItem('pk_opt2') || '{}'), q: +qu })); setTimeout(() => location.reload(), 80); return { next: window.__args }; }
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1');
   document.querySelectorAll('#how').forEach(e => (e.hidden = true));
   window.__noin = 1; window.__auto = 0.9;
@@ -40,7 +42,9 @@
     n1: tab(0, { vib: [1.1, 1.14, 0.3, 0.34], z: [0.07, 0.185, 0.46], m: [0.19, 0.38, 0.71], h: [0.5, 0.66, 0.85], et: [1.02, 1, 0.98], grc: [0.97, 1.0, 1.05], grh: [1.05, 1.0, 0.93] }),
     n2: tab(0, { vib: [1.0, 1.1, 0.3, 0.34], z: [0.075, 0.19, 0.45], m: [0.21, 0.39, 0.69], h: [0.55, 0.68, 0.84], et: [0.96, 1, 1.05], grc: [0.92, 0.99, 1.1], grh: [1.07, 1.01, 0.91], li: 8.4, ei: [1.45, 1.0], fog: [0.00075, 0.0006], vl: 0.8 }),
   };
-  let was = '';
+  // карта крыш (rain.js): сколько клеток чем-то закрыто и что она знает о тоннеле
+  const roofs = t => { const R = g.RN; if (!R?.H) return; let n = 0, m = -1e9; for (const v of R.H) { if (v > -100) n++; if (v > m) m = v; } const q = [.1, .3, .5, .7, .9].map(u => fr(tun[0] + (tun[1] - tun[0]) * u)).map(f => R.hi(f.x, f.z).toFixed(1)); out.push(`карта крыш ${t}: закрыто ${((100 * n) / R.H.length).toFixed(1)}%, выше всего ${m.toFixed(0)}, тоннель ${q}, область ${R.area.map(v => v.toFixed(0))}`); };
+  let was = '', rf = 0;
   for (const q of (list || SETS[map]).split(',')) {
     const [n, tod, wet, at, k] = q.split('!'), P = g.P, s = pos(at), key = tod + wet;
     if (key != was) {
@@ -56,7 +60,7 @@
     for (let i = 0; i < 44; i++) { g.advance(1 / 60); if (h || i > 38) g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); }
     if (!h) { g.pv.root.visible = false; for (let i = 0; i < 24; i++) { cam(s, k); g.post.first = true; g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); } cam(s, k); }
     g.r.info.reset(); g.draw(); x.drawImage(cv, 0, 0); await snap(`check/shots/${p}_${map}_${n}.jpg`);
-    if (/^E|^D1/.test(n) && g.RN?.hi) out.push('крыша ' + n + ' ' + [P.x, P.z, P.y ?? 0, g.RN.hi(P.x, P.z)].map(v => (+v).toFixed(1)));
+    if (city && !rf++) roofs('с загрузки'); if (/^E/.test(n) && g.RN?.H && rf < 100) { rf = 100; g.RN.due = true; g.RN.H = null; g.draw(); g.RN.heights(); roofs('снята у тоннеля'); }
     out.push(`${n} ${at} ${k}: ${g.r.info.render.calls} вызовов, ${Math.round(g.r.info.render.triangles / 1000)}т`);
     for (const v of vars ? vars.split('+') : []) {
       const back = VARS[v]?.(+tod, +wet); if (!back) continue;
