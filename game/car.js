@@ -1199,9 +1199,9 @@ export class CarView {
       for (const n of new Set([...r, ...f])) {
         const m = M[n];
         if (!m) continue;
-        const { roughness, metalness, clearcoat = 0, clearcoatRoughness = 0, transparent, opacity, depthWrite } = m;
+        const { map, roughness, metalness, clearcoat = 0, clearcoatRoughness = 0, transparent, opacity, depthWrite } = m;
         this.lpX[n] = lens(
-          { color: m.color, roughness, metalness, clearcoat, clearcoatRoughness, transparent, opacity, depthWrite, emissive: 0xffffff },
+          { color: m.color, ...(map ? { map } : {}), roughness, metalness, clearcoat, clearcoatRoughness, transparent, opacity, depthWrite, emissive: 0xffffff },
           f.includes(n) ? (r.includes(n) ? 'step(0.,vLP.z)' : '(vLP.z>0.?1.:2.)') : '(vLP.z>0.?2.:0.)',
           0,
           'x' + (r.includes(n) ? 1 : 0) + (f.includes(n) ? 1 : 0),
@@ -2241,14 +2241,16 @@ export class CarView {
   lampGlow(r) {
     const k = r ? '_lr' : '_lf';
     if (this.g[k]) return this.g[k];
-    const mt = [r ? this.brk : this.head, ...Object.values(this.lpX)],
+    let mt = [r ? this.brk : this.head];
+    const X = Object.values(this.lpX).filter(m => m.userData.lx & (r ? 1 : 2)), // своей лампы в сетке нет: глубину берём у колпака
+     
       T3 = [],
       p = new T.Vector3(),
       inv = new T.Matrix4(),
       a = new T.Matrix4();
     this.body.updateMatrixWorld(true);
     inv.copy(this.body.matrixWorld).invert();
-    this.body.traverse(o => {
+    const go = o => {
       if (!o.isMesh || !o.material || !mt.includes(o.material) || o.isInstancedMesh || (this.podG && o.parent === this.podG)) return;
       const q = o.geometry.attributes.position,
         I = o.geometry.index;
@@ -2257,7 +2259,9 @@ export class CarView {
         p.fromBufferAttribute(q, I ? I.getX(i) : i).applyMatrix4(a);
         T3.push(p.x, p.y, p.z);
       }
-    });
+    };
+    this.body.traverse(go);
+    if (!T3.length && X.length) (mt = X), this.body.traverse(go);
     return (this.g[k] = lampGlow(this.cfg.id, r, T3, this.g));
   }
   lampBox(r) {

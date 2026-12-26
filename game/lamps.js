@@ -122,7 +122,7 @@ export function lampGlow(id, r, t, G) {
         x1 = Math.max(...Q.map(c => c[0])) + 1,
         y0 = Math.min(...Q.map(c => c[1])),
         y1 = Math.max(...Q.map(c => c[1])) + 1;
-      if (n > 0 && Q.length > 7 && Q.length < (x1 - x0) * (y1 - y0) * 0.62) {
+      if (n > 0 && Q.length > 7 && Math.max(x1 - x0, y1 - y0) * S > 0.21 && Q.length < (x1 - x0) * (y1 - y0) * 0.62) {
         const h = x1 - x0 > (y1 - y0) * 0.8 ? 0 : 1, // прямоугольник полупустой: режем поперёк длинной стороны
           m = h ? (y0 + y1) / 2 : (x0 + x1) / 2,
           A = Q.filter(c => c[h] + 0.5 < m),
@@ -156,7 +156,7 @@ vec2 e=a.zw-a.xy,w=p-a.xy;float l=length(w-e*clamp(dot(w,e)/max(dot(e,e),1e-8),0
 vec3 lampE(vec3 P,float nv,float fr,float px,float al,float own,inout vec3 dc){
 if(fr>1.5)return vec3(0.);
 vec2 p=vec2(abs(P.x),P.y);float near=9.;vec3 s=vec3(0.),RED=vec3(1.,.028,.014),HOT=vec3(1.,.42,.30),W=lpW*mix(vec3(1.),vec3(1.12,.86,.60),lpK.x);
-int a0=fr>.5?int(lpN.x+.5):0,a1=fr>.5?int(lpN.y+.5):int(lpN.x+.5);float e=clamp(px,.0006,.03),tl=lpM.x+lpM.y*7.,face=.45+.55*nv;
+int a0=fr>.5?int(lpN.x+.5):0,a1=fr>.5?int(lpN.y+.5):int(lpN.x+.5);float e=clamp(px,.0006,.03),tl=lpM.x+lpM.y*7.,face=(.45+.55*nv)*(1.+clamp(px*26.-.25,0.,1.3));
 for(int i=a0;i<a1;i++){vec4 a=lpA[2*i],b=lpA[2*i+1];float d=lpD(p,a,b),w=max(b.x,.004),on=smoothstep(e,-e,d),c=clamp(-d/w,0.,1.),g=exp(-max(d,0.)*46.)*.09;near=min(near,d);
 float k=b.z;vec3 q;float lv;
 if(k<1.5){lv=tl;q=mix(RED,HOT,c*c*(.55+.3*lpM.y));}
