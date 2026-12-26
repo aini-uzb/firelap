@@ -13,7 +13,8 @@ import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
-import { LANDN } from './lands.js';
+import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
+import { LANDN, LANDS } from './lands.js';
 import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
@@ -157,12 +158,13 @@ if (!store.get('v10', 0)) {
   store.set('v10', 1);
 }
 {
-  const q = /check.*[?&]map=(\d)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
+  const q = /check.*[?&]map=(\d+)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
   if (q && !sessionStorage.getItem('pk_go')) OPT.map = +q[1];
 }
-if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
+if (!(OPT.map == 0 || LANDN[OPT.map])) OPT.map = 0;
 const CITY = OPT.map == 0,
   LAND = LANDN[OPT.map], // имя открытой карты из lands.js
+  KIN = LAND && LANDS[LAND].kin, // чьи у неё деревья и поверхности: у короткого кольца и новой карты взяты у готовой
   KB = CITY ? 'bestG' : LAND == 'les' ? 'best3' : 'best_' + LAND, // best2 и ghost2 остались от прежней короткой лесной трассы
   KG = CITY ? 'ghostG' : LAND == 'les' ? 'ghost3' : 'ghost_' + LAND;
 if (!store.get('v12', 0)) {
@@ -504,7 +506,7 @@ async function boot() {
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
-  const TREES = LAND && LAND != 'les' ? '_' + LAND : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
+  const TREES = KIN && KIN != 'les' ? '_' + KIN : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
   const L = {
     grass: ['grass.jpg'],
     gravel: ['gravel.jpg'],
@@ -532,8 +534,8 @@ async function boot() {
     bark_oak: ['bark_oak.jpg'],
     bark_birch: ['bark_birch.jpg'],
     bark_pine: ['bark_pine.jpg'],
-    ...(LAND == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
-    ...(LAND == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
+    ...(KIN == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
+    ...(KIN == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
   };
   {
     const c = CARS.find(c => c.id == OPT.main) || CARS[OPT.car];
@@ -545,7 +547,7 @@ async function boot() {
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : LAND, 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : (LANDS[LAND].set ?? KIN), 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
@@ -2074,7 +2076,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: [0, 1, 2, 3], laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: LANDN.flatMap((q, i) => (!i || q ? [i] : [])), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2126,6 +2128,8 @@ const NET = new Net({
     f.lb?.remove();
   },
   remap(m, code) {
+    // у хозяина игра новее и карты с таким номером у нас нет: не зацикливаемся на перезагрузке, а говорим как есть
+    if (m && !LANDN[m]) return void (NET.quit(), hint('У друга новее версия игры: этой карты у тебя нет. Обнови игру', 6), netUI());
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}
@@ -2420,12 +2424,15 @@ function guide() {
     c = gl_.geometry.attributes.c,
     s0 = Math.ceil((P.s + 7) / 2.4) * 2.4,
     G_ = guide.f || (guide.f = {}),
-    v = Math.max(P.speed, 24);
+    v = Math.max(P.speed, 24),
+    c2 = lane(trk, P.s, P.d);
   for (let i = 0; i < n; i++) {
     const s = s0 + i * 2.4,
       f = frame(trk, s, G_),
       a = (s - P.s - 7) / (n * 2.4),
-      d = lerp(clamp(P.d, -HF + 1, HF - 1), trk.line[f.i] * 0.62, sstep(0, 0.55, a)),
+      F2 = c2 && forkAt(trk, s), // по второй дороге развилки
+      m2 = F2 ? midAt(trk, F2, s) : 0,
+      d = m2 + lerp(clamp(P.d - c2, -HF + 1, HF - 1), (F2 ? F2.line : trk.line)[f.i] * 0.62, sstep(0, 0.55, a)),
       w = 0.72,
       r = v / V[f.i],
       fa = Math.min(1, a * 9) * Math.min(1, (1 - a) * 3) * (r > 0.93 ? 1 : 0.72);
@@ -2895,13 +2902,15 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
+      // ушёл по другой дороге развилки и отстал: подмога выедет на твою
+      c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
       // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
-      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
-        c.rj = c.stk = 0;
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
+        c.rj = c.stk = c.oth = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           at = hu && fw ? PO.ahead() : P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
-        c.place(at, trk.line[i]);
+        put(c, at, beside(trk, P, at), trk.line[i]);
         c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
         if (hu) appear(c);
@@ -3032,7 +3041,7 @@ function mode(m, again) {
   }
 }
 // витрина: машина одна на солнечном участке
-const SHOW = CITY ? 7187.8 : { les: 404, sea: 330, red: 330 }[LAND];
+const SHOW = CITY ? 7187.8 : (LANDS[LAND].show ?? { les: 404, sea: 330, red: 330 }[KIN]);
 function toMenu() {
   st = 'menu';
   TUT?.hide();
@@ -3224,7 +3233,7 @@ function reset() {
     f = frame(trk, s),
     o = clamp(P.d, -3, 3),
     v0 = Math.min(12, Math.hypot(P.vx, P.vz) * 0.7); // возврат не разгоняет: быстрее, чем ехал, не станешь
-  P.place(s, o);
+  put(P, s, P.d, o);
   P.gear = v0 > 9 ? 2 : 1;
   if (riv.some(c => !c.wr && !c.out && Math.hypot(c.x - P.x, c.z - P.z) < 5)) P.ghost = Math.max(P.ghost || 0, 0.8);
   P.vx = Math.sin(P.yaw) * v0;
@@ -4195,7 +4204,7 @@ function respawn() {
   P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
-  P.place(P.dist, clamp(trk.line[i], -4, 4));
+  put(P, P.dist, P.d, clamp(trk.line[i], -4, 4));
   P.nos = nos;
   const v0 = trk.v[i] * 0.5;
   P.gear = v0 > 28 ? 3 : 2;
@@ -5406,7 +5415,7 @@ function step(dt) {
     }
     const q = Math.floor((P.dist - (P.lapN - 1) * trk.L) / 20);
     if (q >= 0 && curG[q] == null) curG[q] = lapT;
-    if (!trk.free && Math.abs(P.d) > 7.6) valid = false;
+    if (!trk.free && Math.abs(P.d) > 7.6 && !(trk.fk && onFork(trk, P.f.i, P.d))) valid = false;
     if (trk.free && !P.wr) {
       RUN.lo = P.off > 95 && P.alt < 1 ? (RUN.lo || 0) + dt : 0;
       if (RUN.lo > 3) {
@@ -6262,7 +6271,7 @@ function camUpdate(dt, snap) {
       post.first = true;
       const hd = v > 3 ? Math.atan2(w.v[0], w.v[2]) : c.yaw,
         fw = Math.cos(hd - Math.atan2(c.f.tx, c.f.tz)) >= 0 ? 1 : -1,
-        on = !trk.free || Math.abs(c.d) < 12;
+        on = (!trk.free && !lane(trk, c.s, c.d)) || Math.abs(c.d) < 12;
       let bs = -9;
       for (const [k, sd] of [
         [1, 1],
@@ -6460,7 +6469,7 @@ function camUpdate(dt, snap) {
         (OPT.cd || 1),
       far = Math.min(1, Math.abs(cc.ox || 0) * 1.4),
       el = clamp(cc.oy || 0, -0.2, 1.2),
-      pt = -(c.f.ty || 0) * (c.fwd || 1);
+      pt = -((c.f.ty || 0) + forkTy(c.f, c.d)) * (c.fwd || 1);
     cam.position.set(
       c.x - a * R * Math.cos(el),
       y + 1.72 - 0.2 * Math.min(1, sp / 62) + (GK.H - 1.1) * 0.62 + Math.sin(el) * R + pt * R * (by ? -1 : 1) * 0.8 * (1 - far),

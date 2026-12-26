@@ -2272,7 +2272,7 @@ export class CarView {
       Z = Math.cos(h),
       al = c.alt || 0,
       fl = al > 0.3 ? Math.max(0.15, 1 - al * 0.5) : 1,
-      sl = f.ty * fl,
+      sl = (f.ty + (f.fH && c.d * f.fg > f.fb ? f.fT : 0)) * fl, // на второй дороге развилки свой уклон
       bk = f.bank * fl,
       G = this.g;
     const lx = f.tz,
