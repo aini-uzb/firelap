@@ -2567,11 +2567,11 @@ function beacon() {
   const d = Math.hypot(q.x - P.x, q.z - P.z);
   bcn.children[0].scale.set(1, Math.min(3, 0.5 + d / 140), 1);
 }
-// стрелка поворота с расстоянием и короткий путь
+// подсказка дороги: слишком быстро для поворота, короткий путь, прыжок, дорога к отметке, занос. Обычные повороты видно на карте.
+// Показывает её hud.js, и только когда середина сверху свободна
 let cueK = '';
 function turnCue() {
-  const e = $('turn');
-  if (!e) return;
+  if (!HU) return;
   const on = st == 'race' && !P.wr && trk.free && !/stunt|free|smash/.test(M.id);
   let t = '',
     c = '';
@@ -2605,9 +2605,8 @@ function turnCue() {
       t = (D.sg > 0 ? '↖ ' : '↗ ') + (D.roof ? 'По крыше' : 'Сквозь дом') + (dg > 10 ? ' ' + Math.round(dg / 10) * 10 + ' м' : '');
       c = 'rf';
     } else if (k && bd < 230 && k.k > 1 / 145 && P.off < 14 && P.alt < 2) {
-      t = (k.sg > 0 ? '←' : '→') + ' ' + Math.round(bd / 10) * 10 + ' м';
       if (P.speed > Math.sqrt(27 / k.k) && bd < 120) {
-        t = (k.sg > 0 ? '←' : '→') + ' ' + KY.show('hb') + ' и занос';
+        t = (k.sg > 0 ? '← ' : '') + 'Тормози' + (k.sg > 0 ? '' : ' →');
         c = 'hot';
       }
     }
@@ -2629,9 +2628,7 @@ function turnCue() {
   const key = t + c;
   if (key !== cueK) {
     cueK = key;
-    e.textContent = t;
-    e.className = c;
-    e.style.opacity = t ? 1 : 0;
+    HU.cue(t, c);
   }
 }
 // ---------- задания
@@ -2667,42 +2664,14 @@ function stat(k, v, max) {
     }
   }
 }
-let toastQ = [],
-  toastT = 0;
+// задание выполнено посреди заезда: одна строка сверху, ждёт, пока там не будет ничего важнее
 function toast(a, b) {
-  toastQ.push([a, b]);
-}
-function toasts(dt) {
-  const e = $('toast');
-  if (toastT > 0) {
-    if ((toastT -= dt) < 0.35) e.classList.remove('on');
-    return;
-  }
-  if (!toastQ.length) return;
-  const [a, b] = toastQ.shift();
-  e.replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: a }),
-    Object.assign(document.createElement('span'), { textContent: b }),
-  );
-  e.classList.add('on');
-  toastT = 3.4;
+  HU?.say(a, b, 3, { p: 1, w: 30, c: 'gold' });
 }
 const TOLD = {}; // сколько раз уже рассказали про способность
+// мелкая строка справа под временем. Сколько их и какая важнее, решает hud.js
 function feed(t, c = '') {
-  const f = $('feed'),
-    // та же строка второй раз подряд не встаёт под первой, а держится дольше
-    old = t.nodeType ? null : [...f.children].find(q => q.textContent === t && q.className === c),
-    e = t.nodeType ? t : old || document.createElement('div');
-  if (!old) {
-    if (e !== t) {
-      e.textContent = t;
-      e.className = c;
-    }
-    f.append(e);
-    while (f.children.length > 3) f.firstChild.remove();
-  }
-  clearTimeout(e.off_);
-  e.off_ = setTimeout(() => e.remove(), e.ms || 2300);
+  HU?.note(t, c);
 }
 function cash(n) {
   RUN.cash += n;
@@ -3069,19 +3038,9 @@ function toMenu() {
   P.steer = 0.34;
   mode('menu');
 }
-let msgT = 0;
+// главная строка сверху посередине. Порядок и важность: RANK в hud.js
 function msg(a, b, t = 2.2) {
-  const e = $('msg');
-  e.textContent = a;
-  if (b) {
-    const s = document.createElement('small');
-    s.textContent = b;
-    e.append(s);
-  }
-  e.style.opacity = 1;
-  // толчок сообщения: раньше его заводили снятием класса и вопросом о ширине, а это лишняя раскладка всех приборов посреди кадра
-  if (!calm) e.animate([{ transform: 'translate(-50%, -14px)' }, { transform: 'translateX(-50%)' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-  msgT = t;
+  HU?.say(a, b, t);
 }
 const key = {},
   I = { st: 0, th: 0, br: 0, hb: 0, hold: false };
@@ -3234,7 +3193,7 @@ function unstick(dt) {
   }
   if (stuT > 2.2 && !stuH) {
     stuH = 1;
-    msg('Застрял?', touch || !KY.keys('reset').length ? 'Сейчас вернём на трассу' : KY.show('reset') + ' вернёт на трассу', 1.6);
+    msg('Застрял?', 'Сейчас вернём на трассу', 1.6);
   }
   if (stuT > 4.2) {
     stuT = stuH = 0;
@@ -4094,7 +4053,7 @@ function impact(e) {
     if (big && killCam(c, e.top ? 'Прыжок на крышу' : 'Таран кузовом', 'нитро +30%')) return;
     slow = big ? 1 : 0.75;
     slowK = 0.36;
-    msg(e.top ? 'Приземлился на голову!' : 'Выбил!', c.name + ' разбит, нитро +30%', 2);
+    if (e.top) msg('Приземлился на голову!', c.name + ' разбит', 1.8); // простой таран и так виден в строке справа
   } else if (c.hunt && !(me && e.rear) && !P.nosOn) {
     if (!(c.bite > U.time.value)) {
       c.bite = U.time.value + 0.9;
@@ -4185,8 +4144,7 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k, how) {
   cc.wa = cc.yaw + 2.4;
   cc.ox = cc.oy = 0;
   valid = false;
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   snd.die();
   VO?.dead(who || k != null);
   const cop = who && M.id == 'hunt';
@@ -4762,7 +4720,6 @@ function killOf(c, k) {
   if (!killCam(c, k == null ? 'Таран кузовом' : ARMS[k].n, '+80 ₽', k)) {
     slow = 0.6;
     slowK = 0.45;
-    msg('Ты сбил', c.name + ', +80 ₽', 1.8);
   }
 }
 // замедленный показ: камера уходит к разбитой машине, твою в это время ведёт автопилот и её нельзя задеть
@@ -4808,8 +4765,7 @@ function killCam(c, by, pr, k) {
   cc.init = 3;
   cc.oc = 1;
   P.ghost = Math.max(P.ghost, 1.7);
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   HU?.card($('kcT'), '#2fe07f', 'Ты сбил', c.name, k, by + ', ' + pr, P, c);
   document.body.classList.add('kc');
   snd.sink(620, 1.2, 0.5, 0.8); // показ сбитого: мир глуше, взрыв и печать слышны
@@ -5504,11 +5460,7 @@ function step(dt) {
         P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
         endRace();
       } else
-        msg(
-          fmt(t),
-          pb ? 'Личный рекорд' : valid ? (P.lapN == LAPS() ? 'Последний круг' : 'Круг ' + P.lapN) : 'Вне трассы, в рекорд не идёт',
-          2.8,
-        );
+        msg(P.lapN == LAPS() ? 'Последний круг' : pb ? 'Личный рекорд' : 'Круг ' + P.lapN, fmt(t) + (pb ? (P.lapN == LAPS() ? ', личный рекорд' : '') : valid ? '' : ', вне трассы, не в счёт'), 2.6);
       valid = true;
     }
     if (
@@ -5909,7 +5861,7 @@ function finish() {
   if (KC) kcEnd();
   st = 'finish';
   overT = CUR?.net ? 3 : calm ? 2 : 1.9;
-  toastQ.length = 0; // выполненные задания покажут итоги
+  HU?.clear(); // выполненные задания покажут итоги
   if (!CUR?.net && !calm) {
     slow = 1.5;
     slowK = 0.32;
@@ -5938,7 +5890,7 @@ function finish() {
   const up = DRV.grew();
   fin.lv = up?.pay || 0; // за новый уровень платят отдельно, строкой в наградах
   RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(up ? [{ k: 'lvl', t: up.name + ', уровень ' + up.l, s: 'Награда ' + up.pay.toLocaleString('ru') + ' ₽', n: up.l }] : []), ...(RUN.got || [])];
-  $('msg').style.opacity = 0;
+  HU?.clear();
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);
   else SC.finish({ big: win ? '1' : pl ? pl[1] : fin.t, small: win ? fin.t : pl ? 'место' : fin.s ? 'Звёзд: ' + fin.s + ' из 3' : 'Без звёзд', kind: fin.kind });
 }
@@ -5994,6 +5946,7 @@ function board() {
     fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
   }
   const T_ = [],
+    pod = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
     nx = nx_ || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
@@ -6006,9 +5959,13 @@ function board() {
       t0 = R[0].fin ?? tRace;
     let tp = t0;
     R.forEach((c, i) => {
-      const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))); // кто ещё едет: примерное время, порядок всегда сходится с местами
-      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
+      const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))), // кто ещё едет: примерное время, порядок всегда сходится с местами
+        g_ = c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t);
+      // первые трое стоят на ступенях со своими машинами, остальные строками ниже
+      if (i < 3 && R.length > 3) pod.push({ n: i + 1, name: c.name, t: g_, me: c === P, pic: FCS.pic(c) });
+      else T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', g_], me: c === P });
     });
+    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
   }
   SC.board({
     title: fin.t,
@@ -6019,6 +5976,7 @@ function board() {
     notes: [...(fin.up ? [fin.up] : []), ...(!CUR?.net && fin.s < 3 && M.goal[fin.s] ? ['До ' + ['первой', 'второй', 'третьей'][fin.s] + ' звезды: ' + M.goal[fin.s].toLowerCase()] : [])],
     head: fin.rows ? 'Как прошло' : 'Таблица заезда',
     table: T_,
+    pod,
     gifts: (RUN.got || []).splice(0),
     btn: [
       ...(nx
@@ -6048,7 +6006,8 @@ function board() {
   $('again').onclick = () => {
     if (CUR?.net) {
       if (!NET.friend) {
-        hint2('Друзья вышли из комнаты');
+        // приборы на итогах спрятаны, поэтому говорит сама кнопка
+        $('again').querySelector('.x-t').textContent = 'Друзья вышли';
         return;
       }
       NET.ready();
@@ -6060,8 +6019,7 @@ function board() {
   $('tomenu').onclick = () => SC.cover(toMenu, '', '', 260);
   $('over').querySelector('.main')?.focus();
 }
-const hint2 = t => msg(t, '', 2),
-  // тот же заезд ещё раз: коротко, без полного пролёта
+const // тот же заезд ещё раз: коротко, без полного пролёта
   again_ = () =>
     SC.cover(
       () => {
@@ -7501,10 +7459,8 @@ const set = (e, t) => {
 const LIME = '#ffc21a',
   RCs = RC.map(c => new T.Color(c).getHexString());
 function hud(dt) {
-  if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0;
   if (st == 'menu') return;
   HU.frame(dt);
-  toasts(dt);
   if (camI == 1 && (hudT -= dt) <= 0) {
     hudT = 0.09;
     CarView.dash(Math.round(Math.abs(P.speed) * 3.6), st == 'grid' ? 'N' : P.gear < 0 ? 'R' : P.gear, P.rpm);
@@ -7569,6 +7525,7 @@ function makeHud() {
     ranking,
     laps: () => LAPS(),
     smk: () => smk(),
+    boss: c => !!CF('boss') && c.name === CF('boss'),
     feed,
     slot(i) {
       for (let n = 0; n < i; n++) swapArm();

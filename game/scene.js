@@ -687,7 +687,7 @@ export function initScene(g) {
   }
 
   // ---------- итоги: звёзды и деньги начисляются по одному
-  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, head, btn [кнопки], gifts
+  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, pod [первые трое], head, btn [кнопки], gifts
   function board(o) {
     const box = el('div', 'x-glass'),
       l = el('div', 'x-wing l'),
@@ -711,6 +711,16 @@ export function initScene(g) {
       r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
       return d;
     });
+    const PD = (o.pod || []).map(q => {
+      const d = el('div', 'p' + q.n + (q.me ? ' me' : ''));
+      d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.t));
+      return d;
+    });
+    if (PD.length) {
+      const pd = el('div', 'x-pod');
+      pd.append(...PD);
+      tb.append(pd);
+    }
     tb.append(...TR);
     w.append(el('h3', '', o.head), tb, ...(o.gifts.length ? [got] : []));
     box.append(l, w);
@@ -730,6 +740,8 @@ export function initScene(g) {
     mv(pn, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
     o.btn.forEach((b, i) => mv(b, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 130 + i * 50));
     mv(w.firstChild, [{ opacity: 0, transform: 'translateX(4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
+    // третий, второй, первый: ступени поднимаются по очереди
+    PD.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateY(5rem)' }, { opacity: 1, transform: 'none' }], 300, 180 + (2 - i) * 130));
     TR.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateX(5rem)' }, { opacity: 1, transform: 'none' }], 230, 160 + i * 45));
     ST.forEach((e, i) => {
       if (i >= o.stars) return;
