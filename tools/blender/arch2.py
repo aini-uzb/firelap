@@ -70,7 +70,9 @@ def wall(P, info, only=(0, 1, 2, 3), lod='L0', dx=.31, r0=.75):
     n = 0
     for i in only:
         o = side(P, info, i, lod); ok = np.isfinite(o['L']); a = np.radians(np.arange(-24, 205, 6.)); L = np.interp(a, o['th'][ok], o['L'][ok]); s, R = o['s'], o['R']; V = []
-        for r in (R * r0 + 0 * a, R + L + .03): y = np.maximum(R + r * np.sin(a), .15); V += list(zip(s * (abs(o['x']) - dx) + 0 * a, y, o['z'] + r * np.cos(a)))
+        X = s * (abs(o['x']) - dx); B = [t for k, q in P.items() if re.match(lod + r'_Z(?!k|y|in|st|sp|ty|dc|cl)', k) and k != f'{lod}_Z_inner' for t in [tris(q)]]; B = np.concatenate(B); B = B[(B[:, :, 0].min(1) < X + .06) & (B[:, :, 0].max(1) > X - .06) & (abs(B[:, :, 2] - o['z']).min(1) < .7) & (B[:, :, 1].min(1) > .45)]; H = ras(B[:, :, 2] - o['z'], B[:, :, 0], B[:, :, 1], -.7, X - .06, 140, 12, .01); H = np.where(H > 0, H, 9).min(0) # кузов над стенкой: выше него не выходить
+        far = np.cos(a) * np.sign(o['z']) > 0; L = np.where(far, -.035, L) # к бамперу стенка не шире шины: иначе торчит перед ним
+        for r in (R * r0 + 0 * a, R + L + .03): z = r * np.cos(a); top = nd.minimum_filter1d(H, 9)[np.clip(((z + .7) / .01).astype(int), 0, 139)] - .05; V += list(zip(X + 0 * a, np.clip(R + r * np.sin(a), .20, np.minimum(top, R + .22)), o['z'] + z))
         m = len(a); n += mesh(P, f'{lod}_Z_inner', V, [(s, 0, 0)] * len(V), [t for j in range(m - 1) for t in ((j, j + 1, m + j + 1), (j, m + j + 1, m + j))], .4)
     return n
 
