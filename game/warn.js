@@ -39,6 +39,7 @@ export class Warn {
     if (o.at !== this.at) {
       o.at = this.at;
       this.road(c, o.L);
+      this.fly(c, o.L);
     }
     return o;
   }
@@ -52,10 +53,28 @@ export class Warn {
     g.f = q.f;
     g.vx = q.vx;
     g.vz = q.vz;
+    g.alt = q.a;
     if (g.hopT > 0 || g.c0) {
       // прыжок кончится посреди полёта снаряда
       const c = (g.c0 ||= Object.getPrototypeOf(g));
       g.hopT = Math.max(0, (c.hopT || 0) - i * H);
+    }
+  }
+  // машина в прыжке: снаряд встретит её не на той высоте, где она сейчас
+  fly(c, L) {
+    const T = this.A.T,
+      a0 = c.alt || 0,
+      up = c.air > 0.05 || c.va > 0.6,
+      va = c.va || 0;
+    let a = a0;
+    for (let i = 0; i <= N; i++) {
+      if (up && i) {
+        const t = i * H,
+          y = a0 + va * t - 5.5 * t * t,
+          g = T.plat ? T.plat(L[i].x, L[i].z, Math.max(a, 0.1)) || 0 : 0;
+        a = Math.max(y, Math.min(g, a), 0);
+      }
+      L[i].a = a;
     }
   }
   // куда приедет машина, если поедет как едет: по дороге, по срезке или прямо

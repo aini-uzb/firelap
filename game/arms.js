@@ -2072,9 +2072,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1) && !cover(T_, { s: d.s, d: d.ld }, b),
       // упреждение по скорости сближения: встречного иначе пролетает мимо
       ld = b ? bg / Math.max(55, d.v - (b.vx || 0) * sx - (b.vz || 0) * sz) : 0,
-      eb = see && d.er ? d.er / Math.max(1, bg) : 0, // неточный дракон проходит рядом
+      eb = see && d.er ? (d.er * 1.3) / Math.max(1, bg) : 0, // неточный дракон проходит рядом
       w = see ? [b.x + (b.vx || 0) * ld + (b.z - d.z) * eb, b.z + (b.vz || 0) * ld - (b.x - d.x) * eb] : this.way(d, 24, b, F),
       e = wrap(Math.atan2(w[0] - d.x, w[1] - d.z) - d.h);
+    if (eb && bg < 13) d.did.add(b); // промахнулся: к этой машине уже не возвращается, укус потрачен
     const tr = (see && bg < 45 ? 7.5 : 5.2) * dt;
     d.h += cl(e, -tr, tr);
     d.v += ((b ? Math.max(d.vt, (b.speed || 0) + 58) : d.vt) - d.v) * Math.min(1, dt * 3.2);

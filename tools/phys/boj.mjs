@@ -131,7 +131,7 @@ export const CASES = {
       const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
       B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
       let wt = null, ht = null, hl = B.P.dmg;
-      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || B.P.icy > 0 || k == 10 && cnt(B, 'я')) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
       if (sum(B, c.name) > 0) bad.push('своё ударило хозяина');
@@ -146,7 +146,7 @@ export const CASES = {
     for (let i = 0; i < n; i++) {
       const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9;
       B.at(B.P, s, 0, 52); B.far(riv); for (const c of riv) c.hid = 1; B.step();
-      shoot(B, B.P, k, b, null, 9);
+      shoot(B, B.P, k, b, null, 11.5); // самый долгий снаряд живёт 10,9 с
       const live = B.AR.shots.length + B.AR.q.length + B.AR.waves.length + B.AR.holes.length + B.AR.beams.length + B.AR.drg.length;
       if (!B.log.some(e => e.d > 0) && !live) h++; else bad.push(live ? 'осталось в воздухе ' + live : 'кого-то ударило');
       look && console.log('мимо', N[k], b, i, live, JSON.stringify(B.log));
@@ -173,7 +173,7 @@ export const CASES = {
       const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9;
       B.at(B.P, s, -2, 52); B.far(riv.slice(2)); B.at(riv[0], s + GAP[k][b], -2.4, 50); B.at(riv[1], s + GAP[k][b] + 1, 2.4, 50); B.step();
       shoot(B, B.P, k, b, riv[0]);
-      const d = sum(B, riv[1].name); if (d > 0) h++;
+      const d = sum(B, riv[1].name, 'я'); if (d > 0) h++;
       if (d > 0 && !wide.includes(k)) bad.push('задело соседа ' + d.toFixed(2));
       look && console.log('сосед', N[k], b, i, JSON.stringify(B.log));
     }
@@ -215,7 +215,7 @@ export const CASES = {
       B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
       B.P.alt = 0.6; B.P.va = 8; B.P.air = 0.1;
       let wt = null, ht = null, hl = B.P.dmg;
-      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0)) ht = B.R.t; });
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (sum(B, "я") > 0 || B.P.emp > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0) h++;
       if (ht != null && (wt == null || ht - wt < 0.2)) late++;
       look && console.log('я в прыжке', N[k], b, i, 'предупредил за', ht && wt ? (ht - wt).toFixed(2) : wt, JSON.stringify(B.log));
@@ -276,7 +276,7 @@ export const CASES = {
       const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
       B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
       B.P.dmg = 0.99; const w0 = B.S.RUN.wrecks || 0;
-      shoot(B, c, k, b, B.P, 3, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); });
+      shoot(B, c, k, b, B.P, 3, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); });
       const hits = B.log.filter(e => e.c == 'я' && (e.d > 0 || e.wr)), kills = B.log.filter(e => e.e == 'сбил');
       if (!hits.length || k == 10) continue;
       q++;
@@ -373,7 +373,7 @@ export const CASES = {
       B.on2(B.P, F, u, (i % 3 - 1) * 1.5, v); B.far(riv.slice(1)); B.on2(c, F, u - GAP[k][b] * 0.8, (i % 4 - 1.5) * 1.4, b ? v : v + 4); B.step();
       q++;
       let wt = null, ht = null, hl = B.P.dmg, wl = 0;
-      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length) { wl = B.R.t; if (wt == null) wt = B.R.t; } if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of [...B.AR.shots, ...B.AR.drg]) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length) { wl = B.R.t; if (wt == null) wt = B.R.t; } if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || (k == 10 && cnt(B, 'я'))) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
       if (ht == null && wt != null) fals++;
