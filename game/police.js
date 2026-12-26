@@ -176,7 +176,7 @@ export class Police {
     const A = this.hk.AR;
     if (!A?.on || c.wr) return false;
     c.arm = [k];
-    c.dmK = POW[cl(this.hk.lvl() | 0, 0, 3)];
+    c.dmK = POW[cl(this.hk.lvl() | 0, 0, 3)] * (this.hk.soft?.() ? (k ? 0.5 : 0.4) : 1); // очередь это две трети всего урона в погоне
     const ok = A.fire(c, back, tg, 0);
     c.arm = [];
     return ok;
@@ -353,7 +353,7 @@ export class Police {
     }
     if (this.sl_ && this.sl < -0.55) {
       this.sl_ = 0;
-      this.sl = SLAM[lv] * (0.75 + 0.5 * R());
+      this.sl = SLAM[lv] * (0.75 + 0.5 * R()) * (this.hk.soft?.() ? 1.4 : 1);
     } else if (this.sl < -3) this.sl = 0.5;
     // стрельба: бьёт тот, у кого есть линия
     if ((this.shT -= dt) < 0 && !calm && !gt && AR?.on) {
@@ -364,7 +364,7 @@ export class Police {
         s = bk ? f : c;
       if (s && !(P.sh > 0 && R() < 0.8) && this.shoot(s, bk ? 0 : k, bk, P)) {
         this.shots++;
-        this.shT = SHOT[lv] * (0.7 + 0.6 * R());
+        this.shT = SHOT[lv] * (0.7 + 0.6 * R()) * (this.hk.soft?.() ? 1.6 : 1);
       } else this.shT = 0.35;
     }
     // передний сбрасывает под колёса: сеть, масло, мина или своя короткая цепь

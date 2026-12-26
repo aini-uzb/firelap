@@ -353,6 +353,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   }
   // вылетит чуть позже, а номер получает сразу: порядок не зависит от частоты кадров
   wait(q) {
+    if (this.icp) q.ic = this.icp;
     if (q.soon) this.err(q.c); // точный ли выстрел, решено до вспышки у ствола: о промахе датчик не кричит
     this.q.push(this.tag(q));
   }
@@ -454,6 +455,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.comE = vis ? 0 : this.err(c);
       c.comV = vis;
       c.comD = new Set();
+      c.rx = null; // кто из соперников уже решал, закрываться ли от этой кометы
       c.fcd = Math.max(c.fcd || 0, 2);
       return;
     }
@@ -889,6 +891,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       p.qj = this.qj;
       this.qj = null;
     }
+    if (this.icp) p.ic = this.icp;
     this.shots.push(this.tag(p, 0));
     return p;
   }
@@ -1078,29 +1081,39 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       next0 = () => {
         c.fcd = Math.max(c.fcd || 0, 0.35);
       };
-    // защита: щит, фантом или волна против снаряда, иначе рывок в сторону
-    for (const p of this.shots) {
-      if (p.tg !== c || p.c === c) continue;
+    // защита: сетка или встречный выстрел издалека (чем погасить, считает canStop), щит, фантом и волна вблизи, иначе рывок в сторону
+    const far = [42, 42, 60, 80][lv],
+      busy = this.t - (c.ctT ?? -9) < 1.2, // уже ответил: второй раз на тот же залп не тратится
+      calm = c.sh > 0 || c.ghost > 0;
+    let own = 0, // нити своей сетки, только что брошенной назад: столько снарядов она остановит сама
+      n = 0;
+    if (this.t - (c.ntT ?? -9) < 1.4) for (const w of this.walls) if (w.c === c && w.hp > 0) own = Math.max(own, w.hp);
+    for (const p of calm ? [] : this.drg.length ? [...this.shots, ...this.drg] : this.shots) {
+      if (p.tg !== c || p.c === c || p.hp <= 0) continue;
       const D = Math.hypot(p.x - c.x, p.z - c.z);
-      if (D > 42 || c.sh > 0 || c.ghost > 0) continue;
-      if (!p.rx.has(c)) p.rx.set(c, this.R() < DODGE[lv]);
-      c.hot_ = 1.6; // под огнём: за аптечкой не сворачивает
+      if (D > far) continue;
+      if (!(p.rx ||= new Map()).has(c)) p.rx.set(c, this.R() < DODGE[lv]);
+      if (D < 42) c.hot_ = 1.6; // под огнём: за аптечкой не сворачивает
       if (!p.rx.get(c) && !(c.soul?.ward && lv > 0)) continue; // Седой Волк отвечает на каждый выстрел
-      const an = wrap(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw),
-        bk = Math.abs(an) > 1.6 ? 1 : 0; // снаряд догоняет сзади
-      j = D < 30 ? has(5) : -1;
-      if (j < 0 && D < 26) j = has(9);
-      if (j < 0 && D < 15) j = has(6);
-      // щита нет: сбивает встречным выстрелом того, кто стрелял. Снаряды гасят друг друга
-      if (j < 0 && lv > 0 && D > 10 && D < 34 && !(c.emp > 0) && (bk ? 3.15 - Math.abs(an) : Math.abs(an)) < 0.3 && !(this.t - (c.ctT ?? -9) < 1.2)) {
-        j = has(0) >= 0 ? has(0) : has(1);
-        if (j >= 0) {
-          c.ctT = this.t;
-          p.rx.set(c, false);
-          this.fire(c, bk, p.c && !p.c.wr ? p.c : null, j);
+      const an = wrap(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw);
+      if (Math.abs(an) > 1.6 && (n += p.hp) <= own) continue; // догоняет сзади, а там сетка
+      if (lv > 0 && !busy && !(c.emp > 0)) {
+        const S = this.canStop(c, p).filter(q => q.now && (q.k < 3 || q.k == 14));
+        // тяжёлое ядро и дракона гасят по частям: легенда считает, хватит ли всего вместе, и начинает с малого
+        const q = S[0]?.left ? (lv > 2 && S.reduce((a, q) => a + p.hp - q.left, 0) >= p.hp ? S.at(-1) : null) : S[0];
+        if (q && this.canStop(c, p).t > 0.3) {
+          c.ctT = this.t - (q.left ? 1 : 0);
+          if (q.k == 14 && q.back) c.ntT = this.t;
+          if (!q.left) p.rx.set(c, false);
+          this.icp = q.k < 3 ? p : null; // встречный целит в сам снаряд, а потом летит в стрелка
+          this.fire(c, q.back, q.k < 3 && p.c && !p.c.wr ? p.c : null, q.j);
+          this.icp = null;
           return next0();
         }
       }
+      j = D < 30 ? has(5) : -1;
+      if (j < 0 && D < 26) j = has(9);
+      if (j < 0 && D < 15) j = has(6);
       if (j >= 0) {
         p.rx.set(c, false);
         this.fire(c, 0, null, j);
@@ -1110,6 +1123,19 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         c.ev = 0.75;
         c.evs = c.d > 0 ? -1 : 1;
         if (D < 24) p.rx.set(c, false);
+      }
+    }
+    // Луч и чужую комету держат щит и фантом
+    if (lv > 0 && !calm && (has(5) >= 0 || has(9) >= 0)) {
+      const b = this.beams.find(b => b.c !== c && b.t > 0.12 && b.x != null && this.onRay(b, c) > 0) || cars.find(o => o !== c && o.com > 0 && o.comT === c && !o.wr && Math.hypot(o.x - c.x, o.z - c.z) < 20);
+      if (b) {
+        const m = (b.rx ||= new Map());
+        if (!m.has(c)) m.set(c, this.R() < DODGE[lv]);
+        if (m.get(c)) {
+          m.set(c, false);
+          this.fire(c, 0, null, has(5) >= 0 ? has(5) : has(9));
+          return;
+        }
       }
     }
     if (c.fcd > 0 || c.emp > 0) return;
@@ -2073,7 +2099,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     c.arm.forEach((k, j) => {
       if (k == 14 && (back ? t > 0.2 && D > 9 : f > 0.9 && D - w0 * 0.42 > far && !this.aim(c, 0, 170, 0.4))) add(j, k, HP.wall, 'сетка', t < 1.2, 1);
       else if (k == 6 && t > 0.1) add(j, k, HP.wave, 'волна', D < 20 || t < 0.35, 2);
-      else if (k < 3 && Math.abs(f) > 0.92 && see && D > 14) add(j, k, k == 1 ? HP.core : HP.shot, 'выстрел', t < 1.1, 0);
+      else if (k < 3 && Math.abs(f) > 0.92 && see && D > 14) add(j, k, k == 1 ? HP.core : k == 0 && !c.me ? cl(Math.floor((t - 0.35) / 0.13) + 1, 1, 3) * HP.shot : HP.shot, 'выстрел', t < 1.1, 0); // соперник пускает три ракеты подряд
       else if (k == 15 && Math.abs(f) > 0.8 && D > 20) add(j, k, HP.drg, 'выстрел', t < 1.1, 5);
       else if (k == 5) add(j, k, 9, 'щит', t < 0.5, 3);
       else if (k == 9) add(j, k, 9, 'фантом', t < 0.4, 4);
@@ -2168,11 +2194,26 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (!sim) p.tg = null;
       }
     }
+    // встречный выстрел соперника: пока не разминулись, правит прямо в летящий снаряд. Датчик этого не считает: разница в пару метров
+    let ic = sim ? null : p.ic;
+    if (ic) {
+      const sx = Math.sin(p.h),
+        sz = Math.cos(p.h),
+        dx = ic.x - p.x,
+        dz = ic.z - p.z;
+      if (ic.dead || !(ic.hp > 0) || dx * sx + dz * sz < 0) ic = p.ic = null;
+      else {
+        const d = Math.hypot(dx, dz),
+          t = d / Math.max(60, p.v + (ic.v || 0)),
+          h = Math.atan2(dx + Math.sin(ic.h) * (ic.v || 0) * t, dz + Math.cos(ic.h) * (ic.v || 0) * t);
+        p.h += cl(wrap(h - p.h), -9 * dt, 9 * dt);
+      }
+    }
     if (p.fr && !tg) {
       p.fr = 0;
       p.l = Math.min(p.l, 0.8);
     }
-    if (p.fr && tg) {
+    if (p.fr && tg && !ic) {
       const dx = tg.x - p.x,
         dz = tg.z - p.z,
         d = Math.hypot(dx, dz);
@@ -2195,7 +2236,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         }
       }
     }
-    if (p.fr && !rail && tg) {
+    if (ic) {
+    } else if (p.fr && !rail && tg) {
       let dx = tg.x - p.x,
         dz = tg.z - p.z;
       if (cov ? wy_ : (p.bq || p.to) && !p.ov && wy_ && dx * dx + dz * dz > 1600) {
@@ -2323,8 +2365,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (!q.c.wr) {
           this.qj = q.soon ? q : null; // тревога о выстреле и о самом снаряде одна и та же
           this.ct = q.ct || null;
+          this.icp = q.ic || null;
           const p = q.vol ? this.volley(q.c, q.k, q.tg, q.back) : this.launch(q.c, q.k, q.tg, q.back, q.vis);
-          this.ct = this.qj = null;
+          this.ct = this.qj = this.icp = null;
           if (p) {
             p.id = q.id;
             p.ci = q.ci;

@@ -403,7 +403,7 @@ export class Warn {
     }
     // ствол уже горит, снаряд вылетит через миг
     for (const q of A.q)
-      if (q.soon && !q.c.wr) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : this.soon(q, cars)));
+      if (q.soon && !q.c.wr) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || cover(A.T, q.c, P) ? 0 : this.soon(q, cars)));
     for (const d of A.drg) if (d.c !== P && d.hp > 0 && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
     this.shield(out); // сетка за спиной погасит первых: о них молчим
