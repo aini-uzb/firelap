@@ -6,6 +6,7 @@ import numpy as np, cario
 from cario import sub, tris, mid, move, pieces
 from lampkit2 import *
 from grille2 import edge, grille, plug
+from wheel2 import brake, lip
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = f'{HERE}/../../game'
 IDS = 'e30 b1m m4 m6 m8 rs5 r8 etron a45 amggt sl65 ghost delta'.split()
 RED = (.030, .004, .005); RED2 = (.09, .010, .012); BLK = (.012, .012, .014); GREY = (.10, .10, .105)
@@ -366,11 +367,27 @@ def ghost(P):
     to(P, 1, (.74, .82, .81, .89), '_head$', None, z=(2.45, 2.48), n=(50, 65)); rings(P, [(.777, .853, 2.476, .029, 0, 0, 0)], lods=('L0',)); return [n]
 
 
+def nuts(P):
+    """у SL65 гайки и заклёпки лежали вместе с тормозным диском: остаются на колесе"""
+    n = 0
+    for a in (0, 1):
+        k = f'L0_Zdc{a}_disc'; q = P[k]; p = pieces(q); t = tris(q); c = np.bincount(p); lo = np.full(len(c), 9.); np.minimum.at(lo, p, t[:, :, 0].min(1)); n += move(P, k, (lo > .0)[p], f'L0_Zsp{a}_metal', (.62, .62, .64))
+    return n
+
+
+# тормоза и борта дисков: код -> [(ось, что сделать)]; родные диски смялись при упрощении, часть суппортов рассыпалась
+WHEEL = dict(e30=lambda P: [brake(P, a, holes=0) for a in (0, 1)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
+    b1m=lambda P: [brake(P, a) for a in (0, 1)], m8=lambda P: [brake(P, 0, cal=180), brake(P, 1, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
+    m6=lambda P: [brake(P, 0, cal=180), brake(P, 1, cal=0, deg=27)], rs5=lambda P: [brake(P, 0, cal=0, deg=36), brake(P, 1, cal=0, deg=28)],
+    etron=lambda P: [brake(P, a) for a in (0, 1)], a45=lambda P: [brake(P, 0, cal=14), brake(P, 1, cal=166, deg=30)], r8=lambda P: [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
+    sl65=lambda P: [nuts(P), brake(P, 0, R=.215, x=-.02, cal=180), brake(P, 1, R=.215, x=-.02, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)], ghost=lambda P: [brake(P, 0, holes=0, cal=180), brake(P, 1, holes=0, cal=180, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)])
+
+
 def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); info = dict(INFO); r = r if isinstance(r, list) else [r]
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
