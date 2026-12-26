@@ -7113,7 +7113,7 @@ function ui() {
       MENU.flow.go();
     },
     travel,
-    gfx: () => OPT.q != Q0 && !LOW, // выбрана другая графика: её видно только после перезапуска
+    gfx: () => OPT.q != Q0, // выбрана другая графика: её видно только после перезапуска
     head: headUI,
     fmt: FMT,
     map: trackMap,
