@@ -3,6 +3,7 @@ import * as T from 'three';
 import { dress, RIM2 } from './kit.js';
 import { CarView, CARS } from './car.js';
 import { el as D, key, seg, range, group, cl, rub } from './glass.js';
+import { BY } from './civ.js';
 export const DEF = {
   col: null,
   fin: -1,
@@ -72,7 +73,7 @@ export const LIV = [
     'Без полос',
     'Две по центру',
     'По бортам',
-    'Одна сбоку',
+    'Одна широкая',
     'Две половины',
     'Шашечки',
     'Пламя',
@@ -257,12 +258,11 @@ export function wear(v, k, s) {
   v.calM.color.setHex(s.cal ?? k.cal);
   v.head.emissive.setHex(LAMP[s.lamp][1]);
   v.low = s.low * (v.real ? 0.022 : 0.045); // у настоящих машин арки тесные: ниже двух сантиметров шина встала бы в крыло
-  for (const [q, g] of v.mats || [])
-    if (/^glass/.test(q)) {
-      g.opacity = TINT[s.tint][1];
-      g.color.setHex(TCOL[s.tc]);
-      if (s.tint) g.color.multiplyScalar(0.7);
-    }
+  // стекло у машины одно на весь кузов (glM), шейдер берёт плотность из opacity
+  if (v.glM) {
+    v.glM.opacity = TINT[s.tint][1];
+    v.glM.color.setHex(s.tint || s.tc ? TCOL[s.tc] : 0x05090b);
+  }
   v.xm.color.setHex(s.xc);
   {
     const l = LET[s.lt][1];
@@ -500,7 +500,15 @@ export function initUI2(g) {
         ['vol', 'Общая громкость', [0, 1.2, 0.05, v => Math.round(v * 100) + '%']],
         ['ve', 'Моторы', [0, 1.6, 0.05, v => Math.round(v * 100) + '%']],
         ['vs', 'Удары и эффекты', [0, 1.6, 0.05, v => Math.round(v * 100) + '%']],
-        ['vc', 'Комментатор', [0, 1.6, 0.05, v => (v ? Math.round(v * 100) + '%' : 'Молчит')]],
+        [
+          'vq',
+          'Голос диктора',
+          [
+            [1, 'Вкл'],
+            [0, 'Выкл'],
+          ],
+        ],
+        ['vc', 'Громкость диктора', [0, 1.6, 0.05, v => (v ? Math.round(v * 100) + '%' : 'Молчит')]],
         [
           'mus',
           'Музыка',
@@ -510,6 +518,7 @@ export function initUI2(g) {
           ],
         ],
         ['vm', 'Громкость музыки', [0, 1.6, 0.05, v => Math.round(v * 100) + '%']],
+        ['_in', 'Вступление'],
       ],
     ],
     ['Сохранение', []],
@@ -638,6 +647,12 @@ export function initUI2(g) {
     l.append(key('Готово', closeSets, 'main x-done'));
     for (const [k, n, o, re] of SETS[sec][1]) {
       const w = D('div', 'x-row');
+      if (k == '_in') {
+        if (!g.FILM || !g.inMenu()) continue; // посреди гонки фильм ни к чему
+        w.append(D('span', '', n), key('Смотреть', () => (closeSets(), g.FILM.play('intro', { snd: 1 })), 'sm'));
+        r.append(w);
+        continue;
+      }
       if (k == '_pf') {
         const x = D('p', 'x-text');
         const up = () => {
@@ -705,6 +720,17 @@ export function initUI2(g) {
           dset();
         }, 'sm x-reset'),
       );
+    if (sec == 3) {
+      // авторы кузовов обычных машин: так велит лицензия
+      const p = D('p', 'x-by', 'Модели обычных машин на дороге: ');
+      BY.forEach(([n, u], i) => {
+        const a = D('a', '', n);
+        a.href = 'https://sketchfab.com/3d-models/none-' + u;
+        p.append(i ? ', ' : '', a);
+      });
+      p.append('. CC BY 4.0');
+      r.append(p);
+    }
     w.append(r);
     G.append(l, w);
     dlg.replaceChildren(G);

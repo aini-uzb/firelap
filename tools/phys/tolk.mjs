@@ -1,7 +1,7 @@
 // Таран каждого вида на 8, 22 и 50 м/с за три секунды. Аргумент: 1 город, 0 лес
 import { stand } from './stand.mjs';
 const S = stand(+process.argv[2]), { trk, sim, T } = S;
-const L = {}; let i = 300; const kinds = ['lamp','bol','cab','hoop','bed','ben','stop','rock','sig','sgn','cush','log','hut','adb','blk'];
+const L = {}; let i = 300; const kinds = ['lamp','bol','cab','hoop','bed','ben','stop','rock','sig','sgn','cush','log','hut','adb','blk'].filter(k => S.KIND[k]);
 for (const k of kinds) { L[k] = S.add(k, i, 5); i += 40; }
 const tr = {}; for (const [n, k, s] of [['twig', 1, .55], ['tree', 0, .9], ['oak', 5, 1.1], ['bush', 6, 1]]) { tr[n] = S.tree(k, i, trk.gr ? 5 : 4, s); i += 40; }
 S.fence('guard', 0, trk.N - 2);

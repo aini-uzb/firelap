@@ -4,7 +4,7 @@
 // a откуда смотрим (0 спереди), r даль, h высота, look куда [вбок, вверх], f объектив, roll наклон, up прыжок [высота, крен, тангаж], ev что случилось, n сколько кадров прошло после
 (async () => {
   const g = __g, only = window.__args || '', cv = document.getElementById('gl'), T = g.T, out = [], jpg = [];
-  localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.9;
+  localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true)); window.__noin = 1; window.__auto = 0.9; g.OPT.line = 0;
   const raf = window.requestAnimationFrame, rnd = Math.random; window.requestAnimationFrame = () => 0; await new Promise(q => setTimeout(q, 120)); g.PF.start(0, 0); if (g.HU?.gl) g.HU.gl.draw = () => {}; // без приборов
   const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = cv.width; S.height = cv.height; S.style.cssText = 'position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;background:#000'; document.body.append(S);
   const idx = c => g.CARS.findIndex(q => q.id == c), city = !!g.trk.free, G = g.trk.gr, L = g.trk.L, zone = q => { const [k, u] = q.split(':'); if (!city || k == 't') return L * u; let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * u) % L; };

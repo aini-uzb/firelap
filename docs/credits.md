@@ -97,6 +97,21 @@
 | Tesla Cybertruck | [The Tesla Cybertruck](https://sketchfab.com/3d-models/fb9ac6229f6d4b2aae553b141668ba2f) | The Exceptionist | CC BY 4.0 |
 <!-- конец новых машин -->
 
+## Обычные машины на дороге
+
+Модели взяты из открытого каталога Objaverse (это модели со Sketchfab, лицензия у каждой записана в каталоге: CC BY). Все переработаны в `tools/blender/civ.py`: собраны заново по деталям (капот, бамперы, двери, стёкла, фары отдельно), сделаны три ступени подробности, добавлены номера латиницей, водитель, моторный отсек, шашка такси. Значки марок убраны.
+
+| В игре | Модель | Автор | Лицензия |
+|---|---|---|---|
+| Седан (и такси) | [Kia Optima](https://sketchfab.com/3d-models/none-a50e6423aa49488bb1e6936979884748) | Savelliy 07 | CC BY 4.0 |
+| Хэтчбек | [Ford Focus ST](https://sketchfab.com/3d-models/none-9a4b0859a3484e2ebfbc9eb54537b5eb) | Savelliy 07 | CC BY 4.0 |
+| Внедорожник | [Hyundai ix35](https://sketchfab.com/3d-models/none-e239ad27c5854f4189fe467ffb1ec303) | Savelliy 07 | CC BY 4.0 |
+| Фургон | [Mercedes Sprinter](https://sketchfab.com/3d-models/none-152f62800be34652af0545487129ca2e) | Savelliy 07 | CC BY 4.0 |
+| Универсал (и такси) | [E63 Wagon](https://sketchfab.com/3d-models/none-da7dc289aeee4c8590762a1218b1bc6d) | SINNIK | CC BY 4.0 |
+| Лимузин | [Gourami Luxury Saloon](https://sketchfab.com/3d-models/none-bf29aca039c447ab913608e3f6818875) | Fishboe | CC BY 4.0 |
+| Пикап | [Hilux-like pick-up truck](https://sketchfab.com/3d-models/none-501c2fa5bd1a4ecd822365fa7daa8019) | matisosanimation | CC BY 4.0 |
+| Автобус | [Generic Town Bus](https://sketchfab.com/3d-models/none-14fe03d792914d51b6c6250b393c44fd) | own.guest | CC BY 4.0 |
+
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
 
 # Картинка
@@ -135,7 +150,7 @@
 | Что | Где | Источник |
 |---|---|---|
 | Комнаты, лавки, товар у стекла, шторы | `game/assets/rooms.webp`, `front.webp` | Собраны и сняты в Blender: `tools/env/rooms.py`, фигуры и расстановка свои |
-| Вывески, афиши, двери, граффити | `game/assets/street.webp` | Рисует `tools/env/street.py`. Все названия выдуманы. Шрифты игры (OFL) и системные Georgia, Constantia, Palatino, Impact: в картинке только готовые буквы, сами шрифты не прикладываются |
+| Вывески, афиши, двери, ставни | `game/assets/street.webp` | Рисует `tools/env/street.py`. Все названия выдуманы. Шрифты со свободной лицензией OFL лежат в `tools/env/fonts` и `game/assets/fonts`, в картинке только готовые буквы |
 | Глубина комнат за окном | `game/facade.js` | Своя запись известного приёма: луч взгляда идёт сквозь коробку комнаты (Joost van Dongen, Interior Mapping, 2008). Три слоя «рама, шторы, комната» подсмотрены в [разборе Forza Horizon 4](https://www.gamedeveloper.com/design/game-tech-deep-dive-a-window-into-playground-games-latest-shader-development), код оттуда не брали |
 | Дома, крыши, скалы, горы, озёра | `houses.js`, `around.js`, `wild.js`, `block.js` | Считаются при загрузке, код свой |
 
@@ -158,7 +173,8 @@
 | Обложка | `docs/cover/`, скрипты `tools/cover/` | Своя сцена в Blender, огонь своя симуляция. Машины Ferrari F40 и Nissan Skyline R34 из архива моделей, авторы указаны выше вместе с машинами; значок марки на решётке убран |
 | Экран загрузки | `game/assets/load_*.webp` | Та же сцена, разложена на слои `tools/logo/load.py`. Дождь и капли считает `wet.py` |
 | Снимки карточек меню | `game/assets/tiles/*.webp` | Кадры самой игры: `check/shots.js`, цвет `tools/shots.py` |
-| Буквы меню Sofia Sans Extra Condensed | `game/assets/fonts/fire*.woff2` | [Google Fonts](https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed), OFL, `OFL-sofia-extra.txt` |
+| Буквы меню Exo 2 Italic | `game/assets/fonts/fire.woff2` | [Google Fonts](https://fonts.google.com/specimen/Exo+2), OFL, `OFL-exo2.txt` |
+| Буквы вывесок в мире: Cinzel, Italiana, Josefin Sans, Cormorant Garamond, Great Vibes, Poiret One, Bodoni Moda, Tenor Sans | `tools/env/fonts/*.ttf` (в игру попадает только готовая картинка) | [Google Fonts](https://fonts.google.com/), лицензия OFL |
 | Буквы меню Onest | `game/assets/fonts/onest.woff2` | [Google Fonts](https://fonts.google.com/specimen/Onest), OFL, `OFL-onest.txt` |
 | Значок и окно установки | `installer/icon.ico`, `side.bmp`, `small.bmp` | `installer/icon.py` и `installer/art.py` из знака и обложки |
 
@@ -173,4 +189,4 @@
 | Камни, скалы, пни, папоротник, кусты | `game/assets/scat.bin`, `tex/scat.bc` | Модели Poly Haven, CC0: [boulder_01](https://polyhaven.com/a/boulder_01), [namaqualand_boulder_02](https://polyhaven.com/a/namaqualand_boulder_02), [namaqualand_boulder_05](https://polyhaven.com/a/namaqualand_boulder_05), [rock_moss_set_01](https://polyhaven.com/a/rock_moss_set_01), [rock_moss_set_02](https://polyhaven.com/a/rock_moss_set_02), [coast_rocks_05](https://polyhaven.com/a/coast_rocks_05), [namaqualand_cliff_01](https://polyhaven.com/a/namaqualand_cliff_01), [namaqualand_cliff_02](https://polyhaven.com/a/namaqualand_cliff_02), [coastal_cliff_02](https://polyhaven.com/a/coastal_cliff_02), [rock_face_01](https://polyhaven.com/a/rock_face_01), [mountainside](https://polyhaven.com/a/mountainside), [tree_stump_01](https://polyhaven.com/a/tree_stump_01), [dead_tree_trunk_02](https://polyhaven.com/a/dead_tree_trunk_02), [fern_02](https://polyhaven.com/a/fern_02), [shrub_02](https://polyhaven.com/a/shrub_02), [nettle_plant](https://polyhaven.com/a/nettle_plant), [modular_wooden_pier](https://polyhaven.com/a/modular_wooden_pier), [stone_fire_pit](https://polyhaven.com/a/stone_fire_pit) |
 | Пинии, кипарисы, оливы, пальмы, юкки, кактусы, акации | `game/assets/trees_sea.*`, `trees_red.*`, `leaf_*.webp`, `bark_*.jpg` | Считает `tools/land/trees.py`, формы и картинки листьев свои |
 | Дома, яхты, лайнер, городок старателей, мотель, шары, арки | `coast.js`, `desert.js`, `cottage.js`, `tunnel.js` | Считаются при загрузке, код свой |
-| Голос комментатора | `game/assets/voice/*.ogg` | Синтез речи [Piper](https://github.com/OHF-Voice/piper1-gpl), голос ru_RU-denis-medium, набор [OHF-Voice/voice-datasets](https://github.com/OHF-Voice/voice-datasets), CC0. Тексты свои |
+| Голос диктора | `game/assets/voice/*.ogg` | Синтез речи Google Gemini TTS (`gemini-3.8-flash-tts`, готовый голос Laomedeia), тексты свои, `tools/voice/lines.json`, запись `tools/voice/make.py`. Это не живой человек |

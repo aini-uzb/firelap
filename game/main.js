@@ -20,13 +20,15 @@ import { initGift, initPay } from './gift.js';
 import { initTut } from './tut.js';
 import { rims, dress } from './kit.js';
 import { fits, BEST } from './parts.js';
-import { initUI2, wear, settle, bake, packSty, unpackSty } from './ui2.js';
+import { initUI2, wear, settle, bake, packSty, unpackSty, KDF } from './ui2.js';
 import { initMenu } from './menu.js';
 import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
 import { initShop } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
+import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
+import { fxOf, wearFx } from './partfx.js'; // что детали мастерской дают в езде
 import { buildLand } from './land.js';
 import { buildCity } from './city.js';
 import * as FAST from './fast.js';
@@ -102,7 +104,8 @@ const DEFS = {
   vs: 1,
   mus: 1,
   vm: 0.8,
-  vc: 1, // голос комментатора
+  vc: 1, // громкость диктора
+  vq: 1, // и включён ли он
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -117,6 +120,15 @@ if (!store.get('v11', 0)) {
 }
 if (!CARS[OPT.car] || CARS[OPT.car].off) OPT.car = 0;
 if (CARS.find(c => c.id == OPT.main)?.off) OPT.main = null;
+{
+  // купленная машина, которую потом сняли с игры: деньги назад
+  const B = CARS.filter(c => c.off && c.pr && OPT.have?.includes(c.id));
+  if (B.length) {
+    OPT.have = OPT.have.filter(k => !B.some(c => c.id == k));
+    store.set('opt2', OPT);
+    store.set('cash', store.get('cash', 0) + B.reduce((a, c) => a + c.pr, 0));
+  }
+}
 if (!store.get('v9', 0)) {
   OPT.laps = 1;
   store.set('v9', 1);
@@ -225,7 +237,8 @@ const RV = [
   ],
   RC = RV.map(v => v[1]),
   RV0 = RV.map(v => [...v]); // прежний состав: на его места в свободном заезде встают новые машины (garage.js)
-let GAR = null,
+let PKS = null, // изюминки машин: perk.js
+  GAR = null,
   WANT = null, // какую машину везём к витрине
   BRW = null; // сборщик шейдеров: нужен и после загрузки, когда привозят новую машину
 // новые машины покупаются, прежние шесть открыты сразу
@@ -495,6 +508,7 @@ async function boot() {
     tuft: ['tuft.png', { clamp: 1, an: 2 }],
     street: ['street.webp', { clamp: 1 }],
     ...(CITY && { rooms: ['rooms.webp', { clamp: 1, an: 4 }], front: ['front.webp', { clamp: 1, an: 4 }] }),
+    ...(CITY ? { adsA: ['ads_a.webp', { clamp: 1 }], adsB: ['ads_b.webp', { clamp: 1 }], adsF: ['ads_f.webp', { clamp: 1 }], adsG: ['ads_g.webp', { clamp: 1 }] } : { adsS: ['ads_s.webp', { clamp: 1 }] }),
     fxSmoke: ['fx_smoke.webp', { clamp: 1, lin: 1, an: 1 }],
     fxFire: ['fx_fire.webp', { clamp: 1, lin: 1, an: 1 }],
     fxFireV: ['fx_fire_v.webp', { clamp: 1, lin: 1, nomip: 1, an: 1 }],
@@ -696,6 +710,7 @@ async function boot() {
     RN.over();
   };
   AR = new Arms(scene, trk, U, ARH);
+  PKS = new Perks(PKH);
   if (trk.free) {
     const G_ = trk.gr;
     CarView.gv = (x, z, y) => {
@@ -709,6 +724,7 @@ async function boot() {
     };
   }
   SO = new Solids(W, PL, trk, OPT, { scene, props: e => PL.moved.push(e), nick: nickOf });
+  PL.SO = SO;
   U.spare = () => SO.warm();
   CSH = new Crash({
     get P() {
@@ -1732,12 +1748,15 @@ function effects(dt) {
     }
   }
   for (const c of PL.cars)
-    if (c.dead && !c.wr) {
-      const v = c.speed || 0;
-      if (Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 90) {
-        if (v > 4 && Math.random() < dt * 40) puff(c.x, c.y + 0.15, c.z, c.vx * 0.2, c.vz * 0.2, 0.7, 0.26, SMK, 1.6);
-        if (Math.random() < dt * 7)
-          puff(c.x + Math.sin(c.yaw) * c.hl * 0.8, c.y + 0.8, c.z + Math.cos(c.yaw) * c.hl * 0.8, 0, 0, 0.5, 0.24, [0.2, 0.2, 0.21], 2);
+    if (c.wr && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 90) {
+      // шины визжат и дымят, пока сбитую несёт на колёсах; из-под капота идёт пар
+      const b = c.b,
+        R = b.R,
+        v = Math.hypot(b.v[0], b.v[2]);
+      if (!b.z && v > 4 && b.on && R[4] > 0.6 && Math.random() < dt * 40) puff(c.x, c.y + 0.15, c.z, c.vx * 0.2, c.vz * 0.2, 0.7, 0.26, SMK, 1.6);
+      if (c.wt < 25 && Math.random() < dt * 7) {
+        const l = c.hl * 0.75;
+        puff(b.p[0] + R[2] * l + R[1] * 0.4, b.p[1] + R[5] * l + R[4] * 0.4, b.p[2] + R[8] * l + R[7] * 0.4, 0, 0, 0.5, 0.24, [0.2, 0.2, 0.21], 2);
       }
     }
   for (const c of riv) {
@@ -1811,6 +1830,8 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
+          c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);
             c.react = 1.2;
@@ -1892,6 +1913,7 @@ function grid() {
     AR.dn = CUR?.net && CUR.dn ? 2.6 : 1;
     P.arm = [];
   }
+  PKS?.reset();
   HU?.reset();
   P.emp = P.sh = P.shH = P.fan = P.icy = 0;
   if (KC) kcEnd();
@@ -1921,10 +1943,13 @@ const LAPS = () => (M.id == 'race' ? CF('laps') : CUR?.laps && M.laps ? CUR.laps
 const NETPH = { power: 1.24, aero: 1.35, drag: 0.88, gripK: 1.04, off: 0.9, turnK: 0.7, driftK: 1.08, driftA: 1.05, tough: 1, ram: 1 };
 // в комнате у всех одна и та же основа под разными кузовами, а купленные улучшения действуют
 // u: ступень улучшения, q: ползунок настройки. Теми же формулами мастерская показывает числа
-function ride(u, q, ph) {
+// fx: прибавки деталей мастерской (fxOf)
+function ride(u0, q, ph, id = CARS[OPT.car].id, fx) {
   const N = !!CUR?.net,
-    b = ph || (N ? NETPH : CARS[OPT.car].ph);
-  return {
+    b = ph || (N ? NETPH : CARS[OPT.car].ph),
+    fav = PERK[id]?.u, // конёк машины: это улучшение у неё сильнее в полтора раза
+    u = k => u0(k) * (k == fav ? FAVK : 1);
+  const R = {
     sens: ([0.72, 1, 1.4][OPT.sens] ?? 1) * (1 + 0.05 * u('h')) * (1 + 0.15 * q('ts')),
     power: (b.power || 1) * (1 + 0.045 * u('e') + 0.018 * u('k') + 0.018 * u('m')) * (1 - 0.05 * q('tg')),
     gripK: (b.gripK || 1) * (1 + 0.024 * u('t') + 0.008 * u('m')) * (1 - 0.012 * q('td')) * (CITY ? 1.08 : 1.12),
@@ -1941,30 +1966,49 @@ function ride(u, q, ph) {
     stf: 1 - 0.18 * q('tk'),
     tough: (b.tough || 1) * (1 - 0.05 * u('a')), // полная броня: урон меньше на 40%. Раньше было 80%, и машину почти нельзя было сбить
     ram: b.ram || 1,
+    finK: b.finK || 1,
+    accK: b.accK || 1,
   };
+  return wearFx(R, fx, id);
 }
+const fxNow = (c, s) => fxOf(s || UI2.styleOf(c), KDF[c.id]);
 function tune() {
+  PKS?.clear(P);
   const s = UI2 ? UI2.styleOf(CARS[OPT.car]) : {};
-  Object.assign(P, ride(upOf, k => s[k] || 0));
+  Object.assign(P, ride(upOf, k => s[k] || 0, undefined, undefined, UI2 ? fxNow(CARS[OPT.car], s) : null));
   P.wet = GRIP[RN?.wx || 0];
   if (pv && UI2) wear(pv, CARS[OPT.car], s);
 }
 // Шансы равные: у соперника та же машина и те же восемь ступеней улучшений, что можно купить тебе, та же формула ride и тот же урон.
 // Новичок почти на заводской, гонщик вложился в две-три вещи, у профи и легенды всё на сто процентов
+// Во сколько раз сильнее: новичок и гонщик наравне, профи на 6,5 %, легенда на 16,5 %. В карьере ступень надо суметь пройти, там скорость берёт половину прибавки, а стреляют и жмут нитро так же
+// детали мастерской у соперников: у профи и легенды стоит весь обвес, у гонщика половина
+const FULL = { aero: 16, drag: 0.8, kg: -4, power: 1.8, grip: 0.8, drift: 0, off: 0, tough: 0 },
+  HALF = { aero: 7, drag: 0.4, kg: 0, power: 0.8, grip: 0.3, drift: 0, off: 0, tough: 0 };
+const EDGE = [1, 1, 1.065, 1.165],
+  edgeOf = lv => (CUR?.net ? 1 : CUR ? 1 + (EDGE[lv] - 1) / 2 : EDGE[lv]) || 1;
 function rivalTune(c, lv, i) {
   const k = CARS[RV[c.vi]?.[0]],
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
   c.up = {};
   UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
-  const R = (c.rd = ride(q => c.up[q], () => 0, k?.ph && k.ph.power ? k.ph : NETPH));
+  // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
+  const mine = CARS[OPT.car].ph,
+    ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
+  if (ph !== NETPH && mine?.power) for (const q of ['power', 'drag', 'finK', 'accK', 'gripK', 'turnK', 'aero']) ph[q] = (ph[q] || 1) + ((mine[q] || 1) - (ph[q] || 1)) * 0.75;
+  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', lv > 1 ? FULL : lv ? HALF : null));
+  c.finK = R.finK;
+  c.accK = R.accK;
   c.pw = R.power;
   c.dragK = R.drag;
   c.crn = Math.sqrt(R.gripK / 1.08);
   c.brkQ = R.brkK / 1.45;
   c.nosP = R.nosP;
   c.nosK = R.nosK;
-  c.tough = R.tough;
+  // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
+  c.edge = c.hunt ? 1 : edgeOf(lv);
+  c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
   if (g?.L) {
@@ -2046,6 +2090,12 @@ const NET = new Net({
     };
     paused = false;
     $('over').hidden = true;
+    // хозяин начал гонку, а у тебя открыты настройки или справка: закрываем, иначе они останутся поверх гонки
+    if (!$('sets').hidden) UI2.closeSets();
+    if (!$('how').hidden) TUT.close();
+    if (!$('book').hidden) BOOK.close();
+    $('acc').hidden = true;
+    document.activeElement?.blur?.();
     snd.start();
     SC?.reveal(CUR.n, CUR.t);
     grid();
@@ -2065,7 +2115,8 @@ const NET = new Net({
     if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
     if (big > 1) {
       const l = Math.hypot(vx, vz) || 1;
-      return armMe(big == 2 ? 0 : 2, { name: NET.name(f), net: 1 }, vx / l, vz / l, dm, kk ?? (big == 2 ? 0 : 2));
+      // стрелок это машина друга: приборы показывают, с какой стороны прилетело
+      return armMe(big == 2 ? 0 : 2, { name: NET.name(f), net: 1, x: f.car?.x, z: f.car?.z }, vx / l, vz / l, dm, kk ?? (big == 2 ? 0 : 2));
     }
     P.dmg = 1;
     crashMe(vx, vz, big, NET.name(f), kk > 10 ? kk : undefined);
@@ -2946,6 +2997,7 @@ addEventListener('keydown', e => {
   if (KC && KC.t > 0.35 && /^(Enter|Space)$/.test(e.code)) kcEnd();
   if (e.code == 'KeyQ') swapArm();
   if (e.code == 'KeyZ') dropArm();
+  if (e.code == 'KeyV') perkGo();
   if (e.code == 'KeyF' && !CUR?.net && st == 'race') UI2.photo(UI2.ph.on ? 0 : 1);
   {
     const m = /^Digit([1-6])$/.exec(e.code);
@@ -2983,6 +3035,11 @@ function nextCam() {
 let stuT = 0,
   stuH = 0;
 function unstick(dt) {
+  if (P.lost > 0.6 && st == 'race' && !P.wr && !KC && !window.__free) {
+    // взрывом или с трамплина занесло за ограду: сразу обратно на дорогу
+    P.lost = stuT = stuH = 0;
+    return reset();
+  }
   if (
     st != 'race' ||
     P.wr ||
@@ -3013,8 +3070,7 @@ function unstick(dt) {
     stuH = 1;
     msg('Застрял?', touch ? 'Сейчас вернём на трассу' : 'R вернёт на трассу', 1.6);
   }
-  if (stuT > (P.oS ? 2.6 : 4.2)) {
-    // за выбитой оградой возвращаем раньше
+  if (stuT > 4.2) {
     stuT = stuH = 0;
     reset();
   }
@@ -3103,6 +3159,7 @@ function input() {
       ed(12, swapArm);
       ed(13, () => dropArm());
       ed(8, () => P.wr || reset());
+      ed(10, perkGo);
     }
     if (st == 'race' || st == 'grid') ed(9, () => pause());
   }
@@ -4032,11 +4089,12 @@ function dodge() {
   let w = trk.line[Math.floor(((P.s + P.speed * 0.8) % trk.L) / trk.ds) % trk.N],
     o = 0;
   for (const c of [...PL.cars, ...riv]) {
-    if (c.wr || c.out || c.hunt) continue;
+    if ((c.wr && !c.tr) || c.out || c.hunt) continue;
     let g = c.s - P.s;
     if (g < -trk.L / 2) g += trk.L;
-    if (g > -2 && g < (c.onc ? 95 : 45) && Math.abs(c.d - (w + o)) < (c.hw || 1) + 1.6) {
-      const e = (c.hw || 1) + 2.1;
+    const hw = (c.wr && c.ew) || c.hw || 1;
+    if (g > -2 && g < (c.onc ? 95 : 45) && Math.abs(c.d - (w + o)) < hw + 1.6) {
+      const e = hw + 2.1;
       let t = c.d + (w + o >= c.d ? e : -e);
       if (Math.abs(t) > 7.4) t = c.d - (w + o >= c.d ? e : -e);
       o = t - w;
@@ -4096,8 +4154,8 @@ const ARH = {
   y: c => yOf(c),
   back: () => (lookB() ? 1 : 0),
   show: () => !!KC || !!P.wr,
-  gap: () => [4, 2.8, 2, 1.6][CF('lvl')] ?? 2.8, // не чаще раза в столько секунд все вместе целятся в тебя
-  cool: () => [3.2, 2.3, 1.6, 1.2][CF('lvl')] ?? 2,
+  gap: () => [4, 2.8, 2.2, 1.5][CF('lvl')] ?? 2.8, // не чаще раза в столько секунд все вместе целятся в тебя
+  cool: () => [3.2, 2.3, 1.1, 0.6][CF('lvl')] ?? 2,
   lvl: () => CF('lvl'),
   shot(c, k, tg, bk) {
     const d = c === P ? 0 : Math.hypot(c.x - P.x, c.z - P.z);
@@ -4188,8 +4246,9 @@ const ARH = {
         }
         continue;
       }
-      const b = c.b,
-        k = 1 - D / z.R,
+      const b = c.b;
+      b.wake();
+      const k = 1 - D / z.R,
         sw = (6 + 16 * k) * dt;
       b.v[0] += (dx / D) * (20 + 34 * k) * dt + (dz / D) * sw;
       b.v[2] += (dz / D) * (20 + 34 * k) * dt - (dx / D) * sw;
@@ -4279,11 +4338,7 @@ const ARH = {
     for (const c of PL.cars) {
       if (c.wr || c.dead || z.did.has(c) || Math.hypot(c.x - z.x, c.z - z.z) > z.r) continue;
       z.did.add(c);
-      if (trk.free) {
-        c.dead = 1;
-        c.sp = 1;
-        c.w = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2);
-      }
+      PL.spin(c, (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2));
     }
   },
   sent(c, k, back, z) {
@@ -4781,6 +4836,129 @@ function doubleNos(f) {
     if (D < 11) ARH.wave(c, P, dx / D, dz / D, 0.55);
   }
 }
+// ---------- изюминка машины: perk.js решает, что и когда, здесь только руки: оружие, звук и картинка
+const perkGo = () => {
+  if (st != 'race' || P.wr || !PKS || KC || halt()) return;
+  if (!PKS.go(P)) snd.UIS.empty();
+};
+const PKH = {
+  cars: () => [P, ...riv],
+  idOf: c => (c === P ? CARS[OPT.car].id : c.isNet ? null : CARS[RV[c.vi]?.[0]]?.id),
+  lvl: () => CF('lvl') | 0,
+  steer: () => I.st,
+  spin: c => spin360(c),
+  armed: () => !!AR?.on,
+  gap: (a, b) => AR.gapTo(a, b),
+  // щит и призрак короче обычных. Другу уходит то же самое с длительностью
+  shield(c, t) {
+    c.sh = Math.max(c.sh || 0, t);
+    c.shT = c.shH = 0;
+    if (c === P && CUR?.net) NET.arm(5, 1 + t, null);
+  },
+  ghost(c, t) {
+    c.fan = Math.max(c.fan || 0, t);
+    c.ghost = Math.max(c.ghost || 0, t);
+    if (c === P && CUR?.net) NET.arm(9, 1 + t, null);
+  },
+  cast(c, k, b) {
+    const me = c === P;
+    let z = null;
+    if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
+    else if (k == 7) z = AR.storm(c, b);
+    else AR.use(c, k, b, null);
+    if (Math.hypot(c.x - P.x, c.z - P.z) < 170) snd.arm(k, 0.8, me ? null : c, b);
+    castFx(c, k, b);
+    if (me && CUR?.net) NET.arm(k, b, z);
+  },
+  // всё, что летит в машину, теряет её из виду
+  jam(c) {
+    let n = 0;
+    for (const p of [...AR.shots, ...AR.q]) {
+      if (p.tg !== c) continue;
+      n++;
+      p.tg = null;
+      p.fr = 0;
+      p.win = null;
+      if (p.x == null) continue;
+      p.l = Math.min(p.l, 0.7);
+      p.h += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
+      VX.pop(p.x, p.y, p.z, p.k, 1.1);
+    }
+    return n;
+  },
+  threat: c => AR.shots.some(p => p.tg === c && Math.hypot(p.x - c.x, p.z - c.z) < 36),
+  side: c => [P, ...riv].some(o => o !== c && !o.wr && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 4.6),
+  near(c, k, b) {
+    const ok = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0),
+      g = o => AR.gapTo(c, o) * (b ? -1 : 1);
+    if (k == 6) return [P, ...riv].find(o => ok(o) && Math.hypot(o.x - c.x, o.z - c.z) < 14 && (!b || g(o) > 0));
+    if (k == 7) return [P, ...riv].find(o => ok(o) && o.dist > c.dist + 25);
+    if (k == 10 || k == 14) return [P, ...riv].find(o => ok(o) && g(o) > 8 && g(o) < 55 && Math.abs((o.d || 0) - (c.d || 0)) < 5);
+    return AR.pick(c, k, b, { 2: 420, 13: 70, 15: 210 }[k] || 100, k == 13 ? 0.17 : 0.55, CF('lvl') | 0);
+  },
+  straight(c) {
+    const i = Math.floor(c.s / trk.ds);
+    if (!(c.v > 9)) return false;
+    for (let q = 0; q < c.v * 1.6; q += 8) if (Math.abs(trk.lk[(i + Math.round(q / trk.ds)) % trk.N]) > 0.0035) return false;
+    return true;
+  },
+  full(c) {
+    HU?.perk('full');
+    snd.UIS.slotin();
+  },
+  fx(c, p, C, kind) {
+    const D = Math.hypot(c.x - P.x, c.z - P.z),
+      me = c === P,
+      y = yOf(c);
+    if (D > 170) return;
+    if (!p.arm) {
+      VX.hoop(c.x, y + 0.7, c.z, c.yaw, 1.1, 2.6, C, 0.34, 0.05, { vx: c.vx, vz: c.vz });
+      VX.ring(c.x, y, c.z, p.hop ? 9 : 6, C.map(v => v * 0.45), 0.4, { vx: c.vx * 0.5, vz: c.vz * 0.5 });
+      VX.sp(c.x, y + 0.25, c.z, c.vx * 0.6, c.vz * 0.6, 18, 8, C, y + 0.02, 0.5, 0.4);
+    }
+    if (p.hop) VX.dust(c.x, y + 0.1, c.z, 9, 6, 0.8, 0.8);
+    const at = me ? null : { x: c.x, z: c.z };
+    if (p.dash && !p.dash[2]) snd.play('non2', me ? 0.8 : 0.4, at || {});
+    if (p.hop) snd.play('non2', me ? 0.65 : 0.35, { r: 1.3, ...(at || {}) });
+    if (p.sh && D < 90) snd.arm(5, 0.7, me ? null : c, 0);
+    if (p.gh && D < 90) snd.arm(9, 0.7, me ? null : c, 0);
+    if (p.side) snd.play('f_chirp0', 0.7, at || {});
+    if (!me) return;
+    snd.UIS.whoosh(0.7);
+    rumble(0.6, 0.5, 200);
+    feed(p.n, 't');
+    HU?.perk('go');
+    stat('perk', 1);
+    if (TUT?.on) TG.perk = 1;
+  },
+  kick(c, a) {
+    if (c === P && !calm) {
+      shake = Math.min(1, shake + Math.min(0.5, a * 0.018));
+      camUpdate.kick = 1;
+    }
+    if (c.pk?.dash?.[2]) snd.play('non2', c === P ? 0.95 : 0.4, c === P ? {} : { x: c.x, z: c.z });
+  },
+  flame(c, dt) {
+    const v = VX.hk.vOf(c);
+    if (v) v.fire = Math.max(v.fire || 0, 1.3);
+  },
+  hover(c, dt) {
+    if (Math.hypot(c.x - P.x, c.z - P.z) > 90 || Math.random() > dt * 45) return;
+    const y = yOf(c);
+    VX.embers(c.x + (Math.random() - 0.5) * 1.6, y + 0.1, c.z + (Math.random() - 0.5) * 3, 2, 2.5, [0.6, 0.9, 2.6], c.vx * 0.8, c.vz * 0.8);
+  },
+  smoke(c, dt) {
+    if (Math.hypot(c.x - P.x, c.z - P.z) > 150) return;
+    c.smQ = (c.smQ || 0) + dt * 40;
+    const sx = Math.sin(c.yaw),
+      sz = Math.cos(c.yaw),
+      y = yOf(c);
+    for (; c.smQ > 1; c.smQ--) {
+      const s = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9);
+      puff(c.x - sx * 2.2 + sz * s, y + 0.35, c.z - sz * 2.2 - sx * s, c.vx * 0.25 + sz * s * 2, c.vz * 0.25 - sx * s * 2, 1.15, c === P ? 0.34 : 0.5, [0.55, 0.52, 0.6], 1.7);
+    }
+  },
+};
 function dropArm(j = 0) {
   if (st != 'race' || P.wr || !AR?.on) return;
   const k = AR.drop(P, j);
@@ -4901,7 +5079,7 @@ function step(dt) {
     c.step(
       dt,
       go ? tRace : 0,
-      [P, ...riv, ...PL.cars].filter(q => !q.wr && !q.out),
+      [P, ...riv, ...PL.cars].filter(q => (!q.wr || q.tr) && !q.out), // сбитые машины города лежат на дороге: их объезжают
       tRace,
     );
     if (c.wreckNow) {
@@ -5089,6 +5267,7 @@ function step(dt) {
   nitroFx(dt);
   airStep(dt);
   spinStep(dt);
+  PKS?.step(dt, st == 'race');
   effects(dt);
   vfxStep(dt);
 }
@@ -5100,7 +5279,8 @@ const dm3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // Предупреждение «в тебя летит»: корма наливается красным с той стороны, откуда беда. Сам снаряд не показываем.
 // Чем он ближе, тем краснее и тем чаще моргает. Список угроз собирает hud.js (incoming)
 let ftD = 0.016,
-  thP = 0;
+  thP = 0,
+  thR = 0;
 function threat(y) {
   if (st != 'race' || P.wr || KC) return;
   let b = null;
@@ -5120,8 +5300,15 @@ function threat(y) {
     d = Math.sin(b.w - P.yaw) * 1.1,
     X = P.x + sy * s * (L - 0.1) + cy * d,
     Z = P.z + cy * s * (L - 0.1) - sy * d;
-  FXL.wave(P.x, y + 0.06, P.z, 0.35, 7, 0.5 + 0.35 * n, dm3(C, k * 0.75), 0, b.w + Math.PI, -2.2);
-  FXL.glow(X, y + 0.55, Z, 3.2 + 1.8 * n, dm3(C, k * 0.9));
+  FXL.wave(P.x, y + 0.06, P.z, 0.3, 4, 0.2 + 0.12 * n, dm3(C, k * 0.9), 0, b.w + Math.PI, -2.2);
+  // дуги бегут по дороге к машине с той стороны, откуда летит
+  thR = (thR + ftD * (0.9 + 2.2 * n)) % 1;
+  if (!calm)
+    for (let i = 0; i < 3; i++) {
+      const q = (thR + i / 3) % 1;
+      FXL.wave(P.x, y + 0.06, P.z, 0.7 + 6.5 * (1 - q), 9, 0.1 + 0.1 * q, dm3(C, b.o * (0.6 + 0.9 * n) * Math.sin(q * 3.1416) ** 0.7), 0, b.w + Math.PI, -1.5);
+    }
+  FXL.glow(X, y + 0.55, Z, 2.8 + 1.4 * n, dm3(C, k * 0.95));
 }
 // вспышки каждого кадра: свет под снарядами, полосы скорости, искры днища и заноса
 function vfxStep(dt) {
@@ -5225,12 +5412,16 @@ function street(e) {
     dentAt(pv, (P.x + c.x) / 2, y + 0.5, (P.z + c.z) / 2, nx, nz, clamp(rv * 0.006, 0.015, 0.12) * (P.tough || 1));
     shake = Math.min(1, shake + rv * 0.03);
     if (!mine) return;
-    RUN.tram++;
-    stat('tram', 1);
-    const head = c.onc && P.fwd > 0,
-      big = c.k == 'B';
+    const again = e[5]; // уже сбитую бьём снова: урон настоящий, а трюки и награда только за первый раз
+    if (!again) {
+      RUN.tram++;
+      stat('tram', 1);
+    }
+    const big = c.k == 'B';
     const dead = hurt(rv, (big ? 0.018 : 0.011) / Math.sqrt(P.ram || 1));
-    if (P.nosOn && P.speed > 38) {
+    if (again) {
+      if (dead) crashMe(nx * 3, nz * 3, rv > 46 || big, big ? 'автобус' : null);
+    } else if (P.nosOn && P.speed > 38) {
       P.nos = Math.min(1, P.nos + 0.03);
       trick('Снёс', 150);
       slow = 0.35;
@@ -5269,6 +5460,16 @@ function street(e) {
     if (Math.hypot(c.x - P.x, c.z - P.z) < 60) {
       snd.car(Math.min(7, k[3] * 0.7), c);
       sparks(k[0], k[1], k[2], c.b.v[0], c.b.v[2], 6, 4);
+    }
+  } else if (t == 'civ') {
+    // обычная машина ломается: стекло сыплется, фара гаснет, деталь отлетает
+    const [, , k, , x, y, z, v] = e,
+      g = c.b?.g ?? c.y ?? 0;
+    if (Math.hypot(x - P.x, z - P.z) > 90) return;
+    if (k == 'p') (snd.play('car', 0.5, { n: 4, r: 0.8, ...snd.near(c) }), debris(x, y, z, (c.vx || 0) * 0.6, (c.vz || 0) * 0.6, 4, c.col, g));
+    else {
+      snd.play('glass', k == 'g' ? 0.55 : 0.3, { n: 2, r: k == 'g' ? 1 : 1.35, ...snd.near(c) });
+      GS.burst(x, y + (k == 'g' ? 0.35 : 0), z, (c.vx || 0) * 0.7, (c.vz || 0) * 0.7, g, { n: k == 'g' ? 26 : 9, w: k == 'g' ? 1.1 : 0.3 });
     }
   } else if (t == 'prop') {
     snd.prop(c.t, e[2], c);
@@ -6113,7 +6314,7 @@ function camIn(p) {
   if (trk.free) {
     const c = P.wr || KC ? cc.p : P,
       h = p.y - trk.gy(p.x, p.z),
-      k = P.oS && !KC && !P.wr ? 1 : trk.gr.see(c.x, c.z, p.x, p.z, Math.max(0, h - 0.9)), // за выбитой оградой стен нет
+      k = trk.gr.see(c.x, c.z, p.x, p.z, Math.max(0, h - 0.9)),
       t = Math.max(0.16, k < 1 ? k - 0.06 : 1);
     cc.oc = t < (cc.oc ?? 1) ? t : Math.min(1, (cc.oc ?? 1) + (t - (cc.oc ?? 1)) * 0.07);
     if (cc.oc < 0.995) {
@@ -6128,7 +6329,7 @@ function camIn(p) {
   }
   const l = locate(trk, p.x, p.z, P.s),
     f = frame(trk, l.s, clF),
-    w = (l.d > 0 ? f.wl : f.wr) + (P.oS && !KC ? 8 : -0.75);
+    w = (l.d > 0 ? f.wl : f.wr) - 0.75;
   if (Math.abs(l.d) > w && Math.abs(l.d) < w + 30) {
     const d = Math.sign(l.d) * w - l.d;
     p.x += f.tz * d;
@@ -6665,7 +6866,20 @@ function ui() {
     NET,
     snd,
     upOf,
+    upsOf: id => k => (UPG[id] || {})[k] || 0,
     ride,
+    fxNow,
+    // числа машины как в паспорте вместе с тем, что уже куплено и стоит на ней
+    real(i, st) {
+      const c = CARS[i],
+        Z = c.rl;
+      if (!Z) return null;
+      const no = () => 0,
+        b = ride(no, no, c.ph, c.id),
+        n = ride(this.upsOf(c.id), no, c.ph, c.id, fxNow(c, st)),
+        p = n.power / b.power;
+      return { hp: Z[0] * p * (n.kgT / Z[1]), kg: n.kgT, s: Z[2] / p ** 0.7, v: Z[3] * Math.cbrt((p * b.drag) / n.drag), dr: Z[4] };
+    },
     nextCar,
     // куда идёт выбор: новая машина ещё едет к витрине, а имя и числа уже её
     want: () => WANT ?? OPT.car,
@@ -6902,7 +7116,7 @@ function ui() {
     perf: perfInfo,
     apply(k) {
       if (/vol|mus|^v[esm]$/.test(k)) snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
-      if (k == 'vc') ((VO.vol = OPT.vc), VO.reset(), VO.say('go'));
+      if (k == 'vc' || k == 'vq') ((VO.vol = OPT.vq ? OPT.vc : 0), VO.reset(), VO.say('go'));
       if (/bri|mbl|blm/.test(k)) setPost();
       if (k == 'tod' || k == 'wet') wetSet();
       if (k == 'rv') raceSub(), st == 'menu' && headUI();
@@ -6916,7 +7130,7 @@ function ui() {
   UI2 = initUI2(UX);
   bake.wait = () => st == 'menu' && !!window.ready;
   snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
-  VO.vol = OPT.vc ?? 1;
+  VO.vol = OPT.vq ? (OPT.vc ?? 1) : 0;
   setPost();
   paintUp(pv, CARS[OPT.car]);
   UX.SC = SC = initScene(sceneHooks());
@@ -7034,6 +7248,7 @@ function makeHud() {
     pv: () => pv,
     riv: () => riv,
     AR: () => AR,
+    PK: () => PKS,
     trk: () => trk,
     st: () => st,
     KC: () => KC,
@@ -7337,6 +7552,10 @@ window.__g = {
   get AR() {
     return AR;
   },
+  get PKS() {
+    return PKS;
+  },
+  perkGo,
   fireArm,
   get loose() {
     return loose;

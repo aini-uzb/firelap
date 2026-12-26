@@ -31,12 +31,18 @@ export class Garage {
       this.jobs.set(
         i,
         (async () => {
-          const c = CARS[i];
-          await Promise.all([Cargo.need(c.id, 0), window.__test || !this.g.snd.ready ? 0 : voice(this.g.snd, c.snd || c.id)]);
-          if (!this.g.pvs[i]) {
-            const v = this.g.make(i);
-            v.root.visible = false;
-            await this.warm(v);
+          const c = CARS[i],
+            // файл держим с той же минуты, как он пришёл: пока готовится голос мотора, быстрое листание гаража выбрасывало его из памяти, и машина не появлялась
+            got = Cargo.need(c.id, 0).then(p => (Cargo.hold(p), p));
+          try {
+            await Promise.all([got, window.__test || !this.g.snd.ready ? 0 : voice(this.g.snd, c.snd || c.id)]);
+            if (!this.g.pvs[i]) {
+              const v = this.g.make(i);
+              v.root.visible = false;
+              await this.warm(v);
+            }
+          } finally {
+            got.then(Cargo.free, () => {});
           }
           return true;
         })()

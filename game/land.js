@@ -615,10 +615,6 @@ export async function buildLand(trk, A, Q) {
     }
   }
   rails(SEC, split);
-  trk.ext = [new Float32Array(N), new Float32Array(N)]; // выбитая секция: насколько дальше здесь край
-  const open = (s, on) => {
-    for (const q of [s.i, s.i + 1]) trk.ext[s.sd][q % N] = on ? room[s.sd][s.i] : 0;
-  };
   // ---------- арка, трибуны, баннеры, трамплины
   const one = V(1, 1, 1),
     at = (i, d, dy = 0, ry = 0, sc = one) => {
@@ -645,7 +641,7 @@ export async function buildLand(trk, A, Q) {
     return u * L;
   });
   const conc = fx(new T.MeshStandardMaterial({ color: 0x8f8c86, roughness: 0.95 }), { key: 'std' });
-  const st = stage({ S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR });
+  const st = stage({ A, S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR });
   await pause();
   const upd = forest(trees, {
     A,
@@ -741,7 +737,7 @@ export async function buildLand(trk, A, Q) {
     ease: (q, k = 1) => (W.k = k),
     bare: on => tiles.forEach(t => (t.o.castShadow = !on && !Q.lo)), // земля сама от дождя не закрывает
     solid,
-    fence: { sec: SEC, room, open },
+    fence: { sec: SEC, room },
     spare: [],
     treeHide: upd.hide,
     treeRefs: upd.refs,

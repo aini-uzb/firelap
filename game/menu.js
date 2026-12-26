@@ -1,7 +1,9 @@
 // Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, Deck, Pick } from './glass.js';
+import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
+import { DRIVE } from './real.js';
+import { PERK, ICON, kindOf } from './perk.js';
 import { initPages, MAPS } from './pages.js';
 import { Fx, glowLine, ring } from './glow.js';
 
@@ -154,6 +156,7 @@ export function initMenu(g) {
       cashV = cashTo = to;
       e.textContent = rub(to);
     }
+    e.parentNode.classList.toggle('rich', to >= 1e6); // длинный счёт: вкладки чуть плотнее, имя гонщика целиком
   };
   const cashStep = dt => {
     const to = g.cash();
@@ -161,6 +164,7 @@ export function initMenu(g) {
     if (to !== cashTo) {
       cashFx(to - cashTo);
       cashTo = to;
+      $('xcash').parentNode.classList.toggle('rich', to >= 1e6);
     }
     if (cashV === to) return;
     cashV += (to - cashV) * Math.min(1, dt * 9);
@@ -172,6 +176,7 @@ export function initMenu(g) {
     const e = $('xnote');
     e.textContent = t;
     e.hidden = false;
+    e.style.top = $('gift')?.children.length ? '25rem' : ''; // наверху карточка награды: подпись ниже неё
     if (!calm) e.animate([{ translate: '0 -1.4rem', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.9,.2,1)' });
     clearTimeout(noteT);
     noteT = setTimeout(() => (e.hidden = true), 3400);
@@ -254,26 +259,31 @@ export function initMenu(g) {
     carN = el('h2', 'x-name'),
     carK = el('p', 'x-kind'),
     carS = el('p', 'x-text'),
+    carP = el('div', 'x-perk'), // изюминка машины и её конёк
     carBy = el('p', 'x-by'), // кто сделал модель: этого требует её лицензия
-    barB = el('div', 'x-stats');
+    barB = el('div', 'x-stats'),
+    carF = el('div', 'g-real'), // паспорт машины: силы, масса, разгон, максимум, привод
+    carUps = el('p', 'x-text'),
+    carPaint = el('div', 'g-paint');
   barB.append(...bars.map(b => b.d));
+  // слева имя и изюминка, справа паспорт и краска, под машиной полоски и кнопки. Плит нет: видно всю машину
   {
-    const p = el('div', 'x-pane');
-    p.append(carN, carK, carS, barB, carBy);
+    const p = el('div', 'g-id');
+    p.append(carN, carK, carS, carP, carBy);
     fill('car', 'l', p);
+    fill('car', 'r', carF, carPaint);
   }
-  const carPaint = el('div'),
-    carMain = key('Сделать основной', () => {
+  const carMain = key('Сделать основной', () => {
       g.setMain();
       M.cars();
-    }, 'r'),
-    carShop = key('В мастерскую', () => M.open('shop'), 'r'),
-    carUps = el('p', 'x-text');
-  {
-    const p = el('div', 'x-pane');
-    p.append(carPaint, carUps);
-    fill('car', 'r', p, carShop, carMain);
-  }
+    }, 'mid'),
+    carShop = key('Улучшить', () => M.open('shop'), 'mid'),
+    carBuy = key('Купить', () => buyCar(), 'main mid'),
+    carBand = el('div', 'g-band'),
+    carAct = el('div', 'g-act');
+  carAct.append(carBuy, carShop, carMain);
+  carBand.append(barB, carAct);
+  page('car').append(carBand);
   // карточка: портрет приходит, когда до карточки доходит очередь быть на виду
   const cardOf = c => {
     const b = el('button', 'x-photo');
@@ -285,10 +295,18 @@ export function initMenu(g) {
   let VIS = LIVE; // что в ленте: все или отобранные
   const cards = new Map(LIVE.map(c => [c, cardOf(c)]));
   const Dcar = new Deck($('xcars'), {
-    w: 21,
-    side: 0,
+    w: 17,
+    gap: 0.7,
+    side: 16.2, // слева от карточек кнопка гонки
     on: i => g.pick(CARS.indexOf(VIS[i])),
-    act: () => $('xgo').click(),
+    // второе нажатие только подтверждает выбор. Гонка и покупка бывают лишь по своей кнопке
+    act: () => {
+      const i = g.want(),
+        c = CARS[i];
+      if (!g.has(i)) return M.note('«' + c.name + '» ещё не куплена: кнопка с ценой под машиной');
+      SC.flash(0.12);
+      M.note(c.name + ': выбрана на гонку');
+    },
     see: b => faceOf(b),
   });
   // портреты прежних машин лежат одной лентой assets/cards.jpg, у новых свой файл рядом с машиной
@@ -413,15 +431,25 @@ export function initMenu(g) {
       n = VIS.length;
     return i < 0 ? [] : [1, -1, 2].filter(d => Math.abs(d) < n).map(d => CARS.indexOf(VIS[(i + d + n) % n]));
   };
-  // главная кнопка в «Машинах»: своя едет в гонку, чужую сначала покупают
+  // главная кнопка в гараже: только гонка. Покупка и улучшение: свои кнопки под машиной
   const buyKey = () => {
     const i = g.want(),
       c = CARS[i],
-      m = MODES[OPT.mode] || MODES[0];
-    $('xgo').classList.remove('poor');
-    if (g.has(i)) return main(m.id == 'race' ? 'Гонка' : m.n, true);
-    const p = c.pr - g.cash();
-    main(p > 0 ? 'Не хватает ' + rub(p) : 'Купить за ' + rub(c.pr), true, p > 0 ? 'Цена ' + rub(c.pr) + '. Деньги дают за заезды, трюки и карьеру' : 'Останется у тебя навсегда', () => {
+      m = MODES[OPT.mode] || MODES[0],
+      has = g.has(i),
+      p = c.pr - g.cash();
+    main(m.id == 'race' ? 'Гонка' : m.n, has);
+    carBuy.hidden = has;
+    carShop.hidden = carMain.hidden = !has;
+    if (!has) label(carBuy, p > 0 ? 'Не хватает ' + rub(p) : 'Купить за ' + rub(c.pr));
+    carBuy.classList.toggle('poor', !has && p > 0);
+  };
+  const buyCar = () => {
+    const i = g.want(),
+      c = CARS[i],
+      p = c.pr - g.cash();
+    if (p > 0) return M.poor(), M.note('Не хватает ' + rub(p) + '. Деньги дают за заезды, трюки и карьеру');
+    M.buyAsk(c.name, c.pr, () => {
       if (!g.buyCar(i)) return M.poor(), M.note('Не хватает ' + rub(c.pr - g.cash()));
       UIS.buy('car');
       SC.flash(0.45);
@@ -431,18 +459,33 @@ export function initMenu(g) {
       M.cars();
       M.note(c.name + ' теперь твоя');
     });
-    $('xgo').classList.toggle('poor', p > 0);
   };
-  M.stBars = c => {
-    // пять характеристик: заводские числа и купленные улучшения
-    const u = g.upOf;
+  const STFAV = { w: 0, e: 1, k: 1, m: 1, n: 1, t: 2, h: 2, b: 2, d: 3, a: 4 }; // какой полоске помогает улучшение
+  M.stBars = (c, up = g.upsOf(c.id), fx = g.fxNow(c)) => {
+    // пять характеристик: заводские числа и купленные улучшения. До сотни дорастает только конёк машины,
+    // остальное упирается в её характер: на полной прокачке машины остаются разными
+    const f = PERK[c.id]?.u,
+      u = k => up(k) / UPM,
+      top = STFAV[f];
     return [
-      u('w') * 1.6 + u('e') * 0.8,
-      (u('e') + u('k') * 0.6 + u('m') * 0.6) * 1.7,
-      (u('t') + u('h')) * 2.2,
-      u('d') * 3.4,
-      u('a') * 3.6,
-    ].map((v, i) => Math.min(100, c.st[i] + v));
+      u('w') * 0.65 + u('e') * 0.35,
+      u('e') * 0.45 + u('k') * 0.3 + u('m') * 0.25,
+      u('t') * 0.5 + u('h') * 0.3 + u('b') * 0.2,
+      u('d'),
+      u('a'),
+    ].map((v, i) => cl(c.st[i] + ((i == top ? 100 : c.st[i] + (97 - c.st[i]) * 0.5) - c.st[i]) * v + fxBar(fx)[i], 1, 100));
+  };
+  // детали мастерской двигают полоски на одно-три деления
+  const fxBar = o => (o ? [o.power * 0.4 - o.drag * 0.7, o.power * 0.9 - o.kg * 0.06, o.aero * 0.14 + o.grip * 1.2 - o.kg * 0.04, o.drift * 1.2 + o.power * 0.2, o.kg * 0.05 - o.tough] : [0, 0, 0, 0, 0]);
+  const passport = () => {
+    const R = g.real(g.want()),
+      row = (v, t) => {
+        const d = el('div');
+        d.append(el('b', '', v), el('span', '', t));
+        return d;
+      };
+    carF.hidden = !R;
+    if (R) carF.replaceChildren(row(Math.round(R.hp).toLocaleString('ru'), 'л.с.'), row(R.s.toFixed(1).replace('.', ','), 'с до сотни'), row(Math.round(R.v), 'км/ч'), row(Math.round(R.kg).toLocaleString('ru'), 'кг'), row(DRIVE[R.dr], 'привод'));
   };
   M.cars = () => {
     const c = CARS[g.want()],
@@ -452,6 +495,15 @@ export function initMenu(g) {
     carN.textContent = c.name;
     carK.textContent = c.kind;
     carS.textContent = c.sub;
+    {
+      const k = PERK[c.id];
+      carP.hidden = !k;
+      if (k) {
+        carP.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICON[kindOf(k)]}"/></svg>`;
+        carP.append(el('b', '', k.n), el('kbd', '', 'V'), el('span', '', k.t[0].toUpperCase() + k.t.slice(1)));
+        carS.hidden = true;
+      }
+    }
     carBy.replaceChildren();
     carBy.hidden = !c.by;
     if (c.by) {
@@ -461,7 +513,10 @@ export function initMenu(g) {
       carBy.append('Модель: ', a, ', ' + c.by[1]);
     }
     $('xcarn').textContent = c.name;
+    passport();
+    const fav = STFAV[PERK[c.id]?.u];
     M.stBars(c).forEach((v, i) => {
+      bars[i].d.classList.toggle('fav', i == fav); // конёк машины: растёт до сотни
       bars[i].c.put(v / 100);
       bars[i].v.textContent = Math.round(v);
     });
@@ -480,8 +535,8 @@ export function initMenu(g) {
     }
     if (tab == 'car') buyKey();
     const up = UPS.reduce((a, x) => a + (x[0] == 'g' ? 0 : g.upOf(x[0])), 0);
-    carUps.textContent = up ? 'Улучшений стоит: ' + up + ' из ' + (UPS.length - 1) * UPM : 'Мотор пока заводской';
-    carPaint.replaceChildren(c.g.livery ? group('Раскраска', el('p', 'x-text', 'Гоночная, с завода. Краска ей не нужна')) : group('Краска', paints()));
+    carUps.textContent = up ? 'Улучшений ' + up + ' из ' + (UPS.length - 1) * UPM : '';
+    carPaint.replaceChildren(c.g.livery ? group('Раскраска', el('p', 'x-text', 'Гоночная, с завода. Краска ей не нужна')) : group('Краска', paints()), carUps);
     M.hub();
     SHOP?.car();
   };
@@ -1102,19 +1157,21 @@ export function initMenu(g) {
   // ---------- короткий вопрос поверх всего. Сначала выделен спокойный ответ
   const ask = $('ask');
   let askFrom = null;
-  M.ask = (t, yes, no, fn) => {
+  // перед любой покупкой: что, за сколько и согласие
+  M.buyAsk = (n, p, fn) => M.ask('«' + n + '» за ' + rub(p) + '. Купить?', 'Купить', 'Отмена', fn, 1);
+  M.ask = (t, yes, no, fn, go) => {
     if (!ask.hidden) return;
     askFrom = document.activeElement;
     $('askt').textContent = t;
-    const n = key(no, () => M.askClose(), 'main mid'),
+    const n = key(no, () => M.askClose(), go ? 'mid' : 'main mid'),
       y = key(yes, () => {
         M.askClose();
         fn();
-      }, 'mid');
-    ask.querySelector('.x-askb').replaceChildren(n, y);
+      }, go ? 'main mid' : 'mid');
+    ask.querySelector('.x-askb').replaceChildren(...(go ? [y, n] : [n, y]));
     ask.hidden = false;
     if (!calm) ask.firstElementChild.animate([{ opacity: 0, translate: '0 -2.4rem' }, {}], { duration: 190, easing: 'cubic-bezier(.2,.9,.2,1)' });
-    n.focus();
+    (go ? y : n).focus();
   };
   M.askClose = () => {
     ask.hidden = true;
@@ -1184,7 +1241,7 @@ export function initMenu(g) {
     'wheel',
     e => {
       if (e.target.closest('.x-pane,.x-list,.x-deck,.x-con,.x-find,.x-grid,#xmodes,#xways')) return;
-      cc.zmT = cl((cc.zmT || 1) * Math.exp(Math.sign(e.deltaY) * 0.07), 0.62, 1.5);
+      cc.zmT = cl((cc.zmT || 1) * Math.exp(Math.sign(e.deltaY) * 0.09), 0.42, 1.6);
     },
     { passive: true },
   );
@@ -1362,6 +1419,7 @@ export function initMenu(g) {
     lit();
   });
   document.fonts?.ready.then(slide);
+  fitAll();
   M.turn = turn;
   M.nav = nav;
   M.list = list;

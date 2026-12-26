@@ -4,50 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fx } from './gfx.js';
 import { HALF, frame, groundY, rampH } from './sim.js';
 // at(номер точки дороги, вбок, вверх, поворот) даёт матрицу места; SEC ограда по секциям; BR метры дороги, где висят баннеры
-export function stage({ S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR }) {
+export function stage({ A, S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR }) {
   const o_ = HALF - 6,
     M4 = new T.Matrix4();
   // ---------- реклама (выдуманные марки)
-  const ads = document.createElement('canvas');
-  ads.width = 2048;
-  ads.height = 1024;
-  {
-    const x = ads.getContext('2d');
-    const B = [
-      ['#f2f0ea', '#c3121c', 'NORDAL', '800 italic 176px'],
-      ['#0f3d2c', '#f0ead8', 'Вольтега', '700 170px'],
-      ['#c3121c', '#ffffff', 'ТРАКТ 95', '800 176px'],
-      ['#151617', '#f4f4f2', 'mirvent', '500 190px'],
-      ['#e9b10d', '#151515', 'ГРАВИЙ и К°', '800 140px'],
-      ['#f2f0ea', '#143a78', 'Астерия', '700 176px'],
-      ['#143a78', '#ffffff', 'SEVERNA', '800 italic 170px'],
-      ['#efeee9', '#151515', 'АПЕКС шины', '800 142px'],
-    ];
-    B.forEach(([bg, fg, t, f], i) => {
-      const X = (i % 2) * 1024,
-        Y = (i >> 1) * 256;
-      x.fillStyle = bg;
-      x.fillRect(X, Y, 1024, 256);
-      x.fillStyle = fg;
-      x.font = f + ' "Sofia Sans Extra Condensed",sans-serif';
-      x.textAlign = 'center';
-      x.textBaseline = 'middle';
-      x.fillText(t, X + 512, Y + 136, 900);
-      if (i == 0 || i == 6) {
-        x.fillRect(X + 40, Y + 60, 14, 140);
-        x.fillRect(X + 66, Y + 60, 6, 140);
-      }
-      if (i == 3) {
-        x.fillStyle = '#c3121c';
-        x.beginPath();
-        x.arc(X + 160, Y + 128, 44, 0, 7);
-        x.fill();
-      }
-    });
-  }
-  const adT = new T.CanvasTexture(ads);
-  adT.colorSpace = T.SRGBColorSpace;
-  adT.anisotropy = 8;
+  const adT = A.adsS; // восемь марок, 1024 на 256 каждая: tools/env/ads.py
   const adM = fx(new T.MeshStandardMaterial({ map: adT, roughness: 0.62, side: 2 }));
   const adQ = (w, h, k) => {
     const g = new T.PlaneGeometry(w, h);

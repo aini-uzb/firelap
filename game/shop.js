@@ -1,4 +1,4 @@
-// Мастерская: машина в центре, разделы двумя дугами, от каждого линия к настоящему месту на машине, внизу дуга вариантов.
+// Мастерская: машина целиком на виду, разделы одной строкой внизу, от выбранного линия к настоящему месту на машине, над строкой лента вариантов.
 // Вариант сразу примеряется, но в сохранение попадает только после «Поставить» или «Купить». Что есть и сколько стоит: parts.js
 import * as T from 'three';
 import { el, key, label, group, seg, colors, range, cells, cl, rub, pc, calm, slim, Deck } from './glass.js';
@@ -6,39 +6,40 @@ import { best, PARTS, listOf, priceOf, owned, addOwn, anchor, refit } from './pa
 import { icon } from './icons.js';
 import { Shots, setRim } from './shot.js';
 import { DEF, KDF, COL, NEO, FIN, RIMS, LIV, LET, FLM, XM, TINT, LAMP } from './ui2.js';
+import { PERK } from './perk.js';
+import { fxOf, sayFx } from './partfx.js';
 
-// разделы: ключ, название, сторона, место на машине. Порядок такой, как эти места видны на машине сверху вниз:
-// слева то, что ближе к носу, справа то, что ближе к корме, тогда линии почти не пересекаются
+// разделы: ключ, название, группа, место на машине, короткое имя под значком
 const SEC = [
-  ['rf', 'Крыша', 'l', 'roof'],
-  ['gls', 'Стёкла и свет', 'l', 'glass'],
-  ['hd', 'Капот', 'l', 'hood'],
-  ['col', 'Краска', 'l', 'door'],
-  ['xm', 'Материал деталей', 'l', 'mirror'],
-  ['tun', 'Настройка езды', 'l', 'susp'],
-  ['rim', 'Колёса', 'l', 'wheel'],
-  ['low', 'Посадка', 'l', 'gap'],
-  ['neo', 'Неон', 'l', 'neon'],
-  ['sl', 'Передняя губа', 'l', 'nose'],
-  ['up', 'Мотор и ход', 'r', 'engine'],
-  ['sp', 'Спойлер', 'r', 'tail'],
-  ['ar', 'Расширители', 'r', 'arch'],
-  ['liv', 'Рисунок', 'r', 'body'],
-  ['plt', 'Номер', 'r', 'plate'],
-  ['ex', 'Выхлоп', 'r', 'pipe'],
-  ['cal', 'Суппорты и буквы', 'r', 'brake'],
-  ['df', 'Диффузор', 'r', 'diff'],
-  ['smk', 'Дым и пламя', 'r', 'smoke'],
-  ['sk', 'Пороги', 'r', 'sill'],
+  ['up', 'Мотор и ход', 'Ход', 'engine', 'Мотор'],
+  ['tun', 'Настройка езды', 'Ход', 'susp', 'Настройка'],
+  ['sp', 'Спойлер', 'Кузов', 'tail'],
+  ['hd', 'Капот', 'Кузов', 'hood'],
+  ['rf', 'Крыша', 'Кузов', 'roof'],
+  ['sl', 'Передняя губа', 'Кузов', 'nose', 'Губа'],
+  ['sk', 'Пороги', 'Кузов', 'sill'],
+  ['df', 'Диффузор', 'Кузов', 'diff'],
+  ['ar', 'Расширители', 'Кузов', 'arch', 'Арки'],
+  ['ex', 'Выхлоп', 'Кузов', 'pipe'],
+  ['rim', 'Диски', 'Колёса', 'wheel'],
+  ['cal', 'Суппорты и буквы', 'Колёса', 'brake', 'Суппорты'],
+  ['low', 'Посадка', 'Колёса', 'gap'],
+  ['col', 'Краска', 'Цвет', 'door'],
+  ['liv', 'Рисунок', 'Цвет', 'body'],
+  ['xm', 'Материал деталей', 'Цвет', 'mirror', 'Материал'],
+  ['gls', 'Стёкла и свет', 'Цвет', 'glass', 'Стёкла'],
+  ['plt', 'Номер', 'Цвет', 'plate'],
+  ['neo', 'Неон', 'Эффекты', 'neon'],
+  ['smk', 'Дым и пламя', 'Эффекты', 'smoke', 'Дым'],
 ];
 // куда подъезжает камера: угол, даль, высота, вдоль машины, куда смотрит по высоте
 const VIEW = {
-  all: [0.62, 8.0, 1.6, 0, 0.6, 0.07],
+  all: [0.62, 9.6, 1.7, 0, 0.6, 0.1],
   engine: [2.35, 6.3, 2.2, -0.5, 0.7],
   motor: [0.5, 5.6, 2.0, 0.7, 0.6], // у Corvette мотор спереди
   susp: [1.05, 6.4, 0.8, 0.2, 0.55],
   door: [0.78, 6.8, 1.2, 0, 0.62],
-  body: [1.25, 6.6, 1.5, 0, 0.62],
+  body: [0.74, 7.1, 2.9, 0, 0.55], // сверху и спереди: видно и капот с крышей, и борт
   wheel: [1.22, 3.9, 0.62, 1.35, 0.36],
   brake: [1.78, 3.1, 0.5, -1.3, 0.34],
   nose: [0.34, 4.7, 0.62, 1.5, 0.34],
@@ -79,8 +80,9 @@ const EXTRA = g => {
 const NORM = { nose: [0, 0, 1], lamp: [0, 0.3, 1], tail: [0, 0.6, -1], diff: [0, 0, -1], pipe: [0, 0, -1], plate: [0, 0, -1], hood: [0, 1, 0.3], roof: [0, 1, 0], engine: [0, 1, -0.4], motor: [0, 1, 0.3], glass: [0, 0.8, 0.8], smoke: [0.6, 0, -0.8], box: [0.5, -0.2, -0.5] };
 // что меняется в езде. Третье: 1 больше лучше, −1 меньше лучше
 const RIDE = [
-  ['power', 'Мощность', 1],
-  ['drag', 'Сопротивление воздуха', -1],
+  ['kgT', 'Масса', -1],
+  ['power', 'Разгон', 1],
+  ['drag', 'Сопротивление', -1],
   ['aero', 'Прижим', 1],
   ['gripK', 'Держак', 1],
   ['turnK', 'Поворот', 1],
@@ -149,6 +151,13 @@ export function initShop(g, MENU) {
     sold = k => k == 'rim' || !!part(k), // в этом разделе есть платное
     has = (k, i) => (k == 'rim' ? !cost(id(), k, i) || !!OPT.own[id()]?.rim?.includes(i) : owned(OPT.own, id(), k, i) || (KDF[id()]?.[k] ?? 0) === i);
   if (keepOwn(OPT, CARS)) g.save();
+  // рисунки, выбранные до 26.12.2026, лежали под именем liv: машина их не видела
+  for (const k in OPT.sty) {
+    const s = OPT.sty[k];
+    if (s?.liv == null) continue;
+    if (!(s.lk >= 0)) s.lk = s.liv;
+    delete s.liv;
+  }
   // деталь ушла из продажи: на машине штатная, уплаченное возвращается один раз
   const gone = refit(OPT);
   if (gone) {
@@ -202,12 +211,13 @@ export function initShop(g, MENU) {
   };
 
   // ---------- разделы по бокам и линии от них
-  const L = SEC.map(([k, n, s, slot], i) => ({ k, n, s, slot, i }));
-  // деталь, которой ещё нет в списке разделов, встаёт в конец правой дуги
-  for (const p of PARTS) if (!L.some(l => l.k == p.key)) L.push({ k: p.key, n: p.title, s: 'r', slot: p.slot, i: L.length });
+  const L = SEC.map(([k, n, s, slot, t], i) => ({ k, n, s, slot, i, t: t || n }));
+  // деталь, которой ещё нет в списке разделов, встаёт в конец кузова
+  for (const p of PARTS) if (!L.some(l => l.k == p.key)) L.push({ k: p.key, n: p.title, t: p.title, s: 'Кузов', slot: p.slot, i: L.length });
   for (const l of L) {
-    const b = (l.b = key(l.n, null, 'sec ' + (l.s == 'r' ? 'r' : '')));
+    const b = (l.b = key(l.t, null, 'sec'));
     b.dataset.k = l.k;
+    b.setAttribute('aria-label', l.n);
     b.prepend(icon(l.k));
     b.onclick = e => {
       if (sec == l.k && e.detail === 0) return enter();
@@ -229,18 +239,46 @@ export function initShop(g, MENU) {
     lines.append(q);
     l.o = 0;
   }
-  const put2 = s => {
-    const w = $(s == 'l' ? 'xsl' : 'xsr'),
-      M = L.filter(l => l.s == s);
-    w.replaceChildren(...M.map(l => l.b));
-    // дуга: середина дальше от машины, края ближе
-    const V = M.filter(l => !l.b.hidden);
-    V.forEach((l, i) => {
-      const u = V.length > 1 ? (i / (V.length - 1)) * 2 - 1 : 0;
-      l.u = u;
-      l.b.style.setProperty('--u', (u * u).toFixed(3));
+  const GR = [...new Set(L.map(l => l.s))],
+    tiles = () =>
+      $('xsl').replaceChildren(
+        ...GR.map(t => {
+          const M = L.filter(l => l.s == t),
+            d = el('div', 's-gr'),
+            n = M.filter(l => !l.b.hidden).length;
+          d.style.setProperty('--n', n);
+          d.hidden = !n;
+          d.append(el('span', 'x-cap', t), ...M.map(l => l.b));
+          return d;
+        }),
+      );
+  // пять полосок машины справа вверху: сразу видно, что даёт деталь или улучшение
+  const ST = ['Скорость', 'Разгон', 'Поворот', 'Занос', 'Прочность'].map(n => {
+      const d = el('div', 'x-stat'),
+        c = cells(24),
+        v = el('b'),
+        i = el('i');
+      d.append(el('span', '', n), i, v, c);
+      return { d, c, v, i };
+    }),
+    stBox = el('div', 'x-stats s-st');
+  stBox.append(...ST.map(q => q.d));
+  $('xsr').replaceChildren(stBox);
+  const statUI = (up, st) => {
+    const a = MENU.stBars(car(), undefined, g.fxNow(car(), S())),
+      b = up || st ? MENU.stBars(car(), up || undefined, g.fxNow(car(), st || S())) : a;
+    ST.forEach((q, i) => {
+      const d = b[i] - a[i];
+      q.v.textContent = Math.round(b[i]);
+      q.i.textContent = Math.abs(d) < 0.05 ? '' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1).replace('.', ',');
+      q.i.className = d > 0 ? 'y' : 'n';
+      q.c.put(b[i] / 100);
     });
   };
+  // под каким именем выбор раздела лежит в стиле машины: рисунок это lk (раньше писали liv, и машина его не видела)
+  const FLD = { liv: 'lk' },
+    fld = k => FLD[k] || k,
+    nowOf = s => s[fld(sec)] ?? (sec == 'rim' ? null : sec == 'liv' ? -1 : 0);
   // раздел отмечен, если на машине стоит не заводское
   const KEYS = { liv: ['lk'], rim: ['rim', 'rc'], cal: ['cal', 'lt'], low: ['low'], xm: ['xm'], gls: ['tint', 'tc', 'lamp'], smk: ['fl', 'smc'], tun: ['ts', 'td', 'tg', 'tk'] };
   const changed = (k, s) => {
@@ -264,7 +302,9 @@ export function initShop(g, MENU) {
 
   // ---------- дуга вариантов
   const D = new Deck($('xvars'), {
-    w: 17.5,
+    w: 15,
+    gap: 0.6,
+    side: 29.8, // слева числа, справа цвет и материал
     on: i => {
       UIS.pick(sec);
       show(i);
@@ -288,8 +328,7 @@ export function initShop(g, MENU) {
       const l = g.upOf(it.id);
       return l >= UPM ? ['max', 'Максимум'] : ['buy', rub(upCost(l))];
     }
-    const now = S()[sec] ?? (sec == 'rim' ? null : 0);
-    if (it.id === now) return ['on', 'Установлено'];
+    if (it.id === nowOf(S())) return ['on', 'Установлено'];
     if (!sold(sec)) return ['free', 'Бесплатно'];
     const p = cost(id(), sec, it.id);
     return !p ? ['free', 'Бесплатно'] : has(sec, it.id) ? ['own', 'Куплено'] : ['buy', rub(p)];
@@ -311,7 +350,7 @@ export function initShop(g, MENU) {
     items = listFor(sec);
     SH.clear();
     const s = S(),
-      cur = sec == 'up' ? 0 : items.findIndex(i => i.id === (s[sec] ?? (sec == 'rim' ? null : 0)));
+      cur = sec == 'up' ? 0 : items.findIndex(i => i.id === nowOf(s));
     D.set(
       items.map(it => {
         const b = el('button', 'x-var');
@@ -321,7 +360,10 @@ export function initShop(g, MENU) {
           if (part(sec) && best(id(), sec, it.id)) b.append(el('i', 'x-fit', 'Для этой машины'));
         }
         if (sec == 'up') b.append(icon(it.id));
+        if (sec == 'up' && PERK[id()]?.u == it.id) b.append(el('i', 'x-fit', 'Конёк: сильнее в 1,5 раза'));
         b.append(el('b', '', it.name));
+        const say = (part(sec) || sec == 'rim') && it.id && sayFx(sec, it.id, KDF[id()]?.[sec] || 0);
+        if (say) b.append(el('em', '', say));
         if (sec == 'up') b.lv = b.appendChild(cells(UPM));
         b.append(el('span'));
         return b;
@@ -353,7 +395,7 @@ export function initShop(g, MENU) {
       spot(UPAT[it.id] || 'engine');
       ride(it.id);
     } else {
-      tryOn(sec, it.id);
+      tryOn(fld(sec), it.id);
       ride();
     }
     button();
@@ -365,12 +407,12 @@ export function initShop(g, MENU) {
       p = sec == 'up' ? upCost(g.upOf(it.id)) : sold(sec) ? cost(id(), sec, it.id) : 0;
     const about = it.text ? it.text[0].toUpperCase() + it.text.slice(1) : '';
     if (c == 'on' || c == 'max') MENU.main(t, false, about);
-    else if (c != 'buy') MENU.main('Поставить', true, '', commit);
-    else if (g.cash() < p) MENU.main('Не хватает ' + rub(p - g.cash()), true, 'Деньги дают за заезды, трюки и карьеру', commit);
-    else MENU.main('Купить за ' + rub(p), true, about, commit);
+    else if (c != 'buy') MENU.main('Поставить', true, '', () => commit());
+    else if (g.cash() < p) MENU.main('Не хватает ' + rub(p - g.cash()), true, 'Деньги дают за заезды, трюки и карьеру', () => commit());
+    else MENU.main('Купить за ' + rub(p), true, about, () => commit());
     $('xgo').classList.toggle('poor', c == 'buy' && g.cash() < p);
   };
-  const commit = () => {
+  const commit = sure => {
     const it = items[D.cur];
     if (!it) return;
     const [c] = stateOf(it);
@@ -382,6 +424,8 @@ export function initShop(g, MENU) {
       if (!calm) $('xgo').animate([{ translate: '0' }, { translate: '-.7rem' }, { translate: '.5rem' }, { translate: '0' }], { duration: 200 });
       return;
     }
+    // деньги уходят только после согласия
+    if (p && sure !== 1) return MENU.buyAsk(it.name + (sec == 'up' ? ', ступень ' + (g.upOf(it.id) + 1) : ''), p, () => commit(1));
     if (sec == 'up') {
       g.buyUp(it.id, p);
       ride(it.id);
@@ -390,7 +434,7 @@ export function initShop(g, MENU) {
         g.spend(p);
         addOwn(OPT.own, id(), sec, it.id);
       }
-      const k = sec;
+      const k = fld(sec);
       over = null;
       g.over(null);
       const wait = lateFn; // примерка ещё не легла на машину: кладём сейчас
@@ -425,35 +469,57 @@ export function initShop(g, MENU) {
     if (d) r.append(el('i', good ? 'y' : 'n', d));
     return r;
   };
+  const say1 = (r, v, z) => (r[0] == 'kgT' ? Math.round(v).toLocaleString('ru') + ' кг' : pc(v / z)),
+    dif1 = (r, d, z) => (Math.abs(r[0] == 'kgT' ? d : d / z) < (r[0] == 'kgT' ? 0.5 : 5e-4) ? '' : (d > 0 ? '+' : '−') + (r[0] == 'kgT' ? Math.round(Math.abs(d)) : pc(Math.abs(d / z))));
   const ride = up => {
     const s = S(),
       q = k => s[k] || 0,
-      base = g.ride(() => 0, () => 0),
-      now = g.ride(g.upOf, q);
+      fx = g.fxNow(car(), s),
+      R = (a, b, x = fx) => g.ride(a, b, undefined, undefined, x),
+      base = R(() => 0, () => 0, null),
+      now = R(g.upOf, q);
+    statUI();
     let rows = [],
       cap = '';
     if (sec == 'up') {
       const mx = g.upOf(up) >= UPM,
-        nx = mx ? now : g.ride(k => g.upOf(k) + (k == up ? 1 : 0), q);
-      cap = mx ? 'Всё вместе сейчас' : 'После покупки';
-      rows = RIDE.filter(r => (mx ? Math.abs(now[r[0]] / base[r[0]] - 1) > 1e-3 : Math.abs(nx[r[0]] - now[r[0]]) > 1e-4)).map(r => {
+        nx = mx ? now : R(k => g.upOf(k) + (k == up ? 1 : 0), q),
+        z = mx ? R(k => (k == up ? 0 : g.upOf(k)), q) : now; // на максимуме показываем, на что влияет эта деталь
+      if (!mx) statUI(k => g.upOf(k) + (k == up ? 1 : 0));
+      cap = mx ? 'Сейчас' : 'После покупки';
+      rows = RIDE.filter(r => r[0] != 'kgT' && Math.abs(nx[r[0]] - z[r[0]]) > 1e-4).map(r => {
         const a = now[r[0]] / base[r[0]],
           b = nx[r[0]] / base[r[0]],
           d = b - a;
         return rideRow(r[1], pc(b), d ? (d > 0 ? '+' : '−') + pc(Math.abs(d)) : '', d * r[2] > 0);
       });
     } else if (sec == 'tun') {
-      const z = g.ride(g.upOf, () => 0);
+      const z = R(g.upOf, () => 0);
       cap = 'Против ровной настройки';
       const ch = r => Math.abs(now[r[0]] / z[r[0]] - 1);
       // места хватает на шесть строк: показываем то, что меняется сильнее всего
-      const best = RIDE.filter(r => ch(r) > 1e-4).sort((a, b) => ch(b) - ch(a)).slice(0, 6);
+      const best = RIDE.filter(r => r[0] != 'kgT' && ch(r) > 1e-4).sort((a, b) => ch(b) - ch(a)).slice(0, 6);
       rows = RIDE.filter(r => best.includes(r)).map(r => {
         const d = now[r[0]] / z[r[0]] - 1;
         return rideRow(r[1], pc(now[r[0]] / base[r[0]]), (d > 0 ? '+' : '−') + pc(Math.abs(d)), d * r[2] > 0);
       });
       if (!rows.length) rows = [el('p', 'x-text', 'Настройка ровная, всё как с завода')];
-    } else if (part(sec) || sec == 'rim' || sec == 'liv') rows = [el('p', 'x-text', 'Меняет только вид машины')];
+    } else if (part(sec) || sec == 'rim') {
+      // деталь меняет езду чуть-чуть: прижим, воздух, массу
+      const it = items[D.cur],
+        st = { ...s, [fld(sec)]: it?.id },
+        same = it?.id === nowOf(s),
+        nx = same ? now : R(g.upOf, q, g.fxNow(car(), st)),
+        z = same ? R(g.upOf, q, g.fxNow(car(), { ...s, [fld(sec)]: KDF[id()]?.[sec] ?? (sec == 'rim' ? null : 0) })) : now;
+      if (!same) statUI(null, st);
+      cap = same ? 'Что даёт' : 'Если поставить';
+      const best = RIDE.filter(r => dif1(r, nx[r[0]] - z[r[0]], base[r[0]])).sort((a, b) => Math.abs(nx[b[0]] / z[b[0]] - 1) - Math.abs(nx[a[0]] / z[a[0]] - 1)).slice(0, 5);
+      rows = RIDE.filter(r => best.includes(r)).map(r => {
+        const d = nx[r[0]] - z[r[0]];
+        return rideRow(r[1], say1(r, nx[r[0]], base[r[0]]), dif1(r, d, base[r[0]]), d * r[2] > 0);
+      });
+      if (!rows.length) rows = [el('p', 'x-text', it?.id ? 'Меняет только вид машины' : 'Заводская деталь')];
+    } else if (sec == 'liv') rows = [el('p', 'x-text', 'Меняет только вид машины')];
     nums.replaceChildren(...(cap ? [el('span', 'x-cap', cap)] : []), ...rows);
     nums.hidden = !rows.length;
   };
@@ -507,7 +573,7 @@ export function initShop(g, MENU) {
       group('Цвет суппортов', colors([0xd81a1f, 0xe0b010, 0x1450b8, 0x8ad000, 0xff1470, 0x1b1d20], s.cal, v => set({ cal: v }), { none: 'Заводской', live: v => live({ cal: v }) })),
       (!car().ext || (s.rim && s.rim != car().sp)) && group('Буквы на шинах', seg(LET.map((q, i) => [i, q[0]]), s.lt, v => set({ lt: v }))),
     ],
-    low: s => [group('Ниже заводской', range(s.low, 0, 1, 0.05, v => live({ low: v }), v => (v ? 'на ' + (v * (g.pv.real ? 2.2 : 4.5)).toFixed(1).replace('.', ',') + ' см' : 'нет'), 'Посадка'))],
+    low: s => [group('Ниже заводской: крепче держит, хуже по траве', range(s.low, 0, 1, 0.05, v => (live({ low: v }), statUI()), v => (v ? 'на ' + (v * (g.pv.real ? 2.2 : 4.5)).toFixed(1).replace('.', ',') + ' см' : 'нет'), 'Посадка'))],
     xm: s => [
       group('Из чего обвес', seg(XM, s.xm, v => set({ xm: v }))),
       s.xm == 3 && group('Цвет деталей', colors(COL, s.xc, v => set({ xc: v }), { live: v => live({ xc: v }) })),
@@ -530,7 +596,7 @@ export function initShop(g, MENU) {
             group('Цвет сзади', colors(NEO, s.nc, v => set({ nc: v }), { live: v => live({ nc: v }) })),
             group('Цвет спереди', colors(NEO, s.nd, v => set({ nd: v, nm: v == null ? 0 : s.nm }), { none: 'Один цвет', live: v => live({ nd: v }) })),
             group('Режим', seg([[0, 'Ровный'], [1, 'Бегущая волна'], [2, 'Дыхание']], s.nm, v => set({ nm: v, nd: v && s.nd == null ? 0xff1470 : s.nd }))),
-            group('Яркость', range(s.nb, 0.3, 1.8, 0.05, v => live({ nb: v }), v => Math.round(v * 100) + '%', 'Яркость неона')),
+            group('Яркость', range(s.nb, 0.18, 1.8, 0.018, v => live({ nb: v }), v => Math.round(v / 0.018) + '%', 'Яркость неона')),
           ]
         : [],
     plt(s) {
@@ -562,6 +628,7 @@ export function initShop(g, MENU) {
   const panel = () => {
     const W = wire[sec];
     const A = W ? W(S()).filter(Boolean) : [];
+    if (A.length) A.unshift(el('h3', 's-t', L.find(l => l.k == sec).n));
     con.hidden = !A.length;
     con.dataset.k = sec;
     con.replaceChildren(...A);
@@ -569,12 +636,14 @@ export function initShop(g, MENU) {
     if (sec == 'neo' && !S().own) {
       const p = g.neonPrice;
       MENU.main(g.cash() < p ? 'Не хватает ' + rub(p - g.cash()) : 'Купить за ' + rub(p), true, 'Свет под днищем: любые цвета, волна и дыхание', () => {
-        if (g.buyNeon()) {
+        if (g.cash() < p) return MENU.poor();
+        MENU.buyAsk('Неон', p, () => {
+          if (!g.buyNeon()) return MENU.poor();
           UIS.buy('neo');
           SC.flash(0.3);
           MENU.main('', true);
           pick('neo', 1);
-        } else MENU.poor();
+        });
       });
     }
   };
@@ -625,13 +694,21 @@ export function initShop(g, MENU) {
   const spot = s => {
     slot = s = place(s);
     const v = (VIEW[s] || VIEW.all).slice();
-    if (s != 'all') v[5] = isDeck(sec) ? 0.15 : 0.1; // над дугой карточек машина выше, над пультом ниже
+    if (s != 'all') {
+      v[1] *= 1.2; // машина меньше: видно её всю, ближе подводит колесо мыши
+      v[5] = isDeck(sec) ? 0.17 : 0.15;
+    }
     cc.shop = v;
   };
   const pick = (k, quiet) => {
     if (k !== sec) drop();
     const ch = k !== sec;
     sec = k;
+    // цвет полос по умолчанию спорит с краской: на тёмной машине белый, на светлой чёрный, иначе рисунок не разглядеть
+    if (k == 'liv' && OPT.sty[id()]?.lc == null && g.pv) {
+      const c = g.pv.p1.color;
+      OPT.sty[id()] = { ...(OPT.sty[id()] || {}), lc: c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.16 ? 0x0a0a0b : 0xd9d8d2 };
+    }
     if (ch) g.face();
     if (ch && k != null && !quiet) UIS.sect();
     $('menu').classList.toggle('picked', k != null);
@@ -641,9 +718,12 @@ export function initShop(g, MENU) {
     floor.classList.toggle('deck', deck);
     $('xvars').hidden = !deck;
     $('xhelp').hidden = k != null;
+    $('xhd').hidden = !deck;
+    $('xhd').textContent = l?.n || '';
     MENU.main('', true);
     $('xgo').classList.remove('poor');
     $('xgo').hidden = !(deck || (k == 'neo' && !S().own));
+    $('xgo').parentNode.classList.toggle('low', !deck); // карточек нет: кнопка опускается на их место
     nums.hidden = true;
     nums.replaceChildren();
     if (deck) {
@@ -652,6 +732,7 @@ export function initShop(g, MENU) {
       show(D.cur);
     } else panel();
     if (k == 'tun') ride();
+    else if (!deck) statUI();
     aside();
     marks();
     if (ch && !quiet && !calm) (deck ? $('xvars') : con).animate([{ translate: '0 2.4rem', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.2,.9,.2,1)' });
@@ -676,7 +757,9 @@ export function initShop(g, MENU) {
       k = calm ? 1 : Math.min(1, dt * 11);
     v.root.worldToLocal(lc.copy(g.cam.position));
     // линий двадцать: пока ни одна не выбрана, они еле видны, а под мышью горит только своя
-    const any = L.some(l => l.hov);
+    const any = L.some(l => l.hov),
+      hb = con.hidden ? ($('xhd').hidden ? ($('xgo').hidden ? null : $('xgo')) : $('xhd')) : con, // раздел открыт: линия идёт от его заголовка, а не сквозь карточки
+      head = hb?.getBoundingClientRect();
     for (const l of L) {
       if (l.b.hidden) {
         l.g.style.opacity = 0;
@@ -698,16 +781,15 @@ export function initShop(g, MENU) {
       v.root.localToWorld(pt.set(l.x, l.y, l.z)).project(g.cam);
       const X = (pt.x * 0.5 + 0.5) * W,
         Y = (-pt.y * 0.5 + 0.5) * H,
-        r = l.b.getBoundingClientRect(),
-        d = l.s == 'l' ? 1 : -1,
-        x0 = l.s == 'l' ? r.right - rem * 0.4 : r.left + rem * 0.4,
-        y0 = r.bottom - rem * 0.35,
-        x1 = x0 + d * rem * (1.6 + 1.8 * (1 - Math.abs(l.u || 0))),
+        r = l.k == sec && head ? head : l.b.getBoundingClientRect(),
+        x0 = r.left + r.width / 2,
+        y0 = r.top - rem * 0.3,
+        y1 = y0 - rem * 1.6,
         hot = l.k == sec || l.hov || (l.foc && document.documentElement.dataset.nav),
-        o = (sec == null ? (hot ? 1 : any ? 0.1 : 0.32) : hot ? 1 : 0.06) * (face ? 1 : hot ? 0.8 : 0.4);
+        o = (hot ? 1 : sec == null && !any ? 0.5 : 0) * (face ? 1 : hot ? 0.8 : 0.3);
       l.o += (o - l.o) * k;
       if (l.lo == null || Math.abs(l.lo - l.o) > 0.005) l.g.style.opacity = (l.lo = l.o).toFixed(3);
-      const m = `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}L${X.toFixed(1)} ${Y.toFixed(1)}`;
+      const m = `M${x0.toFixed(1)} ${y0.toFixed(1)}V${y1.toFixed(1)}L${X.toFixed(1)} ${Y.toFixed(1)}`;
       if (m !== l.m) {
         l.m = m;
         l.p.setAttribute('d', m);
@@ -732,8 +814,7 @@ export function initShop(g, MENU) {
       lines.style.display = '';
       for (const l of L) l.x = l.y = l.z = null, (l.o = 0);
       marks();
-      put2('l');
-      put2('r');
+      tiles();
       pick(null, 1);
     },
     close() {
@@ -754,8 +835,7 @@ export function initShop(g, MENU) {
       // машина та же (купили улучшение, сменили краску): список не собираем заново, иначе он прыгает на первую карточку
       if (cid === id()) return void (sec == 'up' && (states(), button()));
       cid = id();
-      put2('l');
-      put2('r');
+      tiles();
       const k = sec != null && L.find(l => l.k == sec)?.b.hidden ? null : sec;
       sec = undefined;
       pick(k, 1);
@@ -784,23 +864,24 @@ export function initShop(g, MENU) {
         return false;
       }
       const V = L.filter(l => !l.b.hidden),
-        i = V.findIndex(l => l.k == sec);
-      if (dy) {
-        const n = V[i < 0 ? (dy > 0 ? 0 : V.length - 1) : cl(i + dy, 0, V.length - 1)];
-        if (n.k != sec) {
-          pick(n.k);
-        }
+        fi = V.findIndex(l => l.b === a),
+        i = fi >= 0 ? fi : V.findIndex(l => l.k == sec),
+        up = D.e.contains(a) || a === $('xgo');
+      if (up) {
+        if (dx) D.step(dx);
+        else if (dy > 0 && a !== $('xgo')) V[Math.max(0, i)]?.b.focus({ preventScroll: true });
+        else if (dy > 0) D.card?.focus({ preventScroll: true });
+        else $('xgo').focus({ preventScroll: true });
+        return true;
+      }
+      if (dx) {
+        const n = V[i < 0 ? 0 : (i + dx + V.length) % V.length];
+        if (n.k != sec) pick(n.k);
         n.b.focus({ preventScroll: true });
         return true;
       }
-      if (sec == null) {
-        api.nav(0, 1);
-        return true;
-      }
-      if (isDeck(sec)) {
-        D.step(dx);
-        if (!D.e.contains(a)) L.find(l => l.k == sec)?.b.focus({ preventScroll: true });
-      } else con.querySelector('button,input')?.focus({ preventScroll: true });
+      if (sec == null) return dy > 0 ? (V[0].b.focus({ preventScroll: true }), true) : false;
+      if (dy < 0) (isDeck(sec) ? D.card : con.querySelector('button,input'))?.focus({ preventScroll: true });
       return true;
     },
     back() {

@@ -13,12 +13,12 @@ const h1 = n => {
 };
 // ---------- где что стоит: меняется кусками метров по сто пятьдесят, а не через секцию
 const PLAN = {
-  down: ['hoard', 'hoardG'],
-  biz: ['hoard', 'hoardG'],
-  shop: ['hoard', 'hoardB'],
-  tech: ['hoard', 'net'],
-  neon: ['hoard', 'hoardR'],
-  sea: ['hoard', 'forge'],
+  down: ['lux', 'lux'],
+  biz: ['lux', 'lux'],
+  shop: ['lux', 'lux'],
+  tech: ['lux', 'lux'],
+  neon: ['lux', 'lux'],
+  sea: ['lux', 'lux'],
 };
 export function vary(t, k, s, sd) {
   const q = h1(Math.floor(s / 150) * 7.3 + (sd > 0 ? 1 : 2.7) + k.length);
@@ -27,7 +27,7 @@ export function vary(t, k, s, sd) {
   if (t == 'wall') {
     if (k == 'sleep') return ['wall', 'po2'];
     if (k == 'works') return ['wall', q < 0.55 ? 'po2' : 'wall'];
-    if (k == 'old') return q < 0.55 ? ['hoard', 'forge'] : ['wall', 'wall'];
+    if (k == 'old') return q < 0.55 ? ['wall', 'forge'] : ['wall', 'wall'];
     return ['wall', q < 0.6 ? 'pil' : 'wall'];
   }
   return [t, t];
@@ -61,9 +61,13 @@ const CODE = {
   bit: `{int bk=int(vColor.a*8.+.5);if(bk==1){vec4 t=waC(LW_wood,vec2(fu.y,fu.x)*1.6,vec2(fx_.y,fx_.x)*1.6,vec2(fy_.y,fy_.x)*1.6);c=tint(LW_wood,c,t.rgb,.8);c*=.75+.4*nq.g;fRo=.2;}else if(bk==2){${TEX('LW_cpan', 0.5)}c*=.85+.25*nq.g;fRo=.35;}
    else if(bk==3){c*=.86+.24*nq.g;c=mix(c,vec3(.05,.046,.04),.45*smoothstep(.5,.72,nq.r));fRo=.05+.2*nq.r;}else if(bk==4){fRo=.2;}else{c*=.86+.22*nq.g;fRo=-.08+.25*nq.r;}}`,
   stone: `{${TEX('LW_clay', 0.6)}c*=.84+.26*nw.g;${GRIME}}`,
+  // чёрный полированный гранит с золотой жилой, латунь и тёплая полоса света под поручнем
+  lux: `{float led=step(.97,vColor.r),br=step(.16,vColor.r-vColor.b)*(1.-led);if(led>.5){c=vec3(1.,.80,.52);}else if(br>.5){c=vec3(.80,.55,.25)*(.86+.24*nq.g);fMe=.92;fRo=-.10+.16*nq.r;}
+   else{vec2 q=fu*1.0;float n1=texture2D(tNs,q*.33).g,n2=texture2D(tNs,q*.9+.4).r,vn=abs(n1*.65+n2*.35-.5);float lo=1.-smoothstep(12.,40.,ds_);c=vec3(.016,.017,.020)+vec3(.030,.030,.034)*step(.93,hz2(floor(fu*210.)))*lo+vec3(.014)*nw.g;c=mix(c,vec3(.34,.25,.13),(1.-smoothstep(.0,.012,vn))*.55*lo);fRo=-.02+.10*nq.r+.25*smoothstep(.18,.0,vOb.y);
+   float sl=1.-smoothstep(.0,.006,abs(abs(fract(vOb.z/2.03+.5)-.5)-.0));c*=1.-.7*sl*lo;}}`,
 };
 const src = s => s.replace(/LW_(\w+)/g, (_, k) => LW[k]);
-const mat = (p, key, code, cov = 0, lamp = '.26') => {
+const mat = (p, key, code, cov = 0, lamp = '.26', lit = '') => {
   const m = fenceMat(
     { vertexColors: true, ...p, ...(cov && { side: 2 }) },
     {
@@ -78,7 +82,7 @@ const mat = (p, key, code, cov = 0, lamp = '.26') => {
       // наклон из картинки камня: оси берём из того, как меняется место на предмете
       nrm: '\nif(dot(wNm,wNm)>1e-6){vec3 a0=dFdx(-vViewPosition),a1=dFdy(-vViewPosition);vec2 b0=dFdx(fUv),b1=dFdy(fUv);vec3 p1=cross(a1,normal),p0=cross(normal,a0),Tn=p1*b0.x+p0*b1.x,Bn=p1*b0.y+p0*b1.y;float dt=max(dot(Tn,Tn),dot(Bn,Bn));if(dt>0.)normal=normalize(normal+(Tn*wNm.x+Bn*wNm.y)*inversesqrt(dt));}' +
         // ночью ограду освещают фонари: сторона к дороге светлее
-        '\n{vec3 n0=normalize(cross(dFdx(vOb),dFdy(vOb))+1e-9);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.47)*uNight*' + lamp + '*(n0.x<-.2?1.:.4)*exp(-max(vOb.y-1.,0.)*.22);}',
+        '\n{vec3 n0=normalize(cross(dFdx(vOb),dFdy(vOb))+1e-9);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.47)*uNight*' + lamp + '*(n0.x<-.2?1.:.4)*exp(-max(vOb.y-1.,0.)*.22);}' + lit,
     },
   );
   if (cov) m.alphaToCoverage = true;
@@ -163,9 +167,28 @@ export function fences({ L, col, ext, tube, B, B2, cy }) {
       ...[0].map(z => col(B(0.07, 0.86, 0.07, 0.1, 0.6, z), 0x20242a)),
       ...[-1, 0, 1].map(z => col(new T.SphereGeometry(0.052, 8, 6).translate(0.1, 1.08, z), 0x20242a)),
     ],
+    // деревянный отбойник: толстые брёвна на стальных стойках, внутри стальная полоса. Такие держат настоящие машины
     wood: [
-      ...[0.45, 0.85, 1.22].map((y, i) => col(B2(0.05, 0.15, L + 0.02, 0.0, y + (i - 1) * 0.01, 0, 8), [0x7c5e40, 0x85664a, 0x8c6e50][i])),
-      ...[-1.6, 0.4].flatMap(z => [col(B(0.13, 1.42, 0.13, 0.095, 0.7, z), 0x6a5038), col(B(0.15, 0.03, 0.15, 0.095, 1.425, z), 0x5a4632)]),
+      ...[0.42, 0.78].flatMap((y, i) => [
+        ext(Array.from({ length: 9 }, (_, q) => [0.02 - Math.cos((q / 8 - 0.5) * Math.PI) * 0.15, y - 0.15 + (q / 8) * 0.3]), [0x7a5a3a, 0x86654a][i], 8),
+        col(B2(0.02, 0.24, L + 0.01, 0.03, y, 0, 8), 0x3a3f44),
+      ]),
+      ...[-1.015, 1.015].flatMap(z => [
+        col(B(0.2, 1.02, 0.2, 0.15, 0.46, z), 0x6a5038),
+        col(B(0.23, 0.04, 0.23, 0.15, 0.985, z), 0x3a3f44),
+        ...[0.42, 0.78].map(y => bolt(-0.135, y, z)),
+      ]),
+    ],
+    // чёрный гранит, стекло и латунь
+    lux: [
+      col(B(0.36, 0.64, L, 0.03, 0.22, 0), 0x17181b),
+      col(B(0.40, 0.045, L, 0.03, 0.56, 0), 0x17181b),
+      col(B(0.012, 0.03, L, -0.155, 0.46, 0), 0xc9983f),
+      col(B(0.01, 0.022, L, -0.153, 0.527, 0), 0xffffff), // свет под крышкой
+      gr(9, 0.03, -H, H, 0.6, 1.17),
+      tube(0.03, 1.235, 0.045, 0xc9983f, 2),
+      col(B(0.05, 0.02, L, 0.03, 1.185, 0), 0xc9983f),
+      ...[-1.353, 0, 1.353].flatMap(z => [col(B(0.05, 0.62, 0.035, 0.03, 0.88, z), 0xc9983f), col(B(0.13, 0.025, 0.1, 0.03, 0.59, z), 0xc9983f)]),
     ],
     wall: [
       col(B(0.3, 1.99, L, 0.15, 1.49, 0), 0x86604c),
@@ -189,7 +212,7 @@ export function fences({ L, col, ext, tube, B, B2, cy }) {
       col(B2(0.14, 2.5, L - 0.03, 0.15, 1.28, 0, 1), 0xb3aea1),
       ...[0.2, 2.47].map(y => col(B(0.2, y < 1 ? 0.6 : 0.13, L - 0.03, 0.15, y < 1 ? y - 0.12 : y, 0), 0xaaa598)),
       ...[-1.95, 1.95].map(z => col(B(0.2, 2.5, 0.13, 0.15, 1.28, z), 0xaaa598)),
-      col(prism([[-0.22, 0], [0.52, 0], [0.38, 0.42], [-0.08, 0.42]], 0.72, 0x9a958a).translate(0, 0, -H), 0x9a958a),
+      col(prism([[0.05, 0], [0.58, 0], [0.44, 0.42], [0.07, 0.42]], 0.72, 0x9a958a).translate(0, 0, -H), 0x9a958a),
     ],
     block: [
       prism([[-0.2, -0.12], [0.3, -0.12], [0.3, 0.08], [0.175, 0.32], [0.125, 1.03], [0.09, 1.07], [0.01, 1.07], [-0.025, 1.03], [-0.075, 0.32], [-0.2, 0.08]], L - 0.035, 0xaaa79d),
@@ -246,6 +269,7 @@ export function fences({ L, col, ext, tube, B, B2, cy }) {
       wood: mat({ roughness: 0.85, metalness: 0 }, 'w', CODE.wood),
       forge: mat({ roughness: 0.7, metalness: 0 }, 'f', CODE.stone, 1),
       pil: mat({ roughness: 0.8, metalness: 0 }, 'bi', CODE.brick, 1),
+      lux: mat({ roughness: 0.2, metalness: 0.02 }, 'lux', CODE.lux, 1, '.05', '\nif(vColor.r>.97)totalEmissiveRadiance+=vec3(1.,.66,.30)*(.35+3.2*uNight);'),
       net: mat({ roughness: 0.6, metalness: 0.3 }, 'net', CODE.stone, 1),
     };
   FM.steel = FM.guard;

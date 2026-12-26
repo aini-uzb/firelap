@@ -6,7 +6,7 @@
   for (const k in MAP) for (let i = 0; i < MAP[k]; i++) {
     const r = await fetch(`assets/voice/${k}_${i}.ogg`); if (!r.ok) { bad.push('нет записи ' + k + '_' + i); continue; }
     const b = await X.decodeAudioData(await r.arrayBuffer()), a = b.getChannelData(0); let e = 0, p = 0; for (const v of a) { e += v * v; p = Math.max(p, Math.abs(v)); }
-    D[k + '_' + i] = b.duration; n++; sum += b.duration; const rms = 20 * Math.log10(Math.sqrt(e / a.length)); if (b.duration < 0.5 || b.duration > 4.6 || rms < -26 || rms > -10 || p > 1.01) bad.push(`${k}_${i}: ${b.duration.toFixed(1)} с, громкость ${rms.toFixed(0)} дБ, пик ${p.toFixed(2)}`);
+    D[k + '_' + i] = b.duration; n++; sum += b.duration; const rms = 20 * Math.log10(Math.sqrt(e / a.length)); if (b.duration < 0.5 || b.duration > (/^m\d/.test(k) ? 5.6 : 4.6) || rms < -26 || rms > -10 || p > 1.01) bad.push(`${k}_${i}: ${b.duration.toFixed(1)} с, громкость ${rms.toFixed(0)} дБ, пик ${p.toFixed(2)}`);
   }
   out.push(`записей ${n}, всего ${sum.toFixed(0)} с`);
   for (let i = 0; i < 60 && !(g.snd.ctx && g.snd.ready); i++) { g.snd.start?.(); await w(200); }

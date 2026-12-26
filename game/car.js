@@ -8,6 +8,7 @@ import { Bay } from './bay.js';
 import { Nitro } from './nitro.js';
 import { Cargo } from './cargo.js';
 import { NEW, SIZE } from './carnew.js';
+import { REAL as PASS, phOf, stOf } from './real.js';
 const TAU = Math.PI * 2;
 // затенение в стыках и щелях запечено в вершинах; накладки чуть ближе к камере, чем кузов; всё, что попало в объём шины, срезается точно
 const AOV = 'attribute float _ao;varying float vAo;',
@@ -69,6 +70,8 @@ CFG.S = CFG.C; // полиция ездит на той же машине, чт�
 const RL = /[CGAWXLS]/;
 // Эти машины убраны из игры. Коды и порядок остаются: они записаны в сохранениях и в комнате
 const GONE = /[FMRTKDHOP]/;
+// сняты владельцем 26.12.2026: из CARS не убирать, номера машин лежат в сохранениях; купившему деньги возвращает main.js
+const OUT = ['defender', 'cyber', 'tesla'];
 // st: скорость, разгон, поворот, занос, прочность
 export const CARS = [
   {
@@ -283,7 +286,14 @@ export const CARS = [
 ];
 for (const c of CARS) c.off = GONE.test(c.id);
 // машины из архива владельца (tools/blender/blink.json): ext значит «своим файлом», грузит их cargo.js. Новые только в конец: номер машины лежит в сохранениях
-for (const c of NEW) CARS.push({ ...c, ext: 1, sp: 'own', rimR: SIZE[c.id].rimR ?? 0.25, rim: c.rim ?? SIZE[c.id].rimx, cal: c.cal ?? SIZE[c.id].calx, col: c.col ?? SIZE[c.id].colx, col2: c.col2 ?? 0x0c0d0f });
+for (const c of NEW) CARS.push({ ...c, off: OUT.includes(c.id), ext: 1, sp: 'own', rimR: SIZE[c.id].rimR ?? 0.25, rim: c.rim ?? SIZE[c.id].rimx, cal: c.cal ?? SIZE[c.id].calx, col: c.col ?? SIZE[c.id].colx, col2: c.col2 ?? 0x0c0d0f });
+// езда и полоски гаража считаются из паспорта машины (real.js)
+for (const c of CARS)
+  if (PASS[c.id]) {
+    c.rl = PASS[c.id];
+    c.ph = phOf(c.id, c.ph);
+    c.st = stOf(c.id, c.ph);
+  }
 export const LIVE = CARS.filter(c => !c.off);
 // соседняя машина в гараже
 export const nextCar = (i, d) => {
@@ -761,7 +771,7 @@ function glassMat(S) {
     },
     {
       dyn: 1,
-      key: 'glassD3',
+      key: 'glassD4',
       u: { uWet: U.cw, uCr: { value: new T.Vector4() }, uTe: { value: 1 }, uT: U.time, uRdP: U.rdP, uRdT: U.rdT, uNight: U.night },
       vp: 'attribute float aD,aE;varying float vD,vE;varying vec3 vG,vGn;',
       v: [['#include <begin_vertex>', '#include <begin_vertex>\nvD=aD;vE=aE;vG=position;vGn=objectNormal;']],
@@ -783,7 +793,7 @@ function glassMat(S) {
         [
           '#include <color_fragment>',
           `{float w=vGn.z*step(0.,vG.z+.35);float strip=smoothstep(.055,.20,vE)*0.;float up=smoothstep(.30,.75,vGn.y);
-     float tint=mix(.80,.56,smoothstep(.15,.55,w));diffuseColor.a=tint;
+     float tint=mix(.80,.56,smoothstep(.15,.55,w));/* тонировка из мастерской: opacity .36 заводское, .96 глухое */diffuseColor.a=mix(tint,.992,clamp((opacity-.40)/.56,0.,1.));
      float hs=0.;if(uCr.x>.01){// трещины от двух мест удара: лучи и кольца, с ростом урона сетка расползается; w: стекло вылетело, по краю остаются зубья
       vec2 q=abs(vGn.x)>.62?vG.zy+vec2(3.,0.):vec2(vG.x,vG.z+vG.y*.6);float pw=max(fwidth(q.x),fwidth(q.y));for(int k=0;k<2;k++){vec2 h=h2(uCr.yz+float(k)*3.7+floor(q.y*.62)*1.3),o=vec2((h.x-.5)*1.1,floor(q.y*.62)/.62+.4+h.y*.8),d=q-o;float L=length(d),R=uCr.x*(k==0?1.7:.9*step(.45,uCr.x));if(L>R)continue;float a=atan(d.y,d.x)*2.4+h.x*9.,i=floor(a),f=a-i,rr=pow(L,.6)*5.+h2(vec2(i,k)).x*.8;float w=max(pw*.9,.0022),e=1.-smoothstep(w*.5,w*1.6,min(abs(f-.5-.12*sin(L*9.+i*3.))*L*.42,abs(fract(rr)-.5)*L*.22+.0015));e*=smoothstep(R,R*.55,L);gCk=1.+i+floor(rr)*13.+float(k)*50.;hs=max(hs,e);diffuseColor.a=mix(diffuseColor.a,.90,e*.85);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.56,.58),e*.9);diffuseColor.a+=.10*smoothstep(R,0.,L)*uCr.x;}
       if(uCr.w>.5&&(vE<=0.||.30-vE>.035+.10*h2(floor(q*13.)+uCr.yz).x))discard;}
@@ -1032,6 +1042,10 @@ function rayHit(L, o, d) {
   hit.face = { normal: V[1].sub(V[0]).cross(V[2].sub(V[0])).normalize() };
   return hit;
 }
+// рисунки мастерской для краски кузова: шум и сами полосы. Один текст на краску и на второй цвет двухцветных машин
+const LIVFN = 'float hh(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.7)))*43758.5);}float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+  LIVGL =
+    '{float ax=abs(vB.x);float aa=max(fwidth(vB.x),.0008);float s=0.;if(lv.x>.5&&lv.x<1.5){s=smoothstep(.10-aa,.10+aa,ax)*(1.-smoothstep(.30-aa,.30+aa,ax));}else if(lv.x>1.5&&lv.x<2.5){float w=vB.y-.62-.10*vB.z;float e=max(fwidth(w),.0008);s=(1.-smoothstep(.055-e,.055+e,abs(w)))*step(.55,ax)+(1.-smoothstep(.02-e,.02+e,abs(w+.12)))*step(.55,ax);}else if(lv.x>2.5&&lv.x<3.5){float w=ax-.30-.16*(vB.z+2.)/2.;float e=max(fwidth(w),.0008);s=1.-smoothstep(-e,e,w);}if(lv.x>3.5){float k=floor(lv.x+.5),Z=vB.z,H=vB.y,e=max(fwidth(vB.z)+fwidth(vB.y),.0015);vec2 q=abs(vNb.y)>.6?vB.xz:vec2(vB.y,vB.z);if(k<4.5)s=smoothstep(-e,e,-(Z+.9*H-.35));else if(k<5.5){vec2 c=floor(q*6.5);s=mod(c.x+c.y,2.)*step(hh(vec3(c,1.)),smoothstep(.4,-1.5,Z));}else if(k<6.5){float n=vn(vB*vec3(3.,3.,2.));float tg=pow(.5+.5*sin((abs(vNb.y)>.6?vB.x*13.:H*19.)+n*5.),1.6);s=smoothstep(-e,e,Z-(1.55-1.75*tg*(.6+.6*n)));}else if(k<7.5){float w=H-.56-.09*(abs(fract(Z*1.15)*2.-1.)-.5)*2.-.05*Z;s=(1.-smoothstep(.042-e,.042+e,abs(w)))*step(.5,ax);}else if(k<8.5){float n=vn(vB*2.7)*.6+vn(vB*5.6)*.4;s=smoothstep(.52-.01,.52+.01,n);diffuseColor.rgb*=mix(1.,.25,1.-smoothstep(.36,.375,n));}else if(k<9.5)s=smoothstep(1.7,-1.9,Z);else if(k<10.5){vec2 p=q*8.;vec2 a=mod(p,vec2(1.,1.732))-vec2(.5,.866),b=mod(p-vec2(.5,.866),vec2(1.,1.732))-vec2(.5,.866);vec2 g=dot(a,a)<dot(b,b)?a:b;vec2 id=p-g;vec2 ag=abs(g);float d=max(ag.x,dot(ag,vec2(.5,.866)));s=(1.-smoothstep(.43,.45,d))*step(hh(vec3(floor(id*3.),2.)),smoothstep(1.,-2.1,Z));}else if(k<11.5)s=smoothstep(.60,.612,vn(vB*6.)*.55+vn(vB*17.)*.45+.17*smoothstep(1.2,-2.,Z));else if(k<12.5)s=(1.-smoothstep(.030-aa,.030+aa,ax))+(1.-smoothstep(.010-aa,.010+aa,abs(ax-.060)))+(1.-smoothstep(.006-aa,.006+aa,abs(ax-.088)));else if(k<13.5){vec3 c=floor(vB*vec3(13.,13.,13.))/13.;float n=vn(c*3.1)*.65+vn(c*7.)*.35;s=step(.52,n);diffuseColor.rgb*=mix(1.,.3,step(n,.36));}else if(k<14.5){s=smoothstep(.55,.62,vNb.y)*max(smoothstep(.72,.74,Z),smoothstep(1.0,1.03,H));}else{float a=atan(H-.30,abs(Z-1.9)+.05)*(abs(vNb.y)>.6?1.:1.);s=abs(vNb.y)>.6?step(.5,fract(atan(vB.x,2.6-Z)*7.)):step(.5,fract(a*7.));}s=clamp(s,0.,1.);}diffuseColor.rgb=mix(diffuseColor.rgb,lc,s);';
 export class CarView {
   constructor(gltf, A, lod, paint, kind = 0, liv = null, suit = 0x262b31, num = null, sp = null) {
     const M = mats(A),
@@ -1060,6 +1074,7 @@ export class CarView {
     this.isC = isC;
     this.S = G.R / 0.362;
     this.lv = { value: new T.Vector4(0, 0, 0, 0) };
+    this.lv2 = X || K.id == 'W' ? this.lv : { value: new T.Vector4(0, 0, 0, 0) }; // у двухцветных капот второго цвета: полосы идут и по нему
     this.lc = { value: new T.Color(0xffffff) };
     this.burn = { value: 0 };
     this.mz = { value: 9 };
@@ -1084,11 +1099,13 @@ export class CarView {
       f: [
         [
           '#include <common>',
-          '#include <common>\nvarying vec3 vB;varying vec3 vNb;uniform sampler2D tD;varying float vD;uniform vec4 lv;uniform vec3 lc;uniform float burn,mz;float scr=0.;float hh(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.7)))*43758.5);}float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}',
+          '#include <common>\nvarying vec3 vB;varying vec3 vNb;uniform sampler2D tD;varying float vD;uniform vec4 lv;uniform vec3 lc;uniform float burn,mz;float scr=0.;' +
+            LIVFN,
         ],
         [
           '#include <color_fragment>',
-          '#include <color_fragment>\n{float ax=abs(vB.x);float aa=max(fwidth(vB.x),.0008);float s=0.;if(lv.x>.5&&lv.x<1.5){s=smoothstep(.10-aa,.10+aa,ax)*(1.-smoothstep(.30-aa,.30+aa,ax));}else if(lv.x>1.5&&lv.x<2.5){float w=vB.y-.62-.10*vB.z;float e=max(fwidth(w),.0008);s=(1.-smoothstep(.055-e,.055+e,abs(w)))*step(.55,ax)+(1.-smoothstep(.02-e,.02+e,abs(w+.12)))*step(.55,ax);}else if(lv.x>2.5&&lv.x<3.5){float w=ax-.30-.16*(vB.z+2.)/2.;float e=max(fwidth(w),.0008);s=1.-smoothstep(-e,e,w);}if(lv.x>3.5){float k=floor(lv.x+.5),Z=vB.z,H=vB.y,e=max(fwidth(vB.z)+fwidth(vB.y),.0015);vec2 q=abs(vNb.y)>.6?vB.xz:vec2(vB.y,vB.z);if(k<4.5)s=smoothstep(-e,e,-(Z+.9*H-.35));else if(k<5.5){vec2 c=floor(q*6.5);s=mod(c.x+c.y,2.)*step(hh(vec3(c,1.)),smoothstep(.4,-1.5,Z));}else if(k<6.5){float n=vn(vB*vec3(3.,3.,2.));float tg=pow(.5+.5*sin((abs(vNb.y)>.6?vB.x*13.:H*19.)+n*5.),1.6);s=smoothstep(-e,e,Z-(1.55-1.75*tg*(.6+.6*n)));}else if(k<7.5){float w=H-.56-.09*(abs(fract(Z*1.15)*2.-1.)-.5)*2.-.05*Z;s=(1.-smoothstep(.042-e,.042+e,abs(w)))*step(.5,ax);}else if(k<8.5){float n=vn(vB*2.7)*.6+vn(vB*5.6)*.4;s=smoothstep(.52-.01,.52+.01,n);diffuseColor.rgb*=mix(1.,.25,1.-smoothstep(.36,.375,n));}else if(k<9.5)s=smoothstep(1.7,-1.9,Z);else if(k<10.5){vec2 p=q*8.;vec2 a=mod(p,vec2(1.,1.732))-vec2(.5,.866),b=mod(p-vec2(.5,.866),vec2(1.,1.732))-vec2(.5,.866);vec2 g=dot(a,a)<dot(b,b)?a:b;vec2 id=p-g;vec2 ag=abs(g);float d=max(ag.x,dot(ag,vec2(.5,.866)));s=(1.-smoothstep(.43,.45,d))*step(hh(vec3(floor(id*3.),2.)),smoothstep(1.,-2.1,Z));}else if(k<11.5)s=smoothstep(.60,.612,vn(vB*6.)*.55+vn(vB*17.)*.45+.17*smoothstep(1.2,-2.,Z));else if(k<12.5)s=(1.-smoothstep(.030-aa,.030+aa,ax))+(1.-smoothstep(.010-aa,.010+aa,abs(ax-.060)))+(1.-smoothstep(.006-aa,.006+aa,abs(ax-.088)));else if(k<13.5){vec3 c=floor(vB*vec3(13.,13.,13.))/13.;float n=vn(c*3.1)*.65+vn(c*7.)*.35;s=step(.52,n);diffuseColor.rgb*=mix(1.,.3,step(n,.36));}else if(k<14.5){s=smoothstep(.55,.62,vNb.y)*max(smoothstep(.72,.74,Z),smoothstep(1.0,1.03,H));}else{float a=atan(H-.30,abs(Z-1.9)+.05)*(abs(vNb.y)>.6?1.:1.);s=abs(vNb.y)>.6?step(.5,fract(atan(vB.x,2.6-Z)*7.)):step(.5,fract(a*7.));}s=clamp(s,0.,1.);}diffuseColor.rgb=mix(diffuseColor.rgb,lc,s);' +
+          '#include <color_fragment>\n' +
+            LIVGL +
             DEC +
             'float fd=length(vViewPosition);float fk=hh(floor(vB*620.)),fw=max(length(dFdx(vB)),length(dFdy(vB)))*620.;diffuseColor.rgb*=1.+(fk-.5)*.2*(1.-smoothstep(.45,1.1,fw));if(vD>.01){float n=vn(vB*vec3(9.,38.,5.))*.6+vn(vB*31.)*.4;scr=smoothstep(.93-vD*.62,1.0-vD*.62,n);float dirt=vD*.45*vn(vB*6.);diffuseColor.rgb=mix(diffuseColor.rgb*(1.-dirt),vec3(.085,.085,.09)*(.7+.6*vn(vB*vec3(12.,50.,7.))),scr);}if(burn>0.){float b=clamp(burn*(.72+.6*vn(vB*4.)),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.014,.013)*(.6+.9*vn(vB*18.)),b);scr=max(scr,b);}if(mz<1.3){float g=-2.95+mz*5.4,w=g-vB.z+(vn(vB*6.)-.5)*.5+(vn(vB*22.)-.5)*.12;if(w<0.)discard;float gl=exp(-w*5.);float gr=smoothstep(.06,.0,min(abs(fract(vB.z*7.)-.5),abs(fract(vB.y*7.)-.5)))*exp(-w*1.5);vec3 mc=diffuseColor.rgb;totalEmissiveRadiance+=(mc/max(max(mc.r,mc.g),max(mc.b,.05))*2.4+.35)*(gl*gl*1.5+gr*.8);}}',
         ],
@@ -1108,19 +1125,19 @@ export class CarView {
     this.uB = { value: new T.Matrix4() };
     this.p2 = fx(new T.MeshPhysicalMaterial({ color: K.col2 ?? 0xe4e1d8, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 }), {
       dyn: 1,
-      key: 'paint2f',
+      key: 'paint2g',
       fp: STREET,
-      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, tD: this.tD, uB: this.uB },
+      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, tD: this.tD, uB: this.uB, lv: this.lv2, lc: this.lc },
       v: DV,
       vp: 'uniform mat4 uB;',
       f: [
-        ['#include <common>', '#include <common>\nvarying vec3 vB;varying vec3 vNb;uniform sampler2D tD;'],
+        ['#include <common>', '#include <common>\nvarying vec3 vB;varying vec3 vNb;uniform sampler2D tD;uniform vec4 lv;uniform vec3 lc;' + LIVFN],
         // мягкий предел: под лампой светлая краска не выгорает в белое пятно
         [
           '#include <opaque_fragment>',
           '{float mL=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));if(mL>.7)outgoingLight*=(.7+1.3*(1.-exp((.7-mL)/1.3)))/mL;}\n#include <opaque_fragment>',
         ],
-        ['#include <color_fragment>', '#include <color_fragment>\n' + DEC],
+        ['#include <color_fragment>', '#include <color_fragment>\n' + LIVGL + '}' + DEC],
         [
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\n{float nv=clamp(dot(normalize(vViewPosition),normal),0.,1.);diffuseColor.rgb*=mix(.50,1.22,nv*nv*(1.5-.5*nv));if(uNight>.05){vec3 vd=normalize(vViewPosition),nn=normalize(clearcoatNormal),rv=reflect(-vd,nn);vec3 wr=(vec4(rv,0.)*viewMatrix).xyz,wp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;float cf=clamp(clearcoat,0.,1.),fr=.045+.955*pow(1.-clamp(dot(nn,vd),0.,1.),4.2);vec3 st=street(wp,wr,.05);totalEmissiveRadiance+=st*(fr*cf+diffuseColor.rgb*(.10+.42*metalness))*(1.-min(0.,1.)*.8);}}',
@@ -2803,7 +2820,7 @@ export class CarView {
         x.font = '800 58px ' + FNT;
         x.fillText('95', 452, 48);
         x.font = '700 24px ' + FNT;
-        x.fillText('ГОРОД', 452, 86);
+        x.fillText('CITY', 452, 86);
         const t = new T.CanvasTexture(c);
         t.colorSpace = T.SRGBColorSpace;
         t.anisotropy = 8;

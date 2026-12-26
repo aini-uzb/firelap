@@ -95,7 +95,7 @@ export function fenceMat(p, { bare = 1, key = '', col = '', bump = 0, u = null, 
       ['#include <beginnormal_vertex>', DENTN],
       ['#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=dO;vOb=position;\n#ifndef USE_INSTANCING\nvOb.y=aR.x;\n#endif' + v],
     ],
-    fp: SCRF + BUMP + NOI + 'varying vec3 vOb;float fH=0.,fRo=0.;' + fp,
+    fp: SCRF + BUMP + NOI + 'varying vec3 vOb;float fH=0.,fRo=0.,fMe=0.;' + fp,
     f: [
       [
         '#include <color_fragment>',
@@ -104,7 +104,7 @@ export function fenceMat(p, { bare = 1, key = '', col = '', bump = 0, u = null, 
         c*=.80+.30*nq.g+.14*nw.b;c*=1.-.30*exp(-max(vOb.y,0.)*5.);c*=1.-.35*vDn;scrape(c,${bare.toFixed(1)});diffuseColor.rgb=c;}`,
       ],
       ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(mix(roughnessFactor+fRo,.36,sM),.05,1.);'],
-      ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.85,sM);'],
+      ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor+fMe,.85,sM);'],
       ...(bump ? [['#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bmp(normal,fH,1.,vViewPosition);' + nrm]] : []),
     ],
   });
