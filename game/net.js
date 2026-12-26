@@ -262,6 +262,7 @@ export class Net {
         f.as = m;
       } else if (f.as == null) f.as = 0;
     }
+    if (p.kb !== undefined) f.kb = Array.isArray(p.kb) ? [String(p.kb[0]).slice(0, 80), clamp(num(p.kb[1], -1) | 0, -1, 15)] : 0;
     if (f.car && Array.isArray(p.s) && p.s.length > 16) f.car.snap(p.s, p.t);
     const k = p.k;
     if (Array.isArray(k) && num(k[0]) > f.ks) {
@@ -438,7 +439,8 @@ export class Net {
     this.R?.presence({ jm: this.jq }).catch(() => {});
   }
   // попадания идут очередью: несколько подряд не затирают друг друга
-  kick(f, vx, vz, big, kk = 1, dm = 1, key = '') {
+  // kk чем попал; удар кузовом это big 0 или 1 и kk 0
+  kick(f, vx, vz, big, kk = 0, dm = 1, key = '') {
     this.kq = (this.kq || []).slice(-9);
     this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2), key]);
     this.R?.presence({ q: this.kq }).catch(() => {});
@@ -503,6 +505,7 @@ export class Net {
         a(P.r || 0),
         P.sh > 0 ? b(P.sh) : 0,
       ];
+      o.kb = w ? P.kb || 0 : 0;
       o.fin = P.fin == null ? null : a(P.fin);
       o.pl = 1;
     } else {

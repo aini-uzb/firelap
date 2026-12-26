@@ -58,6 +58,13 @@ export function table(map, opt = {}) {
     const f = c.f; c.x = f.x + f.tz * c.d; c.z = f.z - f.tx * c.d;
     if (c === P) { P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.fkP = 1; } else { c.v = v; c.fk = { F, on: true }; c.vx = Math.sin(c.yaw) * v; c.vz = Math.cos(c.yaw) * v; }
   };
+  // короткий путь города: соперник едет по нему сам (rf), меня ведём по точкам. u метров от въезда, o метров вбок
+  B.cutR = (c, D, u, o, v) => { B.at(c, wrap(D.s0), 0, v); const P_ = D.pts; let k = 0; while (k < P_.length - 2 && P_[k + 1][2] < u) k++; c.rf = { D, u, k, o, d0: c.dist }; c.alt = T.plat(P_[k][0], P_[k][1], 9); c.yaw = Math.atan2(P_[k + 1][0] - P_[k][0], P_[k + 1][1] - P_[k][1]); c.v = v; };
+  B.cutP = (D, u, o, v) => {
+    B.at(P, wrap(D.s0), 0, v); const Q = D.pts; let w = u;
+    const set = dt => { if (P.wr) return; w += v * dt; let k = 0; while (k < Q.length - 2 && Q[k + 1][2] < w) k++; const a = Q[k], b = Q[k + 1], q = Math.min(1, Math.max(0, (w - a[2]) / (b[2] - a[2]))), h = Math.atan2(b[0] - a[0], b[1] - a[1]); P.x = a[0] + (b[0] - a[0]) * q + Math.cos(h) * o; P.z = a[1] + (b[1] - a[1]) * q - Math.sin(h) * o; P.yaw = h; P.vx = Math.sin(h) * v; P.vz = Math.cos(h) * v; P.speed = v; P.r = 0; P.alt = T.plat(P.x, P.z, 9); P.va = 0; P.air = 0; P.steer = 0; };
+    set(0); B.hold.push(set);
+  };
   B.lane = c => fk.lane?.(T, c.s, c.d || 0) || 0;
   B.mid = (F, s) => fk.midAt(T, F, s);
   B.far = L_ => L_.forEach((c, j) => { if (S.riv.includes(c)) { B.at(c, wrap(P.s + L * 0.5 + j * 25), j % 2 ? 3 : -3, 40); c.dist = P.dist - L * 0.5 + j * 25; c.fcd = 99; } });
@@ -124,7 +131,7 @@ export const CASES = {
       const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
       B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
       let wt = null, ht = null, hl = B.P.dmg;
-      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = true; if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || B.P.icy > 0 || k == 10 && cnt(B, 'я')) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
       if (sum(B, c.name) > 0) bad.push('своё ударило хозяина');
@@ -171,6 +178,144 @@ export const CASES = {
       look && console.log('сосед', N[k], b, i, JSON.stringify(B.log));
     }
     return [h, n, bad];
+  },
+  // оба на коротком пути города: по крыше и по проулку
+  'короткий'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    const L_ = (B.T.dia || []).filter(D => D.L > 190 + Math.abs(GAP[k][b])), J = [L_.find(D => D.b.roof), L_.find(D => !D.b.roof), L_.filter(D => D.b.roof)[1]].filter(Boolean);
+    for (const D of J) for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      const riv = B.start({ seed: i + 1 }), v = 34, g = GAP[k][b] * 0.7, u = b ? 95 + i * 5 : 60 + i * 5;
+      B.cutP(D, u, (i % 3 - 1) * 1.2, v); B.far(riv.slice(1)); B.cutR(riv[0], D, u + g, (i % 4 - 1.5) * 1.2, v); B.step();
+      if (!B.AR.onCut(B.P.x, B.P.z) || !riv[0].rf) { bad.push('расстановка ' + D.b.roof); continue; }
+      q++; let lay = '';
+      shoot(B, B.P, k, b, undefined, undefined, 1 / 60, () => { for (const [L_, r] of [['mines', 1], ['ice', 2], ['walls', 3], ['holes', 2]]) for (const m of B.AR[L_]) { if (m.fl || (m.t != null && m.t < 0) || (L_ == 'holes' && !m.on)) continue; const c = B.T.gr.locB(m.x, m.z); if (!(c.b && c.a < c.b.w + 2)) lay = L_; } });
+      const d = sum(B, riv[0].name, 'я'); if (d > 0) h++; else if (lay) bad.push('легло мимо короткого пути: ' + lay);
+      look && console.log('короткий', D.b.roof ? 'крыша' : 'проулок', Math.round(D.s0), N[k], b, i, JSON.stringify(B.log), lay);
+    }
+    return [h, q, bad];
+  },
+  // цель в воздухе над трамплином: снаряд достаёт, ловушка на земле не задевает
+  'в прыжке'(B, k, b, n, look) {
+    let h = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9;
+      B.at(B.P, s, (i % 3 - 1) * 2, 52); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
+      riv[0].alt = 0.6; riv[0].va = 8; riv[0].air = 0.1;
+      shoot(B, B.P, k, b);
+      if (sum(B, riv[0].name, 'я') > 0) h++;
+      look && console.log('в прыжке', N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, n, bad];
+  },
+  // я в воздухе, соперник бьёт
+  'я в прыжке'(B, k, b, n, look) {
+    let h = 0, bad = [], late = 0;
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
+      B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
+      B.P.alt = 0.6; B.P.va = 8; B.P.air = 0.1;
+      let wt = null, ht = null, hl = B.P.dmg;
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length && wt == null) wt = B.R.t; if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0)) ht = B.R.t; });
+      if (sum(B, 'я') > 0) h++;
+      if (ht != null && (wt == null || ht - wt < 0.2)) late++;
+      look && console.log('я в прыжке', N[k], b, i, 'предупредил за', ht && wt ? (ht - wt).toFixed(2) : wt, JSON.stringify(B.log));
+    }
+    if (late) bad.push('без предупреждения ' + late);
+    return [h, n, bad];
+  },
+  // погоня: бью по патрулю
+  'полиция'(B, k, b, n, look) {
+    let h = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1, mode: 'hunt', n: 3 }), s = B.fl + i * 9;
+      B.at(B.P, s, (i % 3 - 1) * 2, 40); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 40 + (b ? 6 : 0)); B.step();
+      shoot(B, B.P, k, b);
+      if (sum(B, riv[0].name, 'я') > 0) h++;
+      if (sum(B, 'я', 'я') > 0) bad.push('своё ударило хозяина');
+      look && console.log('полиция', N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, n, bad];
+  },
+  // цель сбивает кто-то другой, пока моё летит: второй победы и удара по обломкам нет
+  'сбитая'(B, k, b, n, look) {
+    let h = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9;
+      B.at(B.P, s, (i % 3 - 1) * 2, 52); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
+      riv[0].dmg = 0.99; B.R.X.ARH.hit(riv[0], 0, riv[1], { x: riv[0].x, y: 1, z: riv[0].z, h: 0, k: 0, dm: 1 });
+      const n0 = B.log.length, cash = B.cash;
+      if (!riv[0].wr) bad.push('не сбилась');
+      shoot(B, B.P, k, b, k < 3 || k == 11 ? riv[0] : undefined, 2.2);
+      const L = B.log.slice(n0).filter(e => e.c == riv[0].name && e.d > 0);
+      const kills = B.log.filter(e => e.e == 'сбил');
+      if (!L.length && kills.length == 1 && kills[0].by == riv[1].name && B.cash == cash) h++; else bad.push(L.length ? 'бьёт обломки' : 'побед ' + kills.length + ' ' + kills.map(e => e.by).join());
+      look && console.log('сбитая', N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, n, bad];
+  },
+  // последний удар мой: одна победа, одна строка «Ты сбил», одни деньги
+  'победа'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9;
+      B.at(B.P, s, (i % 3 - 1) * 2, 52); B.far(riv.slice(1)); B.at(riv[0], s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
+      riv[0].dmg = 0.99; shoot(B, B.P, k, b);
+      const hits = B.log.filter(e => e.c == riv[0].name && e.d > 0), kills = B.log.filter(e => e.e == 'сбил');
+      if (!hits.length) continue;
+      q++;
+      if (k == 10) { if (!kills.length && !riv[0].wr) h++; else bad.push('масло сбило'); continue; }
+      if (kills.length == 1 && kills[0].by == 'я' && kills[0].k == k && B.cash == 80 && B.S.RUN.kill == 1) h++; else bad.push(`побед ${kills.length} (${kills.map(e => e.by + ' ' + e.k)}), денег ${B.cash}, счёт ${B.S.RUN.kill}`);
+      look && console.log('победа', N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, q, bad];
+  },
+  // последний удар соперника по мне: одна авария, имя и способность верные
+  'меня сбили'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
+      B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s - GAP[k][b], (i % 4 - 1.5) * 2, b ? 52 : 56); B.step();
+      B.P.dmg = 0.99; const w0 = B.S.RUN.wrecks || 0;
+      shoot(B, c, k, b, B.P, 3, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); });
+      const hits = B.log.filter(e => e.c == 'я' && (e.d > 0 || e.wr)), kills = B.log.filter(e => e.e == 'сбил');
+      if (!hits.length || k == 10) continue;
+      q++;
+      if (kills.length == 1 && kills[0].by == c.name && kills[0].c == 'я' && kills[0].k == k && B.S.RUN.wrecks - w0 == 1 && B.card?.[0] == 'Тебя сбил' && B.card[2] == k) h++; else bad.push(`строк ${kills.length} (${kills.map(e => e.by + ' ' + e.c + ' ' + e.k)}), аварий ${B.S.RUN.wrecks - w0}, надпись ${B.card}`);
+      look && console.log('меня сбили', N[k], b, i, JSON.stringify(B.log), B.card);
+    }
+    return [h, q, bad];
+  },
+  // соперник добивает соперника: строка верная, мне ничего
+  'чужие'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (let i = 0; i < n; i++) {
+      const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, [c, o] = riv;
+      B.far([riv[2]]); B.at(B.P, s - 420, 0, 50); B.at(c, s, (i % 3 - 1) * 2, 52); B.at(o, s + GAP[k][b], (i % 4 - 1.5) * 2, 48 + (b ? 6 : 0)); B.step();
+      o.dmg = 0.99; shoot(B, c, k, b, k < 3 || k == 11 || k == 13 ? o : undefined, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.er = 0; });
+      const hits = B.log.filter(e => e.c == o.name && e.d > 0), kills = B.log.filter(e => e.e == 'сбил');
+      if (!hits.length || k == 10) continue;
+      q++;
+      if (kills.length == 1 && kills[0].by == c.name && kills[0].c == o.name && kills[0].k == k && !B.cash && !B.S.RUN.kill) h++; else bad.push(`строк ${kills.length} (${kills.map(e => e.by + ' ' + e.c + ' ' + e.k)}), денег ${B.cash}, счёт ${B.S.RUN.kill}`);
+      look && console.log('чужие', N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, q, bad];
+  },
+  // заезд закончен, а моё ещё летит: ни победы, ни денег, меня тоже не сбить
+  'финиш'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      for (const me of [1, 0]) {
+        const riv = B.start({ seed: i + 1 }), s = B.fl + i * 9, c = riv[0];
+        B.at(B.P, s, (i % 3 - 1) * 2, 50); B.far(riv.slice(1)); B.at(c, s + (me ? 1 : -1) * GAP[k][b], (i % 4 - 1.5) * 2, 50); B.step();
+        c.dmg = B.P.dmg = 0.99; q++;
+        const who = me ? B.P : c; who.arm = [k]; who.armed = 1; B.AR.fire(who, b, me ? undefined : B.P); who.armed = 0;
+        B.S.st = 'finish'; B.P.fin = 1;
+        B.run(LONG[k] || 3.2);
+        if (!B.S.RUN.kill && !B.cash && !B.P.wr && !B.log.some(e => e.c == 'я' && e.d > 0)) h++; else bad.push((me ? 'я' : 'в меня') + ` счёт ${B.S.RUN.kill}, денег ${B.cash}, разбит ${!!B.P.wr}, урон ${B.P.dmg}`);
+        look && console.log('финиш', me, N[k], b, i, JSON.stringify(B.log));
+      }
+    }
+    return [h, q, bad];
   },
   // оба на второй дороге развилки
   'вторая'(B, k, b, n, look) {
@@ -228,7 +373,7 @@ export const CASES = {
       B.on2(B.P, F, u, (i % 3 - 1) * 1.5, v); B.far(riv.slice(1)); B.on2(c, F, u - GAP[k][b] * 0.8, (i % 4 - 1.5) * 1.4, b ? v : v + 4); B.step();
       q++;
       let wt = null, ht = null, hl = B.P.dmg, wl = 0;
-      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = true; if (B.AR.threats.length) { wl = B.R.t; if (wt == null) wt = B.R.t; } if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = !(p.er = 0); if (B.AR.threats.length) { wl = B.R.t; if (wt == null) wt = B.R.t; } if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
       if (sum(B, 'я') > 0 || (k == 10 && cnt(B, 'я'))) h++;
       if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
       if (ht == null && wt != null) fals++;

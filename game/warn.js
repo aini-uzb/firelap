@@ -246,7 +246,9 @@ export class Warn {
   comet(c) {
     const a = this.ghost(this.P).L,
       b = this.ghost(c).L,
-      n = Math.min(N, Math.floor(c.com / H));
+      // горит впереди: тревожит, только если вот-вот врежешься сам; сзади видно раньше
+      fr = (c.x - this.P.x) * Math.sin(this.P.yaw) + (c.z - this.P.z) * Math.cos(this.P.yaw) > 0,
+      n = Math.min(fr ? 24 : 54, Math.floor(c.com / H));
     if (this.apart(c, this.P, 2)) return 0;
     for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return i * H;
     return 0;
@@ -379,7 +381,7 @@ export class Warn {
       if (!z.on) {
         const s = (((z.s0 + z.rng) % A.T.L) + A.T.L) % A.T.L,
           f = frame(A.T, s, {});
-        g = { x: f.x + f.tz * z.d1, z: f.z - f.tx * z.d1, s, y: groundY(f, z.d1) };
+        g = z.to || { x: f.x + f.tz * z.d1, z: f.z - f.tx * z.d1, s, y: groundY(f, z.d1) };
         t0 = z.t0 - z.t;
       }
       if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2, z.on ? NEAR : 1.6), 1);

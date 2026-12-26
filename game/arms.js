@@ -1,7 +1,7 @@
 // Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
-import { along, midAt, hidden, cover, rock, lane } from './forks.js';
+import { along, midAt, hidden, cover, rock, lane, forkAt } from './forks.js';
 import { glyphs } from './tile.js';
 import { Warn } from './warn.js';
 import { balls, hull, ballNet, ballRing, rayNet, posAt } from './contact.js';
@@ -416,6 +416,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (this.drg.length > 2) this.drg.shift();
       this.drg.push(this.tag({
         c,
+        er: vis ? 0 : this.err(c),
         hp: HP.drg,
         back,
         vis,
@@ -447,13 +448,14 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         c.vx += Math.sin(c.yaw) * u;
         c.vz += Math.cos(c.yaw) * u;
       }
+      c.comE = vis ? 0 : this.err(c);
       c.comV = vis;
       c.comD = new Set();
       c.fcd = Math.max(c.fcd || 0, 2);
       return;
     }
     if (k == 13) {
-      this.beams.push(this.tag({ c, t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, tn: 0, len: 80 })); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
+      this.beams.push(this.tag({ c, er: vis ? 0 : this.err(c), t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, tn: 0, len: 80 })); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
       return;
     }
     if (k == 14) {
@@ -466,23 +468,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         far = back ? -7 : tg && g > 4 ? cl(g + (tg.speed || 0) * (t0 + 0.45) + 5, 34, 260) : v * 0.6 + 52,
         s = (((c.s + far) % T_.L) + T_.L) % T_.L,
         f = frame(T_, s, {}),
-        cut = this.onCut(c.x, c.z);
-      let d = along(T_, (tg || c).s, (tg || c).d || 0, s, 5),
+        cut = this.place(c, tg, t0 + 0.45, back ? -7 : tg ? 5 : v * 0.5 + 34, 0, 9);
+      let d = along(T_, (tg || c).s, tg ? this.lead(c, tg, t0 + 0.45) : c.d || 0, s, 5),
         w = this.tag({ c, vis, bk: back, t: -t0, t0, L: FOREVER, s, d, w: 6.8, hp: HP.wall, own: OWN, did: new Set(), x: f.x + f.tz * d, z: f.z - f.tx * d, tx: f.tx, tz: f.tz });
-      if (cut) {
-        const q = cut.b,
-          i = Math.max(
-            0,
-            Math.min(
-              q.n,
-              cut.k +
-                Math.round((back ? -7 : v * 0.5 + 34) / q.st) *
-                  (q.pts[cut.k].t[0] * Math.sin(c.yaw) + q.pts[cut.k].t[1] * Math.cos(c.yaw) >= 0 ? 1 : -1),
-            ),
-          ),
-          g = q.pts[i];
-        Object.assign(w, { x: g[0], z: g[1], tx: g.t[0], tz: g.t[1], s: null });
-      }
+      if (cut) Object.assign(w, { x: cut.x, z: cut.z, tx: cut.tx, tz: cut.tz, s: cut.b ? null : cut.s, d: cut.b ? d : cut.d });
       w.y = T_.gy ? T_.gy(w.x, w.z) + (T_.plat ? T_.plat(w.x, w.z) : 0) : groundY(f, d);
       // земля под краями полотна: на вираже и на бровке край выше или ниже середины
       w.g = [-1, 1].map(e => {
@@ -513,10 +502,14 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (this.holes.length > 2) this.holes.shift();
       this.holes.push({
         c,
+        to: this.place(c, tg !== c && tg, t0 + (back ? 0.5 : 0.35), tg && tg !== c ? (back ? -6 : 0) : back ? -26 : v0 * t0 + 40, this.err(c) * 0.5, 2), // короткий путь: летит прямо туда
+        x0: c.x,
+        z0: c.z,
+        y0: this.hk.y(c),
         s0: c.s,
         s: c.s,
         d0: c.d,
-        d1: tg && tg !== c ? along(T_, tg.s, tg.d || 0, tg.s, 4) : along(T_, c.s, c.d, (((c.s + rng) % T_.L) + T_.L) % T_.L, 4),
+        d1: tg && tg !== c ? along(T_, tg.s, this.lead(c, tg, t0 + 0.35), tg.s, 4) : along(T_, c.s, c.d, (((c.s + rng) % T_.L) + T_.L) % T_.L, 4),
         d: c.d,
         rng,
         t0,
@@ -551,8 +544,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       tg = tg || this.aim(c, 0, 130, 0.35);
       const g = tg ? this.gapTo(c, tg) : 0,
         far = g > 4 ? cl(g + (tg.speed || 0) * 0.4 + 4, 20, 190) : v * 0.55 + 20,
-        d0 = g > 4 ? tg.d || 0 : c.d || 0;
+        d0 = g > 4 ? this.lead(c, tg, 0.4) : c.d || 0;
       for (let i = 0; i < 4; i++) {
+        const p = this.place(c, tg, 0.4, (tg ? 4 : v * 0.55 + 20) + i * 11, (i % 2 ? 1.6 : -1.6) + this.err(c) * 0.5, 1.6);
+        if (p) {
+          this.ice.push({ c, x: p.x, z: p.z, y: p.y, s: p.s, d: p.b ? 0 : p.d, r: 4.3, t: 0, L: 9, own: OWN, did: new Set(), a: this.R() * 6.3, h: this.R() });
+          continue;
+        }
         const s = (((c.s + far + i * 11) % T_.L) + T_.L) % T_.L,
           f = frame(T_, s, {}),
           d = g > 4 ? along(T_, tg.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6) : along(T_, c.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6);
@@ -589,7 +587,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     else if (k == 4) {
       const f = back ? -1 : 1,
         v0 = Math.max(0, c.vx * sx + c.vz * sz);
-      let v = back ? v0 * 0.12 : v0 + 34,
+      let ly = null, // высота, на которую она ляжет: крыша короткого пути
+        v = back ? v0 * 0.12 : v0 + 34,
         ux = sx,
         uz = sz;
       // вперёд мина летит 0,9 с и падает под нос тому, кто впереди
@@ -598,12 +597,14 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         // место встречи считаем по дороге: на повороте соперник едет не прямо
         const tv = tg.speed || 0,
           TL = this.T.L,
-          cu = this.onCut(tg.x, tg.z),
+          cu = this.place(c, tg, 0.92, 7, this.err(c) * 0.6, 1),
           q = frame(this.T, (((tg.s + tv * 0.92 + 7) % TL) + TL) % TL, {}),
-          qd = this.T.forks ? along(this.T, tg.s, tg.d || 0, q.s, 0.5) : tg.d || 0, // на второй дороге развилки остаётся на ней
-          px = (cu ? tg.x + (tg.vx || 0) * 0.92 + Math.sin(tg.yaw) * 7 : q.x + q.tz * qd) - c.x,
-          pz = (cu ? tg.z + (tg.vz || 0) * 0.92 + Math.cos(tg.yaw) * 7 : q.z - q.tx * qd) - c.z,
+          qe = this.lead(c, tg, 0.92),
+          qd = this.T.forks ? along(this.T, tg.s, qe, q.s, 0.5) : cl(qe, -HALF + 0.5, HALF - 0.5), // на второй дороге развилки остаётся на ней
+          px = (cu ? cu.x : q.x + q.tz * qd) - c.x,
+          pz = (cu ? cu.z : q.z - q.tx * qd) - c.z,
           D = Math.hypot(px, pz) || 1;
+        ly = cu?.y;
         if (tv >= 0) {
           ux = px / D;
           uz = pz / D;
@@ -617,7 +618,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           x = c.x + sx * 3 + ux * v * 0.9,
           z = c.z + sz * 3 + uz * v * 0.9,
           l = locate(T_, x, z, c.s + v * 0.9),
-          g = T_.gy ? T_.gy(x, z) : groundY(frame(T_, l.s, {}), l.d);
+          g = ly ?? (T_.gy ? T_.gy(x, z) : groundY(frame(T_, l.s, {}), l.d));
         vy = cl((g + 0.32 - y - 0.7) / 0.9 + 4.95, -9, 13);
       }
       this.mines.push(this.tag({
@@ -656,7 +657,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       const s = self ? L0.s - 20 - i * 20 : L.s + Math.max(38, (L.speed || 0) * 1.5) + i * (16 + (L.speed || 0) * 0.34),
         f = frame(T_, ((s % T_.L) + T_.L) % T_.L, {}),
         d = along(T_, L0.s, self ? (T_.forks ? L0.d || 0 : 0) : Ld, f.s, 3, 0, self ? 0 : [1, 0.7, 0.4][i], [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2);
-      z.push(f.x + f.tz * d, f.z - f.tx * d, f.s, d);
+      const p = this.place(self ? c : L, null, 0, self ? -20 - i * 20 : Math.max(38, (L.speed || 0) * 1.5) + i * (16 + (L.speed || 0) * 0.34), [0, 1, -1][i] * sg * 2.4, 2);
+      if (p) z.push(p.x, p.z, p.s, p.b ? 99 : p.d); // 99: на коротком пути, высоту даёт сама крыша или проулок
+      else z.push(f.x + f.tz * d, f.z - f.tx * d, f.s, d);
     }
     this.addZones(c, z);
     return z;
@@ -668,9 +671,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         c,
         x: z[i],
         z: z[i + 1],
-        y: groundY(f, z[i + 3]),
+        y: z[i + 3] > 98 ? this.gnd(z[i], z[i + 1]) : groundY(f, z[i + 3]),
         s: f.s,
-        d: z[i + 3],
+        d: z[i + 3] > 98 ? 0 : z[i + 3],
         r: 6.4,
         t: -0.55 - i * 0.05,
         L: 6.5,
@@ -902,7 +905,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       sz = Math.cos(h),
       D = DM[k],
       v0 = Math.max(0, c.vx * sx + c.vz * sz);
-    const b0 = back ? 0.3 : 2.9,
+    const er = vis ? 0 : this.err(c),
+      b0 = back ? 0.3 : 2.9,
       p_ = {
         c,
         k,
@@ -916,8 +920,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         l: c.me || vis || ace || (lv > 0 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 0 ? 1.4 : 1),
         fr: ace || (k == 2 && tg && (c.me || vis || lv > 0)) ? 1 : 0,
         back,
-        win: c.me ? this.R() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : this.R() < SURE[lv] || null,
-        mz: this.R() < 0.5 ? -1 : 1,
+        win: c.me ? this.R() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : !er,
+        mz: er ? Math.sign(er) : this.R() < 0.5 ? -1 : 1,
+        er,
         tr: [],
         ph: this.R() * 9,
         vis,
@@ -951,6 +956,49 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   nearMe(c, D) {
     const m = this.hk.cars()[0];
     return m?.me && !m.wr && Math.hypot(m.x - c.x, m.z - c.z) < D;
+  }
+  // где вбок окажется цель через t секунд, если едет как едет. Твоя ловушка знает это всегда, у соперников умение растёт с уровнем
+  lead(c, o, t) {
+    const T_ = this.T,
+      f = o.f,
+      d = o.d || 0;
+    if (!f || o.vx == null) return d;
+    let w = o.vx * f.tz - o.vz * f.tx;
+    if (T_.forks && lane(T_, o.s, d)) {
+      const F = forkAt(T_, o.s);
+      w -= ((midAt(T_, F, o.s + 3) - midAt(T_, F, o.s - 3)) / 6) * (o.vx * f.tx + o.vz * f.tz);
+    }
+    return d + ((w * (1 - Math.exp(-2 * t))) / 2) * (c.me || c.isNet ? 1 : [0, 0.4, 0.8, 1][this.hk.lvl?.() ?? 1]) + this.err(c) * 0.75;
+  }
+  // место для ловушки на коротком пути (проулок, крыша): где цель tg будет через t секунд и ещё m метров по ходу, e метров вбок, W отступ от края.
+  // Без цели отсчёт от самого c. Путь кончился: дальше большая дорога. Тот, от кого считаем, не на коротком пути: null
+  place(c, tg, t, m, e = 0, W = 2) {
+    const T_ = this.T,
+      o = tg || c,
+      cut = this.onCut(o.x, o.z);
+    if (!cut) return null;
+    const q = cut.b,
+      t0 = q.pts[cut.k].t,
+      sg = t0[0] * Math.sin(o.yaw) + t0[1] * Math.cos(o.yaw) >= 0 ? 1 : -1,
+      k = cut.k + (sg * ((tg ? (tg.speed || 0) * t : 0) + m)) / q.st;
+    if (k >= 0 && k <= q.n) {
+      const g = q.pts[Math.round(k)],
+        l = cl(cut.e + e, -Math.max(0, q.w - W), Math.max(0, q.w - W)),
+        x = g[0] + g.t[1] * l,
+        z = g[1] - g.t[0] * l;
+      return { x, z, y: this.gnd(x, z), tx: g.t[0], tz: g.t[1], s: (((q.s0 + (q.len * k) / q.n) % T_.L) + T_.L) % T_.L, d: l, b: q };
+    }
+    const over = (sg > 0 ? k - q.n : -k) * q.st,
+      f = frame(T_, (((sg > 0 ? q.s0 + q.len + over : q.s0 - over) % T_.L) + T_.L) % T_.L, {}),
+      d = cl(cut.e + e, -HALF + W + 1, HALF - W - 1);
+    return { x: f.x + f.tz * d, z: f.z - f.tx * d, y: groundY(f, d), tx: f.tx, tz: f.tz, s: f.s, d };
+  }
+  // меткость соперника решается один раз на весь выстрел: 0 точный, иначе на столько метров вбок он промахнётся. SURE по уровням
+  err(c) {
+    const q = this.ct;
+    if (c.me || c.isNet || !q) return 0;
+    if (q.er == null) q.er = this.R() < SURE[this.hk.lvl?.() ?? 1] ? 0 : (this.R() < 0.5 ? -1 : 1) * (5.4 + this.R() * 1.4);
+    return q.er;
   }
   // на сколько метров o левее или правее c на своей дороге; на разных дорогах развилки друг друга не видно
   side(c, o) {
@@ -1085,6 +1133,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           else if (k == 13) t = this.aim(c, bk, 76, 0.17) === me ? me : null;
           else if (k == 4 || k == 10 || k == 14) t = bk ? (D < 62 && Math.abs(this.side(c, me)) < 6 ? me : null) : D > 14 && D < 95 ? me : null;
           else if (k == 6) t = D < 20 || (bk && D < 30) ? me : null;
+          else if (k == 12) t = !bk && D > 8 && D < 62 && Math.abs(this.side(c, me)) < 9 ? me : null;
           else if (k == 7) t = L[0] === me || (bk && D < 90) ? me : null;
           else if (k == 8) t = bk ? (D < 55 ? me : null) : D > 20 && D < 130 ? me : null;
           else t = null;
@@ -1127,7 +1176,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 15) {
-        const f = this.pick(c, 15, 0, 210, 0.6, lv),
+        const f = this.pick(c, 15, 0, 250 / SEE[lv], 0.6, lv), // дальше ему не хватит полёта
           b = f ? null : this.pick(c, 15, 1, 60, 0.5, lv),
           t = f || b;
         if (ok(t)) {
@@ -1135,8 +1184,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 12) {
-        if (place > 0 && this.R() < 0.12 + 0.2 * iq) {
-          this.fire(c, 0, null, j);
+        // зажигается, когда есть кого снести: впереди, на своей дороге и не дальше, чем догонит
+        const t = place > 0 ? this.aim(c, 0, lv > 0 ? 62 : 90, 0.32) : null;
+        if (t && !(t.sh > 0) && Math.abs(this.side(c, t)) < 9 && this.R() < 0.2 + 0.4 * iq) {
+          this.fire(c, 0, t, j);
           return next();
         }
       } else if (k == 13) {
@@ -1200,8 +1251,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
     }
     if (A.length >= 3 && this.R() < 0.025) {
-      const q = A.findIndex(k => k != 5 && k != 9);
-      if (q >= 0 && A[q] != 8) {
+      // карманы полны: ловушку роняет сзади, остальное тратит, только если впереди есть в кого
+      const f = this.aim(c, 0, 170, 0.3),
+        q = A.findIndex(k => k == 4 || k == 10 || k == 14 || k == 7 || (f && k != 5 && k != 9 && k != 8 && k != 6));
+      if (q >= 0) {
         this.fire(c, A[q] == 4 || A[q] == 10 || A[q] == 14 ? 1 : 0, null, q);
         next();
       }
@@ -1243,7 +1296,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           c.vx += sz * w;
           c.vz -= sx * w;
         }
-      } else if (!c.isNet) c.v = Math.min(108, (c.v || 0) + 15 * dt);
+      } else if (!c.isNet) {
+        c.v = Math.min(108, (c.v || 0) + 15 * dt);
+        // соперник тоже правит в того, кого догоняет: новичок лениво, легенда так же цепко, как ты
+        const o = c.comV ? null : (c.comT = this.aim(c, 0, 80, 0.5));
+        if (o && !c.comE && !c.comD.has(o) && !(c.alt > 1.5)) {
+          const lv = hk.lvl?.() ?? 1,
+            T = cl(Math.hypot(o.x - c.x, o.z - c.z) / 30, 0.4, 1.5),
+            e = this.side(c, o) + this.lead(c, o, T) - (o.d || 0);
+          if (Math.abs(e) < 30) c.bv += cl(cl(e / T, -13, 13) - (c.dv || 0) - c.bv, -[10, 18, 28, 34][lv] * dt, [10, 18, 28, 34][lv] * dt);
+        }
+      }
       if (c.comV) continue;
       hk.civBeam?.(c.x + sx * 2.6, c.z + sz * 2.6, 2.4, c);
       for (const o of cars) {
@@ -1272,7 +1335,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
       let h = c.yaw + (b.back ? Math.PI : 0);
       const t = this.aim(c, b.back, 140, 0.26);
-      if (t) h += cl(wrap(Math.atan2(t.x - c.x, t.z - c.z) - h), -0.26, 0.26);
+      if (t) h += cl(wrap(Math.atan2(t.x - c.x, t.z - c.z) + (b.er || 0) / Math.max(10, Math.hypot(t.x - c.x, t.z - c.z)) - h), -0.26, 0.26);
       b.h = b.h == null ? h : b.h + wrap(h - b.h) * Math.min(1, dt * 14);
       const sx = Math.sin(b.h),
         sz = Math.cos(b.h),
@@ -1397,10 +1460,18 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         z.x = f.x + f.tz * z.d;
         z.z = f.z - f.tx * z.d;
         z.y = groundY(f, z.d) + Math.sin(u * Math.PI) * 3.2;
+        const p = z.to;
+        if (p) {
+          z.s = p.s;
+          z.d = p.b ? 0 : p.d;
+          z.x = z.x0 + (p.x - z.x0) * u;
+          z.z = z.z0 + (p.z - z.z0) * u;
+          z.y = z.y0 + (p.y - z.y0) * u + Math.sin(u * Math.PI) * 3.2;
+        }
         if (u >= 1) {
           z.on = 1;
           z.t = 0;
-          z.y = groundY(f, z.d);
+          z.y = p ? p.y : groundY(f, z.d);
           hk.holeOn(z);
         }
         continue;
@@ -1983,7 +2054,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1) && !cover(T_, { s: d.s, d: d.ld }, b),
       // упреждение по скорости сближения: встречного иначе пролетает мимо
       ld = b ? bg / Math.max(55, d.v - (b.vx || 0) * sx - (b.vz || 0) * sz) : 0,
-      w = see ? [b.x + (b.vx || 0) * ld, b.z + (b.vz || 0) * ld] : this.way(d, 24, b, F),
+      eb = see && d.er ? d.er / Math.max(1, bg) : 0, // неточный дракон проходит рядом
+      w = see ? [b.x + (b.vx || 0) * ld + (b.z - d.z) * eb, b.z + (b.vz || 0) * ld - (b.x - d.x) * eb] : this.way(d, 24, b, F),
       e = wrap(Math.atan2(w[0] - d.x, w[1] - d.z) - d.h);
     const tr = (see && bg < 45 ? 7.5 : 5.2) * dt;
     d.h += cl(e, -tr, tr);
@@ -2067,7 +2139,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         dz = wy_[1] - p.z;
       }
       const d = Math.hypot(dx, dz) || 1,
-        o = p.win ? 0 : 5.6 * p.mz,
+        o = p.win ? 0 : p.er || 5.6 * p.mz,
         h = Math.atan2(dx + (dz / d) * o, dz - (dx / d) * o);
       p.h += cl(wrap(h - p.h), -9 * dt, 9 * dt);
     } else if (rail) {
@@ -2078,6 +2150,15 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         tt = Math.min(0.6, d / Math.max(p.v, 1));
       ax = tg.x + (tg.vx || 0) * tt;
       az = tg.z + (tg.vz || 0) * tt;
+      if (p.er) {
+        // промах соперника: ведёт мимо борта и у самой цели теряет её
+        ax += (dz / d) * p.er;
+        az -= (dx / d) * p.er;
+        if (d < 15) {
+          p.tg = null;
+          p.l = Math.min(p.l, 0.55);
+        }
+      }
       if (!p.ov && (d > 70 || blk || ((p.bq || p.to) && d > 40))) {
         const w = wy_ || this.way(p, 26, tg, F);
         ax = w[0];
