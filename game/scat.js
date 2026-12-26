@@ -90,6 +90,12 @@ const M = ['moss1', 'moss3', 'moss4', 'moss5', 'mosb13'],
       mid: [['clfba', 'clfaa'], ['mntsa', 'clfaa']],
       fern: 0, thick: 0.7, tint: '', top: '.074,.084,.030', foot: '.090,.082,.056', topK: [0.6, 0.45], leaf: 'vec3(1.12,1.04,.86)', shore: ['shora', 'boula', 'moss1'],
     },
+    dry: {
+      zone: { start: [0.003, B, 0.5], box: [0, B, 0.5], hub: [0.01, B, 0.6], yard: [0, B, 0.5], sheds: [0, B, 0.5], rail: [0.02, B, 0.6] },
+      big: [['clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa'], ['clfba', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.3, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(lb),c,.6)*vec3(1.4,1.28,1.08);', top: '.170,.150,.080', foot: '.170,.150,.110', topK: [0.4, 0.35], leaf: 'vec3(1.5,1.25,.8)', shore: ['boula', 'nuba', 'slaba'],
+    },
     tash: {
       zone: { start: [0.002, B, 0.5], alley: [0, B, 0.5], canal: [0, B, 0.5], park: [0.05, RR, 0.8], modern: [0, B, 0.5], ring: [0.004, B, 0.6] },
       big: [['clfca', 'clfba', 'mntsa', 'clfaa'], ['clfca', 'clfba', 'clfaa'], ['clfba', 'clfca', 'clfaa']],

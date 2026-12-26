@@ -62,6 +62,15 @@
       w28: { m: 0, t: 2, at: 11200, c: 'L', d: 0, y: 0.04, v: 46, R: [[-5.2, -3.4], [-6, 3.5], [-12, 0.3]], a: 0.06, r: 6.4, h: 0.65, look: [0, 1.3], f: 60 },
       w29: { m: 0, t: 1, at: 2700, c: 'X', col: 0xb00020, d: 0, y: 0, v: 0, a: 0.3, r: 4.9, h: 0.42, look: [0, 1], f: 54, roll: -4 },
     },
+    // новые трассы: пустой кадр места, как у больших карт
+    marina: { marina: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1000, 40, 20, 260, -4], f: 58 } },
+    arch: { arch: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1100, 30, 16, 260, 4], f: 58 } },
+    ozero: { ozero: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [1900, 40, 20, 260, -4], f: 58 } },
+    pereval: { pereval: { m: 0, t: 1, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2300, 40, 24, 260, -4], f: 58 } },
+    serpan: { serpan: { m: 0, t: 0, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2400, 50, 30, 260, -8], f: 58 } },
+    motel: { motel: { m: 0, t: 2, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [800, 34, 14, 260, 2], f: 58 } },
+    tash: { tash: { m: 0, t: 3, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [640, 0, 9, 330, 26], f: 56 } },
+    fan: { fan: { m: 0, t: 0, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4000, -30, 26, -900, -20], f: 58 } },
   }[g.trk.land.id];
   const wait = () => new Promise(q => setTimeout(q, 0)), v3 = new T.Vector3();
   for (const [k, q] of Object.entries(K)) {

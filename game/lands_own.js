@@ -239,5 +239,58 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
       [0, -720, 170],
     ],
   };
+  // ---------- «Сухой порт»: ряды контейнеров, открытая погрузочная площадка, развязка в два уровня, склады у железной дороги
+  lands.dry = {
+    ...LES,
+    id: 'dry',
+    own: 'dry',
+    set: 'urb',
+    look: 'dry',
+    lay: { soil: 'slab', need: 'leaf', mrok: 'crok' },
+    sea: -30, // воды здесь нет
+    lamp: [38, 1.05],
+    flat: (x, z) => 20 + 2.2 * noise(x / 480 + 5, z / 480) + 0.5 * noise(x / 110, z / 110 + 4) + 6 * ss(-250, -900, z) * ss(300, 800, x),
+    nat(x, z) {
+      let h = this.flat(x, z) + 0.3 * noise(x / 30, z / 30);
+      const e = Math.max(Math.abs(x - this.mid[0]) / 1900, Math.abs(z - this.mid[1]) / 1900);
+      return h + ss(0.92, 1.9, e) * (26 + ridge(x, z, 1 / 1000, 3) * 330 * ss(0.1, 0.9, (z - this.mid[1]) / 3000 + 0.4));
+    },
+    road(x, z) {
+      return this.flat(x, z);
+    },
+    apron: (s, L, z) => pit(s, L) + (z.id == 'box' || z.id == 'sheds' ? mid(s, z, 44) : z.id == 'yard' ? mid(s, z, 60) : 0),
+    cut: z => [z.up || 0.7, 0.45],
+    lakes: [],
+    bridges: [],
+    tunnels: [],
+    show: 330,
+    forks: [
+      { a: [2, -200], b: [2, 600], c: 34, i: 190, o: 230, h: -4.8, n: 'Нижний проезд' },
+      { a: [5, -280], b: [6, 200], c: 38, i: 270, o: 270, n: 'Меж рядов' },
+    ],
+    zones: [
+      [[10, 120], 'start', { t: [2, 3], den: 0.04, f: 'guard', like: 'start' }],
+      [[0, -240], 'box', { t: [2, 3], den: 0.02, f: 'conc', k: 0.6, like: 'village' }],
+      [[2, -260], 'hub', { t: [2, 3, 0], den: 0.06, f: 'conc', k: 0.6, like: 'heath' }],
+      [[3, 120], 'yard', { t: [2], den: 0.01, f: 'conc', like: 'farm' }],
+      [[6, -260], 'sheds', { t: [2, 0], den: 0.03, f: 'conc', k: 0.6, like: 'village' }],
+      [[8, 60], 'rail', { t: [2, 3, 2], den: 0.1, f: 'guard', like: 'farm' }],
+    ],
+    size: [4160, 4160],
+    mid: [560, -20],
+    pts: [
+      [0, 880, 140],
+      [560, 1120, 170],
+      [1190, 830, 130],
+      [1060, 230, 120],
+      [1560, -80, 130],
+      [1500, -720, 150],
+      [900, -800, 120],
+      [760, -300, 90],
+      [330, -430, 110],
+      [390, -1010, 130],
+      [0, -1130, 130],
+    ],
+  };
   return { lands, order: ['tash', 'fan'] };
 }

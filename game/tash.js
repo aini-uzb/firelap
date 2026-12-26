@@ -270,6 +270,61 @@ function girih() {
   t.anisotropy = 8;
   return t;
 }
+// эстакада над дорогой: плита на парных опорах, снизу янтарные полосы, по краям светящаяся линия. q: середина x z y, вдоль dx dz, up высота, half полдлины
+export function viaduct(B, q, hAt, solid, M4) {
+  const key = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150),
+    raw = (x, z) => B.set(0, 0, 0, 0, key(x, z)),
+    edge = q.edge ?? 0x25f0dc;
+const W = 7.4,
+    D = -1.25,
+    n = Math.round((q.half * 2) / 10),
+    hs = u => q.y + q.up * (1 - Math.pow(clamp((Math.abs(u) - 70) / (q.half - 70), 0, 1), 1.6)) + 0.4,
+    pt = (u, e, y) => [q.x + q.dx * u + q.dz * e, y, q.z + q.dz * u - q.dx * e],
+    Q = (a, b, c, d, col, m) => B.quad(...a, ...b, ...c, ...d, col, m);
+  for (let i = 0; i < n; i++) {
+    const u0 = -q.half + i * 10,
+      u1 = u0 + 10,
+      y0 = hs(u0),
+      y1 = hs(u1),
+      m = pt(u0 + 5, 0, 0);
+    raw(m[0], m[2]);
+    // верх, низ
+    Q(pt(u0, W, y0), pt(u0, -W, y0), pt(u1, -W, y1), pt(u1, W, y1), 0x4a4b4d, CON);
+    Q(pt(u0, -W * 0.7, y0 + D), pt(u0, W * 0.7, y0 + D), pt(u1, W * 0.7, y1 + D), pt(u1, -W * 0.7, y1 + D), 0xb4aea2, CON);
+    for (const e of [-1, 1]) {
+      const f = (a, b, c, d, col, mt) => (e < 0 ? Q(a, b, c, d, col, mt) : Q(b, a, d, c, col, mt));
+      f(pt(u0, W * e, y0 - 0.5), pt(u0, W * 0.7 * e, y0 + D), pt(u1, W * 0.7 * e, y1 + D), pt(u1, W * e, y1 - 0.5), 0xa8a296, CON);
+      f(pt(u1, W * e, y1 - 0.5), pt(u1, W * e, y1 + 0.95), pt(u0, W * e, y0 + 0.95), pt(u0, W * e, y0 - 0.5), 0xd6cfc0, CON);
+      f(pt(u1, W * e, y1 + 0.95), pt(u1, (W - 0.3) * e, y1 + 0.95), pt(u0, (W - 0.3) * e, y0 + 0.95), pt(u0, W * e, y0 + 0.95), 0xe4ddce, CON);
+      f(pt(u1, (W + 0.03) * e, y1 + 0.2), pt(u1, (W + 0.03) * e, y1 + 0.36), pt(u0, (W + 0.03) * e, y0 + 0.36), pt(u0, (W + 0.03) * e, y0 + 0.2), edge, NEO);
+      // янтарные линии под плитой светят на старт
+      if (Math.abs(u0 + 5) < 62) Q(pt(u0 + 0.6, e * 3.2 - 0.16, y0 + D - 0.03), pt(u0 + 0.6, e * 3.2 + 0.16, y0 + D - 0.03), pt(u1 - 0.6, e * 3.2 + 0.16, y1 + D - 0.03), pt(u1 - 0.6, e * 3.2 - 0.16, y1 + D - 0.03), 0xffb45a, NEO);
+    }
+    // опоры парами: мимо дороги, обочин и трибун
+    if (i % 3 || Math.abs(u0) < 27) continue;
+    const g = pt(u0, 0, 0),
+      h0 = hAt(g[0], g[2]);
+    if (y0 - h0 < 3.4) continue;
+    B.set(g[0], 0, g[2], q.ry - Math.PI / 2, key(m[0], m[2]));
+    B.box(-0.9, 0.9, y0 + D - 1.1, y0 + D, -4.9, 4.9, 0xb4aea2, CON);
+    for (const e of [-3.4, 3.4]) {
+      const w = pt(u0, e, 0);
+      B.set(w[0], 0, w[2], 0, key(m[0], m[2]));
+      B.cyl(0, 0, h0 - 1.5, y0 + D - 1, 0.85, 0.85, 14, 0xc4bdb0, CON, 0);
+      B.cyl(0, 0, h0 + 1.5, h0 + 1.7, 0.9, 0.9, 14, 0xffb45a, NEO, 0);
+      solid.push({ k: 'col', m: M4(w[0], h0, w[2], 0), a: 0.85, b: 0.85, h: 9 });
+    }
+  }
+  // фонари на эстакаде
+  for (let u = -q.half + 40; u < q.half - 30; u += 36) {
+    const p = pt(u, W - 0.2, hs(u) + 0.9),
+      r = pt(u, W - 2.6, hs(u) + 8.7);
+    raw(p[0], p[2]);
+    B.bar(...p, p[0], p[1] + 7.8, p[2], 0.16, 0x3b4146, PNT);
+    B.bar(p[0], p[1] + 7.8, p[2], ...r, 0.12, 0x3b4146, PNT);
+    B.bar(lerp(p[0], r[0], 0.6), lerp(p[1] + 7.8, r[1], 0.6) - 0.1, lerp(p[2], r[2], 0.6), r[0], r[1] - 0.1, r[2], 0.3, 0xffc27a, LMP, 0.12);
+  }
+}
 export function build({ B, k, PL, X, form, list, M4, hAt, SEA, R, add, trk, solid }) {
   const { at, side, lod, rect, pick } = k,
     key = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150),
@@ -438,58 +493,7 @@ export function build({ B, k, PL, X, form, list, M4, hAt, SEA, R, add, trk, soli
     B.box(-e.w / 2 - 0.3, e.w / 2 + 0.3, e.h, e.h + 0.9, -e.d / 2 - 0.3, e.d / 2 + 0.3, 0xd9d2c4, MAT, 55);
     if (g) B.box(-e.w / 2 - 0.34, e.w / 2 + 0.34, e.h + 0.25, e.h + 0.6, -e.d / 2 - 0.34, e.d / 2 + 0.34, 0xffb14a, NEO, 51);
   }
-  // ---------- эстакада: плита на парных опорах, снизу янтарные полосы, по краям бирюзовая линия
-  for (const q of X.over) {
-    const W = 7.4,
-      D = -1.25,
-      n = Math.round((q.half * 2) / 10),
-      hs = u => q.y + q.up * (1 - Math.pow(clamp((Math.abs(u) - 70) / (q.half - 70), 0, 1), 1.6)) + 0.4,
-      pt = (u, e, y) => [q.x + q.dx * u + q.dz * e, y, q.z + q.dz * u - q.dx * e],
-      Q = (a, b, c, d, col, m) => B.quad(...a, ...b, ...c, ...d, col, m);
-    for (let i = 0; i < n; i++) {
-      const u0 = -q.half + i * 10,
-        u1 = u0 + 10,
-        y0 = hs(u0),
-        y1 = hs(u1),
-        m = pt(u0 + 5, 0, 0);
-      raw(m[0], m[2]);
-      // верх, низ
-      Q(pt(u0, W, y0), pt(u0, -W, y0), pt(u1, -W, y1), pt(u1, W, y1), 0x4a4b4d, CON);
-      Q(pt(u0, -W * 0.7, y0 + D), pt(u0, W * 0.7, y0 + D), pt(u1, W * 0.7, y1 + D), pt(u1, -W * 0.7, y1 + D), 0xb4aea2, CON);
-      for (const e of [-1, 1]) {
-        const f = (a, b, c, d, col, mt) => (e < 0 ? Q(a, b, c, d, col, mt) : Q(b, a, d, c, col, mt));
-        f(pt(u0, W * e, y0 - 0.5), pt(u0, W * 0.7 * e, y0 + D), pt(u1, W * 0.7 * e, y1 + D), pt(u1, W * e, y1 - 0.5), 0xa8a296, CON);
-        f(pt(u1, W * e, y1 - 0.5), pt(u1, W * e, y1 + 0.95), pt(u0, W * e, y0 + 0.95), pt(u0, W * e, y0 - 0.5), 0xd6cfc0, CON);
-        f(pt(u1, W * e, y1 + 0.95), pt(u1, (W - 0.3) * e, y1 + 0.95), pt(u0, (W - 0.3) * e, y0 + 0.95), pt(u0, W * e, y0 + 0.95), 0xe4ddce, CON);
-        f(pt(u1, (W + 0.03) * e, y1 + 0.2), pt(u1, (W + 0.03) * e, y1 + 0.36), pt(u0, (W + 0.03) * e, y0 + 0.36), pt(u0, (W + 0.03) * e, y0 + 0.2), 0x25f0dc, NEO);
-        // янтарные линии под плитой светят на старт
-        if (Math.abs(u0 + 5) < 62) Q(pt(u0 + 0.6, e * 3.2 - 0.16, y0 + D - 0.03), pt(u0 + 0.6, e * 3.2 + 0.16, y0 + D - 0.03), pt(u1 - 0.6, e * 3.2 + 0.16, y1 + D - 0.03), pt(u1 - 0.6, e * 3.2 - 0.16, y1 + D - 0.03), 0xffb45a, NEO);
-      }
-      // опоры парами: мимо дороги, обочин и трибун
-      if (i % 3 || Math.abs(u0) < 27) continue;
-      const g = pt(u0, 0, 0),
-        h0 = hAt(g[0], g[2]);
-      if (y0 - h0 < 3.4) continue;
-      B.set(g[0], 0, g[2], q.ry - Math.PI / 2, key(m[0], m[2]));
-      B.box(-0.9, 0.9, y0 + D - 1.1, y0 + D, -4.9, 4.9, 0xb4aea2, CON);
-      for (const e of [-3.4, 3.4]) {
-        const w = pt(u0, e, 0);
-        B.set(w[0], 0, w[2], 0, key(m[0], m[2]));
-        B.cyl(0, 0, h0 - 1.5, y0 + D - 1, 0.85, 0.85, 14, 0xc4bdb0, CON, 0);
-        B.cyl(0, 0, h0 + 1.5, h0 + 1.7, 0.9, 0.9, 14, 0xffb45a, NEO, 0);
-        solid.push({ k: 'col', m: M4(w[0], h0, w[2], 0), a: 0.85, b: 0.85, h: 9 });
-      }
-    }
-    // фонари на эстакаде
-    for (let u = -q.half + 40; u < q.half - 30; u += 36) {
-      const p = pt(u, W - 0.2, hs(u) + 0.9),
-        r = pt(u, W - 2.6, hs(u) + 8.7);
-      raw(p[0], p[2]);
-      B.bar(...p, p[0], p[1] + 7.8, p[2], 0.16, 0x3b4146, PNT);
-      B.bar(p[0], p[1] + 7.8, p[2], ...r, 0.12, 0x3b4146, PNT);
-      B.bar(lerp(p[0], r[0], 0.6), lerp(p[1] + 7.8, r[1], 0.6) - 0.1, lerp(p[2], r[2], 0.6), r[0], r[1] - 0.1, r[2], 0.3, 0xffc27a, LMP, 0.12);
-    }
-  }
+  for (const q of X.over) viaduct(B, q, hAt, solid, M4);
   // ---------- кольцо света: стальной обод, внутри бирюзовая и янтарная линии; под ним стеклянный павильон
   {
     const q = X.ring,
