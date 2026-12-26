@@ -17,7 +17,7 @@ function Get-Slot {
     $own = Get-Process PolnyyKrug -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Programs\Polnyy krug\*' }
     $n = if ($f) { 0 } elseif (Get-Process cs2 -ErrorAction SilentlyContinue) { 1 } elseif ($own) { [Math]::Min(2, $Max) } else { $Max }
     # 16 ГБ памяти: третье окно только когда памяти свободно с запасом
-    if ($n -ge 2 -and $small) { $o = Get-CimInstance Win32_OperatingSystem; $n = if ($o.FreePhysicalMemory -gt 5MB -and -not $own) { 3 } else { 2 } }
+    if ($n -ge 2 -and $small) { $o = Get-CimInstance Win32_OperatingSystem; $n = if ($o.FreePhysicalMemory -gt 8MB -and -not $own) { 3 } else { 2 } }
     for ($i = 1; $i -le $n; $i++) { try { return [IO.File]::Open("$slots\slot$i", 'OpenOrCreate', 'ReadWrite', 'None') } catch {} }
     Stop-Hung
     foreach ($r in $script:run) { if ($r.s -and $r.p.HasExited) { $r.s.Dispose(); $r.s = $null } }
