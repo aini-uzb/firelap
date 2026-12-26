@@ -157,7 +157,7 @@ export function initPages(g, K) {
       t = el('div', 'x-mt'),
       c = el('canvas', 'x-map'),
       lap = g.drv.recs(m.id).lap;
-    t.append(el('b', '', m.n), el('span', '', m.s), el('span', 'x-mk', km(m) + (lap ? ', лучший круг ' + tm(lap.v) : '')));
+    t.append(el('b', '', TRACKS.length > 4 && m.n.length > 11 ? m.sn : m.n), el('span', '', m.s), el('span', 'x-mk', km(m) + (lap ? ', лучший круг ' + tm(lap.v) : '')));
     c.width = c.height = 340;
     drawTrack(c, m);
     b.append(K.shot(m.k), t, c);
@@ -231,7 +231,7 @@ export function initPages(g, K) {
     live(1);
     const now = trackOf(sel),
       best = g.drv.recs(now.id).lap;
-    about.textContent = now.s + (best ? '. Лучший круг ' + tm(best.v) : '');
+    about.textContent = (now.n.length > 11 ? now.n + '. ' : '') + now.s + (best ? '. Лучший круг ' + tm(best.v) : '');
     set.replaceChildren(
       el('h3', '', 'Соперники'),
       row('Сколько их', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),

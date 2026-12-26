@@ -29,7 +29,7 @@ for k, L in F.items():
     d = float(subprocess.run([FF.replace('ffmpeg.exe', 'ffprobe.exe'), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', tmp], capture_output=True, text=True).stdout)
     V = ['-vf', f'fade=out:st={d - 0.5:.2f}:d=0.5' if k == 'intro' else 'null', '-c:v', 'libvpx-vp9', '-b:v', '7M', '-maxrate', '11M', '-bufsize', '14M', '-crf', '31', '-g', '120', '-row-mt', '1', '-tile-columns', '2', '-frame-parallel', '1', '-an']
     log = os.path.join(S, k)
-    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass', '1', '-passlogfile', log, '-speed', '4', '-f', 'null', '-'], check=True)
-    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass', '2', '-passlogfile', log, '-speed', '2', out], check=True)
+    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass:v', '1', '-passlogfile:v', log, '-speed', '4', '-f', 'null', '-'], check=True)
+    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass:v', '2', '-passlogfile:v', log, '-speed', '2', out], check=True)
     if k == 'intro': sound(out, d)
     os.remove(tmp); print(k, f'{d:.1f} с, {os.path.getsize(out) / 1e6:.1f} МБ')
