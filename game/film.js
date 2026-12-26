@@ -87,6 +87,8 @@ export function initFilm(g) {
       v.onended = v.onerror = () => end?.();
       if (v.error) end();
     });
+  // друг начал гонку: ролик закрывается сам
+  F.stop = () => end?.();
   // каждый ролик сам показывается один раз, дальше только по кнопке
   F.once = async (k, o) => {
     if (window.__noin || window.__auto || window.__test) return false; // проверкам ролики ни к чему

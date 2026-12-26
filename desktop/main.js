@@ -9,6 +9,7 @@
 //        --lazy             грузиться как у игрока (меню раньше остального), а не дожидаться всего
 //        --bootprof=имя     чем занят процессор во время загрузки, check/имя.prof.txt
 //        --slow=3           проверка на слабом процессоре: страница считает во столько раз медленнее, в __long копятся остановки длиннее 50 мс [когда, сколько]
+//        --peer=9123        проверка комнаты через свой сервер связи на этом компьютере (check/peerserver.mjs), без интернета
 //        --front            показать окно проверки на экране (нужно для замера скорости); без ключа части проверки идут за краем экрана
 // В своём скрипте: await snap('check/shots/a.png') сохраняет снимок окна прямо по ходу
 const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
@@ -21,6 +22,7 @@ const val = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length
 const isCheck = has('check') || !!val('js'), OUT = (val('out') || '').replace(/[^\w-]/g, '');
 let set = {};
 try { set = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8')); } catch {}
+if (isCheck && +val('peer')) set.peer = { host: '127.0.0.1', port: +val('peer'), path: '/', secure: false, config: { iceServers: [] } };
 
 // сохранение игрока лежит отдельно от игры; проверка его не трогает
 app.setPath('userData', isCheck && OUT ? path.join(app.getPath('temp'), 'polnyy-krug-check', OUT) : path.join(app.getPath('appData'), 'Polnyy krug' + (isCheck ? ' check' : has('second') ? ' 2' : '')));

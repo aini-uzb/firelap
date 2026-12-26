@@ -59,8 +59,10 @@ import { initBook } from './book.js';
 import { Faces } from './faces.js';
 import { KB as KY } from './keys.js';
 import { nicks } from './names.js';
+import { heal } from './saves.js'; // починка испорченного сохранения
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
+heal(); // до первого чтения: битая запись не должна мешать игре открыться
 const store = {
   get(k, d) {
     try {
@@ -2097,7 +2099,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       save();
       if (st == 'menu') wetSet();
     }
-    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset(), by: nBy } }).catch(() => {});
+    NET.share();
     netUI();
   };
 const NET = new Net({
@@ -2106,11 +2108,14 @@ const NET = new Net({
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
   ui: () => netUI(),
+  // условия поменяли, когда ты уже нажал «Готов»
+  changed: by => (snd.UIS.leave(), hint((by && by != myName() ? by + ' поменял условия' : 'Условия поменялись') + '. Нажми «Готов» ещё раз')),
   pay: (f, p) => PAY?.seen(f, p),
   joined(f) {
     snd.UIS.join();
   },
-  left(f) {
+  left(f, w) {
+    PAY?.left(f, w);
     snd.UIS.leave();
     const n = NV[f.slot];
     if (n) n.v.root.visible = false;
@@ -2150,6 +2155,19 @@ const NET = new Net({
     if (!$('how').hidden) TUT.close();
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
+    if (!$('ask').hidden) MENU.askClose();
+    FILM?.stop();
+    if (UI2.ph.on) UI2.photo(0);
+    // пока ждал друзей, начал свой заезд: тот отменяется, а кнопка старта снова свободна
+    MENU.flow.done();
+    MENU.reset();
+    // примерка без покупки в гонку не едет: ни деталь, ни машина
+    SHOP?.drop();
+    WANT = null;
+    if (!hasCar(OPT.car)) {
+      pickCar([OPT.last, 0, ...CARS.keys()].find(i => CARS[i] && !CARS[i].off && hasCar(i) && GAR.here(i)) ?? 0);
+      save();
+    }
     document.activeElement?.blur?.();
     snd.start();
     SC?.reveal(CUR.n, CUR.t);
@@ -5786,7 +5804,8 @@ function endRace() {
   if (M.id == 'race') {
     s = p == 1 ? 3 : p == R.length ? 0 : p == 2 ? 2 : p == 3 ? 1 : 0; // последнему звёзд нет, даже если соперник один
     if (p == 1) stat('win', 1);
-  } else {
+  } else if (CUR?.net) s = netStars(p, R.length);
+  else {
     const c = riv[0],
       d = (c.fin ?? tRace + (LAPS() * trk.L - c.dist) / 52) - P.fin;
     s = d > 3 ? 3 : d > 0 ? 2 : d > -3 ? 1 : 0;
@@ -5875,12 +5894,59 @@ function payout() {
   if (rest) fin.pay.length && fin.pay[0][1] + rest > 0 ? (fin.pay[0][1] += rest) : (fin.pay = [['За заезд', c]]);
   pay(-c);
 }
-function board() {
-  if (CUR?.net) {
+// в комнате звёзды за место среди живых людей
+const netStars = (p, n) => (p == 1 ? 3 : p == 2 && n > 2 ? 2 : 1),
+  netTitle = () => {
     const R = ranking(),
       p = R.indexOf(P) + 1;
-    fin.t = p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый';
-    fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
+    return [p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый', netStars(p, R.length)];
+  };
+// строки таблицы заезда: место, имя, подпись, время
+function boardRows() {
+  const R = ranking(),
+    t0 = R[0].fin ?? tRace;
+  return R.map((c, i) => {
+    const left = LAPS() * trk.L - c.dist,
+      t = c.fin ?? Math.max(tRace, t0) + Math.max(0.2, left / 52),
+      f = c.net; // машина друга: пока не доехал, время не выдумываем
+    return {
+      L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : f && f.fp?.r && NET.F.includes(f) ? 'готов' : '', f && c.fin == null ? 'ещё едет' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)],
+      me: c === P,
+    };
+  });
+}
+// итоги в комнате живые: кто доехал позже, получает своё настоящее время, и таблица у всех одна и та же
+let nbK = '',
+  nbT = 0;
+function netBoard(dt) {
+  if ((nbT -= dt) > 0 || $('over').hidden) return;
+  nbT = 0.25;
+  const L = boardRows(),
+    [t] = netTitle(),
+    a = $('again'),
+    k = JSON.stringify([L, t, NET.F.length, NET.rdy]);
+  if (k == nbK) return;
+  nbK = k;
+  fin.t = t;
+  $('over').querySelector('.x-name').textContent = t;
+  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(L));
+  if (!a) return;
+  a.disabled = !NET.F.length;
+  a.querySelector('.x-t').textContent = !NET.F.length ? 'Друзья вышли' : NET.rdy ? 'Ждём остальных' : 'Ещё раз';
+}
+function board() {
+  if (CUR?.net) {
+    const [t, n] = netTitle(),
+      d = (n - fin.s) * 260; // пока шли последние секунды, место уточнилось: деньги тоже
+    fin.t = t;
+    if (d) {
+      fin.s = n;
+      fin.c += d;
+      if (fin.pay[0]) fin.pay[0][1] += d;
+      pay(-d);
+    }
+    nbK = '';
+    nbT = 0;
   }
   const T_ = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
@@ -5890,15 +5956,7 @@ function board() {
   ag.id = 'again';
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
-  else {
-    const R = ranking(),
-      t0 = R[0].fin ?? tRace;
-    R.forEach((c, i) => {
-      const left = LAPS() * trk.L - c.dist,
-        t = c.fin ?? Math.max(tRace, t0) + Math.max(0.2, left / 52);
-      T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)], me: c === P });
-    });
-  }
+  else T_.push(...boardRows());
   SC.board({
     title: fin.t,
     kind: fin.kind || 'ok',
@@ -5936,21 +5994,15 @@ function board() {
   $('hud').hidden = true;
   $('again').onclick = () => {
     if (CUR?.net) {
-      if (!NET.friend) {
-        hint2('Друзья вышли из комнаты');
-        return;
-      }
-      NET.ready();
-      $('again').querySelector('.x-t').textContent = 'Ждём остальных';
-      return;
+      if (NET.friend) NET.ready();
+      return netBoard(9);
     }
     again_();
   };
   $('tomenu').onclick = () => SC.cover(toMenu, '', '', 260);
   $('over').querySelector('.main')?.focus();
 }
-const hint2 = t => msg(t, '', 2),
-  // тот же заезд ещё раз: коротко, без полного пролёта
+const // тот же заезд ещё раз: коротко, без полного пролёта
   again_ = () =>
     SC.cover(
       () => {
@@ -7522,6 +7574,7 @@ function advance(dt) {
     guide();
     driftFx(dt);
     if (st == 'finish' && overT > 0 && (overT -= dt) <= 0) board();
+    else if (st == 'finish' && overT <= 0 && CUR?.net) netBoard(dt);
   }
   const rx = cam.matrixWorld.elements;
   {

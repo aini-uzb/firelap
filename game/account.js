@@ -9,7 +9,9 @@ const ITER = 310000,
   OWNKEY = 'pk_acc',
   ME = 'pk_me',
   // это общее для компьютера, а не для игрока
-  SHARED = new Set([OWNKEY, ME, 'pk_load', 'pk_lt']),
+  SHARED = new Set([OWNKEY, ME, 'pk_load', 'pk_lt', 'pk_undo', 'pk_bad']),
+  // в настройках pk_opt2 это прогресс, а не вкус: купленные машины и детали, внешний вид, ступень карьеры. Новому игроку не достаётся
+  MINE = ['car', 'main', 'last', 'cols', 'sty', 'own', 'have', 'stage'],
   low = s => String(s || '').trim().toLowerCase().replace(/ё/g, 'е'),
   hexOf = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''),
   bytes = h => new Uint8Array(h.match(/../g).map(v => parseInt(v, 16))),
@@ -61,24 +63,28 @@ export const Acc = {
     return o;
   },
   // сменить игрока: нынешний прогресс убрать в его ячейку, новый достать. data null: начать с нуля, но со своими настройками экрана и звука
+  // Сначала старый прогресс надёжно лежит в своей ячейке и только потом меняются обычные ключи: погаснет свет посередине, ничего не пропадёт
   swap(to, data, keep) {
     const A = read(OWNKEY, {}),
       from = low(read(ME, null)?.n);
     A.L = A.L || {};
     const now = this.snap();
     if (!keep) {
+      if (!data) {
+        data = {};
+        let o = {};
+        try {
+          o = JSON.parse(now.pk_opt2) || {};
+        } catch {}
+        for (const k of MINE) delete o[k];
+        data.pk_opt2 = JSON.stringify(o);
+        for (const k of ['pk_keys', 'pk_v9', 'pk_v10', 'pk_v11', 'pk_v12', 'pk_seen2', 'pk_tut1', 'pk_kh', 'pk_qs2']) if (now[k] != null) data[k] = now[k];
+      }
       if (from && A.L[from]) A.L[from].data = now;
       else A.g = now;
+      write(OWNKEY, A);
       for (const k in now) localStorage.removeItem(k);
-      if (data) for (const k in data) localStorage.setItem(k, data[k]);
-      else {
-        const o = JSON.parse(now.pk_opt2 || '{}');
-        delete o.car;
-        delete o.main;
-        delete o.cols;
-        localStorage.setItem('pk_opt2', JSON.stringify(o));
-        for (const k of ['pk_v9', 'pk_v10', 'pk_v11', 'pk_v12', 'pk_seen2', 'pk_tut1', 'pk_kh', 'pk_qs2']) if (now[k] != null) localStorage.setItem(k, now[k]);
-      }
+      for (const k in data) localStorage.setItem(k, data[k]);
     } else A.g = null;
     if (to && A.L[to]) delete A.L[to].data;
     return A;
