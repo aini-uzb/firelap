@@ -29,7 +29,7 @@ import { initUI2, wear, settle, bake, packSty, unpackSty, KDF } from './ui2.js';
 import { initMenu } from './menu.js';
 import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
-import { initShop } from './shop.js';
+import { initShop, sellOff } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
 import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
@@ -7542,6 +7542,12 @@ function ui() {
   MENU = initMenu(UX);
   SC.bind(MENU);
   SHOP = initShop(UX, MENU);
+  const back = sellOff(OPT, UPG, CARS);
+  if (back) {
+    store.set('ups', UPG);
+    save();
+    pay(-back);
+  }
   MENU.bind(SHOP);
   TUT = initTut(TG);
   BOOK = initBook({ calm, UIS: () => SC.UIS });
