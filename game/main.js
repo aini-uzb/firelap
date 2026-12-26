@@ -321,8 +321,9 @@ r.debug.checkShaderErrors = /check/.test(location.search) && !/lazy/.test(locati
         v.sp.visible = false;
         if (v.skin?.sh) v.skin.sh.visible = false;
       }
-    if (RN?.due) (W.bare?.(1), RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK), W.bare?.(0)); // что закрыто сверху от дождя: один раз за загрузку
-    if (sM && a[0].includes(sA)) midShadow(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)));
+    const all = a[1].children.includes(W.group); // пробный кадр загрузки без мира: по нему карты на всю трассу не снимаем
+    if (RN?.due && all) (W.bare?.(1), RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK), W.bare?.(0)); // что закрыто сверху от дождя: один раз за загрузку
+    if (sM && all && a[0].includes(sA)) midShadow(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)));
   };
 }
 // средняя карта теней едет перед камерой: дома и деревья до 230 м, без машин (их слой этой камере не виден)

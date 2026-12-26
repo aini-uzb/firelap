@@ -403,7 +403,10 @@ export class Block {
         pick = c => {
           FR.setFromProjectionMatrix(M0.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
           // далёкое прячет город раз в несколько кадров, поэтому и список ближнего собираем не каждый раз
-          if (tick++ % 6 == 0) near = R.filter(e => e.visible);
+          if (M.all || M.was || tick++ % 6 == 0) {
+            near = R.filter(e => e.visible);
+            M.was = M.all; // карту крыш снимали со всем городом: следующий кадр собирает свой список заново
+          }
           let n = 0;
           for (const e of near)
             if (FR.intersectsSphere(e.b)) {

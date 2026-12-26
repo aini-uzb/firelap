@@ -3142,6 +3142,15 @@ export async function buildCity(trk, A, Q) {
     hAt,
     F,
     night,
+    // карта крыш снимается со всем городом сразу, а не с тем, что рядом с камерой
+    bare: on => {
+      for (const c of cells) {
+        if (c[3] < 300) continue;
+        if (on) ((c.v = c[0].visible), (c[0].visible = true));
+        else c[0].visible = c.v;
+      }
+      for (const o of S.children) if (o.multi) o.multi.all = on;
+    },
     // середина и половина ширины всего города: по ним снимаются карта «что закрыто от дождя» и дальние тени
     ...(() => {
       const lo = q => Math.min(...F.map(f => f[q])),
