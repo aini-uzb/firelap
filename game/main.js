@@ -2139,7 +2139,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
     netUI();
   };
 const NET = new Net({
-  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty() }),
+  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty(), pgs: PAY?.got() }),
   set: () => ({ map: OPT.map, ...nset(), by: nBy, wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
@@ -8140,6 +8140,7 @@ const purse = {
 let PAY = null;
 function gift() {
   PAY = initPay({ ...purse, NET });
+  NET.R?.presence({ pgs: PAY.got() }).catch(() => {}); // после перезапуска вернулись в комнату раньше, чем открылся кошелёк
   initGift(purse).catch(() => {});
 }
 boot()
