@@ -67,7 +67,7 @@
     if (E.length) bad.push(n + ': ' + [...new Set(E)].join('; ')); return { L, me };
   };
   let size = ''; const done = () => document.getAnimations().forEach(a => { try { if (isFinite(a.effect?.getComputedTiming().endTime) && a.playState == 'running') a.finish(); } catch {} });
-  const see = async (n, keep) => { if (!keep) done(); step(1); done(); const r = look(size + ' ' + n); if (CAP.includes(size)) { await draw(2); await w(30); await snap(`check/shots/${p}_${size.replace(/[x*.]\w+/g, q => q.replace('*', 'k').replace('.', ''))}_${n}.jpg`); } return r; };
+  const see = async (n, keep) => { if (!keep) done(); step(1); g.draw(); done(); const r = look(size + ' ' + n); if (CAP.includes(size)) { await draw(2); await w(30); await snap(`check/shots/${p}_${size.replace(/[x*.]\w+/g, q => q.replace('*', 'k').replace('.', ''))}_${n}.jpg`); } return r; };
   // ---------- расстановка
   const S = 1500, calmR = () => { g.riv.forEach(c => { c.arm = []; c.fcd = 99; c.rgT = 99; }); };
   const FAR = [[45, -3], [90, 3], [-30, 2], [140, 0], [200, 2], [260, -2], [330, 0]];
