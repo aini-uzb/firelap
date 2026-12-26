@@ -1062,7 +1062,7 @@ export class Hud {
     const u = this.u,
       put = this.tp || (this.tp = []),
       // половина ширины надписи: имена разной длины расходятся по высоте, только если правда налезают
-      half = (c, z) => (Math.max(2.8, (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) + 0.7) * u * z,
+      half = (c, z, far) => (Math.max(2.8, far ? 0 : (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) + 0.7) * u * z,
       high = (c, z) => (c.isNet ? 3.2 : 2.4) * u * z;
     let m = 0;
     if (this.L.a > 0 && this.L.c) {
@@ -1080,7 +1080,8 @@ export class Hud {
         T.c = null;
         continue;
       }
-      const [D, c] = q;
+      const [D, c] = q,
+        far = D > 70; // вдали имя не прочесть: остаётся одно здоровье
       if (!this.pr(c.x, this.g.y(c) + 1.36, c.z) || this.px < -40 || this.px > this.W + 40 || this.py < 0 || this.busy(this.px, this.py)) {
         show(T.e, false);
         T.c = null;
@@ -1088,10 +1089,11 @@ export class Hud {
       }
       const X = this.px,
         Y = this.py,
-        z = Math.round(cl(15 / this.pw, c.isNet ? 0.84 : 0.5, 1) * 25) / 25;
+        // мельче одиннадцати точек надпись не бывает
+        z = Math.round(cl(15 / this.pw, Math.min(1, Math.max(c.isNet ? 0.84 : 0.7, 11 / (u * 1.35))), 1) * 25) / 25;
       let y = Y;
-      const hw = half(c, z),
-        hh = high(c, z);
+      const hw = half(c, z, far),
+        hh = far ? 0.8 * u * z : high(c, z);
       for (let n = 0; n < 3; n++)
         for (let j = 0; j < m * 4; j += 4) if (Math.abs(put[j] - X) < hw + put[j + 2] && y > put[j + 1] - put[j + 3] && y - hh < put[j + 1]) y = put[j + 1] - put[j + 3] - 0.15 * u;
       put[m * 4] = X;
@@ -1106,7 +1108,7 @@ export class Hud {
         T.dy = dy;
       } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 18));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
-      set(T.n, c.nm || c.name);
+      set(T.n, far ? '' : c.nm || c.name);
       cls(T.e, 'fr', c.isNet);
       cls(T.e, 'bs', this.g.boss?.(c));
       this.life(T.i, T.s, c);

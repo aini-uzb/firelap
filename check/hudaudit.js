@@ -46,7 +46,7 @@
   // сколько точек машины закрыто рамкой, в сотых
   const hide = (b, me) => { let n = 0; const Q = me.Q; for (let k = 0; k < Q.length; k += 2) if (Q[k] > b[0] + 2 && Q[k] < b[2] - 2 && Q[k + 1] > b[1] + 2 && Q[k + 1] < b[3] - 2) n++; return (n * 200) / Q.length; };
   const over = (a, b, m = 1) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > m && y > m ? x * y : 0; };
-  let N = { pair: 0, car: 0, road: 0, cut: 0, st: 0 };
+  let N = { pair: 0, car: 0, road: 0, cut: 0, small: 0, st: 0 };
   const SKIP = [];
   const look = n => {
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
@@ -57,6 +57,8 @@
       if (!/имя/.test(a) && (r[0] < -1 || r[1] < -1 || r[2] > W + 1 || r[3] > H + 1)) { N.cut++; E.push('за краем ' + a); }
     }
     for (const e of document.querySelectorAll('#hud *, #dead *, #kcT *, #lower *, #tut *, #plc *')) if (e.childNodes.length && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e) && !e.closest('.vz-tag') && getComputedStyle(e).overflowX != 'visible' && e.scrollWidth > e.clientWidth + 1) { N.cut++; E.push('обрезано «' + e.textContent.slice(0, 24) + '»'); }
+    // надпись мельче десяти точек не прочесть
+    for (const e of document.querySelectorAll('#hud *, #dead *, #kcT *, #tut *, #lower *, #over *, #gift *')) if (e.offsetWidth && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e)) { const f = (parseFloat(getComputedStyle(e).fontSize) * e.getBoundingClientRect().height) / e.offsetHeight; if (f < 10) { N.small++; E.push(`мелко ${f.toFixed(1)} «${e.textContent.slice(0, 20)}»`); } }
     // окна паузы и итогов: кнопки, таблица, награды целиком на экране и друг на друге не лежат
     if (!$('over').hidden) {
       const Q = [...document.querySelectorAll('#over .x-name, #over .x-key, #over .x-pane, #over .x-got > div, #gift .gc')].filter(seen).map(e => [(e.className.split(' ')[0] + ' ' + e.textContent.trim().slice(0, 18)).trim(), e.getBoundingClientRect()]);
@@ -159,6 +161,6 @@
   }
   document.documentElement.style.fontSize = '';
   window.requestAnimationFrame = raf; if (held) raf(held);
-  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}`;
-  return { ok: !(N.pair + N.car + N.road + N.cut), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
+  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}, мельче 10 точек ${N.small}`;
+  return { ok: !(N.pair + N.car + N.road + N.cut + N.small), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
 })();
