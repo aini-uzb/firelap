@@ -11,6 +11,7 @@ const H = 1 / 30, // шаг предсказания, с
   NEAR = 1, // то, что лежит на дороге, тревожит только в последнюю секунду
   LIM = 4, // не больше стольких полётов за кадр, остальные в следующем
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 export const LOOK = N * H;
 
 export class Warn {
@@ -304,6 +305,34 @@ export class Warn {
     }
     return 0;
   }
+  // луч ведёт цель только в узком секторе и жжёт тактами: ищем первый такт, на котором ты окажешься на линии. Сетка между вами
+  // примет столько тактов, сколько в ней нитей
+  ray(b) {
+    const A = this.A,
+      P = this.P,
+      a = this.ghost(P).L,
+      o = this.ghost(b.c).L,
+      hd = f => Math.atan2(f.tx, f.tz),
+      y0 = b.c.yaw + (b.back ? Math.PI : 0) - hd(o[0].f),
+      off = A.aim(b.c, b.back, 140, 0.26) === P ? null : wrap(b.h - y0 - hd(o[0].f)),
+      f0 = (P.x - b.x) * Math.sin(b.h) + (P.z - b.z) * Math.cos(b.h);
+    if (Math.abs(A.hk.y(P) + 0.7 - b.y - (b.sl || 0) * f0) > 2.8) return 0;
+    let net = A.net1(b, Math.max(1, f0), 0)[0]?.hp || 0;
+    for (let t = Math.max(0.02, -b.t, b.tk || 0); t < 1.5 && b.t + t < b.L; t += 0.2) {
+      const i = Math.min(N, Math.round(t / H)),
+        x = a[i].x - o[i].x,
+        z = a[i].z - o[i].z,
+        D = Math.hypot(x, z),
+        g = Math.atan2(x, z),
+        y = y0 + hd(o[i].f),
+        h = y + (off ?? cl(wrap(g + (b.er || 0) / Math.max(10, D) - y), -0.26, 0.26)),
+        f = D * Math.cos(g - h) - (b.back ? 0.3 : 2.4);
+      if (f < 0 || f > b.wl + 1 || Math.abs(D * Math.sin(g - h)) > 2.3) continue;
+      if (net-- > 0) continue;
+      return t;
+    }
+    return 0;
+  }
   // то, что лежит или вот-вот упадёт на дорогу: f(точка пути, время) отвечает, заденет ли
   spot(f, lim = NEAR) {
     const a = this.ghost(this.P).L,
@@ -373,16 +402,7 @@ export class Warn {
     // луч: пока накаляется, уже держит на прицеле. Сетка между вами примет столько тактов, сколько в ней нитей
     for (const b of A.beams)
       if (b.c !== P && !b.c.wr && b.x != null && reach(b.c.x, b.c.z, 150))
-        see(b, 13, b.c.x, b.c.z, () => {
-          const s = Math.sin(b.h),
-            k = Math.cos(b.h),
-            x = P.x - b.x,
-            z = P.z - b.z,
-            f = x * s + z * k,
-            net = A.net1(b, Math.max(1, f), 0)[0],
-            t = Math.max(0.02, -b.t, b.tk) + (net ? net.hp * 0.2 : 0);
-          return f > 0 && f < b.wl + 1 && b.t + t < b.L && Math.abs(x * k - z * s) < 2.6 && Math.abs(hk.y(P) + 0.7 - b.y - (b.sl || 0) * f) < 2.8 ? t : 0;
-        }, 1);
+        see(b, 13, b.c.x, b.c.z, () => this.ray(b), 1);
     for (const w of A.waves) if (w.c !== P && !w.did.has(P) && !w.c.wr && w.t < 0.44) see(w, 6, w.c.x, w.c.z, () => this.wave(w), 1);
     const y = P.alt || 0,
       R = 30 + v * NEAR;
