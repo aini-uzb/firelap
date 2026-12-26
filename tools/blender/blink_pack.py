@@ -45,7 +45,7 @@ for i, r in REC.items():
     if 'by' not in r and r['file'] in A: r['by'] = A[r['file']]
     if 'by' not in r: print(f'{i}: нет автора, без него машину в игру не ставим'); ok = False; continue
     s = {k: c[k] for k in ('hubs', 'R', 'RA', 'W', 'pipes', 'py', 'pz', 'lip', 'tl', 'hl', 'drv', 'eye', 'H', 'L', 'wd', 'lie', 'st', 'tr', 'own', 'up', 'plate', 'ps', 'pd', 'stc', 'sta', 'bd', 'rn', 'rt', 'livery', 'kit', 'pp', 'sc') if c.get(k) is not None}
-    s.update({k: r[k] for k in ('plate', 'ps', 'pd', 'rn', 'rt', 'up', 'tr', 'st_', 'eye', 'drv', 'scr', 'pp') if k in r})
+    s.update({k: r[k] for k in ('plate', 'ps', 'pd', 'rn', 'rt', 'up', 'tr', 'st_', 'eye', 'drv', 'scr', 'pp', 'tl') if k in r})
     if 'pipes' in r: L = r['pipes']; s.update(pipes=[p[0] for p in L], py=round(sum(p[1] for p in L) / len(L), 3), pz=round(min(p[2] for p in L), 3)) # огонь нитро и дым, без новой сборки
     if 'pp' not in r and s.get('pp') is not None and (s.get('plate'), s.get('ps')) != (r.get('plate', c.get('plate')), r.get('ps', c.get('ps'))): s.pop('pp') # номер переставили после сборки: игра найдёт место сама
     s['colx'], s['rimx'], s['rimR'] = hx(c['col']), hx([max(v, .012) for v in c.get('rimc', [.4, .4, .42])]), c.get('rimR', .25)
