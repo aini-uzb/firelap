@@ -69,6 +69,8 @@ CFG.S = CFG.C; // полиция ездит на той же машине, чт�
 const RL = /[CGAWXLS]/;
 // Эти машины убраны из игры. Коды и порядок остаются: они записаны в сохранениях и в комнате
 const GONE = /[FMRTKDHOP]/;
+// сняты владельцем 26.12.2026: из CARS не убирать, номера машин лежат в сохранениях; купившему деньги возвращает main.js
+const OUT = ['defender', 'cyber'];
 // st: скорость, разгон, поворот, занос, прочность
 export const CARS = [
   {
@@ -283,7 +285,7 @@ export const CARS = [
 ];
 for (const c of CARS) c.off = GONE.test(c.id);
 // машины из архива владельца (tools/blender/blink.json): ext значит «своим файлом», грузит их cargo.js. Новые только в конец: номер машины лежит в сохранениях
-for (const c of NEW) CARS.push({ ...c, ext: 1, sp: 'own', rimR: SIZE[c.id].rimR ?? 0.25, rim: c.rim ?? SIZE[c.id].rimx, cal: c.cal ?? SIZE[c.id].calx, col: c.col ?? SIZE[c.id].colx, col2: c.col2 ?? 0x0c0d0f });
+for (const c of NEW) CARS.push({ ...c, off: OUT.includes(c.id), ext: 1, sp: 'own', rimR: SIZE[c.id].rimR ?? 0.25, rim: c.rim ?? SIZE[c.id].rimx, cal: c.cal ?? SIZE[c.id].calx, col: c.col ?? SIZE[c.id].colx, col2: c.col2 ?? 0x0c0d0f });
 export const LIVE = CARS.filter(c => !c.off);
 // соседняя машина в гараже
 export const nextCar = (i, d) => {

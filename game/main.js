@@ -118,6 +118,15 @@ if (!store.get('v11', 0)) {
 }
 if (!CARS[OPT.car] || CARS[OPT.car].off) OPT.car = 0;
 if (CARS.find(c => c.id == OPT.main)?.off) OPT.main = null;
+{
+  // купленная машина, которую потом сняли с игры: деньги назад
+  const B = CARS.filter(c => c.off && c.pr && OPT.have?.includes(c.id));
+  if (B.length) {
+    OPT.have = OPT.have.filter(k => !B.some(c => c.id == k));
+    store.set('opt2', OPT);
+    store.set('cash', store.get('cash', 0) + B.reduce((a, c) => a + c.pr, 0));
+  }
+}
 if (!store.get('v9', 0)) {
   OPT.laps = 1;
   store.set('v9', 1);
