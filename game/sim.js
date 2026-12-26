@@ -1837,9 +1837,9 @@ export class Rival {
             this.hold_ = q > 0.25 ? 1 : 0;
           } else if (pg < 6) cap = Math.min(cap, Math.max(this.pace_ * [1.05, 1.07, 1.1, 1.13][l], cap * 0.55)); // последний рывок: быстрее тебя, но бак, сбережённый к финишу, ещё решает
         } else if (this.held == 5) {
-          // «на вылет» в карьере: трое идут с тобой колесо в колесо, и вылетает тот, кто проиграл эту дуэль. Иначе последним всегда был бы ты
-          const q = sstep(-24, 14, -pg);
-          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * 0.95, cap * 0.55), q));
+          // «на вылет» в карьере: трое слабых держатся сразу за тобой и давят. Едешь чисто, вылетают они; ошибся, вылетаешь ты
+          const q = sstep(-50, -6, -pg);
+          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * 0.93, cap * 0.5), q));
           this.hold_ = q > 0.25 ? 1 : 0;
         } else if (this.held && pg < -20 && this.dist < (this.near ? Math.max((this.end || 1e9) * 0.7, (this.end || 1e9) - 2400) : (this.end || 1e9) * 0.7)) {
           const Q = this.held, // 1 охотник, 2 едет за победой, 3 гонщик
