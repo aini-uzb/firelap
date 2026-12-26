@@ -89,6 +89,7 @@
 | Ford Capri Zakspeed | [Ford Capri Group B](https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9) | Tiaan.Pretorius | CC BY 4.0 |
 | Chevrolet Camaro Widebody | [Camaro LS-DC™️](https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Ferrari 488 Pista | [2019 Ferrari 488 Pista](https://sketchfab.com/3d-models/2019-ferrari-488-pista-1d1344847d8540e9a6a7f21184ab7769) | Ddiaz Design | CC BY 4.0 |
+| Hoonicorn V2 | [Hoonicorn V2 Rigged Blender](https://sketchfab.com/3d-models/hoonicorn-v2-rigged-blender-6d357b4c3fec4cee932d94de83333b40) | Speed12 | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

@@ -3670,5 +3670,83 @@
     "to": "lensr"
    }
   ]
+ },
+ "hoon": {
+  "file": "Hoonicorn V2",
+  "wb": 2.74,
+  "livery": 1,
+  "mat": {
+   "Body_Paint*": "paint1",
+   "Glossy_Black": "gloss",
+   "Glass": "glass",
+   "Sticker*": "trim",
+   "Sticker_4*": "x",
+   "Sticker_6*": "x",
+   "Window_Sticker*": "x",
+   "Lights": "head",
+   "Tail_Lights": "brake"
+  },
+  "wheel": {
+   "material": "rim",
+   "Tail_Lights": "caliper"
+  },
+  "eng": "нет",
+  "name": "Hoonicorn V2",
+  "brand": "Ford",
+  "kind": "Дрифт-кар",
+  "sub": "Полторы тысячи сил и полный привод. Едет боком даже там, где дорога прямая",
+  "st": [
+   90,
+   98,
+   76,
+   74,
+   99
+  ],
+  "ph": {
+   "power": 1.5,
+   "aero": 1.2,
+   "drag": 1.02,
+   "gripK": 1.04,
+   "off": 0.9,
+   "turnK": 0.7,
+   "driftK": 1.24,
+   "driftA": 1.22,
+   "tough": 0.92,
+   "ram": 1.1
+  },
+  "snd": "v8s",
+  "pr": 34000,
+  "pl": "Х 043 НК",
+  "cols": [
+   2236962
+  ],
+  "col": 2236962,
+  "by": [
+   "Hoonicorn V2 Rigged Blender",
+   "Speed12",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/hoonicorn-v2-rigged-blender-6d357b4c3fec4cee932d94de83333b40"
+  ],
+  "fix": [
+   {
+    "face": [
+     0,
+     0.3,
+     1.4,
+     3,
+     -1.5,
+     1.5
+    ],
+    "to": "x"
+   }
+  ],
+  "eye": [
+   0.43,
+   1.03,
+   -0.5
+  ],
+  "plate": 0.5,
+  "ps": 0.7,
+  "pp": -2.478
  }
 }
