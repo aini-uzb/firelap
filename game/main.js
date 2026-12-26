@@ -503,7 +503,7 @@ async function boot() {
   size();
   SK = new Sky(r, CITY);
   SK.brew(BR);
-  BR.pass(post.quad, post.cam, [post.down, post.up, post.ex, post.ao, post.aob, post.sha, ...(LITE ? [] : [post.vol, post.vlb]), post.ssr, post.srb, post.fin], post.ldr);
+  BR.pass(post.quad, post.cam, [post.down, post.up, post.ex, post.ao, post.aob, post.sha, ...(LITE ? [] : [post.vol, post.air, post.vlb]), post.ssr, post.srb, post.fin], post.ldr);
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
