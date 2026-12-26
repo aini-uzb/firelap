@@ -26,7 +26,7 @@ for (let k = S0; k < S0 + N; k++) {
       bad++;
       console.log(`ПЛОХО   заход ${k}: ${s}\n        ${log.slice(-14).join('\n        ')}`);
     };
-  const n = 2 + ((R() * 3) | 0),
+  let n = 2 + ((R() * 3) | 0),
     A = player('Хозяин'),
     G = [A];
   await A.N.create();
@@ -60,11 +60,21 @@ for (let k = S0; k < S0 + N; k++) {
           say(B.name + ' теряет связь, заметят через ' + (late | 0));
           B.peer?.destroyed || B.cut(100 + R() * 900, late);
         } else if (x < 0.94) for (const q of G) q.st != 'menu' && (say(q.name + ' в меню'), q.menu());
-        else {
+        else if (x > 0.97) {
+          // игра хозяина вылетела или перезапустилась посреди чего угодно: он возвращается под тем же кодом
+          const t = 1000 + R() * 40000,
+            c = R() < 0.6;
+          say(`у хозяина игра ${c ? 'вылетела' : 'перезапустилась'}, вернётся через ${t | 0}`);
+          c ? A.crash() : A.again();
+          await wait(t);
+          A = G[0] = player(A.name);
+          await A.N.create(code);
+          if (!A.N.R) fail('хозяин не вернулся в свою комнату: ' + A.N.err);
+        } else {
           // закрыл игру и открыл заново
           const i = G.indexOf(B);
           say(B.name + ' закрыл игру и открыл заново');
-          R() < 0.5 ? B.again() : B.kill();
+          [() => B.again(), () => B.kill(), () => B.crash()][(R() * 3) | 0]();
           G[i] = player(B.name);
           G[i].N.join(code);
         }

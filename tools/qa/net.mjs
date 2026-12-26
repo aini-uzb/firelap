@@ -1,5 +1,6 @@
 // Комната без окон: вход, выход, обрыв, повторный вход, трое и четверо, настройки, старые попадания. Всё на настоящих net.js и online.js.
 // node --import ./tools/phys/reg.mjs tools/qa/net.mjs [номера частей через запятую]
+import fs from 'node:fs';
 import './clock.mjs'; // часы на перемотке: занятый компьютер проверку не сбивает
 import { player, wait, till, is, end, WIRE } from './netlab.mjs';
 const only = process.argv[2]?.split(',').map(Number),
@@ -333,6 +334,32 @@ await part(16, 'игра вылетела посреди комнаты', async 
   A2.kill();
   is('закрыл игру: тоже', A2.ses.get('pk_in') ?? null, null);
   B.kill(), C.kill();
+});
+
+await part(17, 'запуск игры: в какую комнату вернуться (код из main.js)', async () => {
+  const src = fs.readFileSync(new URL('../../game/main.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n'),
+    a = src.indexOf("    let c = null,\n      h = null;\n    try {\n      c = sessionStorage.getItem('pk_join')"),
+    b = src.indexOf('\n  }\n  makeHud();', a);
+  if (a < 0 || b < 0) return is('код возврата в main.js найден', [a, b], 'место в файле');
+  const f = new Function('sessionStorage', 'Date', 'NET', 'tabTo', src.slice(a, b));
+  const go = (o, now = 1e9) => {
+    const M = new Map(Object.entries(o)),
+      R = [];
+    f(
+      { getItem: k => M.get(k) ?? null, setItem: (k, v) => M.set(k, '' + v), removeItem: k => M.delete(k) },
+      { now: () => now },
+      { create: h => R.push('хозяин ' + h), join: (c, s) => R.push('гость ' + c + ' ' + s) },
+      t => R.push(t)
+    );
+    return [R, ['pk_join', 'pk_host', 'pk_in'].filter(k => M.has(k)), M.get('pk_inT') ?? null];
+  };
+  is('обычный запуск: в комнату не идём', go({}), [[], [], null]);
+  is('вылетел хозяин', go({ pk_in: 'h4321' }), [['net', 'хозяин 4321'], [], '1000000000']);
+  is('вылетел гость', go({ pk_in: 'j4321' }), [['net', 'гость 4321 120'], [], '1000000000']);
+  is('второй вылет за две минуты: остаёмся в меню', go({ pk_in: 'h4321', pk_inT: '999950000' }), [[], [], '999950000']);
+  is('вылет через три минуты: снова возвращаемся', go({ pk_in: 'h4321', pk_inT: '999820000' })[0], ['net', 'хозяин 4321']);
+  is('перезапуск ради графики важнее отметки', go({ pk_in: 'j1111', pk_host: '4321' }), [['net', 'хозяин 4321'], [], null]);
+  is('битая отметка', [go({ pk_in: 'h12' })[0], go({ pk_in: 'мусор' })[0], go({ pk_in: '' })[0]], [[], [], []]);
 });
 
 end();
