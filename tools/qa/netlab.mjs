@@ -121,7 +121,8 @@ export function player(name, o = {}) {
     }
   }
   const G = { name, st: 'menu', map: o.map ?? 0, set: { laps: 1, tod: 3, wet: 0, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 }, log: [], started: [], hits: [], arms: [], broke: [], tossed: [], edits: [], gone: [], left: [], joined: 0, remaps: [] };
-  new Function('window', 'Peer', 'addEventListener', SRC)(win, Mine, add);
+  const S = (G.ses = new Map());
+  new Function('window', 'Peer', 'addEventListener', 'sessionStorage', SRC)(win, Mine, add, { getItem: k => S.get(k) ?? null, setItem: (k, v) => S.set(k, v), removeItem: k => S.delete(k) });
   const N = (G.N = new Net({
     me: () => ({ nm: name, car: o.car ?? 1, col: 0xff0000, sty: null }),
     set: () => ({ map: G.map, ...G.set, wx: 0 }),
@@ -181,6 +182,11 @@ export function player(name, o = {}) {
   // игра перезапускается и скоро вернётся: другая карта, другая графика
   G.again = () => {
     win.__again = 1;
+    G.kill();
+  };
+  // игра вылетела: страница не успела ничего сказать друзьям
+  G.crash = () => {
+    off.length = 0;
     G.kill();
   };
   // закрыли окно игры

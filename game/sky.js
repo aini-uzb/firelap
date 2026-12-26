@@ -275,7 +275,7 @@ void main(){float el=v.y*v.y*1.5707963,az=(v.x-.5)*6.2831853;vec3 d=vec3(cos(az)
  float b=6371.*d.y,t0=-b+sqrt(b*b+12742.*HH.x+HH.x*HH.x),t1=-b+sqrt(b*b+12742.*HH.y+HH.y*HH.y);t1=min(t1,t0+26.);
  float m=dot(d,sD),Tr=1.,ds=0.,X=0.,Y=0.,h0=fract(52.9829189*fract(dot(gl_FragCoord.xy+jt*vec2(5.588,17.1),vec2(.06711056,.00583715)))),j=(h0+jt)/${LITE ? '2.' : '4.'},j2=fract(h0*57.31+jt*.618);
  float P[4];{float G=1.;for(int o=0;o<4;o++){P[o]=mix(hg(m,.80*G),hg(m,-.20*G),.42)+.10*hg(m,.965*G)*step(float(o),.5);G*=.55;}}
- if(t0<80.){float st=clamp(t0*.030,.13,.62),fs=clamp(t0*.0065,${LITE ? '.034' : '.020'},.22),t=t0+j*st;int miss=99;
+ if(t0<80.){float st=clamp(t0*${LITE ? '.030,.13,.62' : '.017,.075,.34'}),fs=clamp(t0*.0065,${LITE ? '.034' : '.020'},.22),t=t0+j*st;int miss=99;
  for(int i=0;i<${n};i++){if(t>t1||Tr<.012)break;vec3 p=d*t;float h;
   if(miss>7){if(den(p,false,h)>0.){miss=0;t=max(t-st*(.4+.6*j2),t0);}else t+=st;continue;}
   float q=den(p,true,h);if(q>.003){miss=0;

@@ -184,14 +184,131 @@ def pillow(P, key, box, zf, b, side=-1, k=(12, 6), p=5, **kw):
     x0, x1, y0, y1 = box; e = lambda a, c, n: a + (c - a) * (.5 - .5 * np.sign(np.linspace(1, -1, n + 1)) * np.abs(np.linspace(1, -1, n + 1)) ** .55); xs, ys = e(x0, x1, k[0]), e(y0, y1, k[1])
     return pane(P, key, xs, ys, lambda x, y: zf(x, y) + side * b * (1 - abs(2 * (x - x0) / (x1 - x0) - 1) ** (p * (x1 - x0) / (y1 - y0) if x1 - x0 > y1 - y0 else p)) * (1 - abs(2 * (y - y0) / (y1 - y0) - 1) ** p), side=side, **kw)
 LIN = np.array((.020, .021, .022))
-def liner(P, d=.012):
-    """изнанка панелей (чёрная, её видно, только если панель оторвалась) большими гранями протыкала изогнутую краску чёрными чертами: уводим её внутрь на d"""
+def honey(P, m, to, box, R=.0195, w=.0022, dep=.009, col=(.045, .045, .048), lods='01', up=0., sm=.06, zf=None):
+    """соты заново: рваные старые перемычки (мелкие куски материала m в рамке, x по модулю) убрать, поверхность взять по ним же и натянуть ровную сетку. box x0 x1 y0 y1 (края прячутся за кромку бампера)"""
+    x0, x1, y0, y1 = box; out = 0
+    for l in lods:
+        Q = []; ks = parts(P, m, l)
+        for k in ks:
+            q = P[k]; c, lo, hi = bb(q); e = hi - lo; p = (lo + hi) / 2; ax = np.abs(p[:, 0]); f = (np.bincount(c) <= 40) & (e.max(1) < sm * (1 if l == '0' else 1.6)) & (ax >= x0) & (ax <= x1) & (p[:, 1] >= y0) & (p[:, 1] <= y1) & (p[:, 2] > 1.4)
+            Q.append(np.c_[ax, p[:, 1], hi[:, 2]][f]); out += cut(P, k, f[c])
+        Q = np.concatenate(Q) if Q else np.zeros((0, 3))
+        if zf is None:
+            if len(Q) < 12: continue
+            B_ = lambda x, y: np.stack([np.ones_like(x), x, x * x, y, y * y, x * y], -1)
+            W = np.ones(len(Q))
+            for _ in range(5): c = np.linalg.lstsq(B_(Q[:, 0], Q[:, 1]) * W[:, None], Q[:, 2] * W, rcond=None)[0]; r = Q[:, 2] - B_(Q[:, 0], Q[:, 1]) @ c; W = 1 / (1 + (r / .002) ** 2)
+            zf = lambda x, y, c=c: B_(np.abs(np.asarray(x, 'f8')), np.asarray(y, 'f8')) @ c
+        r = R * (1 if l == '0' else 1.5); a = -x1 if x0 == 0 else x0; E = set(); H = r * np.sqrt(3); O = ((a + x1) / 2, (y0 + y1) / 2)
+        for i in range(-int((x1 - a) / r) - 2, int((x1 - a) / r) + 3):
+            for j in range(-int((y1 - y0) / H) - 2, int((y1 - y0) / H) + 3):
+                cx, cy = O[0] + i * 1.5 * r, O[1] + (j + (i % 2) / 2) * H; V = [(round(cx + r * np.cos(q), 5), round(cy + r * np.sin(q), 5)) for q in np.arange(6) * np.pi / 3]
+                for u in range(6): E.add(tuple(sorted((V[u], V[(u + 1) % 6]))))
+        S = []
+        for p, q in E: # обрезка отрезка рамкой
+            t0, t1, d = 0., 1., (q[0] - p[0], q[1] - p[1]); ok = True
+            for dd, lo, hi, s in ((d[0], a, x1, p[0]), (d[1], y0, y1, p[1])):
+                if abs(dd) < 1e-9: ok &= lo <= s <= hi; continue
+                u, v = sorted(((lo - s) / dd, (hi - s) / dd)); t0, t1 = max(t0, u), min(t1, v)
+            if ok and t1 - t0 > .08: S.append((p[0] + d[0] * t0, p[1] + d[1] * t0, p[0] + d[0] * t1, p[1] + d[1] * t1))
+        S = np.array(S); D = S[:, 2:] - S[:, :2]; D /= np.linalg.norm(D, axis=1, keepdims=True); N = np.c_[-D[:, 1], D[:, 0]]; A, B = S[:, :2] - D * w * .55, S[:, 2:] + D * w * .55; pt = lambda q, h: np.c_[q, zf(q[:, 0], q[:, 1]) + up - h]
+        VV, NN, II = [], [], []; o = 0
+        def quad(p0, p1, p2, p3, n):
+            nonlocal o; k = len(p0); VV.append(np.stack([p0, p1, p2, p3], 1).reshape(-1, 3)); NN.append(np.repeat(n, 4, 0)); b = o + np.arange(k)[:, None] * 4; II.append(np.concatenate([b + [0, 1, 2], b + [0, 2, 3]])); o += k * 4
+        z1 = np.zeros((len(S), 1)); quad(pt(A - N * w, 0), pt(B - N * w, 0), pt(B + N * w, 0), pt(A + N * w, 0), np.c_[N * 0, z1 + 1])
+        if l == '0': quad(pt(A + N * w, 0), pt(B + N * w, 0), pt(B + N * w * .7, dep), pt(A + N * w * .7, dep), np.c_[N, z1]); quad(pt(B - N * w, 0), pt(A - N * w, 0), pt(A - N * w * .7, dep), pt(B - N * w * .7, dep), np.c_[-N, z1])
+        V, n, I = np.concatenate(VV), np.concatenate(NN), np.concatenate(II)
+        if x0 > 0: V = np.concatenate([V, V * [-1, 1, 1]]); n = np.concatenate([n, n * [-1, 1, 1]]); I = np.concatenate([I, I[:, ::-1] + len(V) // 2])
+        key = f'L{l}_Z{to}'; po.put(P, key, po.dress({'P': V.astype('f4'), 'N': n.astype('f4'), 'I': I.astype('i4'), 'ao': np.full(len(V), .9, 'f4')}, key, col))
+    return out
+def edges(q):
+    """открытые края детали: отрезки (n,2,3)"""
+    t = tris(q).astype('f8'); V = t.reshape(-1, 3); u, g = np.unique(np.round(V / .0003).astype('i8'), axis=0, return_inverse=True); g = g.ravel().reshape(-1, 3); C = np.zeros((len(u), 3)); C[g.ravel()] = V
+    e = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]]); e = e[e[:, 0] != e[:, 1]]; w, c = np.unique(np.sort(e, 1), axis=0, return_counts=True); return C[w[c == 1]]
+def weld(P, a, b, box, d=.009, lods='0'):
+    """щель между панелями: открытый край детали a в рамке подтянуть к краю детали b, если он ближе d"""
     n = 0
+    for l in lods:
+        ka, kb = f'L{l}_Z{a}', f'L{l}_Z{b}'
+        if ka not in P or kb not in P: continue
+        q = P[ka]; E = edges(q).reshape(-1, 3); B = edges(P[kb]); m = B.reshape(-1, 3); B = B[((np.abs(B[:, :, 0]) >= box[0] - .03) & (np.abs(B[:, :, 0]) <= box[1] + .03)).all(1)]
+        if not len(E) or not len(B): continue
+        K = {tuple(x) for x in np.round(E / .0003).astype(int)}; v = q['P'].astype('f8'); on = np.array([tuple(x) in K for x in np.round(v / .0003).astype(int)]) & (np.abs(v[:, 0]) >= box[0]) & (np.abs(v[:, 0]) <= box[1]) & (v[:, 1] >= box[2]) & (v[:, 1] <= box[3]) & (v[:, 2] >= box[4]) & (v[:, 2] <= box[5])
+        A, D = B[:, 0], B[:, 1] - B[:, 0]; L = np.maximum((D * D).sum(1), 1e-12)
+        for i in np.flatnonzero(on):
+            t = np.clip(((v[i] - A) * D).sum(1) / L, 0, 1); p = A + D * t[:, None]; r = np.linalg.norm(p - v[i], axis=1); j = r.argmin()
+            if 1e-5 < r[j] < d: v[i] = p[j]; n += 1
+        q['P'] = v.astype('f4')
+    return n
+def skirt(P, key, box, d=(0, -.011, -.001), n=(0, 0, 1)):
+    """отбортовка: от открытого края панели в рамке полоска вниз, чтобы щель под кромкой была цвета кузова, а не чёрной дырой"""
+    E = edges(P[key]); f = ((np.abs(E[:, :, 0]) >= box[0]) & (np.abs(E[:, :, 0]) <= box[1]) & (E[:, :, 1] >= box[2]) & (E[:, :, 1] <= box[3]) & (E[:, :, 2] >= box[4]) & (E[:, :, 2] <= box[5])).all(1); E = E[f]
+    if not len(E): return 0
+    V = np.concatenate([E, E[:, ::-1] + np.array(d)], 1); I = np.arange(len(E))[:, None] * 4; T = np.stack([I + [0, 1, 2], I + [0, 2, 3]], 1); c = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); w = c @ np.array(n) < 0; T[w] = T[w][:, :, ::-1]
+    po.put(P, key, dict(P=V.reshape(-1, 3).astype('f4'), N=np.tile(np.array(n, 'f4'), (len(E) * 4, 1)), I=T.reshape(-1, 3).astype('i4'), ao=np.full(len(E) * 4, .7, 'f4'))); return len(E)
+def lift_ao(P, m, box, lo=.8, nz=None, lods='012'):
+    """запечённые кляксы теней на ровной краске в рамке: не темнее lo"""
+    n = 0
+    for k in parts(P, m, lods):
+        q = P[k]; v = q['P']; f = (np.abs(v[:, 0]) >= box[0]) & (np.abs(v[:, 0]) <= box[1]) & (v[:, 1] >= box[2]) & (v[:, 1] <= box[3]) & (v[:, 2] >= box[4]) & (v[:, 2] <= box[5]) & (q['ao'] < lo)
+        if nz: f &= q['N'][:, 2] * nz > .3
+        q['ao'] = np.where(f, lo, q['ao']).astype('f4'); n += int(f.sum())
+    return n
+def ray(O, D, T, far, cell=.05):
+    """луч из O по D: ближайшее пересечение с гранями T (n,3,3) не дальше far, иначе inf"""
+    out = np.full(len(O), np.inf); lo = T.min(1); hi = T.max(1); E = O + D * far; a = np.floor(np.minimum(O, E) / cell).astype(int); b = np.floor(np.maximum(O, E) / cell).astype(int); H = {}
+    for j, (u, v) in enumerate(zip(np.floor(lo / cell).astype(int), np.floor(hi / cell).astype(int))):
+        for x in range(u[0], v[0] + 1):
+            for y in range(u[1], v[1] + 1):
+                for z in range(u[2], v[2] + 1): H.setdefault((x, y, z), []).append(j)
+    e1 = T[:, 1] - T[:, 0]; e2 = T[:, 2] - T[:, 0]
+    for i in range(len(O)):
+        c = {j for x in range(a[i, 0], b[i, 0] + 1) for y in range(a[i, 1], b[i, 1] + 1) for z in range(a[i, 2], b[i, 2] + 1) for j in H.get((x, y, z), ())}
+        if not c: continue
+        c = np.fromiter(c, int); d = D[i]; h = np.cross(d, e2[c]); det = (e1[c] * h).sum(1); det = np.where(np.abs(det) < 1e-12, 1e-12, det); q = O[i] - T[c, 0]; u = (q * h).sum(1) / det; g = np.cross(q, e1[c]); v = (g @ d) / det; t = (e2[c] * g).sum(1) / det; t = t[(u >= -.01) & (v >= -.01) & (u + v <= 1.01) & (t > .0004) & (t < far)]
+        if len(t): out[i] = t.min()
+    return out
+def liner(P, d=.012):
+    """изнанка панелей (чёрная, её видно, только если панель оторвалась) большими гранями протыкала изогнутую краску чёрными чертами: уводим её внутрь на d, но не дальше трети толщины панели, а где панель двойная и тонкая, изнанка не нужна"""
+    n = m = 0
     for k in parts(P, r'[a-z]*_trim', '012'):
         q = P[k]
-        if 'col' not in q: continue
-        f = np.abs(q['col'] - LIN).max(1) < .0016; q['P'] = q['P'].copy(); q['P'][f] += (q['N'][f] / np.maximum(np.linalg.norm(q['N'][f], axis=1, keepdims=True), 1e-9) * d).astype('f4'); n += int(f.sum())
-    return n
+        if 'col' not in q or '_Zk' in k: continue
+        v = np.abs(q['col'] - LIN).max(1) < .0016
+        if not v.any(): continue
+        t = tris(q); f = v[q['I']].all(1); j = np.flatnonzero(f); S = [tris(P[x]) for x in P if re.fullmatch(re.escape(k.rsplit('_', 1)[0]) + '_(paint[12]|carbon|gloss)', x)]
+        if len(j) and S and k[1] == '0':
+            N = q['N'][q['I'][j]].mean(1); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); T = np.concatenate(S).astype('f8'); C = t[j].astype('f8'); r = np.full(len(j), np.inf)
+            for w in ((1/3, 1/3, 1/3), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7)): r = np.minimum(r, ray(C[:, 0] * w[0] + C[:, 1] * w[1] + C[:, 2] * w[2] + N * .003, N, T, .05))
+            g = np.zeros(len(t), bool); g[j] = r < .034; m += int(g.sum()); cut(P, k, g)
+            if k not in P: continue
+            q = P[k]; v = np.abs(q['col'] - LIN).max(1) < .0016
+        q['P'] = q['P'].copy(); q['P'][v] += (q['N'][v] / np.maximum(np.linalg.norm(q['N'][v], axis=1, keepdims=True), 1e-9) * d).astype('f4'); n += int(v.sum())
+    return f'{n} точек, лишняя между двойными стенками убрана: {m}'
+def expose(P, st=.007):
+    """чёрная изнанка, которую видно снаружи прямо (кромка без своей наружной стенки): это наружная стенка, красим её как соседнюю панель"""
+    import vis
+    O = vis.seen(P, st); out = []; paid = 0
+    for k, V in O.items():
+        if not k.endswith('_trim') or 'col' not in P[k]: continue
+        q = P[k]; f = vis.lin(q); t = tris(q).astype('f8'); N = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); ar = np.linalg.norm(N, axis=1) / 2; N /= np.maximum(ar[:, None] * 2, 1e-12); g = np.zeros(len(t), bool)
+        for nm, a in V.items():
+            d = np.array(vis.VIEWS[nm], float); d /= np.linalg.norm(d); g |= (a * 1e-4 > .55 * ar * np.maximum(N @ d, .05)) & (N @ d > .35) & (ar > 2e-5)
+        g &= f & (N[:, 1] > -.6)
+        if not g.any(): continue
+        from scipy.spatial import cKDTree
+        w = k.rsplit('_', 1)[0]; b = [x for x in ('paint1', 'paint2', 'carbon', 'gloss') if f'{w}_{x}' in P]; C = [t.reshape(-1, 3)[np.repeat(~f, 3)]] + [P[f'{w}_{x}']['P'] for x in b]; J = np.concatenate([np.full(len(c), j) for j, c in enumerate(C)]); C = np.concatenate(C)
+        if not len(C): continue
+        d, e = cKDTree(C).query(t[g].reshape(-1, 3)); e = J[e].reshape(-1, 3); e = np.where(e[:, 1] == e[:, 2], e[:, 1], e[:, 0]); G = np.flatnonzero(g) # чей край ближе: краска, карбон или чёрный пластик
+        for x in range(1, len(b) + 1): z = np.zeros(len(t), bool); z[G[e == x]] = True; out.append((k, z, b[x - 1]))
+        # по одной детали за раз: номера граней после вырезания сдвигаются
+        kill = [o for o in out if o[0] == k]; R = np.ones(len(t), bool)
+        for _, z, m in kill:
+            if z.any(): po.put(P, f'{w}_{m}', po.dress(sub(q, z), f'{w}_{m}')); R &= ~z; paid += float(ar[z].sum())
+        r = sub(q, R)
+        if r is None: del P[k]
+        else: P[k] = r
+    return round(paid * 1e4)
 def renorm(P, m, ang=35, box=None, lod='0', keep=.0):
     """гладкие нормали заново: средние по граням, сходящимся в точке (в пределах своей панели, чтобы щели капота и дверей остались чёткими), острее ang градусов ребро остаётся. Убирает зубья бликов вдоль кромок"""
     ks = parts(P, m, lod); VP, FN, off, PN = [], [], [], []; o = 0; t = 0
@@ -216,7 +333,7 @@ def fix(f): FIX[f.__name__] = f; return f
 def run(i):
     os.makedirs(B, exist_ok=True); s = f'{B}/{i}.glb'
     if not os.path.exists(s): open(s, 'wb').write(_r(['git', 'show', f'{BASE}:game/assets/cars/{i}.glb'], capture_output=True, cwd=HERE, check=True).stdout)
-    P, info, im = cario.load(s); a = count(P); log = []; FIX[i](P, info, log); log.append(f'изнанка уведена от краски: {liner(P)} точек, нормали краски и дисков сглажены: {renorm(P, "[a-z]*_paint[12]") + renorm(P, "sp._rim", 30)}'); p = cario.path(i)
+    P, info, im = cario.load(s); a = count(P); log = []; FIX[i](P, info, log); log.append(f'голая изнанка стала краской: {expose(P)} см²'); log.append(f'изнанка уведена от краски: {liner(P)}, нормали краски и дисков сглажены: {renorm(P, "[a-z]*_paint[12]") + renorm(P, "sp._rim", 30)}'); p = cario.path(i)
     if os.path.exists(p): os.remove(p)
     cario.save(i, P, info, im); b = count(P); return f'{i}: граней {a} -> {b}, файл {os.path.getsize(s) / 1e6:.2f} -> {os.path.getsize(p) / 1e6:.2f} МБ' + ''.join('\n   ' + str(l) for l in log)
 if __name__ == '__main__':

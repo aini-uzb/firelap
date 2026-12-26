@@ -229,7 +229,7 @@ export class Net {
     }
     this.cb.ui();
     if (back) {
-      this.join(code, w == 'soon' ? 90 : 25, w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату').then(() => {
+      this.join(code, w == 'soon' ? 90 : 60, w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату').then(() => {
         if (this.job) return;
         if (this.err) this.err = 'Связь с комнатой пропала';
         this.cb.ui();

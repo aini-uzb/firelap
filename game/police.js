@@ -94,6 +94,7 @@ export class Police {
     this.waT = 19;
     this.roT = 0;
     this.gate = null; // проезд в заслоне впереди: [где, вбок, ширина]
+    this.bw = this.bwT = 0; // ты развернулся и едешь против хода трассы: строй гонит в ту же сторону
     this.box = 0; // сколько секунд уже держат в коробке
     this.boR = 5; // пауза до следующей коробки
     this.sl = 0;
@@ -193,8 +194,20 @@ export class Police {
       A = riv.filter(c => c.hunt && !c.wr && !c.out);
     this.t += dt;
     const pd = this.way();
+    // куда едет игрок: места в строю считаются по его ходу, а не по ходу трассы
+    {
+      const f = frame(T_, P.s, F),
+        va = P.vx * f.tx + P.vz * f.tz, // ход вдоль трассы
+        nose = Math.sin(P.yaw) * f.tx + Math.cos(P.yaw) * f.tz,
+        back = this.bw ? !(va > 5 || (va > -3 && nose > 0.3)) : va < -8;
+      this.bwT = P.wr ? 0 : cl((this.bwT || 0) + (back ? dt : -dt), 0, 0.7);
+      this.bw = P.wr ? 0 : this.bw ? +(this.bwT > 0) : +(this.bwT >= 0.7);
+      this.bv = this.bw ? Math.max(0.01, -va) : 0;
+    }
+    const sg = this.bw ? -1 : 1;
     for (const c of A) {
-      c.rl_ = this.rel(c);
+      c.tn = this.bv;
+      c.rl_ = this.rel(c) * sg;
       const l = lane(T_, c.s, c.d);
       c.dr = c.d - l;
       c.oth_ = !!this.F2 && !!l != !!this.c0 && forkAt(T_, c.s) == this.F2 && this.far(this.F2, c.s); // едет по другой дороге развилки
@@ -227,7 +240,7 @@ export class Police {
     // коробка: передний уже впереди, боковые рядом. Передний тормозит, боковые держат
     this.boR -= dt;
     // впереди заслон или цепь: в проезд не суются и в коробку не берут, дорога к нему свободна
-    if (this.gate && this.wrap(this.gate[0] - P.s) < -12) this.gate = null;
+    if (this.gate && (this.bw || this.wrap(this.gate[0] - P.s) < -12)) this.gate = null;
     const gg = this.gate ? this.wrap(this.gate[0] - P.s) : 1e9,
       gt = gg < 50 + Math.max(0, P.speed) * 1.2 ? this.gate : null;
     if (this.box > 0) {
@@ -344,8 +357,8 @@ export class Police {
     } else if (this.sl < -3) this.sl = 0.5;
     // стрельба: бьёт тот, у кого есть линия
     if ((this.shT -= dt) < 0 && !calm && !gt && AR?.on) {
-      const c = A.filter(c => c.rl_ < -8 && c.rl_ > -150 && !(c.emp > 0) && this.sees(c, P)).sort((a, b) => b.rl_ - a.rl_)[0],
-        f = A.find(c => c.rl_ > 9 && c.rl_ < 70 && this.sees(c, P)),
+      const c = A.filter(c => +(c.uT > 0.9) == this.bw && c.rl_ < -8 && c.rl_ > -150 && !(c.emp > 0) && this.sees(c, P)).sort((a, b) => b.rl_ - a.rl_)[0],
+        f = A.find(c => +(c.uT > 0.9) == this.bw && c.rl_ > 9 && c.rl_ < 70 && this.sees(c, P)),
         k = GUNS[lv][(R() * GUNS[lv].length) | 0],
         bk = f && (!c || R() < 0.3) ? 1 : 0,
         s = bk ? f : c;
@@ -356,13 +369,13 @@ export class Police {
     }
     // передний сбрасывает под колёса: сеть, масло, мина или своя короткая цепь
     const far1 = Math.max(28, P.speed * 1.45); // столько метров до ловушки, чтобы заметить её и перестроиться
-    if ((this.drT -= dt) < 0 && !calm && !gt && !cut && !this.box && fr && fr.rl_ > 6 && !(this.dz > 0)) {
+    if ((this.drT -= dt) < 0 && !calm && !gt && !cut && !this.box && fr && fr.rl_ > 6 && !this.bw && !(this.dz > 0)) {
       this.dz = 5.5; // готовится: 5,5 секунды, чтобы оторваться
       this.hk.feed('Перехватчик готовит ловушку', 'r');
     }
     if (this.dz > 0) {
       this.dz -= dt;
-      if (calm || gt || cut || !fr || this.box > 0 || this.dz <= 0) {
+      if (calm || gt || cut || !fr || this.box > 0 || this.bw || this.dz <= 0) {
         this.dz = 0;
         this.drT = 3;
       } else if (fr.rl_ > far1 && fr.rl_ < far1 + 70 && gg - fr.rl_ > 40 + P.speed * 2.2 && this.clear(fr.s, 40 + P.speed * 2.2) && this.easy(this.T.lk, this.T.v, Math.floor((((fr.s % this.T.L) + this.T.L) % this.T.L) / this.T.ds) % this.T.N, 60, 17)) {
@@ -375,8 +388,8 @@ export class Police {
       }
     } else if (this.drT < 0) this.drT = 0.3;
     // наряд впереди раскатывает цепь через всю дорогу, проезд один
-    if ((this.beT -= dt) < 0 && !calm) this.beT = this.line(P, lv) ? BELT[lv] * (0.8 + 0.4 * R()) : 1.2;
-    if (this.hk.city && (this.waT -= dt) < 0 && !calm) {
+    if ((this.beT -= dt) < 0 && !calm && !this.bw) this.beT = this.line(P, lv) ? BELT[lv] * (0.8 + 0.4 * R()) : 1.2;
+    if (this.hk.city && (this.waT -= dt) < 0 && !calm && !this.bw) {
       const ok = this.clear(P.s + 325, Math.max(95, P.speed * 1.9)) && !(gg < 420) && this.hk.PL.block(P, i => this.easy(this.T.lk, this.T.v, i, 110, 14));
       if (ok?.length) this.gate = ok;
       this.waT = ok ? WALL[lv] * (0.8 + 0.4 * R()) : 1.5;

@@ -29,7 +29,7 @@ import { initUI2, wear, settle, bake, packSty, unpackSty, KDF } from './ui2.js';
 import { initMenu } from './menu.js';
 import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
-import { initShop } from './shop.js';
+import { initShop, sellOff } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
 import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
@@ -65,6 +65,9 @@ import { heal } from './saves.js'; // починка испорченного с
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
 heal(); // до первого чтения: битая запись не должна мешать игре открыться
+try {
+  Acc.mend(); // смена игрока оборвалась посередине
+} catch {}
 const store = {
   get(k, d) {
     try {
@@ -263,7 +266,7 @@ const Q0 = OPT.q, // с какой графикой игра запущена
   : OPT.q == 0
     ? { lo: 1, grass: 0, sh: 1024, sb: 1024, msaa: 0, pr: 1 }
     : OPT.q == 1
-      ? { lo: 0, grass: 9000, sh: 2048, sb: 2048, msaa: 2, pr: 1 }
+      ? { lo: 0, grass: 9000, sh: 2048, sb: OPT.map ? 2048 : 3072, msaa: 2, pr: 1 }
       : OPT.q == 3
         ? { lo: 0, grass: 30000, sh: 4096, sb: 8192, msaa: 4, pr: 2 }
         : LITE
@@ -323,8 +326,9 @@ r.debug.checkShaderErrors = /check/.test(location.search) && !/lazy/.test(locati
         v.sp.visible = false;
         if (v.skin?.sh) v.skin.sh.visible = false;
       }
-    if (RN?.due) (W.bare?.(1), RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK), W.bare?.(0)); // что закрыто сверху от дождя: один раз за загрузку
-    if (sM && a[0].includes(sA)) midShadow(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)));
+    const all = a[1].children.includes(W.group); // пробный кадр загрузки без мира: по нему карты на всю трассу не снимаем
+    if (RN?.due && all) (W.bare?.(1), RN.roof(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)), PK), W.bare?.(0)); // что закрыто сверху от дождя: один раз за загрузку
+    if (sM && all && a[0].includes(sA)) midShadow(l => ((this.needsUpdate = true), sr.call(this, [l], a[1], midCam)));
   };
 }
 // средняя карта теней едет перед камерой: дома и деревья до 230 м, без машин (их слой этой камере не виден)
@@ -527,7 +531,7 @@ async function boot() {
   size();
   SK = new Sky(r, CITY);
   SK.brew(BR);
-  BR.pass(post.quad, post.cam, [post.down, post.up, post.ex, post.ao, post.aob, post.sha, ...(LITE ? [] : [post.vol, post.vlb]), post.ssr, post.srb, post.fin], post.ldr);
+  BR.pass(post.quad, post.cam, [post.down, post.up, post.ex, post.ao, post.aob, post.sha, ...(LITE ? [] : [post.vol, post.air, post.vlb]), post.ssr, post.srb, post.fin], post.ldr);
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
@@ -631,7 +635,8 @@ async function boot() {
   };
   sA = mk(Q.sh, SHD.near.half, 0, 1, SHD.near.far);
   sA.shadow.normalBias = 0.012;
-  sB = mk(Q.sb, CITY ? 900 : 1180, 0, 1, SHD.far.far);
+  // дальние тени города: одна карта на всю трассу, снимается один раз. Раньше она закрывала только середину, и на окраинах дальше 130 м теней не было
+  sB = mk(Q.sb, CITY ? W.ex : 1180, 0, 1, SHD.far.far);
   sB.shadow.normalBias = 0.12;
   sB.shadow.autoUpdate = false;
   scene.add(sA, sA.target, sB, sB.target);
@@ -705,7 +710,7 @@ async function boot() {
     calm,
     noise: A.noise,
     water: A.fxWater,
-    area: CITY ? [...W.c, W.ex || 900] : [...trk.land.mid, Math.max(...trk.land.size) / 2],
+    area: CITY ? [...W.c, W.ex] : [...trk.land.mid, Math.max(...trk.land.size) / 2],
     snd,
     vOf,
     yOf,
@@ -2139,7 +2144,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
     netUI();
   };
 const NET = new Net({
-  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty() }),
+  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty(), pgs: PAY?.got() }),
   set: () => ({ map: OPT.map, ...nset(), by: nBy, wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
@@ -2914,19 +2919,28 @@ function modeStep(dt) {
       if (g < -trk.L / 2) g += trk.L;
       const hu = c.hunt;
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
-      if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
+      const bw = hu && PO.bw; // ты едешь против хода трассы: и отставание считается в ту сторону
+      if (bw) g = -g;
+      if (hu && Math.max(c.v, c.rv || 0) < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
       // ушёл по другой дороге развилки и отстал: подмога выедет на твою
       c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
       // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
-      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (bw ? 200 : hu ? 480 : 330)) {
         c.rj = c.stk = c.oth = 0;
-        const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
+        const fw = hu && !bw && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           ah = fw ? PO.ahead() : 0, // впереди некуда поставить незаметно: приходит сзади
-          at = ah || P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
+          at = ah || P.dist + (hu ? (bw ? 1 : -1) * (52 + (c.vi % 4) * 9) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         put(c, at, beside(trk, P, at), trk.line[i]);
         c.v = hu ? (ah ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
+        if (bw) {
+          c.uT = 1;
+          c.uS = 1;
+          c.tn = PO.bv;
+          c.rv = c.v;
+          c.v = 0;
+        }
         c.ghost = 1;
         if (hu) appear(c);
       }
@@ -4063,10 +4077,18 @@ function impact(e) {
   const me = e.mine > e.his + 1;
   if (!me && rv > 6) HU?.hit(c, null, clamp(rv / 26, 0.18, 0.85), c.name);
   const dead = hurt(rv, (me ? 0.009 : 0.018) / Math.sqrt(P.ram || 1));
-  c.dmg = Math.min(1.2, c.dmg + Math.max(0, rv - 4) * 0.02);
-  const out = c.isNet
+  c.dmg = Math.min(1.2, c.dmg + Math.max(0, rv - 4) * 0.02 * (c.sh > 0 ? 0.2 : 1));
+  let out = c.isNet
     ? (e.top || (me && ((P.nosOn && rv > 6) || (e.rear && rv > 11) || rv > 17))) && !(c.kt > U.time.value) && !(c.sh > 0) && !(c.ghost > 0)
     : e.top || (me && ((P.nosOn && rv > 4.2) || (e.rear && rv > 7 / (P.ram || 1)) || rv > 15 / (P.ram || 1)));
+  if (out && !c.isNet && c.sh > 0) {
+    // щит держит и удар кузовом, как у тебя: снаряд он тратит так же
+    out = false;
+    if (!(c.kt > U.time.value)) {
+      c.kt = U.time.value + 0.5;
+      AR.blockd(c, 1, x, y + 0.6, z);
+    }
+  }
   if (out) {
     const s = Math.sign(-nx * c.f.tz + nz * c.f.tx) || 1,
       big = e.top || (P.nosOn && rv > 8) || rv > 15;
@@ -4257,8 +4279,11 @@ function etaOf(c) {
     v = left < 700 && !c.wr ? c.v ?? c.speed : (c.dist + 10) / Math.max(tRace, 1);
   return left / clamp(v || 0, 30, 95) + (c.wr ? Math.max(0, 4 - c.wrT) : 0);
 }
+// друзья пришли тысячная в тысячную: выше тот, кто стоял на старте ближе к черте. Это у всех в комнате одно и то же, а пробег после финиша у каждого свой
+const seat = c => (c.net ? NET.orderOf(c.net) : NET.order()),
+  tie = (a, b) => (CUR?.net && a.fin != null && b.fin != null ? seat(a) - seat(b) : 0);
 function ranking() {
-  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.dist - a.dist);
+  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || tie(a, b) || b.dist - a.dist);
 }
 let acc = 0;
 const H = 1 / 240,
@@ -7539,6 +7564,12 @@ function ui() {
   MENU = initMenu(UX);
   SC.bind(MENU);
   SHOP = initShop(UX, MENU);
+  const back = sellOff(OPT, UPG, CARS);
+  if (back) {
+    store.set('ups', UPG);
+    save();
+    pay(-back);
+  }
   MENU.bind(SHOP);
   TUT = initTut(TG);
   BOOK = initBook({ calm, UIS: () => SC.UIS });
@@ -7554,8 +7585,14 @@ function ui() {
     try {
       c = sessionStorage.getItem('pk_join');
       h = sessionStorage.getItem('pk_host');
-      sessionStorage.removeItem('pk_join');
-      sessionStorage.removeItem('pk_host');
+      // игра вылетела посреди комнаты и открылась заново: тоже возвращаемся. Второй раз за две минуты сами не идём, вдруг падает из-за неё
+      const x = sessionStorage.getItem('pk_in'),
+        t = +sessionStorage.getItem('pk_inT') || 0;
+      if (!h && !c && /^[hj]\d{4}$/.test(x) && Date.now() - t > 12e4) {
+        x[0] == 'h' ? (h = x.slice(1)) : (c = x.slice(1));
+        sessionStorage.setItem('pk_inT', Date.now());
+      }
+      for (const k of ['pk_join', 'pk_host', 'pk_in']) sessionStorage.removeItem(k);
     } catch {}
     if (h || c) {
       tabTo('net');
@@ -8137,6 +8174,7 @@ const purse = {
 let PAY = null;
 function gift() {
   PAY = initPay({ ...purse, NET });
+  NET.R?.presence({ pgs: PAY.got() }).catch(() => {}); // после перезапуска вернулись в комнату раньше, чем открылся кошелёк
   initGift(purse).catch(() => {});
 }
 boot()

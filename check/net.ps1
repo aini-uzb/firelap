@@ -10,6 +10,13 @@ $node = (Get-Command node -ErrorAction SilentlyContinue).Source; $peer = ''; $sr
 if ($node -and -not $Web) { $port = Get-Random -Minimum 9100 -Maximum 9900; $peer = "--peer=$port" }
 # 16 ГБ памяти: больше двух окон разом только у комнаты на троих
 $max = if ((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory -lt 20GB) { [Math]::Max(2, $Who.Count) } else { [Math]::Max(3, $Who.Count) }
+# очередь общая с all.ps1: ждём, пока до нас дойдёт
+$null = New-Item -ItemType Directory -Force "$slots\q"; $me = Split-Path (Get-Location) -Leaf; $tk = "$(if ($me -eq 'maps') { '0' } else { '1' })_$((Get-Date).Ticks)_${PID}_$me"; $null = New-Item -ItemType File -Force "$slots\q\$tk"
+while ($true) {
+  $first = [IO.Directory]::GetFiles("$slots\q") | ForEach-Object { [IO.Path]::GetFileName($_) } | Sort-Object | Select-Object -First 1
+  if (-not $first -or $first -eq $tk) { break }
+  if ([Diagnostics.Process]::GetProcesses().Id -contains [int]($first -split '_')[2]) { Start-Sleep -Milliseconds 1500 } else { Remove-Item -LiteralPath "$slots\q\$first" -ErrorAction SilentlyContinue }
+}
 # пока собираем места, новые части не начинаются (как у fps.ps1): иначе держали бы одно место и ждали остальные
 $F = $null; while (-not $F) { try { $F = [IO.File]::Open("$slots\fps", 'OpenOrCreate', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 100 } }
 $got = @()
@@ -18,6 +25,7 @@ while ($S.Count -lt $Who.Count) {
   Start-Sleep -Milliseconds 100
 }
 $F.Dispose()
+Remove-Item -LiteralPath "$slots\q\$tk" -ErrorAction SilentlyContinue
 $P = @()
 try {
   $t = Get-Date

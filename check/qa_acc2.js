@@ -1,7 +1,7 @@
 // Смена игрока настоящими кнопками окна «Аккаунт», с перезапусками: машины, обвес и деньги у каждого свои. Сам проходит все загрузки, args не нужны
 (async () => {
   const { g, $, w, say, bad, is, yes, run, get, put, vis, till, end, args } = (await import('./check/qa_lib.js')).qa(), step = +args[0] || 0; window.__noin = 1;
-  const next = (n, f) => { const r = end(); setTimeout(f, 250); return { ...r, next: '' + n }; }, key = t => [...document.querySelectorAll('#acc button')].find(b => b.textContent.trim().startsWith(t)), me = () => document.querySelector('#acc .x-name')?.textContent;
+  const next = (n, f) => { const r = end(); window.__bye = 1; setTimeout(f, 250); return { ...r, next: '' + n }; }, key = t => [...document.querySelectorAll('#acc button')].find(b => b.textContent.trim().startsWith(t)), me = () => document.querySelector('#acc .x-name')?.textContent;
   const fill = (n, p) => { const [a, b] = document.querySelectorAll('#acc input'); a.value = n; b.value = p; }, X = g.CARS.filter(c => c.ext && c.pr && !c.off).map(c => c.id);
   const mine = () => [g.CASH, g.OPT.have || [], Object.keys(g.OPT.own || {}).length, Object.keys(g.OPT.sty || {}).length, Object.keys(get('career', {})).length];
   if (step == 0) { g.CASH = 5000; g.UX.spend(0); put('career', { 0: 3, 1: 1 }); g.OPT.have = [X[0]]; g.OPT.own = { W: { sp: [5] } }; g.OPT.sty = { W: { sp: 5 } }; g.UX.save?.(); put('opt2', g.OPT); return next(1, () => { g.UX.account(); key('Создать аккаунт').click(); fill('Вася', 'парол1'); key('Создать').click(); }); }
