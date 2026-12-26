@@ -33,8 +33,15 @@ def load(path, want=None):
         if '_AO' in a: q['ao'] = acc(a['_AO']).ravel()
         if 'COLOR_0' in a: q['col'] = acc(a['COLOR_0'])[:, :3]
         if 'TEXCOORD_0' in a: q['uv'] = acc(a['TEXCOORD_0']).astype('f4')
-        out[k] = q
+        out[k] = join(out[k], q) if k in out else q
     return out
+
+def join(*L):
+    """несколько кусков одной детали в один"""
+    L = [q for q in L if q is not None and len(q['I'])]
+    if len(L) < 2: return L[0] if L else None
+    n = np.cumsum([0] + [len(q['P']) for q in L]); K = set.intersection(*(set(q) for q in L)) - {'I'}
+    return {**{k: np.concatenate([q[k] for q in L]) for k in K}, 'I': np.concatenate([q['I'] + b for q, b in zip(L, n)]).astype('i4')}
 
 def split(q, lim=65000):
     """режет деталь, если вершин больше, чем влезает в 16 бит"""
