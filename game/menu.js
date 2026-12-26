@@ -37,7 +37,7 @@ export function initMenu(g) {
   // снимок на карточке: кадр игры assets/tiles/имя.webp. 0-7 режимы, 8-21 ступени карьеры в городе, 22 город, 23 лес, 24 побережье, 25 каньон, дальше ступени на открытых картах
   const SHOTS = ['race', 'elim', 'smash', 'stunt', 'gates', 'duel', 'hunt', 'free', ...CAREER.slice(0, 14).map((_, i) => 'w' + (i + 1)), 'city', 'wood', 'sea', 'canyon', ...CAREER.slice(14).map((_, i) => 'w' + (i + 15))],
     tile = k => `url(assets/tiles/${typeof k == 'string' ? k : SHOTS[k]}.webp)`, // у новых трасс вместо номера имя картинки
-    wayShot = i => (i < 14 ? 8 + i : 12 + i),
+    wayShot = i => (i < 14 ? 8 + i : i < 29 ? 12 + i : trackOf(CAREER[i].map).k),
     shot = (k, c = 'x-shot') => {
       const s = el('span', c),
         i = el('i');
