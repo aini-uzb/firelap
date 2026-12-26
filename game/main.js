@@ -1859,7 +1859,8 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
-          c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.held = du && CF('boss') ? 4 : M.id == 'elim' && CUR && !CUR.net && lv > 0 && i > 3 ? 5 : lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя; босс держит дуэль до последних километров
+          c.near = CUR && !CUR.net ? 1 : 0;
           if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
@@ -5345,6 +5346,7 @@ function step(dt) {
       }
       continue;
     }
+    const was = c.dist;
     c.step(
       dt,
       go ? tRace : 0,
@@ -5370,7 +5372,7 @@ function step(dt) {
       vOf(c).repair();
       appear(c);
     }
-    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - Math.min(dt, (c.dist - LAPS() * trk.L) / Math.max(c.v, 5));
+    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - dt * clamp((c.dist - LAPS() * trk.L) / Math.max(c.dist - was, 0.01), 0, 1);
   }
   // все соперники уже на финише: ждём игрока 40 секунд и подводим итог, вечно стоять на трассе нельзя
   if (st == 'race' && LAPS() && !CUR?.net && P.fin == null && !P.wr) {
