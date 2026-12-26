@@ -2539,7 +2539,7 @@ export async function buildCity(trk, A, Q) {
     await pause();
   }
   U.nearR = { value: 0 };
-  const upd = forest(trees, { A, Q, add, S });
+  const upd = forest(trees, { A, Q, add, S, lamps: !LITE });
   // гирлянды через улицу
   {
     const w = [],
