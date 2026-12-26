@@ -6524,12 +6524,12 @@ function camUpdate(dt, snap) {
           const x = o.x - c.x + dx * l,
             z = o.z - c.z + dz * l,
             f = x * dx + z * dz;
-          if (f > -3 && f < l - 1.6 && Math.abs(x * dz - z * dx) < 2.3) return true;
+          if (f > (Math.abs(o.v) > 1 ? -12 : -3) && f < l - 1.6 && Math.abs(x * dz - z * dx) < 2.3) return true;
         }
         return false;
       };
     cc.shT = cc.init == 1 && shut(SH[cc.shot], cc.ss, cc.tw) ? (cc.shT || 0) + dt : 0;
-    if (cc.init != 1 || cc.tvT < 0 || (cc.shT > 0.12 && cc.tw > 1.2)) {
+    if (cc.init != 1 || cc.tvT < 0 || (cc.shT > 0.12 && cc.tw > 0.6)) {
       cc.shot = cc.init != 1 ? 0 : ((cc.shot || 0) + 1) % 4;
       cc.ss = Math.random() < 0.5 ? 1 : -1;
       for (let i = 0; i < 8 && shut(SH[cc.shot], cc.ss, 0); i++) {
