@@ -6476,7 +6476,7 @@ function camUpdate(dt, snap) {
         const dx = -Math.sin(an(q, s, t)),
           dz = -Math.cos(an(q, s, t)),
           l = ra(q);
-        for (const o of [...(PL?.cars || []), ...riv]) {
+        for (const o of [...(PL?.cars || []), ...(PL?.parked || []).filter(e => !e.off), ...riv]) {
           if (o === c || o.hid || o.out) continue;
           const x = o.x - c.x + dx * l,
             z = o.z - c.z + dz * l,

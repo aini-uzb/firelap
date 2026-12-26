@@ -47,7 +47,7 @@
   const hide = (b, me) => { let n = 0; const Q = me.Q; for (let k = 0; k < Q.length; k += 2) if (Q[k] > b[0] + 2 && Q[k] < b[2] - 2 && Q[k + 1] > b[1] + 2 && Q[k + 1] < b[3] - 2) n++; return (n * 200) / Q.length; };
   const over = (a, b, m = 1) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > m && y > m ? x * y : 0; };
   let N = { pair: 0, car: 0, road: 0, cut: 0, st: 0 };
-  const SKIP = [/^имя.*\|имя цели/, /^имя над.*\|имя над/];
+  const SKIP = [];
   const look = n => {
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } }
@@ -129,7 +129,7 @@
     async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(3); await see('26_druzya', 1); g.P.arm = [1, 5]; step(20, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
     // учебный заезд: каждый шаг по очереди
     async urok() {
-      await SCENE(async () => { g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); } step(20); await w(300); }); window.__noin = 1; window.__auto = 0.95; $('over').hidden = true;
+      g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); await w(30); } step(20); await w(300); $('over').hidden = true; g.TUT.hide(); race(0);
     },
     async kamery() { for (let i = 1; i < 4; i++) { g.setCam(i); set({ arm: [0, 5, 12], mag: 3 }); await see('25_kamera' + i); } g.setCam(0); step(5); },
     async pauza() { race(0); set(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await see('23_pauza'); $('pbook')?.click(); await w(400); await see('24_arsenal'); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); if (!$('over').hidden) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); step(5); },
@@ -154,7 +154,7 @@
   for (const z of SZ) {
     size = z; const [a, k] = z.split('*'); document.documentElement.style.fontSize = ''; await snap('size:' + a); if (k) { document.documentElement.style.fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * +k + 'px'; } dispatchEvent(new Event('resize')); g.HU.size();
     race(0); for (let i = 0; i < 40; i++) g.draw(); await w(200);
-    for (const n of ON.length ? ON : Object.keys(ST).filter(q => (z == SZ[0] && !args_) || !/razmah|fony/.test(q))) { try { await ST[n](); } catch (e) { bad.push(z + ' ' + n + ': ОШИБКА ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } if (g.st != 'race') race(0); }
+    for (const n of ON.length ? ON : Object.keys(ST).filter(q => (z == SZ[0] && !args_) || !/razmah|fony/.test(q))) { try { await ST[n](); } catch (e) { bad.push(z + ' ' + n + ': ОШИБКА ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } if (g.st != 'race' || g.riv.length < 7) race(0); }
     out.push(`${z}: ${((performance.now() - T0) / 1000).toFixed(0)} с`);
   }
   document.documentElement.style.fontSize = '';
