@@ -302,6 +302,8 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
     lay: { soil: 'sand', leaf: 'sand', need: 'sand', mrok: 'crok' },
     sea: 10,
     lamp: [46, 0.9],
+    bush: 0.07, // на соли почти ничего не растёт
+    tuft: (x, z) => 0.5 * ss(0.34, 0.6, noise(x / 23, z / 23) + 0.4 * noise(x / 90 + 5, z / 90)),
     flat: (x, z) => 12.3 + 0.35 * noise(x / 420 + 3, z / 420) + 0.12 * noise(x / 60, z / 60 + 4),
     // рассол: q метров до берега, внутри меньше нуля
     brine(x, z) {

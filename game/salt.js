@@ -28,10 +28,10 @@ export function plan(c) {
         e = Math.max(Math.abs(x - D.mid[0]), Math.abs(z - D.mid[1])) / 2300;
       if (e < 1.02) GK[(b * KW + a) * 4 + 3] = 255;
     }
-  // ---------- солнечная башня посреди равнины, вокруг кольца зеркал. Стоит в стороне от всех поворотов
+  // ---------- солнечная башня за первой дугой, вокруг кольца зеркал. Видна со старта правее дороги, а дорога уходит влево
   {
-    const x = 560,
-      z = -260;
+    const x = -190,
+      z = 1990;
     o.sun = { x, z, y: hAt(x, z) };
     hold(x, z, 22);
     for (let r = 58, k = 0; r < 330; r += 17 + r * 0.03, k++) {
@@ -151,32 +151,30 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
   RT.frustumCulled = false;
   add(RT, 1, 0);
   // ---------- солнечная башня: ствол из четырёх ног, приёмник светится
-  {
-    const { x, y, z } = X.sun,
-      h = 118;
-    at(x, y, z, 0.4);
-    B.cyl(0, 0, -1, 3, 15, 14.5, 28, 0xb9b6ad, CON);
-    B.cyl(0, 0, 3, 3.4, 14.7, 14.7, 28, TEAL, NEO, 0);
+  list(form(b => {
+    const h = 118;
+    b.cyl(0, 0, -1, 3, 15, 14.5, 28, 0xb9b6ad, CON);
+    b.cyl(0, 0, 3, 3.4, 14.7, 14.7, 28, TEAL, NEO, 0);
     for (let i = 0; i < 4; i++) {
       const a = i * 1.5708 + 0.7854;
-      B.bar(Math.cos(a) * 10, 2.6, Math.sin(a) * 10, Math.cos(a) * 3.4, h, Math.sin(a) * 3.4, 1.7, WHT, PNT);
+      b.bar(Math.cos(a) * 10, 2.6, Math.sin(a) * 10, Math.cos(a) * 3.4, h, Math.sin(a) * 3.4, 1.7, WHT, PNT);
     }
     for (let q = 20; q < h - 8; q += 19) {
       const r = 10 - (q / h) * 6.6 + 0.2;
       for (let i = 0; i < 4; i++) {
         const a = i * 1.5708 + 0.7854;
-        B.bar(Math.cos(a) * r, q, Math.sin(a) * r, Math.cos(a + 1.5708) * r, q, Math.sin(a + 1.5708) * r, 0.8, WHT, PNT);
+        b.bar(Math.cos(a) * r, q, Math.sin(a) * r, Math.cos(a + 1.5708) * r, q, Math.sin(a + 1.5708) * r, 0.8, WHT, PNT);
       }
-      B.cyl(0, 0, q - 0.3, q + 0.3, r * 0.62, r * 0.62, 16, 0xb9c0c4, MET);
+      b.cyl(0, 0, q - 0.3, q + 0.3, r * 0.62, r * 0.62, 16, 0xb9c0c4, MET);
     }
-    B.cyl(0, 0, 3, h, 1.7, 1.7, 14, 0x9fb0b4, GLS, 0);
-    B.cyl(0, 0, h, h + 2, 5.4, 6.2, 24, WHT, PNT);
-    B.cyl(0, 0, h + 2, h + 14, 5, 5, 24, 0xffe2a8, LMP, 0);
-    for (let i = 0; i < 12; i++) B.bar(Math.cos((i / 12) * TAU) * 5.2, h + 2, Math.sin((i / 12) * TAU) * 5.2, Math.cos((i / 12) * TAU) * 5.2, h + 14, Math.sin((i / 12) * TAU) * 5.2, 0.35, 0x5a6167, MET);
-    B.cyl(0, 0, h + 14, h + 15.4, 6.2, 5.6, 24, WHT, PNT);
-    B.cyl(0, 0, h + 15.4, h + 22, 0.4, 0.2, 8, 0xb9c0c4, MET);
-    B.box(-0.4, 0.4, h + 22, h + 22.8, -0.4, 0.4, 0xff2a1a, NEO);
-  }
+    b.cyl(0, 0, 3, h, 1.7, 1.7, 14, 0x9fb0b4, GLS, 0);
+    b.cyl(0, 0, h, h + 2, 5.4, 6.2, 24, WHT, PNT);
+    b.cyl(0, 0, h + 2, h + 14, 5, 5, 24, 0xffe2a8, LMP, 0);
+    for (let i = 0; i < 12; i++) b.bar(Math.cos((i / 12) * TAU) * 5.2, h + 2, Math.sin((i / 12) * TAU) * 5.2, Math.cos((i / 12) * TAU) * 5.2, h + 14, Math.sin((i / 12) * TAU) * 5.2, 0.35, 0x5a6167, MET);
+    b.cyl(0, 0, h + 14, h + 15.4, 6.2, 5.6, 24, WHT, PNT);
+    b.cyl(0, 0, h + 15.4, h + 22, 0.4, 0.2, 8, 0xb9c0c4, MET);
+    b.box(-0.4, 0.4, h + 22, h + 22.8, -0.4, 0.4, 0xff2a1a, NEO);
+  }), [M4(X.sun.x, X.sun.y, X.sun.z, 0.4).scale(new T.Vector3(1.5, 1.5, 1.5))], null, 6000);
   // зеркало на стойке: наклон к башне
   list(
     form(b => {
@@ -187,7 +185,7 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
     }),
     X.helio.map(q => M4(...q)),
     null,
-    1300,
+    2200,
   );
   // ---------- пруды: цветной рассол в валах из соли
   for (const [x, z, a, b, c] of X.pond) {
@@ -252,9 +250,9 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, mat, solid }
         side(i);
         for (let f = 0; f < n; f++) {
           const y = 0.5 + f * FH,
-            lit = (f * 5 + i * 3 + v) % 4 > 0;
+            lit = (f * 5 + i * 3 + v) % 4 == 0;
           rect(-W, W, y, y + 1, q, WHT, PNT);
-          rect(-W + 0.4, W - 0.4, y + 1, y + 3.3, q - 0.18, lit ? 0xffe6bd : 0x6f8f98, lit ? WIN : GLS);
+          rect(-W + 0.4, W - 0.4, y + 1, y + 3.3, q - 0.18, lit ? 0xffe6bd : 0x7fa6b0, lit ? WIN : GLS);
           rect(-W, W, y + 3.3, y + FH, q, WHT, PNT);
           B.quad(-W, y + 1, q - 0.18, -W, y + 1, q, W, y + 1, q, W, y + 1, q - 0.18, WHT, PNT);
         }

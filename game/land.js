@@ -233,7 +233,7 @@ export async function buildLand(trk, A, Q) {
     for (const t of plan?.trees || []) trees.push({ ...t, r: R() * 6.28, t: R() });
     for (const t of forkTrees(trk, hAt)) trees.push({ ...t, r: R() * 6.28, t: R() }); // остров развилки
     // кусты у ограды
-    for (let i = 0; i < (Q.lo ? 1600 : 5200); i++) {
+    for (let i = 0; i < (Q.lo ? 1600 : 5200) * (D.bush ?? 1); i++) {
       const f = frame(trk, R() * L, {}),
         sd = R() < 0.5 ? 1 : -1,
         d = ((sd > 0 ? f.wl : f.wr) + 2.6 + R() * R() * 26) * sd,
@@ -316,6 +316,7 @@ export async function buildLand(trk, A, Q) {
             t = within(L, TUN, i * ds);
           if (t > -11 && t < 9 && d < (n > 0 ? trk.wl[i] : trk.wr[i]) + 2.2) ((cn = -2), (g = 0));
         }
+        if (D.tuft && g) g *= d < 110 ? D.tuft(a * FS, b * FS) : 0; // где трава не растёт
         if (g == 1) g = 1 - 0.8 * Math.min(1, cn * 1.25);
         f[p + 2] = g === 1 ? one : g === 0 ? 0 : h64[(g * 64) | 0] || half;
         f[p + 3] = cn < -1.5 ? 0xc000 : cn < 0 ? 0xbc00 : h64[(cn * 64) | 0];
