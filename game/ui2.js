@@ -3,6 +3,7 @@ import * as T from 'three';
 import { dress, RIM2 } from './kit.js';
 import { CarView, CARS } from './car.js';
 import { el as D, key, seg, range, group, cl, rub } from './glass.js';
+import { BY } from './civ.js';
 export const DEF = {
   col: null,
   fin: -1,
@@ -719,6 +720,17 @@ export function initUI2(g) {
           dset();
         }, 'sm x-reset'),
       );
+    if (sec == 3) {
+      // авторы кузовов обычных машин: так велит лицензия
+      const p = D('p', 'x-by', 'Модели обычных машин на дороге: ');
+      BY.forEach(([n, u], i) => {
+        const a = D('a', '', n);
+        a.href = 'https://sketchfab.com/3d-models/none-' + u;
+        p.append(i ? ', ' : '', a);
+      });
+      p.append('. CC BY 4.0');
+      r.append(p);
+    }
     w.append(r);
     G.append(l, w);
     dlg.replaceChildren(G);

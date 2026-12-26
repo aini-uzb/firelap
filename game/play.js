@@ -8,6 +8,7 @@ import { props, bitMat } from './bits.js';
 import { RH, walk } from './grid.js';
 import { HALF, frame, groundY, clamp, rng, locate } from './sim.js';
 import { Hull, Flat, Roll, meet, overlap, contact } from './civphys.js';
+import { Civ, wound, EMPTY, PT } from './civ.js';
 const V3 = (x, y, z) => new T.Vector3(x, y, z),
   Y = V3(0, 1, 0),
   M = new T.Matrix4(),
@@ -19,18 +20,23 @@ const V3 = (x, y, z) => new T.Vector3(x, y, z),
   M4b = new T.Matrix4(),
   M4c = new T.Matrix4(),
   FR = new T.Frustum(),
-  ball = new T.Sphere();
-const KD = {
-  S: { hw: 0.98, hl: 2.35, m: 1, h: 1.46 },
-  V: { hw: 1.03, hl: 2.6, m: 1.7, h: 2.1 },
-  B: { hw: 1.28, hl: 5.75, m: 6, h: 3.1 },
-  M: { hw: 1.02, hl: 2.42, m: 1.1, h: 1.38 },
-  R: { hw: 0.97, hl: 1.95, m: 0.85, h: 1.45 },
-  T: { hw: 1.12, hl: 2.72, m: 1.9, h: 2.0 },
-  K: { hw: 0.92, hl: 2.08, m: 0.8, h: 1.1 },
+  ball = new T.Sphere(),
+  EU = new T.Euler(),
+  MW = new T.Matrix4(),
+  put_ = (CV, c, M, d) => CV.put(c.k, M, c.col, d, c.ph || 0, c.wr ? 0 : c.bk || 0, (c.dm?.b || 0) + (c.tax ? 2 ** PT.sign : 0) + (c.still || c.from ? EMPTY : 0), (c.pl ??= (Math.random() * 31) | 0), c.dm?.D);
+// обычные машины: половина ширины и длины, вес (седан это 1), высота
+export const KD = {
+  S: { hw: 0.92, hl: 2.42, m: 1, h: 1.44 }, // седан
+  R: { hw: 0.92, hl: 2.19, m: 0.9, h: 1.5 }, // хэтчбек
+  M: { hw: 0.94, hl: 2.47, m: 1.1, h: 1.47 }, // универсал
+  T: { hw: 0.94, hl: 2.22, m: 1.35, h: 1.7 }, // внедорожник
+  P: { hw: 0.98, hl: 2.68, m: 1.5, h: 1.86 }, // пикап
+  V: { hw: 1.0, hl: 2.96, m: 1.9, h: 2.58 }, // фургон
+  K: { hw: 0.95, hl: 2.95, m: 1.5, h: 1.43 }, // лимузин
+  B: { hw: 1.25, hl: 5.95, m: 6, h: 2.95 }, // автобус
 };
-const kind = u => (u < 0.3 ? 'S' : u < 0.48 ? 'R' : u < 0.62 ? 'M' : u < 0.74 ? 'T' : u < 0.85 ? 'V' : 'K');
-const COL = [0xaab2b8, 0xf0ede4, 0x17191c, 0xb3141b, 0x164fa8, 0x1f6b48, 0xd8c9a4, 0xc2571a, 0x39424d, 0xf0b81a, 0x2b93b8, 0x6a1f3a];
+const kind = u => (u < 0.25 ? 'S' : u < 0.42 ? 'R' : u < 0.57 ? 'M' : u < 0.73 ? 'T' : u < 0.83 ? 'P' : u < 0.93 ? 'V' : 'K');
+const COL = [0xaab2b8, 0xe9e8e4, 0x121417, 0x8f1219, 0x17386f, 0x1c4a38, 0xb9ab8c, 0x9a4a1c, 0x39424d, 0x5b6670, 0x2f6f8c, 0x4f1a2c];
 const q2 = new T.Quaternion(),
   Zx = new T.Vector3(0, 0, 1);
 let atl;
@@ -299,80 +305,7 @@ export class Play {
     this.max = 10;
     this.t = 0;
     this.blocks = [];
-    const D = civ[0].m,
-      mat = fx(new T.MeshPhysicalMaterial({ roughness: 0.34, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.04 }), {
-        key: 'civ',
-        u: { uNight: U.night },
-        vp: 'attribute float aM;attribute vec2 aW,iS;varying float vM,vB;varying vec3 vO;',
-        v: [
-          [
-            '#include <beginnormal_vertex>',
-            '#include <beginnormal_vertex>\nfloat cw=cos(iS.x),sw=sin(iS.x);if(aW.y>0.)objectNormal.yz=vec2(objectNormal.y*cw-objectNormal.z*sw,objectNormal.y*sw+objectNormal.z*cw);',
-          ],
-          [
-            '#include <begin_vertex>',
-            '#include <begin_vertex>\nvM=mod(aM,8.);vB=iS.y;vO=position;if(aW.y>0.){vec2 q=transformed.yz-vec2(aW.y,aW.x);transformed.yz=vec2(q.x*cw-q.y*sw,q.x*sw+q.y*cw)+vec2(aW.y,aW.x);}',
-          ],
-        ],
-        fp: 'varying float vM,vB;varying vec3 vO;uniform float uNight;float cR=.34,cM=.35,cC=1.;vec3 cE=vec3(0.);',
-        f: [
-          [
-            '#include <color_fragment>',
-            '#include <color_fragment>\n{int k=int(vM+.5);if(k==1){diffuseColor.rgb=vec3(.012,.016,.02);cR=.03;cM=0.;}else if(k==2){diffuseColor.rgb=vec3(.022);cR=.7;cM=.1;cC=0.;}else if(k==3){diffuseColor.rgb=vec3(.42);cR=.22;cM=1.;}else if(k==4){vec2 c=fract(vO.xy*18.)-.5;float g=smoothstep(.5,.1,length(c));diffuseColor.rgb=vec3(.5);cE=vec3(1.,.93,.80)*(.25+.75*g)*mix(1.1,7.,uNight);cR=.1;}else if(k==5){diffuseColor.rgb=vec3(.22,.01,.01);cE=vec3(1.,.03,.02)*(mix(.30,2.2,uNight)+vB*9.);cR=.15;}else if(k==6){diffuseColor.rgb=vec3(.62,.61,.58);}}',
-          ],
-          ['#include <roughnessmap_fragment>', 'float roughnessFactor=cR;'],
-          ['#include <metalnessmap_fragment>', 'float metalnessFactor=cM;'],
-          [
-            '#include <lights_physical_fragment>',
-            '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=cC;\n#endif',
-          ],
-          ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=cE;'],
-        ],
-      });
-    this.im = {};
-    for (const k of 'SVBMRTK')
-      this.im[k] = D[k].l.map((g, l) => {
-        const G = new T.BufferGeometry(),
-          P = new Int16Array(buf, ...g.p),
-          N = new Int8Array(buf, ...g.n),
-          n = P.length / 4,
-          a = new Float32Array(n * 3),
-          b = new Float32Array(n * 3),
-          m = new Float32Array(n),
-          w = new Float32Array(n * 2);
-        for (let i = 0; i < n; i++) {
-          const q = i * 3,
-            p = i * 4;
-          a[q] = P[p] * (7 / 32767);
-          a[q + 1] = P[p + 1] * (7 / 32767);
-          a[q + 2] = P[p + 2] * (7 / 32767);
-          b[q] = N[p] / 127;
-          b[q + 1] = N[p + 1] / 127;
-          b[q + 2] = N[p + 2] / 127;
-          m[i] = N[p + 3];
-          if (m[i] > 7) {
-            w[i * 2] = m[i] > 15 ? D[k].zr : D[k].zf;
-            w[i * 2 + 1] = D[k].R;
-          }
-        }
-        G.setAttribute('position', new T.BufferAttribute(a, 3));
-        G.setAttribute('normal', new T.BufferAttribute(b, 3));
-        G.setAttribute('aM', new T.BufferAttribute(m, 1));
-        G.setAttribute('aW', new T.BufferAttribute(w, 2));
-        G.setIndex(new T.BufferAttribute(new Uint16Array(buf, ...g.i), 1));
-        const cap = l ? { S: 40, V: 16, B: 6, M: 24, R: 28, T: 16, K: 14 }[k] : { S: 6, V: 3, B: 2, M: 4, R: 4, T: 3, K: 3 }[k],
-          o = new T.InstancedMesh(G, mat, cap);
-        G.setAttribute('iS', (o.iS = new T.InstancedBufferAttribute(new Float32Array(cap * 2), 2)));
-        o.setColorAt(0, C.set(0));
-        o.frustumCulled = false;
-        o.castShadow = true;
-        o.receiveShadow = true;
-        o.layers.set(1);
-        o.count = 0;
-        o.cap = cap;
-        scene.add(o);
-        return o;
-      });
+    this.CV = new Civ(scene, civ[0], buf);
     this.parked = (W.parked || []).map(e => {
       const k = kind(Math.min(0.94, this.R())),
         y = trk.free ? trk.gy(e.x, e.z) : 0;
@@ -384,6 +317,7 @@ export class Play {
         z: e.z,
         yaw: e.yaw || 0,
         c: COL[(this.R() * COL.length) | 0],
+        pl: (this.R() * 31) | 0,
         ...KD[k],
       };
     });
@@ -395,12 +329,6 @@ export class Play {
     bar.layers.set(2);
     scene.add(bar);
     this.bar = bar;
-    const tx = new T.InstancedMesh(new T.BoxGeometry(0.62, 0.2, 0.22), new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.1, 0.2) }), 30);
-    tx.frustumCulled = false;
-    tx.count = 0;
-    tx.layers.set(2);
-    scene.add(tx);
-    this.taxi = tx;
     this.eP = new Flat();
     this.eR = new Flat();
     this.eT = new Roll();
@@ -765,6 +693,7 @@ export class Play {
     this.cars.length = 0;
     this.blocks.length = 0;
     this.fly.length = 0;
+    this.CV.clear();
     for (const e of this.moved) {
       e.x = e.x0;
       e.y = e.y0;
@@ -922,7 +851,7 @@ export class Play {
   }
   // стоящая у обочины становится обычной машиной, чтобы её можно было ударить
   park(e) {
-    return (e.car ||= { tr: 1, k: e.k, x: e.x, y: e.y, z: e.z, yaw: e.yaw, vx: 0, vz: 0, v: 0, speed: 0, s: 0, d: 99, col: e.c, ...KD[e.k], still: 1, ghost: 0, alt: 0, ph: 0, bk: 0, pas: 1, from: e });
+    return (e.car ||= { tr: 1, k: e.k, x: e.x, y: e.y, z: e.z, yaw: e.yaw, vx: 0, vz: 0, v: 0, speed: 0, s: 0, d: 99, col: e.c, pl: e.pl, ...KD[e.k], still: 1, ghost: 0, alt: 0, ph: 0, bk: 0, pas: 1, from: e });
   }
   unpark(c) {
     if (!c.from || c.from.off) return;
@@ -968,6 +897,7 @@ export class Play {
   }
   // удар о машину города: rv скорость сближения. Звук, искры, вмятины и очки разбирает main.js
   bang(c, rv, ev) {
+    if (c.wr) this.hurt(c, contact.x, contact.y, contact.z, rv, contact.nx, contact.nz);
     if (rv > 3.5 && !(c.ht > this.t)) {
       ev.push(['hit', c, rv, contact.nx, contact.nz, c.tk || 0]);
       c.tk = 1;
@@ -1036,6 +966,7 @@ export class Play {
               P.va = first ? 4.2 : 2.6;
               P.alt += 0.02;
               b.imp(A.p[0] - b.p[0], 0.4, A.p[2] - b.p[2], A.ux * 0.12, -1.2 - v * 0.5, A.uz * 0.12);
+              this.hurt(c, A.p[0], b.hi, A.p[2], 9);
               if (first) ev.push(['stomp', c, 8, 0, 1]);
               else this.bang(c, 3, ev);
               continue;
@@ -1147,7 +1078,10 @@ export class Play {
         for (let k = 0; k < b.poly.length; k += 2) e = Math.max(e, Math.abs((b.poly[k] - c.x) * T_.tz[f] - (b.poly[k + 1] - c.z) * T_.tx[f]));
         c.ew = e;
         if (b.ev.length) {
-          for (const e of b.ev) if (e[3] > 3 && !(c.tt > this.t)) ((c.tt = this.t + 0.09), ev.push(['tick', c, e]));
+          for (const e of b.ev) {
+            if (e[3] > 3 && !(c.tt > this.t)) ((c.tt = this.t + 0.09), ev.push(['tick', c, e]));
+            this.hurt(c, e[0], e[1], e[2], e[3] * (e[4] ? 1 : 0.8));
+          }
           b.ev.length = 0;
         }
       } else {
@@ -1194,6 +1128,8 @@ export class Play {
       b.z = 1;
       b.wake();
     }
+    if (c.wr) this.hurt(c, contact.x, contact.y, contact.z, rv * 0.9, -contact.nx, -contact.nz);
+    if (o.wr) this.hurt(o, contact.x, contact.y, contact.z, rv * 0.9, contact.nx, contact.nz);
     this.far(rv > 4 ? c : o, o, rv, ev);
   }
   // соперник едет по рельсам: удар стоит ему скорости, а сбитое он расталкивает и не застревает
@@ -1232,6 +1168,7 @@ export class Play {
           }
         } else c.stk = 0;
       }
+      if (c.wr) this.hurt(c, contact.x, contact.y, contact.z, rv, contact.nx, contact.nz);
       this.far(c, o, Math.max(rv, 3), ev);
     }
   }
@@ -1248,6 +1185,7 @@ export class Play {
       if (rv < 0) continue;
       if (c.wr) b.wake();
       else if (rv > 1.2) this.unpark(c), this.keep(c, b);
+      if (c.wr) this.hurt(c, contact.x, contact.y, contact.z, rv, contact.nx, contact.nz);
       this.far(c, o, rv, ev);
     }
   }
@@ -1273,6 +1211,7 @@ export class Play {
       if (d > R + c.hl * 0.6 || Math.abs((c.wr ? c.b.p[1] : c.y || 0) - y) > 7) continue;
       const q = clamp(1 - (d - 2) / R, 0, 1);
       this.fling(c, dx / d, dz / d, q, k);
+      this.hurt(c, c.b.p[0] - (dx / d) * c.hl * 0.9, c.b.p[1], c.b.p[2] - (dz / d) * c.hl * 0.9, 26 * q * k, -dx / d, -dz / d);
       out.push([c, q]);
       if (out.length < 4) pd.push(['far', c, c]);
     }
@@ -1741,7 +1680,7 @@ export class Play {
       R = this.R,
       s = (((P.s + (near ? 60 + R() * 250 : R() < 0.85 ? 190 + R() * 150 : -80 - R() * 20)) % T_.L) + T_.L) % T_.L,
       k = kind(R()),
-      tax = k == 'S' && R() < 0.34;
+      tax = (k == 'S' || k == 'M') && R() < 0.24;
     const c = {
       tr: 1,
       k,
@@ -2026,6 +1965,35 @@ export class Play {
       }
     });
   }
+  // где стоит машина: сбитая берёт место у своего тела
+  at4(c, M) {
+    if (c.wr) {
+      const Q = c.b.q,
+        P = c.b.p;
+      q.set(Q[0], Q[1], Q[2], Q[3]);
+      p.set(0, c.b.cy, 0).applyQuaternion(q);
+      return M.compose(p.set(P[0] - p.x, P[1] - p.y, P[2] - p.z), q, s1);
+    }
+    q.setFromEuler(EU.set(-Math.atan((c.ty || 0) * Math.cos(c.ya || 0)), c.yaw, 0, 'YXZ'));
+    return M.compose(p.set(c.x, c.y || 0, c.z), q, s1);
+  }
+  // удар по обычной машине: вмятина, фары, стёкла, оторванные детали. x y z место удара, v скорость
+  hurt(c, x, y, z, v, nx = 0, nz = 0) {
+    if (v < 2.5 || (c.wnt > this.t && v < c.wnv * 1.25)) return;
+    c.wnt = this.t + 0.16;
+    c.wnv = v;
+    const L = wound(c, this.at4(c, MW), x, y, z, v),
+      b = c.b,
+      R = this.R,
+      pd = this.pend || (this.pend = []);
+    for (const [t, k] of L) {
+      if (t == 'p' && this.SO?.B) {
+        const s = 0.5 + v * 0.05;
+        this.CV?.tear(this.SO.B, c, k, MW, [b.v[0] - nx * v * 0.2 + (R() - 0.5) * 2, Math.max(0, b.v[1]) + (k == PT.hood ? 3.2 : 1.4) * s, b.v[2] - nz * v * 0.2 + (R() - 0.5) * 2], [(R() - 0.5) * 7 * s + b.w[0], (R() - 0.5) * 6 * s + b.w[1], (R() - 0.5) * 7 * s + b.w[2]]);
+      }
+      pd.push(['civ', c, t, k, x, y, z, v]);
+    }
+  }
   draw(cam) {
     {
       const cx = cam.position.x,
@@ -2049,46 +2017,27 @@ export class Play {
         if (k) o.instanceMatrix.needsUpdate = true;
       });
     }
-    const n = { S: [0, 0], V: [0, 0], B: [0, 0], M: [0, 0], R: [0, 0], T: [0, 0], K: [0, 0] },
+    const CV = this.CV,
       fx_ = -cam.matrixWorld.elements[8],
       fz = -cam.matrixWorld.elements[10],
       cx = cam.position.x,
       cz = cam.position.z;
-    let nb = 0,
-      nt = 0;
+    let nb = 0;
     const pol = 0.5 + 0.5 * Math.sin(this.t * 22) > 0.5;
-    const put = (k, m, c, d, ph = 0, bk = 0) => {
-      let l = d < 26 ? 0 : 1;
-      if (!l && n[k][0] >= this.im[k][0].cap) l = 1;
-      const o = this.im[k][l];
-      if (n[k][l] >= o.cap) return;
-      o.iS.array[n[k][l] * 2] = ph;
-      o.iS.array[n[k][l] * 2 + 1] = bk;
-      o.setMatrixAt(n[k][l], m);
-      o.setColorAt(n[k][l]++, C.set(c));
-    };
+    CV.begin(Math.min(0.1, Math.max(0, this.t - (this.td || 0))));
+    this.td = this.t;
     for (const c of this.cars) {
       const dx = c.x - cx,
         dz = c.z - cz,
         d = Math.hypot(dx, dz);
       if (d > 330 || dx * fx_ + dz * fz < -14) continue;
-      if (c.wr) {
-        const Q = c.b.q,
-          P = c.b.p;
-        q.set(Q[0], Q[1], Q[2], Q[3]);
-        p.set(0, c.b.cy, 0).applyQuaternion(q);
-        M.compose(p.set(P[0] - p.x, P[1] - p.y, P[2] - p.z), q, s1);
-      } else {
-        q.setFromEuler(new T.Euler(-Math.atan((c.ty || 0) * Math.cos(c.ya || 0)), c.yaw, 0, 'YXZ'));
-        M.compose(p.set(c.x, c.y, c.z), q, s1);
-      }
-      put(c.k, M, c.col, d, c.ph || 0, c.bk || 0);
+      this.at4(c, M);
+      put_(CV, c, M, d);
       if (c.pol && nb < 22)
         for (const s of [-1, 1]) {
-          this.bar.setMatrixAt(nb, M.clone().multiply(new T.Matrix4().makeTranslation(s * 0.27, 1.52, -0.25)));
+          this.bar.setMatrixAt(nb, M.clone().multiply(new T.Matrix4().makeTranslation(s * 0.27, c.h + 0.06, -0.25)));
           this.bar.setColorAt(nb++, s > 0 == pol ? C.setRGB(6, 0.1, 0.1) : C.setRGB(0.1, 0.35, 7));
         }
-      if (c.tax && nt < 30) this.taxi.setMatrixAt(nt++, M.clone().multiply(new T.Matrix4().makeTranslation(0, 1.5, -0.25)));
     }
     for (const c of this.parked) {
       if (c.off) continue;
@@ -2097,24 +2046,12 @@ export class Play {
       if (Math.abs(dx) > 150 || Math.abs(dz) > 150) continue;
       const d = Math.hypot(dx, dz);
       if (d > 150 || dx * fx_ + dz * fz < -14) continue;
-      put(c.k, c.mx, c.c, d);
+      CV.put(c.k, c.mx, c.c, d, 0, 0, EMPTY, c.pl);
     }
-    for (const k in n)
-      n[k].forEach((v, l) => {
-        const o = this.im[k][l];
-        o.count = v;
-        o.visible = v > 0;
-        if (v) {
-          o.instanceMatrix.needsUpdate = true;
-          o.instanceColor.needsUpdate = true;
-          o.iS.needsUpdate = true;
-        }
-      });
+    CV.end();
     this.bar.count = nb;
-    this.taxi.count = nt;
     if (nb) {
       this.bar.instanceMatrix.needsUpdate = this.bar.instanceColor.needsUpdate = true;
     }
-    if (nt) this.taxi.instanceMatrix.needsUpdate = true;
   }
 }
