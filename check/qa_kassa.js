@@ -3,7 +3,7 @@
 (async () => {
   const { g, $, w, say, bad, is, yes, get, vis, end, errs, args } = (await import('./check/qa_lib.js')).qa();
   let s = +args[0] || 1, B = 0; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), pick = L => L[(R() * L.length) | 0], N = +args[1] || 900, log = [], T0 = performance.now(), H = g.SHOP, J = JSON.stringify;
-  window.__noin = 1; g.OPT.sm = 0; g.MENU.flow.go = () => log.push('старт'); // в гонку отсюда не едем
+  window.__noin = 1; g.OPT.sm = 0; g.MENU.flow.go = g.UX.travel = g.UX.launch = () => log.push('старт'); // в гонку отсюда не едем
   g.UX.spend(-60000);
   const rubN = t => +(/за ([\d\s\u00a0\u202f]+)\s*₽/.exec(t)?.[1].replace(/\D/g, '') || NaN);
   const own = () => { const L = [...(g.OPT.have || []).map(i => 'машина ' + i)]; for (const c in g.OPT.own || {}) for (const k in g.OPT.own[c]) for (const i of g.OPT.own[c][k]) L.push(`${c} ${k} ${i}`); const U = get('ups', {}); for (const c in U) for (const k in U[c]) for (let i = 0; i < +U[c][k]; i++) L.push(`${c} улучшение ${k} ${i + 1}`); return L; };
@@ -35,7 +35,7 @@
       // пока вопрос открыт, крутим всё вокруг: выбор под ним меняться не должен
       const q = R(); if (q < 0.5) { for (let i = 0; i < 3; i++) { const c = pick(['ArrowLeft', 'ArrowRight', 'ArrowDown', 'KeyQ', 'KeyE']); key(c); if (R() < 0.4) A.wheel(); } await w(60); if (!vis('ask')) { log.push('вопрос закрылся сам'); continue; } }
       const Y = document.querySelector('#ask .x-key.main'), u = R();
-      if (u < 0.65) { Y.click(); if (R() < 0.5) Y.click(); if (R() < 0.3) key('Enter'); log.push('да'); } else { u < 0.8 ? key('Escape') : u < 0.9 ? document.querySelector('#ask .x-key:not(.main)').click() : key('Enter'); log.push('нет'); }
+      if (u < 0.65) { const r = Y.getBoundingClientRect(), xy = [r.x + r.width / 2, r.y + r.height / 2]; Y.click(); if (R() < 0.5) document.elementFromPoint(...xy)?.click(); /* второй щелчок двойного попадает в то, что под вопросом */ if (R() < 0.3) key('Enter'); log.push('да'); } else { u < 0.8 ? key('Escape') : u < 0.9 ? document.querySelector('#ask .x-key:not(.main)').click() : key('Enter'); log.push('нет'); }
       await w(R() < 0.5 ? 10 : 120); if (vis('ask')) { if (u < 0.65) continue; wrong('вопрос не закрылся'); key('Escape'); }
       const b = snapS(), got = b.o.filter(x => !z.o.includes(x)), lost = z.o.filter(x => !b.o.includes(x)), paid = z.c - b.c;
       if (lost.length) wrong('пропало купленное: ' + lost);
