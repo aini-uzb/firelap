@@ -4270,8 +4270,11 @@ function etaOf(c) {
     v = left < 700 && !c.wr ? c.v ?? c.speed : (c.dist + 10) / Math.max(tRace, 1);
   return left / clamp(v || 0, 30, 95) + (c.wr ? Math.max(0, 4 - c.wrT) : 0);
 }
+// друзья пришли тысячная в тысячную: выше тот, кто стоял на старте ближе к черте. Это у всех в комнате одно и то же, а пробег после финиша у каждого свой
+const seat = c => (c.net ? NET.orderOf(c.net) : NET.order()),
+  tie = (a, b) => (CUR?.net && a.fin != null && b.fin != null ? seat(a) - seat(b) : 0);
 function ranking() {
-  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.dist - a.dist);
+  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || tie(a, b) || b.dist - a.dist);
 }
 let acc = 0;
 const H = 1 / 240,
