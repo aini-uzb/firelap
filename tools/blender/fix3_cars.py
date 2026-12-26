@@ -254,6 +254,17 @@ def nsx(P, info, log):
     for k in parts(P, '[bu]?_paint1', '012'):
         q = P[k]; v = q['P']; f = ((v[:, 2] > 2.22) & (np.abs(v[:, 0]) < .40) & (v[:, 1] > .345) & (v[:, 1] < .60) & (q['N'][:, 2] > .3)) | ((v[:, 2] < -2.0) & (v[:, 1] > .42) & (v[:, 1] < .74) & (q['N'][:, 2] < -.3)); q['ao'] = np.where(f, np.maximum(q['ao'], .82), q['ao']).astype('f4'); d += int(f.sum())
     log.append(f'подъёмная фара собрана заново (старых граней {n}), тени выровнены: {d}, огрызок наклейки: {take(P, "_tex", (0, .2, .42, .45, 2.2, 2.4))}')
+    # диск у соперника вдали был мятым комком: обод и двадцать ровных спиц парами
+    for l, sg in (('1', 28), ('2', 14)):
+        for ax in '01':
+            K = f'L{l}_Zsp{ax}_'; [P.pop(K + m, None) for m in ('rim', 'metal', 'trim')]
+            lathe(P, K + 'rim', [(.302, .135), (.301, .142), (.288, .142), (.264, .126), (.256, .108), (.249, 0), (.246, -.08), (.246, -.133)], (0, 0, 0), (1, 0, 0), sg, face=-1, mir=0)
+            lathe(P, K + 'rim', [(.080, .085), (.076, .106), (.034, .102), (.032, .112), (0, .112)], (0, 0, 0), (1, 0, 0), 12, face=1, mir=0)
+            for a in np.radians([c + o for c in range(0, 360, 36) for o in ((-8, 8) if l == '1' else (0,))]):
+                rd, tn = np.array([0, np.sin(a), np.cos(a)]), np.array([0, np.cos(a), -np.sin(a)]); e = .0062 if l == '1' else .011; S = [(.060, .104, e), (.092, .122, e), (.180, .121, e), (.259, .116, e * 1.3)]
+                p = lambda r, x, u: rd * r + tn * u + np.array([x, 0, 0])
+                for g, o in ((lambda r, x, w: (p(r, x, -w), p(r, x, w)), np.array([1., 0, 0])), (lambda r, x, w: (p(r, x, w), p(r, x - .02, w)), tn), (lambda r, x, w: (p(r, x, -w), p(r, x - .02, -w)), -tn))[:3 if l == '1' else 1]:
+                    V = np.array([g(*q) for q in S]); loft(P, K + 'rim', V, side=1 if (np.cross(V[1, 1] - V[1, 0], V[2, 1] - V[1, 0]) @ o) > 0 else -1, mir=0)
 @fix
 def ek9(P, info, log):
     log.append(f'лампы наугад убраны: {undome(P)}, отражатели: {refl(P, .40, .83, .52, .72, 1.6, 2.03)}')
