@@ -1,4 +1,4 @@
-// Встречи снарядов без окна: node --import ./tools/phys/reg.mjs tools/phys/contact.mjs [уклоны, warn, all16, perks, room или answers] [1 только плохие]. Случаи в check/contact_lib.js, те же гоняет check/contact.js в игре
+// Встречи снарядов без окна: node --import ./tools/phys/reg.mjs tools/phys/contact.mjs [уклоны, warn, all16, perks, room, roomwarn или answers] [1 только плохие]. Случаи в check/contact_lib.js, те же гоняет check/contact.js в игре
 const G = new URL('../../game/', import.meta.url).href;
 globalThis.document = { createElement: () => ({ getContext: () => null, style: {} }) };
 globalThis.window = globalThis;
@@ -28,6 +28,12 @@ else if (a == 'room') {
   const R = L.room({ sim, Arms, fx }), by = Object.groupBy(R, r => r.name);
   for (const [n, L_] of Object.entries(by)) console.log(`${L_.every(r => r.same && r.good) ? 'верно' : 'ПЛОХО'} ${n}: одинаково у обоих ${L_.filter(r => r.same).length} из ${L_.length}, итог верный ${L_.filter(r => r.good).length} из ${L_.length}`);
   for (const r of R) if (!r.same || !r.good) console.log(' ', r.name, r.lag, r.fps.join('/'), JSON.stringify(r.r));
+}
+// датчик против выстрелов друга: задержка, хозяин виляет, удар решает стрелок
+else if (a == 'roomwarn') {
+  const R = L.room({ sim, Arms, fx }, 1), by = Object.groupBy(R, r => r.name), n = (Q, k) => Q.reduce((a, r) => a + r[k], 0);
+  for (const [k, Q] of Object.entries(by)) console.log(`${k}: выстрелов ${n(Q, 'shots')}, дошло ${n(Q, 'hits')}, без предупреждения ${n(Q, 'late')}, тревог ${n(Q, 'al')}, залпов с тревогой и без единого удара ${n(Q, 'none')}, обычно за ${Q.map(r => r.lead).sort((a, b) => a - b)[Q.length >> 1].toFixed(2)} с`);
+  if (process.argv[3]) for (const r of R) if (r.late || r.none) console.log(JSON.stringify(r));
 }
 // AR.canStop: сказал «погашу», значит погасил
 else if (a == 'answers') {

@@ -738,7 +738,7 @@ export function flatAt(T, from = 600) {
 }
 // Комната без сети: два отдельных мира, хозяин (машина 0) и гость (машина 1), у каждого свои часы и частота кадров. Выстрелы, встречи и удары ходят вестями
 // с задержкой, каждая весть приходит дважды. В конце у обоих должно быть одно и то же: какие снаряды погашены, сколько нитей осталось, сколько дошло
-export function room(env) {
+export function room(env, warn) {
   const trk = straight(),
     { mk } = arena({ ...env, trk }),
     rows = [];
@@ -757,6 +757,7 @@ export function room(env) {
         sent: (c, k, back, z) => (idx(c) == i ? (w.out(['arm', k, +(+back || 0).toFixed(1), z, ++n.a]), n.a) : 0),
         clash: e => w.out(['met', ...e]),
         sprung: k => w.out(['sp', k]),
+        wave: c => idx(c) == i && w.got.push(6), // волну решает тот, кого она задела
         hit: (c, k, by, p) => {
           if (idx(c) == i) w.got.push(p.vk ?? k);
           else if (k < 3) w.out(['kick', p.vk ?? k, p.ct ? w.W.A.key(p) : '']);
@@ -774,9 +775,11 @@ export function room(env) {
     else if (e[0] == 'sp') A.sprung?.(e[1], him);
     else if (!(me.ghost > 0 || me.sh > 0) && !(e[2] && A.spent(e[2]))) w.got.push(e[1]);
   };
-  const play = (cars, script, lag, fps, dd) => {
+  // weave: хозяин виляет, а гость видит его с задержкой и дорисовывает вперёд, как в игре. see: что хозяину показал датчик
+  const play = (cars, script, lag, fps, dd, weave, see) => {
     const X = [world(cars, fps[0], 0, dd), world(cars, fps[1], 1, dd)];
     let now = 0;
+    const side = t => weave[0] * Math.sin(weave[1] * t + weave[2]);
     X.forEach((w, i) => (w.out = e => X[1 - i].mail.push([now + lag * (0.8 + 0.4 * ((w.sn = ((w.sn || 0) + 1) % 5) / 4)), e, 1 + (e[0] == 'met')])));
     const at = [0, 0],
       did = new Set();
@@ -788,8 +791,10 @@ export function room(env) {
           for (let q = 0; q < m[2]; q++) read(w, m[1]);
           w.mail.splice(w.mail.indexOf(m), 1);
         }
+        if (weave) w.W.C[0].d = w.i ? side(now - lag) + (side(now - lag + 0.01) - side(now - lag)) * lag * 100 : side(now);
         script.forEach(([t, who, f], j) => who == w.i && t <= now && !did.has(j) && (did.add(j), f(w.W.A, w.W.C[who], w.W.C[1 - who])));
         w.W.step();
+        if (see && !w.i) see(w, now);
       }
     const nets = w => w.W.A.walls.filter(q => q.hp > 0).map(q => w.W.A.key(q) + ':' + q.hp).sort().join();
     const mines = w => w.W.A.mines.map(q => w.W.A.key(q)).sort().join();
@@ -811,6 +816,28 @@ export function room(env) {
       ['гость въехал в мину хозяина', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 1 }], [[0.1, 0, arm(4, 1)]], r => !r.mines[0] && r.got[1] == 1, 2.5],
       ['гость объехал мину хозяина, хотя у того казалось, что задел', [{ s: 0, v: 40, d: 0 }, { s: -60, v: 45, d: 3.2 }], [[0.1, 0, arm(4, 1)]], r => !!r.mines[0] && !r.got[1], -2.5],
     ];
+  // тот же датчик, когда стреляет друг: удар решает его машина, а предупреждает твоя
+  if (warn) {
+    const N = { 0: 'Очередь', 1: 'Таран', 2: 'Разряд', 11: 'Рой', 15: 'Дракон', 13: 'Луч', 6: 'Волна' };
+    for (const k of [0, 1, 2, 11, 15, 13, 6])
+      for (const D of k == 13 ? [30, 55] : k == 6 ? [6, 12] : [45, 90, 150])
+        for (const lag of [0.04, 0.12, 0.25])
+          for (const [i, wv] of [[0, 1, 0], [3.5, 1.3, 0.5], [4.5, 1.8, 2]].entries()) {
+            const seen = [], live = new Map();
+            let w0, n0 = 0;
+            play([{ s: 0, v: 45 }, { s: -D, v: 45 }], [[0.7, 1, arm(k, 0)]], lag, [[60, 60], [30, 144], [144, 30]][i], 0, wv, (w, now) => {
+              w0 = w;
+              for (const q of w.W.A.threats) {
+                const a = live.get(q.j) || live.set(q.j, { a: now, b: 0 }).get(q.j);
+                a.b = now;
+              }
+              for (; n0 < w.got.length; n0++) seen.push({ t: now, lead: Math.max(0, ...[...live.values()].map(a => (now - a.b < lag + 0.35 ? now - a.a : 0))) });
+            });
+            const shots = k == 11 ? 6 : 1;
+            rows.push({ name: N[k], D, lag, i, hits: seen.length, shots, late: seen.filter(q => q.lead < 0.12).length, lead: seen[0]?.lead ?? 0, al: live.size, none: !seen.length && live.size ? 1 : 0 });
+          }
+    return rows;
+  }
   for (const [name, cars, script, good, dd] of S)
     for (const lag of [0.04, 0.12, 0.25])
       for (const fps of [[60, 60], [30, 144], [144, 30]]) {
