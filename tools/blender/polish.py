@@ -827,5 +827,7 @@ if __name__ == '__main__':
     if A == ['all']: A = sorted(x[:-4] for x in os.listdir(f'{cario.G}/assets/cars') if x.endswith('.glb'))
     from concurrent.futures import ProcessPoolExecutor
     if K.get('out'): os.makedirs(K['out'], exist_ok=True)
+    for a in [a for a in A if len(a) == 1]: print(polish(a, None, f'{K["out"]}/{a}.glb' if K.get('out') else None), flush=True) # прежние лежат в одном cars.json: только по очереди
+    A = [a for a in A if len(a) > 1]
     with ProcessPoolExecutor(int(K.get('n', 3))) as p:
         for r in [p.submit(polish, a, None, f'{K["out"]}/{a}.glb' if K.get('out') else None) for a in A]: print(r.result(), flush=True)
