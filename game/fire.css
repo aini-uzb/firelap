@@ -318,9 +318,9 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 /* главы: от левого края до правой колонки, сколько бы их ни было */
 #xchap { position: absolute; left: var(--edge); right: calc(var(--edge) + 31.6rem); bottom: 31.2rem; pointer-events: auto; }
 #xchap .x-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 13rem); }
-#xchap .x-opt { position: relative; overflow: hidden; display: grid; justify-items: center; align-content: center; gap: 0.35rem; min-height: 4.2rem; padding: 0 0.3rem 0.2rem; white-space: nowrap; }
+#xchap .x-opt { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.35rem; min-height: 4.2rem; padding: 0 0.3rem 0.2rem; white-space: nowrap; }
 #xchap .x-opt i { font: 600 1.1rem/1 var(--c); font-style: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
-#xchap .x-opt::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem; background: #ffd9a6; transform-origin: 0 50%; scale: var(--done, 0) 1; }
+#xchap .x-opt::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem; z-index: 0; border-radius: 0; transform: none; background: #ffd9a6; transform-origin: 0 50%; scale: var(--done, 0) 1; }
 /* к краям экрана дорога тает, как на карте в гонке */
 #xroad { -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 /* ступень: маленькая шкала скорости, три части дуги это три звезды */
