@@ -31,7 +31,7 @@ for (const map of [].concat(A.map ?? 0)) {
     }
     const pc = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '-');
     const T = k => C.filter(q => k == null || q.k == k);
-    const row = AIMED.map(k => { const L = T(k), on = L.filter(q => q.hit).length, st = L.filter(q => !q.hit && (q.blk || q.stop)).length; const m = L.length - st; T0[lv] ||= {}; const z = (T0[lv][k] ||= [0, 0, 0]); z[0] += on; z[1] += L.length; z[2] += st; return `${N[k]} ${on}/${m}${st ? '+' + st : ''}`; });
+    const row = AIMED.map(k => { const L = T(k), on = L.filter(q => q.on).length, st = L.filter(q => !q.on && (q.blk || q.stop)).length; const m = L.length - st; T0[lv] ||= {}; const z = (T0[lv][k] ||= [0, 0, 0]); z[0] += on; z[1] += L.length; z[2] += st; return `${N[k]} ${on}/${m}${st ? '+' + st : ''}`; });
     const mL = C.filter(q => q.tg === P), mo = mL.filter(q => q.on).length, ms = mL.filter(q => !q.on && (q.blk || q.stop)).length;
     const z = (T0[lv].me ||= [0, 0, 0]); z[0] += mo; z[1] += mL.length; z[2] += ms;
     console.log(`карта ${map} ур.${lv}: ${row.join('  ')}; в меня ${mo}/${mL.length - ms}+${ms}`);
