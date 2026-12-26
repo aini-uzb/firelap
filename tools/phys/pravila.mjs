@@ -57,7 +57,7 @@ for (const map of maps) {
   };
   const X_rank = () => R.X.ranking();
   T('гонка', n => {
-    for (const laps of map ? [1] : [1, 3]) {
+    for (const laps of map && map < 4 ? [1] : [1, 3]) {
       const D = drive({ laps, seed: 3 + laps, after: 25 }, 900);
       cm({}, D, n + ' ' + laps + ' кр.');
       ok(n + ' ' + laps + ' кр.: кругов у меня столько, сколько в условиях', S.lapsT.length == laps && S.P.lapN == laps + 1, S.lapsT.map(t => t.toFixed(1)).join(' + '));
@@ -67,9 +67,17 @@ for (const map of maps) {
       ok(n + ' ' + laps + ' кр.: место в итоге то же, что в таблице', p == w, 'итог ' + S.fin.t + ', таблица ' + p + ', звёзд ' + S.fin.s);
     }
   });
+  // короткое кольцо: Легенды с оружием и появлением за спиной, три круга; обогнавшие на круг не путают места
+  if (map > 3) T('кольцо, Легенды с оружием, 3 круга', n => {
+    const D = drive({ laps: 3, seed: 21, lvl: 3, arm: 1, tr: 1, after: 25 }, 900);
+    cm({}, D, n);
+    ok(n + ': кругов у меня три', S.lapsT.length == 3 && S.P.lapN == 4, S.lapsT.map(t => t.toFixed(1)).join(' + '));
+    ok(n + ': место в итоге то же, что в таблице', X_rank().indexOf(P) + 1 == (S.fin.t == 'Победа' ? 1 : parseInt(S.fin.t)), S.fin.t + ', появлений Легенд ' + (S.RUN.leg || 0));
+    D.off < 1.5 || ok(n + ': путь', false);
+  });
   T('гонка с авариями и возвратами', n => {
     let w = 0, r = 0;
-    const D = drive({ laps: map ? 1 : 2, seed: 11, lvl: 1, after: 25 }, 900, (t, i) => {
+    const D = drive({ laps: map && map < 4 ? 1 : 2, seed: 11, lvl: 1, after: 25 }, 900, (t, i) => {
       if (i % 700 == 699) { R.X.crashMe(0, 0, 0); w++; }
       if (i % 1100 == 500 && !P.wr) { const a = P.dist; R.X.reset(); r++; if (Math.abs(P.dist - a) > 1) D_.push(P.dist - a); }
       if (i % 430 == 429) { const c = S.riv[(i / 430) % S.riv.length | 0]; if (!c.wr && !c.out) c.wreckNow = 1; }
@@ -79,7 +87,7 @@ for (const map of maps) {
     });
     S._rr = -9;
     cm({}, D, n);
-    ok(n + ': кругов ровно сколько надо', S.lapsT.length == (map ? 1 : 2), 'аварий ' + w + ', возвратов ' + r + ', круги ' + S.lapsT.map(t => t.toFixed(1)).join(' '));
+    ok(n + ': кругов ровно сколько надо', S.lapsT.length == (map && map < 4 ? 1 : 2), 'аварий ' + w + ', возвратов ' + r + ', круги ' + S.lapsT.map(t => t.toFixed(1)).join(' '));
   });
   const D_ = [];
   T('стою на месте', n => {

@@ -2914,19 +2914,28 @@ function modeStep(dt) {
       if (g < -trk.L / 2) g += trk.L;
       const hu = c.hunt;
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
-      if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
+      const bw = hu && PO.bw; // ты едешь против хода трассы: и отставание считается в ту сторону
+      if (bw) g = -g;
+      if (hu && Math.max(c.v, c.rv || 0) < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
       // ушёл по другой дороге развилки и отстал: подмога выедет на твою
       c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
       // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
-      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (bw ? 200 : hu ? 480 : 330)) {
         c.rj = c.stk = c.oth = 0;
-        const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
+        const fw = hu && !bw && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           ah = fw ? PO.ahead() : 0, // впереди некуда поставить незаметно: приходит сзади
-          at = ah || P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
+          at = ah || P.dist + (hu ? (bw ? 1 : -1) * (52 + (c.vi % 4) * 9) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         put(c, at, beside(trk, P, at), trk.line[i]);
         c.v = hu ? (ah ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
+        if (bw) {
+          c.uT = 1;
+          c.uS = 1;
+          c.tn = PO.bv;
+          c.rv = c.v;
+          c.v = 0;
+        }
         c.ghost = 1;
         if (hu) appear(c);
       }
