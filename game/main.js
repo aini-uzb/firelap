@@ -65,6 +65,9 @@ import { heal } from './saves.js'; // починка испорченного с
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
 heal(); // до первого чтения: битая запись не должна мешать игре открыться
+try {
+  Acc.mend(); // смена игрока оборвалась посередине
+} catch {}
 const store = {
   get(k, d) {
     try {
