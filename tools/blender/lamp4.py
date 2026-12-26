@@ -123,7 +123,8 @@ def p930(b):
     b.rear = 0; b.rm('b_tex', (0, 1, .48, .51, 1.8, 2.4)); b.rm('head', (.5, .9, .55, .78, 1.8, 2.0)); b.eye(.668, .660, .088, 1.905, ball=.018, depth=.05, bowl='head', flut=.015, bulge=.8, glass=0, fire='l', glow=.34)
 def rwb(b):
     b.fit_rim('0'); b.rm('_trim', (.75, .82, .79, .86, .27, .40), by='piece', side=-1); b.mirror_copy('m', 'n', ('_trim', (.75, .82, .79, .86, .3, .55))) # вместе с уплотнителем ножки
-    b.tuck('t_(gloss|trim)', (0, .72, .74, .95, -2.4, -1.75), rear=1)
+    b.rm('t_(trim|gloss)', (.23, .72, .60, .93, -2.12, -1.50), by='piece', size=.40); b.rm('t_(trim|gloss)', (.38, .75, .60, .885, -2.13, -1.50)) # подкладка под хвостом рваная: вместо неё ровная юбка
+    b.tuck('t_(gloss|trim)', (0, .72, .74, .95, -2.4, -1.75), rear=1); b.skirt([(.470, -2.012), (.502, -1.990), (.528, -1.945), (.545, -1.85), (.545, -1.75), (.530, -1.66), (.500, -1.60), (.46, -1.56)], '_paint1', 't_paint1')
     b.rear = 1; b.opt['warm'] = 1; bx = (0, .775, .545, .650); R = b.outline('_(lens|lensr)', (.485, .775, .545, .650)); z = Surf(b, '_(lens|lensr)', bx, 6, even=1, tol=.006); b.rm('lensr|brake|lens|chrome', (0, .775, .545, .652, -2.2, -1.80))
     y0, y1 = .554, .6435; xm = float(R[:, 0].max()) - .002; A = np.array([p for p in resample(R, .004) if p[0] > .628]); A = A[np.argsort(np.arctan2(A[:, 1] - .6, A[:, 0] - .63))]; A = np.clip(A, [0, y0], [9, y1]); A = np.concatenate([[(.627, y0)], A, [(.627, y1)]])
     for m, e, q in (('lenso', 'signal', A), ('lensr', 'brake', rr(.487, .622, y0, y1, .004))):
@@ -156,13 +157,20 @@ def afsona(b):
     for x, y in ((.772, .5955), (.737, .5855)): b.bowl('gloss', x, y, [.0125, .0125, .0105], [.034, .016, .018], zf, (.05, .05, .055), n=28, lods=(0,)); b.ball('head', x, y, .0105, zf, .020, .005, n=24, m=4, lods=(0, 1)); b.light('ol', x, y, .0102)
     b.trace('pd', [(.690, .5655), (.80, .590), (.868, .6085)], .0065, closed=0); b.light('bd', .8815, .6275, .0135, .020, .003, .8)
     b.rear = 1; b.trace('pt', [(0, .8605), (.735, .8605), (.808, .8545)], .0045, closed=0); b.light('lt', .776, .834, .752, .808, .011, .55); b.light('lt', .742, .791, .720, .772, .011, .55); b.light('ls', .776, .834, .752, .808, .012); b.light('ls', .742, .791, .720, .772, .012); b.light('bs', 0, .46, .006, .05, .003); b.light('br', 0, .695, .05, .006, .003)
+DOOR = dict(chal=(-.84, .98), chal70=(-.84, .94), camls=(-.84, .98), delor=(-.72, .72), afsona=(-.62, .92, .22)) # где не было обивки двери: вдоль машины от и до
 def marks(b, i): # чужие знаки марок на кузове: вместо них свои (FIRELAP или ничейный значок)
-    P1 = '[a-z]?_(paint1|paint2|gloss|carbon)'
-    if i == 'stang': b.rm('_gloss', (0, .28, .838, .89, -2.41, -2.34), by='piece', size=.2); b.rear = 1; b.sign('FIRELAP', 0, .864, .036, Surf(b, '_(gloss|paint1|paint2|trim)', (0, .30, .835, .895), 3, even=1), 'chrome', up=.005, gap=.34, w=1.15)
+    if i in DOOR: b.door(*DOOR[i])
+    if i == 'camls': [b.bits(f'L{l}_Zsp1_rim', .295, .2) for l in '012']
+    if i == 'camaro':
+        for l in '012':
+            for k in ('sp0_chrome', 'sp0_trim', 'sp1_chrome', 'sp1_trim', 'dc0_disc', 'dc1_disc'): b.cap(f'L{l}_Z{k}', .040)
+        b.lathe('0', 'gloss', [(.0625, .036), (.066, .030), (.067, 0)], n=32); b.lathe('1', 'gloss', [(.0625, .036), (.066, .030), (.067, 0)], n=32)
+    if i == 'stang': b.rm('b_trim', (0, .18, .245, .265, 2.46, 2.53), by='piece', size=.1); b.rm('_gloss', (0, .28, .838, .89, -2.41, -2.34), by='piece', size=.2); b.rear = 1; b.sign('FIRELAP', 0, .864, .036, Surf(b, '_(gloss|paint1|paint2|trim)', (0, .30, .835, .895), 3, even=1), 'chrome', up=.005, gap=.34, w=1.15)
     if i == 'hoon': b.rm('h_gloss', (0, .11, .61, .69, 2.15, 2.19), by='piece'); b.rear = 0; b.badge(0, .652, .036, Flat(2.176), up=.006)
     if i == 'chal70':
+        b.smooth('_paint1', (.9, 1.1, .5, .74, .7, 1.45))
         b.rm('t_(chrome|brake|trim)', (.46, .66, .900, .925, -2.44, -2.39), by='piece', side=-1, size=.09); z = Surf(b, '_trim', (0, .165, .535, .667), 1, even=1); b.rm('_trim', (0, .17, .53, .67, -2.50, -2.45), by='piece'); b.rear = 1; b.plate(0, .601, .318, .128, z, up=.0, back=.012)
-        b.rm('h_chrome', (0, .18, .805, .835, 2.37, 2.43), by='piece'); b.rm('_chrome', (0, .11, .762, .797, -2.45, -2.42), by='piece'); b.rm('_(chrome|trim)', (.13, .46, .59, .68, 2.27, 2.30), by='piece', side=1, size=.12); b.rm('_(chrome|trim)', (.97, 1.0, .62, .68, .89, 1.0), by='piece', size=.08)
+        b.rm('h_chrome', (0, .18, .805, .835, 2.37, 2.43), by='piece'); b.rm('_chrome', (0, .11, .762, .797, -2.45, -2.42), by='piece'); b.rm('_(chrome|trim)', (.13, .46, .59, .68, 2.27, 2.30), by='piece', side=1, size=.12); b.rm('_(chrome|trim)', (.93, 1.0, .62, .785, .88, 1.10), by='piece', size=.08)
         b.rear = 0; b.sign('FIRELAP', 0, .819, .0125, Surf(b, 'h_paint1', (0, .24, .800, .835), 2, rear=0, even=1), 'chrome', up=.004, gap=1.9, slant=0, pan='h'); b.rear = 1; b.sign('FIRELAP', 0, .7805, .017, Surf(b, '_(lens|gloss)', (0, .12, .765, .797), 2, even=1), 'chrome', up=.003, gap=.7, slant=0)
     if i == 'charger':
         b.rm('_trim', (.95, 1.0, .83, .895, .90, 1.10), by='piece', size=.2); b.rm('_trim', (.27, .60, .81, .94, -2.66, -2.55), by='piece', size=.35, side=-1); b.rm('u_trim', (0, .20, .575, .76, -2.765, -2.70), by='piece', size=.30)
@@ -173,7 +181,7 @@ def marks(b, i): # чужие знаки марок на кузове: вмес�
         b.rear = 0; b.badge(0, .646, .030, Surf(b, '[a-z]?_paint1', (0, .08, .61, .685), 3, rear=0, even=1), sq=.45)
     if i == 'gt3': b.rm('h_chrome', (0, .04, .66, .71, 2.04, 2.14), by='piece'); b.rear = 0; b.badge(0, .688, .029, Surf(b, 'h_paint1', (0, .08, .66, .72), 3, rear=0, even=1), pan='h', sq=.45)
     if i == 'p930':
-        b.rm('h_(tex|trim)', (0, .04, .54, .585, 1.95, 2.04), by='piece'); b.rear = 0; b.badge(0, .564, .027, Surf(b, 'h_paint1', (0, .08, .53, .60), 3, rear=0, even=1), pan='h', sq=.48)
+        b.close_side('_paint1', (-.60, -.53, .645, .680), -1, end=1); b.rm('h_(tex|trim)', (0, .04, .54, .585, 1.95, 2.04), by='piece'); b.rear = 0; b.badge(0, .564, .027, Surf(b, 'h_paint1', (0, .08, .53, .60), 3, rear=0, even=1), pan='h', sq=.48)
         zf, zr = Surf(b, 'b_trim', (0, .235, .20, .325), 2, rear=0, even=1), Surf(b, 'u_trim', (0, .235, .36, .487), 2, even=1) # на рамках номера стояла марка, а сама пластина была рваная
         b.rm('b_(trim|tex)', (0, .25, .185, .34, 2.115, 2.18), by='piece', size=.5); b.rm('u_(trim|tex)', (0, .25, .345, .50, -2.17, -2.14), by='piece', size=.5); b.plate(0, .262, .488, .138, zf, 'b', up=.001, back=.045); b.rear = 1; b.plate(0, .423, .488, .138, zr, 'u', up=.001, back=.03)
     if i == 'delor': b.rm('_chrome', (0, .08, .685, .73, 2.13, 2.17), by='piece'); b.rear = 0; b.mir = 0; O = rr(-.088, .088, .690, .727, .004); b.sheet('gloss', O, Flat(2.150), 0, .02, (.012, .012, .014), lods=(0, 1)); b.wall('gloss', O, Flat(2.150), 0, .02, (.012, .012, .014), out=1); b.mir = 1; b.sign('FIRELAP', 0, .7085, .020, Flat(2.150), 'chrome', up=.003, gap=.25)
