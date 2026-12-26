@@ -1855,7 +1855,7 @@ export class Rival {
             at = (ch.at ?? 60) + (ch.wave ? ch.wave * Math.sin(t * 0.13) : 0), // у каждого босса своё место в дуэли: кто дверь в дверь, кто впереди, кто в мешке за кормой
             x = -pg - at;
           if (this.dist < Math.max(E * 0.7, E - 750 - Math.max(0, 60 - at) * 3)) {
-            if (x > -60) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * (1 - clamp(x / 260, -0.22, 0.24) - 0.14 * sstep(60, 240, x)), cap * 0.52));
+            if (x > -60) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * (1 - clamp(x / 260, -0.22, 0.24) - 0.14 * sstep(60, 240, x)), Math.min(cap, 95) * 0.52)); // порог считаем от скорости, которую машина берёт на деле: на длинной прямой линия разрешает 440 км/ч, и босс не мог ехать тише 230
             this.hold_ = x > -20 ? 1 : 0;
           } else if (pg < 6) cap = Math.min(cap, Math.max(this.pace_ * [1.05, 1.07, 1.1, 1.13][l], cap * 0.55)); // последний рывок: быстрее тебя, но бак, сбережённый к финишу, ещё решает
         } else if (this.held == 5) {
