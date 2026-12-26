@@ -6,6 +6,7 @@ import { DRIVE } from './real.js';
 import { PERK, ICON, kindOf } from './perk.js';
 import { initPages, MAPS } from './pages.js';
 import { Fx, glowLine, ring } from './glow.js';
+import { KB } from './keys.js';
 
 const TITLE = { home: 'Играть', way: 'Карьера', mode: 'Режимы', net: 'Друзья', car: 'Гараж', shop: 'Мастерская', task: 'Задания', arms: 'Арсенал', me: 'Гонщик', rec: 'Рекорды', map: 'Трасса', day: 'Испытания дня' },
   // вкладки верхней строки; «Гонщик» открывается плиткой справа, остальные окна живут внутри других
@@ -487,6 +488,7 @@ export function initMenu(g) {
     carF.hidden = !R;
     if (R) carF.replaceChildren(row(Math.round(R.hp).toLocaleString('ru'), 'л.с.'), row(R.s.toFixed(1).replace('.', ','), 'с до сотни'), row(Math.round(R.v), 'км/ч'), row(Math.round(R.kg).toLocaleString('ru'), 'кг'), row(DRIVE[R.dr], 'привод'));
   };
+  KB.on(() => carP.querySelector('kbd')?.replaceChildren(KB.show('perk')));
   M.cars = () => {
     const c = CARS[g.want()],
       i = VIS.indexOf(c),
@@ -500,7 +502,7 @@ export function initMenu(g) {
       carP.hidden = !k;
       if (k) {
         carP.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICON[kindOf(k)]}"/></svg>`;
-        carP.append(el('b', '', k.n), el('kbd', '', 'V'), el('span', '', k.t[0].toUpperCase() + k.t.slice(1)));
+        carP.append(el('b', '', k.n), el('kbd', '', KB.show('perk')), el('span', '', k.t[0].toUpperCase() + k.t.slice(1)));
         carS.hidden = true;
       }
     }
@@ -857,7 +859,7 @@ export function initMenu(g) {
       L = N.R && N.code && !N.busy,
       F = L ? N.F : [],
       h = F.find(f => f.p == N.hp),
-      sg = [L ? 1 : 0, N.busy, N.err, N.code, F.map(f => N.name(f) + (f.fp.r | 0) + (f.fp.car | 0) + (f.fp.pl | 0)).join(), JSON.stringify(h?.fp.set || 0), N.rdy, N.host, JSON.stringify(g.nset()), OPT.car].join('|');
+      sg = [L ? 1 : 0, N.busy, N.err, N.code, F.map(f => N.name(f) + (f.fp.r | 0) + (f.fp.car | 0) + (f.fp.pl | 0)).join(), JSON.stringify(h?.fp.set || 0), N.rdy, N.host, JSON.stringify(g.nset()), JSON.stringify(N.want()), OPT.car].join('|');
     if (sg == netK && page('net').querySelector('.x-wing.l').firstChild) return;
     netK = sg;
     root.classList.toggle('inroom', !!L);
@@ -901,7 +903,7 @@ export function initMenu(g) {
       sub.classList.toggle('stop', !!N.err);
       return;
     }
-    const o = N.host ? g.nset() : { laps: 2, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, ...(h?.fp.set || {}) },
+    const o = N.host ? g.nset() : { laps: 2, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 0, obs: 1, ...(h?.fp.set || {}), ...N.want() },
       a = el('div', 'x-pane x-room'),
       li = el('div', 'x-crew');
     a.append(el('span', 'x-cap', 'Код комнаты'), el('b', 'x-big', N.code));
@@ -924,24 +926,21 @@ export function initMenu(g) {
     }, 'sm'));
     const rs = el('div', 'x-pane x-rules');
     rs.append(el('h3', '', 'Настройки гонки'));
-    if (!N.host) rs.append(el('p', 'x-text', 'Меняет ' + (h ? N.name(h) : 'хозяин')));
+    {
+      const by = N.host ? g.nby() : h?.fp.set?.by;
+      rs.append(el('p', 'x-text', 'Менять может каждый в комнате' + (by ? '. Последним менял ' + String(by).slice(0, 12) : '')));
+    }
     const rw = (n, k, L) => {
       const d = el('div', 'x-row');
       d.append(el('span', '', n));
-      if (N.host)
-        d.append(
-          seg(L, o[k], v => {
-            g.nsetTo(k, v);
-          }),
-        );
-      else d.append(el('b', '', L.find(x => x[0] == o[k])?.[1] ?? ''));
+      d.append(seg(L, o[k], v => g.nsetTo(k, v)));
       rs.append(d);
     };
     {
       const n = cl(o.laps | 0 || 2, 1, 10),
         d = el('div', 'x-row'),
         s = el('div', 'x-seg step');
-      if (N.host) {
+      {
         const mk = (t, q, l) => {
           const b = el('button', 'x-opt', t);
           b.setAttribute('aria-label', l);
@@ -952,12 +951,17 @@ export function initMenu(g) {
           return b;
         };
         s.append(mk('−', -1, 'Меньше кругов'), el('b', '', n), mk('+', 1, 'Больше кругов'));
-      } else s.append(el('b', '', n));
+      }
       d.append(el('span', '', 'Круги'), s);
       rs.append(d);
     }
+    o.map ??= OPT.map;
+    if (N.host) o.map = OPT.map;
+    rw('Карта', 'map', [[0, 'Город'], [1, 'Лес'], [2, 'Море'], [3, 'Каньон']]);
     rw('Время', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]);
     rw('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]);
+    rw('Машины города', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]);
+    rw('Заграждения', 'obs', [[1, 'Есть'], [0, 'Нет']]);
     rw('Оружие', 'arm', [[1, 'Есть'], [0, 'Нет']]);
     rw('Значки', 'dn', [[0, 'Обычно'], [1, 'Много']]);
     rw('Нитро', 'pk', [[0, 'Нет'], [1, 'Обычно'], [2, 'Много']]);
@@ -1342,7 +1346,7 @@ export function initMenu(g) {
     };
   addEventListener('pointerdown', () => delete document.documentElement.dataset.nav, true);
   addEventListener('keydown', e => {
-    if ((!g.inMenu() && $('over').hidden) || e.ctrlKey || e.altKey || e.metaKey || busy()) return;
+    if ((!g.inMenu() && $('over').hidden) || e.ctrlKey || e.altKey || e.metaKey || busy() || KB.wait) return;
     const tx = /TEXTAREA/.test(e.target.tagName) || (e.target.tagName == 'INPUT' && !/range|color/.test(e.target.type)),
       dx = e.code == 'ArrowLeft' ? -1 : e.code == 'ArrowRight' ? 1 : 0,
       dy = e.code == 'ArrowUp' ? -1 : e.code == 'ArrowDown' ? 1 : 0;
@@ -1368,7 +1372,7 @@ export function initMenu(g) {
       rp = 0;
     setInterval(() => {
       const pho = !$('photo').hidden;
-      if ((!g.inMenu() && $('over').hidden && !pho) || busy()) {
+      if ((!g.inMenu() && $('over').hidden && !pho) || busy() || KB.wait) {
         pb = Z;
         rp = performance.now() + 400;
         return;

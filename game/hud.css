@@ -113,9 +113,25 @@ body.lb #hud#hud #turn { visibility: hidden; }
 #hud#hud #feed div { height: 3.3rem; display: flex; align-items: center; gap: 0.7rem; padding: 0 1.4rem 0 1.8rem; background: linear-gradient(270deg, #a035ff 0 0.35rem, rgba(10, 7, 26, 0.78) 0.35rem, rgba(10, 7, 26, 0.44)); color: var(--w); border: 0; border-radius: 0; text-shadow: none; box-shadow: none; white-space: nowrap; clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%); animation: vzf 0.28s var(--pop); }
 #hud#hud #feed .r { color: #ff8f97; }
 #hud#hud #feed .g { color: #7dffac; }
-#hud#hud #feed .kl i { width: 3rem; height: 3rem; background: center / contain no-repeat; }
-#hud#hud #feed .kl u { width: 1.4rem; height: 0.35rem; border-radius: 0.2rem; background: var(--stop); transform: rotate(-45deg); }
-#hud#hud #feed .kl .me { color: var(--car, #fff); font-weight: 850; }
+#hud#hud #feed .kl { gap: 0.9rem; }
+#hud#hud #feed .kl b { font: 850 1.8rem/1 Geologica, var(--c); letter-spacing: -0.02em; }
+#hud#hud #feed .kl.oth { height: 2.9rem; opacity: 0.8; background: rgba(10, 7, 26, 0.5); }
+#hud#hud #feed .kl.oth b { font: italic 650 1.5rem/1 var(--c); letter-spacing: 0; color: #cfc8ea; }
+#hud#hud #feed .kl.oth b:last-child { opacity: 0.6; text-decoration: line-through; }
+#hud#hud #feed .kl:is(.my, .die) { height: 5.2rem; padding: 0 1.6rem 0 2rem; }
+#hud#hud #feed .kl.my { background: linear-gradient(270deg, #2fe07f 0 0.5rem, rgba(6, 74, 38, 0.92) 0.5rem, rgba(8, 40, 26, 0.66)); }
+#hud#hud #feed .kl.die { background: linear-gradient(270deg, #ff2b3d 0 0.5rem, rgba(110, 8, 22, 0.94) 0.5rem, rgba(60, 6, 18, 0.7)); }
+#hud#hud #feed .kl.my b:first-child { color: #6dffae; }
+#hud#hud #feed .kl.die b:last-child { color: #ff8b95; }
+.duel { display: inline-flex; align-items: center; gap: 0.3rem; }
+.duel canvas { height: 4.4rem; width: auto; display: block; }
+/* сбитая машина лежит на крыше, выцветшая, поверх неё крест */
+.duel .z { transform: scaleY(-1) rotate(9deg); filter: grayscale(0.75) brightness(0.62) contrast(1.15); }
+.duel > i { position: relative; display: grid; place-items: center; width: 3.4rem; height: 3.4rem; }
+.duel > i s { width: 3.2rem; height: 3.2rem; background: center / contain no-repeat; }
+.duel > i:not(.w)::before { content: ''; width: 2.2rem; height: 2.2rem; background: #fff; clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); }
+.kl.oth .duel > i, .kl.oth .duel > i s { width: 2.4rem; height: 2.4rem; }
+.kl.oth .duel > i:not(.w)::before { width: 1.3rem; height: 1.3rem; background: #cfc8ea; }
 @keyframes vzf { from { opacity: 0; transform: translateX(6rem); } }
 
 /* ---------- учебный заезд: одна карточка сверху. Клавиши показывает только она */
@@ -136,11 +152,11 @@ body #tut u s { border-radius: 0.5rem; background: linear-gradient(90deg, #18e0c
 body.t #tut { max-width: 70vw; }
 body.tr_ :is(.vz-pos, .vz-ti) { display: none; }
 
-/* ---------- «Сбил» и «Тебя сбили»: крупно слева снизу, цвет оружия */
+/* ---------- «Ты сбил»: слева снизу, зелёное. «Тебя сбил»: справа снизу, красное */
 #kcT::before, #kcT::after { background: #07051a; box-shadow: none; }
-#dead { box-shadow: none; animation: none; background: radial-gradient(farthest-side at 0 100%, rgba(12, 8, 48, 0.78), transparent) 0 100% / 100rem 52rem no-repeat; }
+#dead { box-shadow: none; animation: none; background: radial-gradient(farthest-side at 100% 100%, rgba(40, 3, 14, 0.86), transparent) 100% 100% / 104rem 58rem no-repeat; }
 /* удар: края вспыхивают цветом оружия и гаснут */
-#dead::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, var(--fx), transparent 22%, transparent 78%, var(--fx)), linear-gradient(var(--fx), transparent 24%, transparent 76%, var(--fx)); animation: vzd 1.3s linear both; }
+#dead::before { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(90deg, var(--wc), transparent 22%, transparent 78%, var(--wc)), linear-gradient(var(--wc), transparent 24%, transparent 76%, var(--wc)); animation: vzd 1.3s linear both; }
 @keyframes vzd { 0% { opacity: 0; } 5% { opacity: 0.85; } 100% { opacity: 0; } }
 :is(#dead, #kcT) > :is(em, b, small) { position: absolute; left: 6rem; right: auto; top: auto; margin: 0; width: auto; max-width: 78vw; text-align: left; text-transform: none; white-space: nowrap; opacity: 1; transform: none; background: none; border-radius: 0; color: #fff; z-index: 1; clip-path: none; animation: none; text-shadow: var(--sh) !important; }
 :is(#dead, #kcT) > :is(em, b, small)::before, :is(#dead, #kcT) > :is(em, b, small)::after { content: none; }
@@ -152,11 +168,29 @@ body.tr_ :is(.vz-pos, .vz-ti) { display: none; }
 #dead > u { position: absolute; left: 6rem; bottom: calc(9vh - 1.4rem); width: 32rem; height: 0.8rem; z-index: 1; overflow: hidden; background: rgba(255, 255, 255, 0.24); transform: skewX(-30deg); }
 #dead > u::before { content: ''; position: absolute; inset: 0; background: var(--fx, #fff); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); }
 @media (prefers-reduced-motion: no-preference) {
+  body.dead #dead > .duel, body.kc #kcT > .duel { animation: vzc 0.34s var(--pop) both; }
   body.dead #dead > em, body.kc #kcT > em { animation: vzc 0.34s 0.06s var(--pop) both; }
   body.dead #dead > b, body.kc #kcT > b { animation: vzc 0.36s 0.12s var(--pop) both; }
   body.dead #dead > small, body.kc #kcT > small { animation: vzc 0.36s 0.18s var(--pop) both; }
 }
 @keyframes vzc { from { transform: translateX(-9rem) scale(0.86); opacity: 0; } }
+/* пара машин над надписью: кто, чем, кого */
+:is(#dead, #kcT) > .duel { position: absolute; left: 5rem; right: auto; bottom: calc(9vh + 19.6rem); z-index: 1; gap: 0.6rem; margin: 0; opacity: 1; filter: drop-shadow(0 0.4rem 1.4rem rgba(4, 2, 16, 0.85)); }
+:is(#dead, #kcT) > .duel canvas { height: 9.4rem; }
+:is(#dead, #kcT) > .duel > i { width: 9rem; height: 7rem; }
+/* стрела от того, кто сбил, к тому, кого сбили; знак оружия поверх */
+:is(#dead, #kcT) > .duel > i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3.6rem; margin-top: -1.8rem; background: linear-gradient(90deg, transparent, var(--fx) 70%); clip-path: polygon(0 36%, 72% 36%, 72% 0, 100% 50%, 72% 100%, 72% 64%, 0 64%); }
+:is(#dead, #kcT) > .duel > i::before { content: none; }
+:is(#dead, #kcT) > .duel > i s { position: relative; z-index: 1; width: 6.4rem; height: 6.4rem; margin-right: 1.6rem; }
+#kcT > em { color: #03240f; text-shadow: none !important; }
+:is(#dead, #kcT) > em { gap: 1.1rem; }
+:is(#dead, #kcT) > em::before { content: ''; width: 2.8rem; height: 2.8rem; background: currentColor; flex: none; }
+#kcT > em::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6'%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Cpath d='M12 1v7M12 16v7M1 12h7M16 12h7'/%3E%3C/svg%3E") center / contain no-repeat; }
+#dead > em::before { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1.500c-5.800 0-9.500 3.900-9.500 9 0 3.300 1.500 5.700 4 7v4.500h11V17.500c2.500-1.300 4-3.700 4-7 0-5.100-3.700-9-9.500-9zM8.300 9.200a2.300 2.300 0 110 4.600 2.300 2.300 0 010-4.600zm7.400 0a2.300 2.300 0 110 4.600 2.300 2.300 0 010-4.600zM12 14l1.300 2.600h-2.600z'/%3E%3C/svg%3E") center / contain no-repeat; }
+#dead.solo > em::before { content: none; }
+#dead > :is(em, b, small), #dead > .duel { left: auto; right: 6rem; }
+#dead > b { padding: 0 0 0 1rem; }
+#dead > u { left: auto; right: 6rem; }
 
 /* ---------- палец вместо клавиатуры и узкое окно: углы заняты кнопками */
 body.t .vz-map { display: none; }
