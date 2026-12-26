@@ -11,7 +11,7 @@ import { within } from './lands.js';
 import { scatter, scatLoad } from './scat.js';
 import { forest } from './world.js';
 import { forkRoad, forkGrass, forkTrees } from './forkroad.js';
-import { forkSide } from './forks.js';
+import { adit, forkSide } from './forks.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, outside } from './sim.js';
 const pause = () => new Promise(q => setTimeout(q, 0)),
   FR = new T.Frustum(),
@@ -582,7 +582,10 @@ export async function buildLand(trk, A, Q) {
   const SEC = [[], []],
     room = [new Float32Array(N), new Float32Array(N)],
     onB = i => !trk.solidAt(WI(i) * ds),
-    inT = i => TUN.length > 0 && within(L, TUN, WI(i) * ds) > -4;
+    inT = i => TUN.length > 0 && within(L, TUN, WI(i) * ds) > -4,
+    // под сводом штольни стены вместо ограды
+    AD = (trk.forks || []).filter(q => q.adit).map(q => [q.sg, ...adit(trk, q)]),
+    bare = (i, sd) => AD.some(([sg, p, q]) => sg == sd && (WI(i) * ds - p + L) % L < q - p);
   for (const sd of [1, -1]) {
     const q = sd > 0 ? 0 : 1,
       Wd = i => (sd > 0 ? trk.wl : trk.wr)[WI(i)];
@@ -619,7 +622,7 @@ export async function buildLand(trk, A, Q) {
       const x = V().crossVectors(Y, t).normalize(),
         u = V().crossVectors(t, x),
         M = new T.Matrix4().makeBasis(x.multiplyScalar(sd), u, t.multiplyScalar((sd * l) / 4)).setPosition(c);
-      SEC[q][i >> 1] = { k, i, m: M, lk: [] };
+      SEC[q][i >> 1] = { k: bare(i, sd) ? 'none' : k, i, m: M, lk: [] };
     }
   }
   // ---------- арка, трибуны, баннеры, трамплины

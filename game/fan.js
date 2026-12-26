@@ -1,21 +1,10 @@
 // Карта «Фанские высоты»: галерея под скалой, штольня на второй дороге, юрты на перевале. Вызывает hamlet.js
 import { K } from './block.js';
 import { lerp, rng } from './sim.js';
-import { E2 } from './forks.js';
+import { E2, adit } from './forks.js';
 import { road } from './tunnel.js';
 const { MET, NEO, CLO, WOOD, STN, CON } = K,
   TAU = Math.PI * 2;
-// метры второй дороги под сводом: остров там уже шире стенки
-export function adit(trk, F) {
-  let a = 0,
-    b = 0;
-  for (let k = F.i0; k <= F.i1; k++)
-    if (Math.abs(F.C[(F.I + k) % trk.N]) - F.w - E2 - trk.half - 1.9 > 3.2) {
-      a ||= k;
-      b = k;
-    }
-  return [(F.I + a) * trk.ds, (F.I + b) * trk.ds];
-}
 export function plan(c) {
   const { trk, clear, R, Z, P, spot, put, few, house } = c,
     o = { yurt: [], trees: [] };

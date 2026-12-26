@@ -64,7 +64,9 @@ export function hidden(T, a, b) {
     const F = c.s != null && forkAt(T, c.s);
     return F && F.h && lane(T, c.s, c.d || 0) ? F.H[Math.floor(c.s / T.ds) % T.N] : 0;
   };
-  return Math.abs(h(a) - h(b)) > 2.6;
+  if (Math.abs(h(a) - h(b)) > 2.6) return true;
+  const F = a.s != null && b.s != null && forkAt(T, a.s);
+  return !!F && !!F.adit && forkAt(T, b.s) == F && !!lane(T, a.s, a.d || 0) != !!lane(T, b.s, b.d || 0); // между вами скала
 }
 // асфальт ли здесь: на второй дороге тоже
 export const onFork = (T, i, d) => {
@@ -119,6 +121,17 @@ export function along(T, s0, d0, s1, m, tg, k = 1, e = 0) {
     if (c) d0 -= c;
   }
   return cl(d0 * k + e, -H + m, H - m);
+}
+// метры второй дороги под сводом: остров там уже шире стенки
+export function adit(trk, F) {
+  let a = 0,
+    b = 0;
+  for (let k = F.i0; k <= F.i1; k++)
+    if (Math.abs(F.C[(F.I + k) % trk.N]) - F.w - E2 - trk.half - 1.9 > 3.2) {
+      a ||= k;
+      b = k;
+    }
+  return [(F.I + a) * trk.ds, (F.I + b) * trk.ds];
 }
 // вернуть машину на дорогу (сброс, после аварии, подмога полиции): кто был на второй дороге, на ней и остаётся. d где была, o место на главной
 export function put(c, s, d, o) {

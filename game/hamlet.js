@@ -10,6 +10,7 @@ import * as desert from './desert.js';
 import * as tash from './tash.js';
 import * as fan from './fan.js';
 import * as dry from './dry.js';
+import * as salt from './salt.js';
 import { forkWalls } from './forkroad.js';
 import { HALF, frame, rng, clamp, lerp } from './sim.js';
 const { MAT, MET, PNT, CLO, LMP, NEO, WOOD, STN, CON } = K;
@@ -317,7 +318,7 @@ function plan(c) {
   return { S, poles, lamps, bales, quay, sail, hit, X, trees: X?.trees };
 }
 // что своё у карты: побережье и каньон
-const OWN = { sea: coast, red: desert, tash, fan, dry },
+const OWN = { sea: coast, red: desert, tash, fan, dry, salt },
   whose = D => OWN[D.own ?? D.kin]; // у новой локации свои постройки, у короткого кольца постройки его карты
 const cell = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150);
 // каменный мост арками: q участок дороги от s0 длиной len

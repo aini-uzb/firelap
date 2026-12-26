@@ -292,5 +292,68 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
       [0, -1130, 130],
     ],
   };
-  return { lands, order: ['tash', 'fan', 'dry'] };
+  // ---------- «Солёный горизонт»: белая равнина, широкая быстрая дуга, узкая дамба через рассол, технопарк, ветряки вдоль старта
+  lands.salt = {
+    ...LES,
+    id: 'salt',
+    own: 'salt',
+    set: 'sea',
+    look: 'salt',
+    lay: { soil: 'sand', leaf: 'sand', need: 'sand', mrok: 'crok' },
+    sea: 10,
+    lamp: [46, 0.9],
+    flat: (x, z) => 12.3 + 0.35 * noise(x / 420 + 3, z / 420) + 0.12 * noise(x / 60, z / 60 + 4),
+    // рассол: q метров до берега, внутри меньше нуля
+    brine(x, z) {
+      let m = 1e9;
+      for (const p of this.lakes) m = Math.min(m, Math.hypot((x - p.x) / p.a, (z - p.z) / p.b) + noise(x / 120, z / 120 + 3) * 30 + noise(x / 38, z / 38) * 7 - p.r);
+      return m;
+    },
+    nat(x, z) {
+      let h = this.flat(x, z);
+      const q = this.brine(x, z);
+      h = mix(h, this.sea - 0.35 - 1.1 * ss(0, -90, q), ss(26, -2, q));
+      // низкие сухие гряды и дальние горы
+      const e = Math.max(Math.abs(x - this.mid[0]) / 2300, Math.abs(z - this.mid[1]) / 2300);
+      return h + ss(0.93, 1.9, e) * (20 + ridge(x, z, 1 / 1300, 3) * 300);
+    },
+    // дамба выше воды на четыре метра, в остальном дорога чуть дышит
+    road(x, z) {
+      return this.flat(x, z) + 0.5 + 0.9 * noise(x / 300 + 8, z / 300) + 1.9 * ss(60, -30, this.brine(x, z));
+    },
+    soft: 40,
+    apron: (s, L, z) => pit(s, L) + (z.id == 'tech' ? mid(s, z, 40) : 0),
+    cut: z => [z.up || 0.7, 0.42],
+    lakes: [
+      { x: 1810, z: -790, a: 1.25, b: 0.95, r: 330 },
+      { x: 900, z: 620, a: 1.3, b: 1, r: 260 },
+    ],
+    bridges: [],
+    tunnels: [],
+    show: 330,
+    forks: [{ a: [4, -280], b: [5, 200], c: 38, i: 230, o: 270, n: 'Сервисная петля' }],
+    zones: [
+      [[10, 120], 'start', { t: [2], den: 0.004, f: 'guard', like: 'start' }],
+      [[0, -240], 'flat', { t: [2], den: 0, f: 'guard', like: 'heath' }],
+      [[3, 140], 'dam', { t: [2], den: 0, f: 'guard', like: 'village' }],
+      [[4, 60], 'tech', { t: [3, 2], den: 0.03, f: 'conc', like: 'village' }],
+      [[7, 100], 'works', { t: [2], den: 0, f: 'guard', like: 'farm' }],
+    ],
+    size: [5120, 5120],
+    mid: [820, -100],
+    pts: [
+      [0, 1100, 260],
+      [900, 1500, 560],
+      [1900, 700, 600],
+      [1500, -300, 200],
+      [2100, -1250, 160],
+      [1400, -1700, 140],
+      [900, -1300, 100],
+      [480, -1720, 120],
+      [-200, -1500, 130],
+      [-260, -760, 220],
+      [0, -380, 220],
+    ],
+  };
+  return { lands, order: ['tash', 'fan', 'dry', 'salt'] };
 }

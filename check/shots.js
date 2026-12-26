@@ -71,6 +71,8 @@
     motel: { motel: { m: 0, t: 2, at: 900, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [800, 34, 14, 260, 2], f: 58 } },
     tash: { tash: { m: 0, t: 3, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [640, 0, 9, 330, 26], f: 56 } },
     fan: { fan: { m: 0, t: 0, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4000, -30, 26, -900, -20], f: 58 } },
+    dry: { dry: { m: 0, t: 1, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [2300, 0, 12, 300, 14], f: 58 } },
+    salt: { salt: { m: 0, t: 1, at: 200, c: 'G', d: 0, y: 0, v: 40, hide: 1, vw: [4560, 20, 10, -700, 8], f: 58 } },
   }[g.trk.land.id];
   const wait = () => new Promise(q => setTimeout(q, 0)), v3 = new T.Vector3();
   for (const [k, q] of Object.entries(K)) {
