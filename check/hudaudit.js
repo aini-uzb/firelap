@@ -157,5 +157,6 @@
   }
   document.documentElement.style.fontSize = '';
   window.requestAnimationFrame = raf; if (held) raf(held);
-  return { ok: !(N.pair + N.car + N.road + N.cut), итог: `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}`, out, bad };
+  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}`;
+  return { ok: !(N.pair + N.car + N.road + N.cut), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
 })();
