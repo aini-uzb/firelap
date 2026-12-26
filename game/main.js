@@ -2878,10 +2878,11 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
-      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
+      // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
         c.rj = c.stk = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
-          at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
+          at = hu && fw ? PO.ahead() : P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         c.place(at, trk.line[i]);
         c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;

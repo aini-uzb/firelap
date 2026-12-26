@@ -800,7 +800,7 @@ export class Play {
         this.pose(c);
         this.cars.push(c);
       }
-      return true;
+      return [s, (gap * (5.55 + HALF)) / 2, HALF - 5.55]; // где свободный проезд
     }
     return false;
   }

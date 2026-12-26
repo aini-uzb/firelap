@@ -140,7 +140,7 @@ export function load(map, opt = {}) {
   real.AR = new Arms(scene, trk, real.U, X.ARH);
   real.PO = new Police(scene, X.POH);
   P.me = 1;
-  const SIM = { trk, P, S: real, X, OPT, PL, AR: real.AR, PO: real.PO, t: 0, end: 0, civ: new Map(), CARS, scene, map };
+  const SIM = { frame: sim.frame, get HALF() { return sim.HALF; }, trk, P, S: real, X, OPT, PL, AR: real.AR, PO: real.PO, t: 0, end: 0, civ: new Map(), CARS, scene, map };
   // настоящая решётка и настоящий старт
   SIM.start = (o = {}) => {
     { const { car, map, ...q } = o; Object.assign(OPT, q); }

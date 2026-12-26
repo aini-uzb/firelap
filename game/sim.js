@@ -1788,10 +1788,26 @@ export class Rival {
         // своё место в строю назначает police.js: ord.g метров впереди игрока, ord.d поперёк дороги
         const o = this.ord,
           e = pg + (o?.g ?? -14); // сколько ещё ехать до своего места
-        cap = clamp(me.speed + clamp(e * 0.85, -18, 34), 0, T.v[i] * K * 1.24 + 9);
+        cap = clamp(me.speed + clamp(e * 0.85, e < -70 ? Math.min(-18, me.speed * -0.45) : -18, 34), 0, T.v[i] * K * 1.24 + 9);
         if (o?.v != null) cap = Math.min(cap, o.v);
         this.cool -= dt;
         if (o?.ram) this.ram = 0.12;
+        // застрял: через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад и просит поменять ему место
+        const mv_ = Math.abs(this.dist - (this.jD ?? this.dist)) / dt;
+        this.jD = this.dist;
+        if (go > 3 && me.speed > 8 && !me.wr && !(this.emp > 0) && !(this.back > 0) && Math.abs(e) > 9 && Math.min(mv_, this.v) < 3) {
+          this.jam = (this.jam || 0) + dt;
+          if (this.jam > 0.7 && !this.jS) {
+            this.jS = (this.d > 0 ? -1 : 1) * (this.jN && this.jN % 2 ? -1 : 1); // туда, где больше дороги; второй раз с другой стороны
+            this.jN = (this.jN || 0) + 1;
+            if (this.tac) this.tac.till = 0;
+          }
+          if (this.jam > 1.4) {
+            this.back = 0.85;
+            this.swap = 1;
+            this.jam = 0;
+          }
+        } else if (this.v > 9 && !(this.back > 0)) this.jam = this.jS = 0;
         if (e > 40 && this.nosT <= 0 && this.nosC < 0 && Math.abs(T.lk[i]) < 0.005) {
           this.nosT = 1.5;
           this.nosC = 3;
@@ -1888,6 +1904,10 @@ export class Rival {
         want = ramming.d;
         ff = rel = 0;
       }
+      if (this.jS) {
+        want = clamp(this.d + this.jS * 4, -HALF + 1.2, HALF - 1.2);
+        ff = rel = 0;
+      }
       want = clamp(want, -HALF + 1.1 - (ramming ? 2 : 0), HALF - 1.1 + (ramming ? 2 : 0));
       if (Math.abs(this.d) > HALF) cap *= 0.8;
       // тот же мотор, тот же воздух и то же нитро, что у машины игрока (Car.step)
@@ -1927,6 +1947,14 @@ export class Rival {
     this.by += (-this.by * 7 - this.ys * 24) * dt;
     this.ys = clamp(this.ys + this.by * dt, -0.7, 0.7);
     this.v *= 1 - Math.min(0.5, Math.max(0, Math.abs(this.ys) - 0.1)) * 1.4 * dt;
+    // сдаёт назад и выворачивает
+    let bk = 0;
+    if (this.back > 0) {
+      this.back -= dt;
+      this.v = 0;
+      bk = 7 * Math.min(1, 4 * (0.9 - this.back));
+      this.dv = (this.jS || 1) * 2.6 * Math.min(1, bk / 5);
+    }
     this.d += (this.dv + this.bv) * dt;
     const w = (this.d > 0 ? f.wl : f.wr) - 1.24;
     if (Math.abs(this.d) > w) {
@@ -1941,7 +1969,7 @@ export class Rival {
     }
     if (this.air > 0.05) this.dv *= 1 - dt;
     const kq = 1 / (1 - clamp(f.k * this.d, -0.5, 0.5) * 1);
-    const adv = this.v * dt * kq;
+    const adv = (this.v - bk) * dt * kq;
     this.dist += adv;
     frame(T, this.s + adv, f);
     this.s = f.s;
@@ -1972,7 +2000,7 @@ export class Rival {
           Math.min(1, dt * 3.2));
     this.steer = clamp(lk * 3.2 + (this.dv ? hv * 0.3 : 0) + this.ys * -0.6, -0.4, 0.4);
     this.pose();
-    this.speed = this.v;
+    this.speed = this.v - bk;
     this.vx = Math.sin(this.yaw) * this.v + f.tz * this.bv;
     this.vz = Math.cos(this.yaw) * this.v - f.tx * this.bv;
     this.wheel += (this.v / RW) * dt;
@@ -2023,6 +2051,7 @@ export class Rival {
     out.length = 0;
     if (this.hunt || this.emp > 0) return;
     if (T.pk && !full) for (const e of T.pk) add(e, 'nitro', low ? 1.15 : 0.5);
+    if (this.hot_ > 0) this.hot_ -= 0.26;
     if (T.med && this.dmg > 0.3 && !(this.hot_ > 0)) for (const e of T.med) add(e, 'med', (ch.calm ? 2 : 1.4) * this.dmg + (this.dmg > 0.7 ? 0.8 : 0));
     if (T.ak && this.arm && this.arm.length < 3) {
       const val = [0.75, 0.42, 0.2][this.arm.length];
