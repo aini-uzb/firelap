@@ -3326,5 +3326,88 @@
    0.83,
    -2.15
   ]
+ },
+ "demon": {
+  "file": "Dodge Challenger SRT Demon",
+  "wb": 2.95,
+  "name": "Dodge Challenger SRT Demon",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Для драг-рейсинга. На старте задирает нос, в поворотах просит пощады",
+  "st": [
+   90,
+   97,
+   48,
+   82,
+   72
+  ],
+  "ph": {
+   "power": 1.42,
+   "aero": 0.95,
+   "drag": 1.0,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.54,
+   "driftK": 1.14,
+   "driftA": 1.14,
+   "tough": 0.8,
+   "ram": 1.25
+  },
+  "snd": "v8s",
+  "pr": 23000,
+  "pl": "Д 840 ЕМ",
+  "cols": [
+   12060940,
+   14869218,
+   1513499,
+   14176000,
+   5905542
+  ],
+  "by": [
+   "Dodge Challenger SRT DEMON SDC",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c"
+  ],
+  "col": 12060940,
+  "lift": 0.015,
+  "tuck": [
+   0.015,
+   0.01
+  ],
+  "plate": 0.455,
+  "ps": 0.75,
+  "pp": -2.572,
+  "pipes": [
+   [
+    0.6,
+    0.3,
+    -2.5
+   ],
+   [
+    -0.6,
+    0.3,
+    -2.5
+   ]
+  ],
+  "mat": {
+   "lightglass": "head",
+   "mattemetal": "chrome"
+  },
+  "tint": {
+   "black": "1b1c1f",
+   "interior": "26272b"
+  },
+  "eye": [
+   0.36,
+   1.2,
+   0.05
+  ],
+  "own": 0,
+  "tl": [
+   0.66,
+   0.92,
+   -2.48
+  ]
  }
 }
