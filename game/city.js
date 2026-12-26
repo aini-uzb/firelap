@@ -14,6 +14,7 @@ import { quarters, landMask } from './quarter.js';
 import { fences, vary, LUMP } from './fence.js';
 import { planter, board, bitMat } from './bits.js';
 import { RM } from './facade.js';
+import { shopLight, SHOPG } from './shoplight.js';
 import { SK } from './street_map.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat, FCOL, hedgeMat, leafMat, tuftMat, tuftGeo } from './surf.js';
 const CX = -550,
@@ -220,6 +221,7 @@ export async function buildCity(trk, A, Q) {
       const e = [RQ() * 3, 24 + RQ() * 22, 24 + RQ() * 22, 16 + RQ() * 34 + (RQ() < 0.14 ? 64 * RQ() : 0), (RQ() * 4) | 0];
       if (!RICH) building(x, z, ...e, { far: 1, base: 3 }); // в полном режиме за трассой настоящие кварталы: quarter.js
     }
+  const uSh = RICH ? { tSh: { value: shopLight(trk, HS.glow, (x, z) => G.loc(x, z).i) }, uShL: { value: trk.L } } : {};
   await pause();
   // ---------- дорога: лента вдоль маршрута, разметка считается по длине и ширине
   const rb = (rows, cols, f, flip) => {
@@ -271,7 +273,7 @@ export async function buildCity(trk, A, Q) {
   const mRoad = fx(
     new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalMap: LOW || RICH ? null : A.asphaltN, normalScale: new T.Vector2(0.8, 0.8) }),
     {
-      u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt } }), tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS },
+      u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt } }), tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS, ...uSh },
       key: RICH ? 'croadR' : 'croad11',
       v: [
         ['#include <common>', '#include <common>\nattribute vec3 aK;attribute vec2 aL;varying vec3 vW,vR;varying vec2 vL;'],
@@ -282,7 +284,7 @@ export async function buildCity(trk, A, Q) {
         (RICH ? 'uniform sampler2D tN;' : 'uniform sampler2D tA,tN;') + 'varying vec3 vW,vR;varying vec2 vL;float rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);vec3 rE=vec3(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
         HASH +
         RAINU +
-        (RICH ? BUMP + PAVEG + BD2 + ASPHR : ASPH) +
+        (RICH ? BUMP + PAVEG + BD2 + SHOPG + ASPHR : ASPH) +
         NEO +
         LAMP +
         (LOW ? '' : CSH) +
@@ -326,7 +328,7 @@ export async function buildCity(trk, A, Q) {
     },
   );
   const mWalk = fx(new T.MeshStandardMaterial({ roughness: 0.85 }), {
-    u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tG: { value: A.grass } }), tN: U.noiseT, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS },
+    u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tG: { value: A.grass } }), tN: U.noiseT, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS, ...uSh },
     key: RICH ? 'cwalkR' : 'cwalk10',
     v: [
       ['#include <common>', '#include <common>\nattribute vec3 aK;varying vec3 vR,vW;'],
@@ -344,7 +346,7 @@ export async function buildCity(trk, A, Q) {
       (LOW ? '' : CSH) +
       'uniform vec4 uRdT;' +
       LAMPS +
-      (RICH ? WALKG : 'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}'),
+      (RICH ? WALKG + SHOPG : 'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}'),
     f: [
       [
         '#include <color_fragment>',

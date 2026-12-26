@@ -80,6 +80,8 @@ const skinOf = (name, seed, zn) => {
 const FAR = [['curtain', CG, 3], ['fins', CG, 1], ['panel', C4, 2], ['flats', C4, 2], ['slab', C3, 2], ['classic', C1, 1.5], ['brick', C2, 1.5]];
 // что за вывески в районе: виды лавок, пусто — любые
 const TRADE = { old: [0, 0, 1, 2, 3, 5, 8, 6, 7], neon: [7, 7, 0, 0, 4, 2, 6, 5], down: [0, 3, 4, 10, 1, 3], biz: [0, 4, 10, 3, 1], shop: [3, 3, 4, 5, 9, 0, 2], sea: [0, 0, 1, 7, 9, 8, 10, 3], uni: [2, 2, 0, 1, 9, 4], stad: [9, 0, 5, 3], tech: [4, 4, 0, 10], sleep: [5, 5, 6, 1, 0, 8] };
+// средний цвет комнаты за стеклом (снимки rooms.webp): таким светом витрина ложится на тротуар
+const GLOW = [[0.18, 0.137, 0.081], [0.26, 0.2, 0.117], [0.71, 0.55, 0.35], [0.65, 0.48, 0.28], [0.16, 0.11, 0.064], [0.83, 0.62, 0.39], [0.62, 0.52, 0.33], [0.16, 0.097, 0.054]];
 const ROOM = [0, 1, 2, 3, 4, 5, 6, 7, 5, 4, 13],
   FRONT = [0, 1, 2, 3, 4, 5, -1, 0, 6, 7, -1],
   FRAME = [0x17191b, 0x1d3a30, 0x1f2f4a, 0x4a1c22, 0xd8d0bf, 0x4a3020, 0x1f4a4c, 0xe6e4de, 0x5a5f63, 0x7a2a1c],
@@ -120,6 +122,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
     return { nf, fh: h / nf, nb: Math.max(1, Math.round(w / a.bw)), bw };
   };
   // ---------- первый этаж: лавки
+  const glow = []; // откуда светят витрины: левый край, правый край, цвет. Город складывает их в картинку света у дороги (shoplight.js)
   function shops(l, R, gh, a, col) {
     const { x, z, ry, w, d, y0, zn } = l,
       W = w + 0.3,
@@ -173,6 +176,10 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
         col: fr,
       });
       l.seg.push([u, u + q.w, shut ? 1 : 0]);
+      if (RICH && !shut) {
+        const e = q.w / 2 - 0.25;
+        glow.push([x + k * (m - e) + s * F, z - s * (m - e) + k * F, x + k * (m + e) + s * F, z - s * (m + e) + k * F, q.lob ? [0.5, 0.38, 0.22] : GLOW[ROOM[kind]] || [0.35, 0.3, 0.22]]);
+      }
       // накладное: пилястра на стыке, вывеска, маркиза, дверь
       B.lod(0);
       if (i) B.box(u - 0.17, u + 0.17, 0, gh - 0.1, F, F + 0.13, mix(fr, 0xb8b2a4, 0.5), MAT, 19);
@@ -809,5 +816,5 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
     B.finish(add, cells, blockMat(A, 1, RICH));
     S.userData.block = { tris: B.tris, meshes: B.meshes };
   }
-  return { building, finish, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };
+  return { building, finish, glow, B, wall, TR, ARCH, skinOf, counts: () => ({ fac: fac.length, trim: trim.length }) };
 }
