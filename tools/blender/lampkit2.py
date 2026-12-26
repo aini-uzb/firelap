@@ -105,6 +105,18 @@ def grid(u0, u1, v0, v1, g):
     return np.stack([U.ravel(), V.ravel()], 1), T.astype('i4')
 
 
+def _quick(f):
+    """карту глубины cario считает с пониженным приоритетом, и при занятом компьютере она стоит минутами: зовём с обычным"""
+    import subprocess
+    def g(*a, **k):
+        r = subprocess.run
+        subprocess.run = lambda *x, **y: r(*x, **{e: v for e, v in y.items() if e != 'creationflags'})
+        try: return f(*a, **k)
+        finally: subprocess.run = r
+    return g
+
+
+cario.raster = _quick(cario.raster)
 LAMPS = r'_(lens|lensr|lenso|brake|head|signal|texe)$'
 
 
@@ -120,7 +132,7 @@ class Lamp:
             if m.any(): w = sub(q, m); V = o.fwd(w['P']); R[k] = dict(P=V.astype('f4'), I=w['I'] if s * end > 0 else w['I'][:, ::-1])
         C = np.array([[x, y, zz] for x in box[:2] for y in box[2:4] for zz in (z[0], z[1])]); A = np.concatenate([R[k]['P'] for k in R if re.search(LAMPS if see is None else see, k)]); X = A @ np.stack([o.U, [0, 1, 0], o.B]) ; A = A[(X[:, 0] > box[0] - .01) & (X[:, 0] < box[1] + .01) & (X[:, 1] > box[2] - .01) & (X[:, 1] < box[3] + .01)]
         o.u0, o.u1 = A[:, 0].min() - .03, A[:, 0].max() + .03; o.v0, o.v1 = box[2] - .03, box[3] + .03
-        ks = list(R); D, N, _ = cario.raster(R, ks, x0=o.u0, x1=o.u1, y0=o.v0, y1=o.v1, d=d, near=-9); H, W = D.shape
+        ks = list(R); D, N, _ = cario.raster(R, ks, x0=o.u0, x1=o.u1, y0=o.v0, y1=o.v1, d=d, near=-9); H, W = D.shape; o.D0, o.N0 = D, np.array(ks + [''])[N]
         vis = np.array([bool(re.search(see, k)) for k in ks] + [False])[N]; gu, gv = np.meshgrid(o.u0 + (np.arange(W) + .5) * d, o.v0 + (np.arange(H) + .5) * d); o.gu, o.gv = gu, gv
         x = gu * o.U[0] + np.where(D > -8, D, 0) * o.B[0]; m = vis & (x > box[0]) & (x < box[1]) & (gv > box[2]) & (gv < box[3])
         if mask is not None: m &= mask(x, gv) < 0
@@ -140,13 +152,13 @@ class Lamp:
 
     def pos(o, uv, deep):
         n = np.stack([o.at(o.Nn[..., i], uv) for i in range(3)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); w = o.at(o.S, uv)
-        return np.stack([uv[:, 0], uv[:, 1], w], 1) - n * np.reshape(deep, (-1, 1)), n
+        return np.stack([uv[:, 0], uv[:, 1], w - deep], 1), n # вглубь по взгляду, а не по нормали: иначе планка уезжает от своей фигуры
 
-    def sheet(o, f=None, edge=0., g=.02, h=.004, tol=.0004):
+    def sheet(o, f=None, edge=0., g=.024, h=.005, tol=.0008, deep=0):
         """f(x, y) фигура, edge сколько отступить от края стекла"""
         def F(uv):
             v = edge - o.at(o.D, uv)
-            if f is not None: x, y = o.xy(uv); v = np.maximum(v, f(x, y))
+            if f is not None: x, y = o.xy(uv, deep); v = np.maximum(v, f(x, y))
             return v
         G = grid(o.u0, o.u1, o.v0, o.v1, g); return cut(*G, F, h, tol)
 
@@ -210,9 +222,9 @@ class Lamp:
         for f, (_, m) in zip(F, parts): n += o.top(m, o.sheet(f, edge, g), 0, ao=1)
         n += o.top(glass, o.sheet((lambda x, y: -np.min([f(x, y) for f in F], 0)) if F else None, edge, g), 0, ao=1); return n
 
-    def bar(o, L, deep, floor, mat='brake', edge=.003, grow=.0012, side=None, h=.003, g=.02, col=None, bev=.0015, **k):
+    def bar(o, L, deep, floor, mat='brake', edge=.003, grow=.0012, side=None, h=.0045, g=.024, col=None, bev=.0015, **k):
         """светящаяся планка по фигурам: лицо на глубине deep, бока до дна floor"""
-        S = o.sheet(shape(L, grow), edge, g, h); return o.top(mat, S, deep, col=col, ao=1, **k) + o.wall(side or mat, S, deep, floor, -1, col=col, ao=(1, .6), **k)
+        S = o.sheet(shape(L, grow), edge, g, h, deep=deep); return o.top(mat, S, deep, col=col, ao=1, **k) + o.wall(side or mat, S, deep, floor, -1, col=col, ao=(1, .6), **k)
 
 
 def disc(o, mat, c, r, n=24, dome=0., rings=1, col=None, ao=1., z='', tilt=0.):

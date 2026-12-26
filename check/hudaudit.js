@@ -47,7 +47,7 @@
   const hide = (b, me) => { let n = 0; const Q = me.Q; for (let k = 0; k < Q.length; k += 2) if (Q[k] > b[0] + 2 && Q[k] < b[2] - 2 && Q[k + 1] > b[1] + 2 && Q[k + 1] < b[3] - 2) n++; return (n * 200) / Q.length; };
   const over = (a, b, m = 1) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > m && y > m ? x * y : 0; };
   let N = { pair: 0, car: 0, road: 0, cut: 0, st: 0 };
-  const SKIP = [/^имя.*\|имя цели/, /^имя над.*\|имя над/];
+  const SKIP = [];
   const look = n => {
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } }
@@ -57,6 +57,13 @@
       if (!/имя/.test(a) && (r[0] < -1 || r[1] < -1 || r[2] > W + 1 || r[3] > H + 1)) { N.cut++; E.push('за краем ' + a); }
     }
     for (const e of document.querySelectorAll('#hud *, #dead *, #kcT *, #lower *, #tut *, #plc *')) if (e.childNodes.length && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e) && !e.closest('.vz-tag') && getComputedStyle(e).overflowX != 'visible' && e.scrollWidth > e.clientWidth + 1) { N.cut++; E.push('обрезано «' + e.textContent.slice(0, 24) + '»'); }
+    // окна паузы и итогов: кнопки, таблица, награды целиком на экране и друг на друге не лежат
+    if (!$('over').hidden) {
+      const Q = [...document.querySelectorAll('#over .x-name, #over .x-key, #over .x-pane, #over .x-got > div, #gift .gc')].filter(seen).map(e => [(e.className.split(' ')[0] + ' ' + e.textContent.trim().slice(0, 18)).trim(), e.getBoundingClientRect()]);
+      for (const [t, r] of Q) if (r.top < -1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { N.cut++; E.push(`окно: за краем «${t}» на ${Math.round(Math.max(-r.top, -r.left, r.right - innerWidth, r.bottom - innerHeight))}`); }
+      for (let i = 0; i < Q.length; i++) for (let j = i + 1; j < Q.length; j++) { const A = Q[i][1], B = Q[j][1]; if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 2 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 2) { N.pair++; E.push(`окно: «${Q[i][0]}» на «${Q[j][0]}»`); } }
+      for (const e of document.querySelectorAll('#over *, #gift *')) if (e.childNodes.length && [...e.childNodes].some(q => q.nodeType == 3 && q.data.trim()) && seen(e) && getComputedStyle(e).overflowX != 'visible' && e.scrollWidth > e.clientWidth + 1) { N.cut++; E.push('окно: обрезано «' + e.textContent.slice(0, 24) + '»'); }
+    }
     if (E.length) bad.push(n + ': ' + [...new Set(E)].join('; ')); return { L, me };
   };
   let size = ''; const done = () => document.getAnimations().forEach(a => { try { if (isFinite(a.effect?.getComputedTiming().endTime) && a.playState == 'running') a.finish(); } catch {} });
@@ -106,6 +113,24 @@
       await SCENE(async () => { g.P.arm = []; g.P.lapN = 2; g.P.wr = null; g.P.place(2 * g.trk.L - 6, 0); g.P.lapN = 2; g.P.dist = 2 * g.trk.L - 6; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; g.riv.forEach((c, i) => c.place(2 * g.trk.L - 30 - i * 40, 2)); for (let i = 0; i < 300 && g.st != 'finish'; i++) g.advance(1 / 60); step(70); await see('21_cherta', 1); step(60 * 7); await w(500); await see('22_itogi'); });
       window.__noin = 1; window.__auto = 0.95;
     },
+    // итоги каждого режима: ступени в гонке, дуэли, строки в остальных; у гонки ещё и место не из первых трёх с самым длинным именем
+    async itogi() {
+      const end = async (n, f, m) => { race(m); g.P.arm = []; g.riv.forEach((c, i) => (c.name = ['Абдурахмон М', 'Александр_Шт'][i] || c.name)); f(); for (let i = 0; i < 60 * 30 && $('over').hidden; i++) g.advance(1 / 60); await w(300); g.SC.skip?.(); step(60); await see(n); $('over').hidden = true; };
+      const line = (P_, R) => () => { const L = (g.OPT.mode ? 1 : 2) * g.trk.L; g.P.wr = null; g.riv.forEach((c, i) => c.place(L + R(i), ((i % 3) - 1) * 3)); step(2); g.P.place(L - P_, 0); g.P.lapN = g.OPT.mode ? 1 : 2; g.P.dist = L - P_; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; }, id = q => g.MODES.findIndex(m => m.id == q);
+      await SCENE(async () => {
+        await end('60_itogi_gonka1', line(6, i => -40 - i * 30), 0); await end('61_itogi_gonka5', line(60, i => (i < 4 ? 5 + i * 3 : -90 - i * 30)), 0);
+        await end('62_itogi_duel1', line(6, () => -80), id('duel')); await end('63_itogi_duel2', line(60, () => 5), id('duel'));
+        await end('64_itogi_vylet', () => { g.riv.forEach((c, i) => c.place(g.P.dist + 60 + i * 20, 0)); g.RUN.out = 0.05; }, id('elim'));
+        for (const q of ['smash', 'stunt', 'gates', 'hunt']) await end('65_itogi_' + q, () => { g.RUN.left = 0.05; g.RUN.kill = 3; }, id(q));
+      });
+      window.__noin = 1; window.__auto = 0.95;
+    },
+    // имена друзей из комнаты над машинами: рядом, вдали, со словами и на прицеле
+    async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(3); await see('26_druzya', 1); g.P.arm = [1, 5]; step(20, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
+    // учебный заезд: каждый шаг по очереди
+    async urok() {
+      g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); await w(30); } step(20); await w(300); $('over').hidden = true; g.TUT.hide(); race(0);
+    },
     async kamery() { for (let i = 1; i < 4; i++) { g.setCam(i); set({ arm: [0, 5, 12], mag: 3 }); await see('25_kamera' + i); } g.setCam(0); step(5); },
     async pauza() { race(0); set(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await see('23_pauza'); $('pbook')?.click(); await w(400); await see('24_arsenal'); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); if (!$('over').hidden) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); step(5); },
     async rezhimy() { for (let m = 1; m < g.MODES.length; m++) { race(m); const id = g.MODES[m].id; if (id == 'stunt') { g.RUN.score = 12450; g.RUN.mult = 5; } if (id == 'elim') g.RUN.out = 4.2; if (id == 'gates') { g.RUN.gate = 12; g.RUN.left = 4.6; } if (id == 'hunt') step(60 * 14, () => (g.P.ghost = 1)); g.P.arm = [1, 5]; step(40); await see('3' + m + '_' + id); } },
@@ -129,10 +154,11 @@
   for (const z of SZ) {
     size = z; const [a, k] = z.split('*'); document.documentElement.style.fontSize = ''; await snap('size:' + a); if (k) { document.documentElement.style.fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * +k + 'px'; } dispatchEvent(new Event('resize')); g.HU.size();
     race(0); for (let i = 0; i < 40; i++) g.draw(); await w(200);
-    for (const n of ON.length ? ON : Object.keys(ST).filter(q => (z == SZ[0] && !args_) || !/razmah|fony/.test(q))) { try { await ST[n](); } catch (e) { bad.push(z + ' ' + n + ': ОШИБКА ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } if (g.st != 'race') race(0); }
+    for (const n of ON.length ? ON : Object.keys(ST).filter(q => (z == SZ[0] && !args_) || !/razmah|fony/.test(q))) { try { await ST[n](); } catch (e) { bad.push(z + ' ' + n + ': ОШИБКА ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } if (g.st != 'race' || g.riv.length < 7) race(0); }
     out.push(`${z}: ${((performance.now() - T0) / 1000).toFixed(0)} с`);
   }
   document.documentElement.style.fontSize = '';
   window.requestAnimationFrame = raf; if (held) raf(held);
-  return { ok: !(N.pair + N.car + N.road + N.cut), итог: `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}`, out, bad };
+  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}`;
+  return { ok: !(N.pair + N.car + N.road + N.cut), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
 })();

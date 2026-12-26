@@ -1,5 +1,6 @@
 # Новый набор земли из уже готовых слоёв: исходники и сжатие не нужны, мелкие ступени берутся кусками из общих файлов других наборов.
-#   python tools/tex/mix.py urb=g:asph,g:asp2,g:lawn,les:mead,...      пишет <имя>_lo.bc, <имя>_c.webp, <имя>_n.webp и строку в game/texmap.js
+#   python tools/tex/mix.py urb=g:asph,g:asp2,g:lawn,les:mead,les:leaf,sea:crok,les:grav,les:pebb,les:farr,g:slab,g:pave      пишет <имя>_lo.bc, <имя>_c.webp, <имя>_n.webp и строку в game/texmap.js
+#   python tools/tex/mix.py urb      то же: рецепт набора берётся из SETS в build.py
 import os, re, sys, json
 from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -14,8 +15,14 @@ def chunk(lo):
 def fresh(p):  # файлы текстур связаны между копиями: старый удаляем, новый создаём
     if os.path.exists(p): os.remove(p)
     return p
+def recipe(name):  # состав набора из build.py: каждый слой берём из первого готового набора, где он есть
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build.py'), encoding='utf8').read()
+    s = src[src.index('SETS = dict('):]; s = s[:s.index('\n)\n') + 2]
+    G, N, W = ([(k,) for k in re.findall(r"^    \('(\w+)'", src[src.index(f'\n{q} = ['):src.index('\n]\n', src.index(f'\n{q} = ['))], re.M)] for q in 'GNW')
+    v = {'G': G, 'N': N, 'W': W}; exec(s, v)
+    return [(next(n for n in ('g', 'les', 'sea', 'red') if (k == 'g' or n != 'g') and any(e['k'] == q for e in M[n]['L'])), q) for k, q in v['SETS'][name]]
 for a in sys.argv[1:]:
-    name, L = a.split('='); L = [q.split(':') for q in L.split(',')]
+    name, _, L = a.partition('='); L = [q.split(':') for q in L.split(',')] if L else recipe(name)
     lo = M[L[0][0]]['lo']; z = chunk(lo); out = [b'', b'']; src = {}
     for s, k in L:
         m = M[s]; n = len(m['L']); l = [q['k'] for q in m['L']].index(k); assert m['lo'] == lo and m['size'] == M[L[0][0]]['size']

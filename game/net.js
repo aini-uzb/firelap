@@ -22,7 +22,9 @@ export class Net {
     this.rdy = 0;
     this.kn = 0;
     this.err = '';
-    this.busy = false;
+    this.busy = false; // игрок входит или создаёт комнату: кнопки ждут
+    this.auto = 0; // 1: сами возвращаемся после обрыва, кнопки живые; 2: игрок нажал другое, ожидание бросаем
+    this.job = null;
     this.wipe();
   }
   // всё, что относится к одной комнате. Очереди тоже: иначе в новой комнате старые попадания, сломанное и просьбы повторились бы
@@ -97,7 +99,7 @@ export class Net {
           continue;
         }
         if (keep ? this.others().some(p => p.presence.h) : this.others().length) {
-          await this.quit();
+          await this.close();
           if (keep) await this.wait(1200);
           continue;
         }
@@ -110,7 +112,8 @@ export class Net {
     });
   }
   // sec: сколько секунд ждать хозяина. После смены карты он может грузиться дольше
-  async join(code, sec = 6) {
+  // auto: входим сами, без нажатия. Это строка под кнопками, пока ждём, а кнопки остаются живыми
+  async join(code, sec = 6, auto = '') {
     if (!/^\d{4}$/.test(code)) {
       this.err = 'Код состоит из четырёх цифр';
       this.cb.ui();
@@ -120,6 +123,7 @@ export class Net {
       const t0 = now();
       let h = null;
       for (const end = now() + sec * 1000; ; ) {
+        if (this.auto > 1) throw {};
         if (!this.R)
           await this.enter(code, 'guest').catch(e => {
             if (sec < 7) throw e.none ? { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' } : e;
@@ -132,12 +136,13 @@ export class Net {
         if (!this.R) await this.wait(800); // узел комнаты перезагружался: входим ещё раз
       }
       if (!h) {
-        await this.quit();
+        await this.close();
         throw { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' };
       }
       let ok = 0;
       // после обрыва хозяин ещё несколько секунд держит за тобой прежнее место: возвращаясь (sec больше 7), ждём, пока оно освободится
       for (let i = 0; (i < 20 || (sec > 7 && now() < t0 + sec * 1000)) && !ok && this.R; i++) {
+        if (this.auto > 1) throw {};
         const g = this.others().find(p => p.peer == h.peer)?.presence.g;
         if (Array.isArray(g)) {
           if (g.includes(this.me()?.peer)) ok = 1;
@@ -147,7 +152,7 @@ export class Net {
       }
       if (!ok) {
         const n = this.R;
-        await this.quit();
+        await this.close();
         throw { message: n ? 'В этой комнате уже четверо' : 'Связь с комнатой пропала' };
       }
       this.host = false;
@@ -155,27 +160,50 @@ export class Net {
       this.peers();
       const m = h.presence.set?.map;
       if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(m | 0, code);
-    });
+    }, auto);
   }
-  async run(f) {
-    if (this.busy) return;
-    this.busy = true;
-    this.err = '';
+  async run(f, auto = '') {
+    if (this.busy || (this.job && auto)) return;
+    this.busy = !auto;
+    if (this.job) {
+      this.auto = 2;
+      this.err = '';
+      this.cb.ui();
+      await this.job;
+    }
+    this.auto = auto ? 1 : 0;
+    this.job = this.work(f, auto);
+    await this.job;
+  }
+  async work(f, note) {
+    this.err = note;
     this.cb.ui();
     try {
-      if (this.R) await this.quit();
+      if (this.R) await this.close();
       if (!(await this.open())) throw { message: 'Связь недоступна. Проверь интернет' };
       await f();
+      this.err = '';
     } catch (e) {
       const m = e?.message || '',
         c = e?.code;
-      if (this.R) await this.quit();
+      if (this.R) await this.close();
       this.err = c == 'not_granted' || c == 'not_permitted' ? 'Нет доступа к комнатам' : c ? 'Связь не ответила. Попробуй ещё раз' : m;
     }
+    this.job = null;
+    if (this.auto > 1) return; // ждать бросили: дальше экраном занят новый вход
+    this.auto = 0;
     this.busy = false;
     this.cb.ui();
   }
+  // игрок вышел сам: возвращаться после обрыва тоже больше не надо
   async quit() {
+    if (this.job && this.auto) {
+      this.auto = 2;
+      await this.job;
+    }
+    await this.close();
+  }
+  async close() {
     const R = this.R,
       F = this.F;
     this.off?.();
@@ -185,13 +213,13 @@ export class Net {
       await R?.leave();
     } catch {}
   }
-  // w: 'bye' хозяин закрыл комнату сам, иначе соединение оборвалось: гость пробует вернуться тем же кодом
+  // w: 'bye' хозяин закрыл комнату сам, 'soon' перезапускает игру, иначе соединение оборвалось. Во втором и третьем случае гость возвращается тем же кодом
   drop(w) {
     if (!this.R) return;
     const was = this.on,
       F = this.F,
       code = this.code,
-      back = w != 'bye' && this.hp && !this.busy && this.room.sure;
+      back = w != 'bye' && this.hp && !this.job && this.room.sure;
     this.err = w == 'bye' ? 'Хозяин закрыл комнату' : 'Связь с комнатой пропала';
     this.off?.();
     this.wipe();
@@ -200,11 +228,13 @@ export class Net {
       this.cb.left(f, back ? 'cut' : w);
     }
     this.cb.ui();
-    if (back)
-      this.join(code, 25).then(() => {
+    if (back) {
+      this.join(code, w == 'soon' ? 90 : 25, w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату').then(() => {
+        if (this.job) return;
         if (this.err) this.err = 'Связь с комнатой пропала';
         this.cb.ui();
       });
+    }
   }
   // кто в комнате: список ведёт хозяин, остальные ему верят
   peers() {
@@ -271,7 +301,7 @@ export class Net {
     // хозяин поставил то, о чём просили: дальше снова показываем, как у него
     if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
-    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
+    if (!this.host && f.p == this.hp && !this.job && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
     if (!this.host && f.p == this.hp && p.set) this.seen(p.set);
     this.cb.pay?.(f, p);
     {

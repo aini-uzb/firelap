@@ -691,12 +691,21 @@ export function initScene(g) {
 
   // ---------- итоги: звёзды и деньги начисляются по одному
   // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, pod [первые трое], head, btn [кнопки], gifts
-  const rows1 = T =>
-    T.map(r => {
+  const rows1 = (T, pod) => {
+    const L = T.map(r => {
       const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
       r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
       return d;
     });
+    if (!pod?.length) return L;
+    const pd = el('div', 'x-pod' + (pod.length < 3 ? ' two' : ''));
+    for (const q of pod) {
+      const d = el('div', 'p' + q.n + (q.me ? ' me' : '') + (q.ok ? ' ok' : '') + (q.name.length > 9 ? ' ln' : ''));
+      d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.ok ? 'готов' : q.t));
+      pd.append(d);
+    }
+    return [pd, ...L];
+  };
   function board(o) {
     const box = el('div', 'x-glass'),
       l = el('div', 'x-wing l'),
@@ -715,18 +724,10 @@ export function initScene(g) {
     pay.append(...rows);
     pn.append(st, pay, sum, ...o.notes.map(t => el('p', 'x-text', t)));
     l.append(el('h2', 'x-name', o.title), pn, ...o.btn);
-    const TR = rows1(o.table);
-    const PD = (o.pod || []).map(q => {
-      const d = el('div', 'p' + q.n + (q.me ? ' me' : ''));
-      d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.t));
-      return d;
-    });
-    if (PD.length) {
-      const pd = el('div', 'x-pod');
-      pd.append(...PD);
-      tb.append(pd);
-    }
+    const TR = rows1(o.table, o.pod),
+      PD = o.pod?.length ? [...TR[0].children] : [];
     tb.append(...TR);
+    if (PD.length) TR.shift();
     w.append(el('h3', '', o.head), tb, ...(o.gifts.length ? [got] : []));
     box.append(l, w);
     const v = $('over');
@@ -734,7 +735,9 @@ export function initScene(g) {
     v.className = 'x-modal fin ' + o.kind;
     v.hidden = false;
     for (const x of o.gifts) got.append(chip(x));
-    got.classList.toggle('many', o.gifts.length > 4); // много наград за раз: ряд знаков, иначе не помещаются под таблицей
+    // много наград за раз или мало места под таблицей: ряд знаков
+    got.classList.toggle('many', o.gifts.length > 4);
+    if (o.gifts.length && got.getBoundingClientRect().bottom > innerHeight - 8) got.classList.add('many');
     if (skip()) return;
     // начисление
     const ST = [...st.children],

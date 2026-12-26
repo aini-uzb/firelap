@@ -95,28 +95,23 @@ void main(){C=i3;I=vec3(i1.w,i2.w,i3.w);ty=q.x;v=position.xy;e=vec3(q.y,q.z,q.w)
  vec3 p=position;float w=(i1.w-1.)*${P}+${W + S * 0.5};p.x-=w*.5;if(ty>.5&&q.y>i1.w-.5)al=0.;if(ty<.5)p.x=mix(-w*.5-.30,w*.5+.30,position.x);
  p.y*=mix(.04,1.,up);v=vec2(p.x+w*.5,position.y);float bob=sin(t*1.3+i3.w*6.)*.018;
  vec3 o=i0.xyz+(X*p.x+Y*(p.y+bob)+F*p.z)*i0.w;gl_Position=projectionMatrix*viewMatrix*vec4(o,1.);if(al<.004)gl_Position=vec4(2.,2.,2.,1.);}`,
+        // Вид настоящего светового табло: тёмное стекло, по краю каждой стрелки горит трубка, внутри ряды светодиодов, по ним бежит волна. Боковины тёмные, у стекла подсвечены
         fragmentShader: `uniform float t,uN;varying vec2 v;flat varying vec4 C;flat varying vec3 I;varying vec3 e;varying float al;flat varying float ty;
-float h1(float n){return fract(sin(n*91.345)*47453.545);}
 // расстояние до края ближайшей стрелки и её номер
 vec2 ch(vec2 p){float f=p.x+abs(p.y)*${S}-${(S * 0.5 + W * 0.5).toFixed(3)},i=clamp(floor(f/${P}+.5),0.,I.x-1.);return vec2(max((abs(f-i*${P})-${W * 0.5})*.79,abs(p.y)-.5),i);}
-void main(){vec3 c=C.rgb,W=vec3(1.);float day=1.-uN;
+void main(){vec3 c=C.rgb;float day=1.-uN;
  // волна бежит туда, куда поворот: по стрелкам знака и дальше к следующему знаку
  float id=ty>.5?e.x:0.;
- if(ty>.5){float w=fract(t*.95-(I.y*I.x+id)*.105),pu=smoothstep(.0,.05,w)*exp(-w*5.);float a=.62*al;vec3 o=c*mix(.34,.16,e.z)*(1.+2.2*pu)*mix(1.,1.25,day)+c*smoothstep(.12,.0,e.z)*.5;gl_FragColor=vec4(o*a,a*mix(.78,.55,e.z));return;}
- vec2 p=v;float b=floor(t*11.+I.z*17.),gl=step(.90,h1(b+I.z*3.)),r=floor(p.y*9.+b*3.);float sh=gl*(h1(r+b)-.5)*.16*step(.55,h1(r*1.7+b));p.x+=sh;
- float fw=max(fwidth(p.x)+fwidth(p.y),1e-4)*.75,ab=.010+.035*gl;vec2 q=ch(p);id=q.y;
- float m=clamp(.5-q.x/fw,0.,1.),mr=clamp(.5-ch(p+vec2(ab,0.)).x/fw,0.,1.),mb=clamp(.5-ch(p-vec2(ab,0.)).x/fw,0.,1.);
- float w=fract(t*.95-(I.y*I.x+id)*.105),pu=smoothstep(.0,.05,w)*exp(-w*5.);
- float ed=smoothstep(-.050-fw,-.050+fw,q.x),sc=.86+.14*step(.5,fract(p.y*13.-t*1.1))*(1.-smoothstep(.04,.12,fw)),fl=.94+.06*sin(t*47.+I.z*9.);
- // перья через одно: цветное и белёсое, край каждого горит
- float od=mod(id,2.);vec3 f=mix(c,mix(c,W,.80),od*.85);float g=.62+.38*smoothstep(-.17,0.,q.x);
- vec3 o=f*(g*sc+1.3*pu)+mix(c,W,.55)*ed*(.55+.8*pu);float A=m*mix(.90,.70,od)*fl;
- o*=mix(1.15,1.28,day);vec3 M=vec3(mr,m,mb);vec3 out_=o*M*fl*mix(.92,.80,od);
- out_+=vec3(1.,.15,.25)*max(mr-m,0.)*.55+vec3(.15,.35,1.)*max(mb-m,0.)*.65;
- // ореол и бегущая полоса развёртки
- float ha=exp(-max(q.x,0.)*11.)*(1.-m);ha*=smoothstep(.30,.0,max(q.x,0.));out_+=c*ha*(.16+.35*pu)*mix(.7,1.,day);A+=ha*.10;
- float ln=fract(p.y*.5+.5-t*.33);out_+=m*mix(c,W,.5)*smoothstep(.96,1.,ln)*.8;
- out_*=al;A*=al;if(max(out_.r,max(out_.g,out_.b))+A<.004)discard;gl_FragColor=vec4(out_,min(A,1.));}`,
+ if(ty>.5){float w=fract(t*.95-(I.y*I.x+id)*.105),pu=smoothstep(.0,.05,w)*exp(-w*5.);vec3 o=c*(.05+(.55+.9*pu)*exp(-e.z*5.))+vec3(.010,.011,.013);float a=.90*al;gl_FragColor=vec4(o*a,a);return;}
+ vec2 p=v;float fw=max(fwidth(p.x)+fwidth(p.y),1e-4)*.75;vec2 q=ch(p);id=q.y;
+ float m=clamp(.5-q.x/fw,0.,1.),w=fract(t*.95-(I.y*I.x+id)*.105),pu=smoothstep(.0,.05,w)*exp(-w*5.);
+ float z=-q.x-.034,nr=1.-smoothstep(.010,.045,fw);// nr: различимы ли трубка и светодиоды, вдали всё сливается в ровный свет той же силы
+ float tb=1.-smoothstep(.015,.024+fw,abs(z)),co=(1.-smoothstep(.003,.012+fw,abs(z)))*nr;
+ vec2 g=fract(p*17.)-.5;float dt=mix(.36,1.-smoothstep(.16,.36,length(g)),nr*(1.-smoothstep(.02,.05,fw*17.*.05+fw)));float in_=smoothstep(.055,.085,-q.x);
+ vec3 hot=mix(c,vec3(1.),.35);
+ vec3 o=c*.035+vec3(.006,.007,.009)+c*dt*in_*(.34+1.25*pu)+hot*tb*(.95+1.1*pu)*mix(1.,1.7,day)+vec3(1.)*co*(.35+.6*pu);
+ float A=m*.88,ha=exp(-max(q.x,0.)*13.)*(1.-m)*smoothstep(.26,.0,max(q.x,0.));
+ vec3 r=o*m+c*ha*(.20+.30*pu)*mix(.35,1.,uN);A+=ha*.05;r*=al;A*=al;if(max(r.r,max(r.g,r.b))+A<.004)discard;gl_FragColor=vec4(r,min(A,1.));}`,
       }),
     );
     this.m.frustumCulled = false;

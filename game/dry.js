@@ -319,14 +319,13 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       for (let q = 0; q < 25; q += 0.75) B.box(r.x - 1.3, r.x + 1.3, y + 0.1, y + 0.2 + ((y1 - y) * q) / 25, z + q, z + q + 0.24, 0x9a948a, CON, 55);
       B.lod(0);
     }
-  const wagon = c =>
+  const wagon = () =>
       form(b => {
         b.box(-1.2, 1.2, 0.95, 1.2, -6.7, 6.7, 0x3a3f43, MET);
         b.box(-0.25, 0.25, 0.55, 0.95, -6.2, 6.2, 0x2f3336, MET);
         for (const z of [-4, 4]) b.box(-1.05, 1.05, 0.42, 0.78, z - 1.5, z + 1.5, 0x33302c, MET);
         for (const z of [-4.9, -3.1, 3.1, 4.9]) for (const e of [-0.78, 0.78]) (b.box(e - 0.07, e + 0.07, 0.02, 0.9, z - 0.3, z + 0.3, 0x2a2624, MET), b.box(e - 0.06, e + 0.06, 0.14, 0.78, z - 0.43, z + 0.43, 0x2a2624, MET));
         for (const e of [-1, 1]) b.box(-0.2, 0.2, 0.86, 1.08, e * 6.7 - 0.35, e * 6.7 + 0.35, 0x2a2624, MET);
-        if (c >= 0) can(b, PAL[c], 1.2, c % 4, 1);
       }),
     WG = Array.from({ length: PAL.length + 1 }, () => []),
     loco = form(b => {
@@ -352,7 +351,18 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       WG[Math.min(m, PAL.length)].push(M4(r.x, hAt(r.x, z) + 0.36, z, 0));
     }
   });
-  WG.forEach((M, c) => list(wagon(c < PAL.length ? c : -1), M, null, 900));
+  // платформы одним списком, контейнеры на них белой формой со своим цветом
+  list(wagon(), WG.flat(), null, 900);
+  for (const lab of [0, 1]) {
+    const Q = WG.slice(0, PAL.length).flatMap((M, c) => (c % 2 == lab ? M.map(m => [m, TINT[c]]) : []));
+    list(
+      form(b => can(b, 0xffffff, 1.2, lab ? 3 : 0, 1)),
+      Q.map(q => q[0]),
+      null,
+      900,
+      Q.map(q => q[1]),
+    );
+  }
   list(loco, LO, null, 900);
   // ---------- козловой кран: две рамы, мост из двух балок, кабина, спредер с контейнером
   for (const q of X.crane) {
