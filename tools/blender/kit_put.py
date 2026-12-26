@@ -30,6 +30,8 @@ def put(i, out=None, P=None, info=None, im=None):
     if any(k.startswith('L0_Zw_') for k in P): kit.setdefault('sp', set()).add(1) # заводское крыло можно снять
     info['kit'] = {k: sorted(v) for k, v in sorted(kit.items())}; s = CFG.get(i, {}).get('sig', {}).get('name')
     if s: info['kn'] = {'sp': s, **CFG[i].get('kn', {})}
+    A = {f'{k}{n}': v['name'] for k in ('ar', 'ex') for n, v in CFG.get(i, {}).get(k, {}).items() if int(n) in kit.get(k, ())} # у арок и выхлопа своё имя у каждого варианта
+    if A: info['kn'] = {**{k: v for k, v in info.get('kn', {}).items() if not re.match(r'(ar|ex)\d', k)}, **A}
     info['lid'] = lid(P)
     info['bs'] = CFG.get(i, {}).get('best', next((v for v in (5, 6, 12, 18, 3, 2) if v in kit.get('sp', ())), 0))
     cario.save(f'{out}/{i}.glb' if out else i, P, info, im)

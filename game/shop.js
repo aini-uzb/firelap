@@ -293,6 +293,7 @@ export function initShop(g, MENU) {
     const s = S();
     for (const l of L) {
       if (part(l.k)) l.b.hidden = listOf(id(), l.k).length < 2;
+      if (l.k == 'ex') label(l.b, (l.n = car().snd == 'ev' ? 'Свет в корме' : 'Выхлоп')); // у электромобиля труб нет
       if (l.k == 'xm') l.b.hidden = !!car().ext && !g.pv?.g.kit; // обвеса нет, материал выбирать не для чего
       if (l.k == 'col' || l.k == 'liv') l.b.hidden = !!car().g.livery; // раскраска нарисована на всём кузове, перекрашивать её нельзя
       l.b.classList.toggle('mod', !!changed(l.k, s));

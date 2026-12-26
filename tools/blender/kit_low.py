@@ -143,7 +143,9 @@ def turn(q): return {**q, 'P': q['P'] * np.array([-1, 1, -1], 'f4'), 'N': q['N']
 def parts(B, L_, key='h'):
     """набор из таблицы: [вид, …]. scoop ковш, twin два, cowl открыт к стеклу, vent щели, slot одна широкая, pins замки, rib гребни, fin плавник, naca"""
     o = collections.defaultdict(list); P = [q for k, q in B.P.items() if k.startswith(f'L0_Z{key}_') and not re.search('_(glass|inner|gap|chrome)$', k)] if key == 'h' else []
-    if key == 'h':
+    hood = key == 'h'
+    if key == 'h' and 'hz' in B.o: z0, z1, hx = B.o['hz']; B.pan = {}; key = None # капот не выделен в панель или сложный: зона дана руками, ровная краска ищется в ней
+    elif key == 'h':
         if not P: return None
         V = np.concatenate([q['P'] for q in P]); z0, z1, hx = float(V[:, 2].min()), float(V[:, 2].max()), float(np.abs(V[:, 0]).max()); B.pan = {'h': cast_bvh(P)}
     else: z1, z0, hx = B.roof; B.pan = {}; key = None
@@ -194,7 +196,7 @@ def parts(B, L_, key='h'):
             if s_:
                 for sg in SG: x, z = sg * s_[0], s_[1]; y = B.Y(x, z, 0); o['metal'] += [pad_(B, x, z, .019, .019, .0035), cyl((x, y, z), (x, y + .015, z), .0055, 14, .0048, .001)]; o['gloss'].append(box((x, y + .0085, z), (.030, .0028, .0050), .001, 1))
         elif k == 'rib': # продольные гребни
-            mt = p.get('mat') or ('k' if key != 'h' else (lambda t: t if t in ('paint1', 'paint2') else 'k')(B.hit((p.get('x0', .12) + .001, 3, at(.5)), (0, -1, 0))[2])); m, x0, x1, h, a, b = p.get('n', 2), p.get('x0', .12), p.get('x1', .30), p.get('h', .012), p.get('a', .20), p.get('b', .85)
+            mt = p.get('mat') or ('k' if not hood else (lambda t: t if t in ('paint1', 'paint2') else 'k')(B.hit((p.get('x0', .12) + .001, 3, at(.5)), (0, -1, 0))[2])); m, x0, x1, h, a, b = p.get('n', 2), p.get('x0', .12), p.get('x1', .30), p.get('h', .012), p.get('a', .20), p.get('b', .85)
             for x in np.linspace(x0, x1, m):
                 for sg in (SG if x else (1,)):
                     zz = np.linspace(at(a), at(b), 31); y = np.array([B.Y(sg * (x + p.get('fan', 0) * (z - zz[0])), z, -1) for z in zz]); X = [sg * (x + p.get('fan', 0) * (z - zz[0])) for z in zz]
@@ -231,9 +233,9 @@ def pad_(B, cx, cz, w, l, h):
 
 def roof(B):
     """крыша: где начинается, где кончается и какой ширины. У открытых машин None"""
-    zs = np.arange(B.z0 + .3, B.z1 - .6, .01); y = B.m(zs * 0, zs); g = B.m(zs * 0, zs, 'G') > y - .004; ok = (y > B.H - .075) & ~g
+    zs = np.arange(B.z0 + .3, B.z1 - .6, .01); y = B.m(zs * 0, zs); g = B.m(zs * 0, zs, 'G') > y - .004; H = B.o.get('ry', B.H); ok = (y > H - .075) & (y < H + .02) & ~g
     if ok.sum() < 18: # стеклянная крыша
-        ok = y > B.H - .05
+        ok = (y > H - .05) & (y < H + .02)
         if ok.sum() < 18: return None
     k = int(np.argmax(y * ok)); a = b = k
     while a > 0 and ok[a - 1]: a -= 1

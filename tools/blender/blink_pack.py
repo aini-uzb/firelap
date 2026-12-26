@@ -33,10 +33,14 @@ def authors():
 
 A = authors()
 size, new, cred, ok = {}, [], [], True
+WAS = open(f'{G}/carnew.js', encoding='utf8').read() # снятая с игры машина (файла нет) остаётся строкой в списке: номера машин лежат в сохранениях
+was = lambda pat: (lambda m: json.loads(m[1]) if m else None)(re.search(pat, WAS, re.M))
 for i, r in REC.items():
     p = f'{G}/assets/cars/{i}.glb'
     if r.get('off'): continue
     if not os.path.exists(p):
+        a, b = was(rf'^  (\{{"id": "{i}".*\}}),$'), was(rf'^  {i}: (\{{.*\}}),$')
+        if a and b: size[i] = b; new.append(a); cred.append((r['name'], *r['by'])); print(f'{i}: файла нет, строка в списке оставлена'); continue
         print(f'{i}: файла ещё нет, в игру не попадёт'); continue
     c = head(p)
     if 'hubs' not in c: print(f'{i}: старый файл без размеров, собери заново'); continue
