@@ -186,7 +186,7 @@ export class Skin {
     };
     const L = [];
     const go = o => {
-      if (o === this.g || o === v.fr || o === v.sp || o === v.nt) return;
+      if (o === this.g || o === v.fr || o === v.sp || o === v.nt || o === v.podR) return;
       if (o.isMesh) L.push(o);
       for (const c of o.children) go(c);
     };

@@ -9,6 +9,8 @@ import { Nitro } from './nitro.js';
 import { Cargo } from './cargo.js';
 import { NEW, SIZE } from './carnew.js';
 import { REAL as PASS, phOf, stOf } from './real.js';
+import { LIVFN, LIVGL, livU, livNum, livSet } from './livery.js';
+import { LAMPFN, lampU, lampData, lampGlow } from './lamps.js';
 const TAU = Math.PI * 2;
 // затенение в стыках и щелях запечено в вершинах; накладки чуть ближе к камере, чем кузов; всё, что попало в объём шины, срезается точно
 const AOV = 'attribute float _ao;varying float vAo;',
@@ -317,7 +319,10 @@ for (const [k, r] of [
 for (const c of KINDS) c.g = CFG[c.id];
 // ---------- наклейки: левый борт, правый борт и вид сверху на одном листе
 const FNT = '"Sofia Sans Extra Condensed","Arial Narrow",sans-serif';
-function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
+const RNUM = { C: [-0.12, 0.63, 128], G: [0.16, 0.4, 104], L: [0.42, 0.56, 104], A: [0.42, 0.42, 112], W: [0.2, 0.62, 128], X: [0.36, 0.63, 112], p1gtr: [-0.93, 0.68, 68] },
+  // у машин с чёрной или стеклянной крышей номер лежит на капоте, у Mustang сбоку от чёрной полосы
+  RTOP = { C: [0, -0.42, 104], G: [0, -0.22, 104], L: [0.36, 1.63, 58], A: [0, 1.74, 92], W: [0, -0.1, 104], X: [0, 0.18, 96], m4: [0, 1.7, 76], m6: [0, 1.55, 88], rs5: [0, 1.6, 88], chal70: [0, 1.6, 96], rwb: [0, 1.45, 84], stang: [0.5, 1.35, 56], z300: [0, 1.5, 88], a45: [0, 1.5, 84], amggt: [0, 1.35, 92], etron: [0, 1.7, 84], afsona: [0, 1.5, 76], agera: [0, 1.55, 76], charger: [0, 1.62, 72] };
+function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}, inkT = ink) {
   const c = document.createElement('canvas');
   c.width = 2048 * k;
   c.height = 1024 * k;
@@ -326,11 +331,21 @@ function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   const PX = 320,
-    inv = ink == '#0c0d0f' ? '#f2f0ea' : '#0c0d0f';
+    not = c => (c == '#0c0d0f' ? '#f2f0ea' : '#0c0d0f'),
+    inv = not(ink);
+  // у цифр обводка другого тона: номер читается на любой краске и поверх любого рисунка
+  const rim = (t, X, Y, h, w, c = ink) => {
+    if (t !== num || id == 'S') return;
+    x.strokeStyle = not(c);
+    x.lineWidth = h * 0.1;
+    x.lineJoin = 'round';
+    x.strokeText(t, X, Y, w);
+  };
   const T_ = (t, X, Y, h, col = ink, st = 'italic 900', w) => {
     if (id != 'S' && (num === '' || t !== num)) return;
     x.fillStyle = col;
     x.font = st + ' ' + h + 'px ' + FNT;
+    rim(t, X, Y, h, w);
     x.fillText(t, X, Y, w);
   };
   for (const sd of [1, -1]) {
@@ -352,7 +367,7 @@ function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
         x.fill();
       };
     // гоночный номер на двери: место подобрано под каждый настоящий кузов [вдоль, высота, размер]
-    const RN = { C: [-0.12, 0.63, 128], G: [0.16, 0.4, 104], L: [0.42, 0.56, 104], A: [0.42, 0.42, 112], W: [0.2, 0.62, 128], X: [0.36, 0.63, 112] }[id] || G.rn;
+    const RN = RNUM[id] || G.rn;
     if (RN && num) {
       T_(num, X(RN[0]), Y(RN[1]), RN[2]);
     } else if (id == 'C') {
@@ -430,14 +445,15 @@ function decal(id, num, ink, k = 1, ac = '#ff2a1f', G = {}) {
   // сверху: читается с камеры за машиной
   const X = v => 1820 - v * 200,
     Y = z => 500 - z * 200;
-  const top = (t, xx, z, h, col = ink) => {
+  const top = (t, xx, z, h, col = inkT) => {
     if (id != 'S' && (num === '' || t !== num)) return;
     x.fillStyle = col;
     x.font = 'italic 900 ' + h + 'px ' + FNT;
+    rim(t, X(xx), Y(z), h, 380, col);
     x.fillText(t, X(xx), Y(z), 380);
   };
   // на крыше, чтобы номер было видно камере за машиной; у LaFerrari крыша чёрная, поэтому на крышке мотора
-  const RT = { C: [0, -0.42, 104], G: [0, -0.22, 104], L: [0.42, 1.42, 58], A: [0, -0.1, 96], W: [0, -0.1, 104], X: [0, 0.18, 96] }[id] || G.rt;
+  const RT = RTOP[id] || G.rt;
   if (RT && num) top(num, ...RT);
   if (id == 'M') {
     top('BRUTT', 0, -1.98, 48);
@@ -1043,9 +1059,6 @@ function rayHit(L, o, d) {
   return hit;
 }
 // рисунки мастерской для краски кузова: шум и сами полосы. Один текст на краску и на второй цвет двухцветных машин
-const LIVFN = 'float hh(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.7)))*43758.5);}float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}',
-  LIVGL =
-    '{float ax=abs(vB.x);float aa=max(fwidth(vB.x),.0008);float s=0.;if(lv.x>.5&&lv.x<1.5){s=smoothstep(.10-aa,.10+aa,ax)*(1.-smoothstep(.30-aa,.30+aa,ax));}else if(lv.x>1.5&&lv.x<2.5){float w=vB.y-.62-.10*vB.z;float e=max(fwidth(w),.0008);s=(1.-smoothstep(.055-e,.055+e,abs(w)))*step(.55,ax)+(1.-smoothstep(.02-e,.02+e,abs(w+.12)))*step(.55,ax);}else if(lv.x>2.5&&lv.x<3.5){float w=ax-.30-.16*(vB.z+2.)/2.;float e=max(fwidth(w),.0008);s=1.-smoothstep(-e,e,w);}if(lv.x>3.5){float k=floor(lv.x+.5),Z=vB.z,H=vB.y,e=max(fwidth(vB.z)+fwidth(vB.y),.0015);vec2 q=abs(vNb.y)>.6?vB.xz:vec2(vB.y,vB.z);if(k<4.5)s=smoothstep(-e,e,-(Z+.9*H-.35));else if(k<5.5){vec2 c=floor(q*6.5);s=mod(c.x+c.y,2.)*step(hh(vec3(c,1.)),smoothstep(.4,-1.5,Z));}else if(k<6.5){float n=vn(vB*vec3(3.,3.,2.));float tg=pow(.5+.5*sin((abs(vNb.y)>.6?vB.x*13.:H*19.)+n*5.),1.6);s=smoothstep(-e,e,Z-(1.55-1.75*tg*(.6+.6*n)));}else if(k<7.5){float w=H-.56-.09*(abs(fract(Z*1.15)*2.-1.)-.5)*2.-.05*Z;s=(1.-smoothstep(.042-e,.042+e,abs(w)))*step(.5,ax);}else if(k<8.5){float n=vn(vB*2.7)*.6+vn(vB*5.6)*.4;s=smoothstep(.52-.01,.52+.01,n);diffuseColor.rgb*=mix(1.,.25,1.-smoothstep(.36,.375,n));}else if(k<9.5)s=smoothstep(1.7,-1.9,Z);else if(k<10.5){vec2 p=q*8.;vec2 a=mod(p,vec2(1.,1.732))-vec2(.5,.866),b=mod(p-vec2(.5,.866),vec2(1.,1.732))-vec2(.5,.866);vec2 g=dot(a,a)<dot(b,b)?a:b;vec2 id=p-g;vec2 ag=abs(g);float d=max(ag.x,dot(ag,vec2(.5,.866)));s=(1.-smoothstep(.43,.45,d))*step(hh(vec3(floor(id*3.),2.)),smoothstep(1.,-2.1,Z));}else if(k<11.5)s=smoothstep(.60,.612,vn(vB*6.)*.55+vn(vB*17.)*.45+.17*smoothstep(1.2,-2.,Z));else if(k<12.5)s=(1.-smoothstep(.030-aa,.030+aa,ax))+(1.-smoothstep(.010-aa,.010+aa,abs(ax-.060)))+(1.-smoothstep(.006-aa,.006+aa,abs(ax-.088)));else if(k<13.5){vec3 c=floor(vB*vec3(13.,13.,13.))/13.;float n=vn(c*3.1)*.65+vn(c*7.)*.35;s=step(.52,n);diffuseColor.rgb*=mix(1.,.3,step(n,.36));}else if(k<14.5){s=smoothstep(.55,.62,vNb.y)*max(smoothstep(.72,.74,Z),smoothstep(1.0,1.03,H));}else{float a=atan(H-.30,abs(Z-1.9)+.05)*(abs(vNb.y)>.6?1.:1.);s=abs(vNb.y)>.6?step(.5,fract(atan(vB.x,2.6-Z)*7.)):step(.5,fract(a*7.));}s=clamp(s,0.,1.);}diffuseColor.rgb=mix(diffuseColor.rgb,lc,s);';
 export class CarView {
   constructor(gltf, A, lod, paint, kind = 0, liv = null, suit = 0x262b31, num = null, sp = null) {
     const M = mats(A),
@@ -1080,14 +1093,16 @@ export class CarView {
     this.mz = { value: 9 };
     const lum = new T.Color(paint);
     const ink = K.id == 'K' || K.id == 'S' ? '#f2f0ea' : lum.r * 0.3 + lum.g * 0.6 + lum.b * 0.1 > 0.18 ? '#0c0d0f' : '#f2f0ea';
-    this.ink = ink;
+    this.ink = this.inkT = ink;
     this.num = num ?? (K.id == 'K' ? '63' : '');
     this.tD = { value: decal(K.id, this.num, ink, lod ? 0.5 : 1, undefined, X ? G : undefined) };
+    this.lvU = livU(K.id, G, this.num); // посадка рисунка по этому кузову
+    livNum(this.lvU, this.num, RNUM[K.id] || G.rn, RTOP[K.id] || G.rt);
     this.p1 = fx(new T.MeshPhysicalMaterial({ color: paint, metalness: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.02 }), {
       dyn: 1,
-      key: 'paint8',
+      key: 'paint9',
       fp: STREET,
-      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, lv: this.lv, lc: this.lc, burn: this.burn, mz: this.mz, tD: this.tD },
+      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, lv: this.lv, lc: this.lc, ...this.lvU, burn: this.burn, mz: this.mz, tD: this.tD },
       v: [
         ['#include <common>', '#include <common>\nvarying vec3 vB;varying vec3 vNb;'],
         [
@@ -1104,7 +1119,7 @@ export class CarView {
         ],
         [
           '#include <color_fragment>',
-          '#include <color_fragment>\n' +
+          '#include <color_fragment>\n{' + // закрывается в конце строки ниже
             LIVGL +
             DEC +
             'float fd=length(vViewPosition);float fk=hh(floor(vB*620.)),fw=max(length(dFdx(vB)),length(dFdy(vB)))*620.;diffuseColor.rgb*=1.+(fk-.5)*.2*(1.-smoothstep(.45,1.1,fw));if(vD>.01){float n=vn(vB*vec3(9.,38.,5.))*.6+vn(vB*31.)*.4;scr=smoothstep(.93-vD*.62,1.0-vD*.62,n);float dirt=vD*.45*vn(vB*6.);diffuseColor.rgb=mix(diffuseColor.rgb*(1.-dirt),vec3(.085,.085,.09)*(.7+.6*vn(vB*vec3(12.,50.,7.))),scr);}if(burn>0.){float b=clamp(burn*(.72+.6*vn(vB*4.)),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.014,.013)*(.6+.9*vn(vB*18.)),b);scr=max(scr,b);}if(mz<1.3){float g=-2.95+mz*5.4,w=g-vB.z+(vn(vB*6.)-.5)*.5+(vn(vB*22.)-.5)*.12;if(w<0.)discard;float gl=exp(-w*5.);float gr=smoothstep(.06,.0,min(abs(fract(vB.z*7.)-.5),abs(fract(vB.y*7.)-.5)))*exp(-w*1.5);vec3 mc=diffuseColor.rgb;totalEmissiveRadiance+=(mc/max(max(mc.r,mc.g),max(mc.b,.05))*2.4+.35)*(gl*gl*1.5+gr*.8);}}',
@@ -1125,9 +1140,9 @@ export class CarView {
     this.uB = { value: new T.Matrix4() };
     this.p2 = fx(new T.MeshPhysicalMaterial({ color: K.col2 ?? 0xe4e1d8, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 }), {
       dyn: 1,
-      key: 'paint2g',
+      key: 'paint2h',
       fp: STREET,
-      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, tD: this.tD, uB: this.uB, lv: this.lv2, lc: this.lc },
+      u: { uRdP: U.rdP, uRdT: U.rdT, uNight: U.night, tD: this.tD, uB: this.uB, lv: this.lv2, lc: this.lc, ...this.lvU },
       v: DV,
       vp: 'uniform mat4 uB;',
       f: [
@@ -1137,7 +1152,7 @@ export class CarView {
           '#include <opaque_fragment>',
           '{float mL=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));if(mL>.7)outgoingLight*=(.7+1.3*(1.-exp((.7-mL)/1.3)))/mL;}\n#include <opaque_fragment>',
         ],
-        ['#include <color_fragment>', '#include <color_fragment>\n' + LIVGL + '}' + DEC],
+        ['#include <color_fragment>', '#include <color_fragment>\n' + LIVGL + DEC],
         [
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\n{float nv=clamp(dot(normalize(vViewPosition),normal),0.,1.);diffuseColor.rgb*=mix(.50,1.22,nv*nv*(1.5-.5*nv));if(uNight>.05){vec3 vd=normalize(vViewPosition),nn=normalize(clearcoatNormal),rv=reflect(-vd,nn);vec3 wr=(vec4(rv,0.)*viewMatrix).xyz,wp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;float cf=clamp(clearcoat,0.,1.),fr=.045+.955*pow(1.-clamp(dot(nn,vd),0.,1.),4.2);vec3 st=street(wp,wr,.05);totalEmissiveRadiance+=st*(fr*cf+diffuseColor.rgb*(.10+.42*metalness))*(1.-min(0.,1.)*.8);}}',
@@ -1153,46 +1168,47 @@ export class CarView {
     }
     const E = o => fx(new T.MeshStandardMaterial(o)),
       D = o => carFx(fx(new T.MeshPhysicalMaterial(o), { dyn: 1 }));
-    const LV = [
-        [
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nvO=(modelMatrix*vec4(position,1.)).xyz*0.+position*length(modelMatrix[0].xyz);',
+    // фары и фонари: горит сама поверхность, рисунок внутри берётся из lamps.js
+    const lw = new T.Color(0xdfeaff);
+    this.lpU = lampU(K.id, G, lw); // lw цвет света фар: его меняет мастерская («Свет фар»)
+    this.lpD = lampData(K.id).d;
+    // fr 1 спереди, 0 сзади; own 1 сама лампа: без рисунка горит целиком, 0 чужая поверхность (колпак, белая секция): светится только рисунок
+    const lens = (o, fr, own = 1, key = fr) =>
+      fx(new T.MeshPhysicalMaterial(o), {
+        dyn: 1,
+        key: 'lamp' + key,
+        u: { uB: this.uB, ...this.lpU },
+        vp: 'uniform mat4 uB;varying vec3 vLP;',
+        v: [['#include <project_vertex>', '#include <project_vertex>\nvLP=(uB*modelMatrix*vec4(transformed,1.)).xyz;']],
+        fp: 'varying vec3 vLP;' + LAMPFN,
+        f: [
+          [
+            '#include <emissivemap_fragment>',
+            `{float nv=clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),px=length(vViewPosition)*.0011;vec3 dc=diffuseColor.rgb;totalEmissiveRadiance=lampE(vLP,nv,${fr},px,diffuseColor.a,${own}.,dc)*(emissive.r+emissive.g+emissive.b)*.3333;diffuseColor.rgb=dc;}`,
+          ],
         ],
-      ],
-      lens = (o, key, body) =>
-        !body
-          ? D(o)
-          : fx(new T.MeshPhysicalMaterial(o), {
-          dyn: 1,
-          key,
-          vp: 'varying vec3 vO;',
-          v: LV,
-          fp: 'varying vec3 vO;',
-          f: [['#include <emissivemap_fragment>', body]],
-        });
-    const cl = real || !lod ? 0 : 1; // вблизи у фар своя геометрия, узор нужен только дальним моделям
-    this.head = lens(
-      {
-        color: 0x8d949a,
-        emissive: 0xdfeaff,
-        emissiveIntensity: 9,
-        roughness: 0.08,
-        metalness: 0.7,
-        clearcoat: 1,
-        clearcoatRoughness: 0.02,
-      },
-      'head' + cl,
-      cl
-        ? '{vec2 q=vO.xy*15.;q.x+=.5*mod(floor(q.y),2.);vec2 c=fract(q)-.5;float r=length(c),px=fwidth(q.x);float b=smoothstep(.40,.16,r),ri=smoothstep(.05,.0,abs(r-.43));totalEmissiveRadiance*=mix(.05+1.25*b,.55,smoothstep(.4,1.4,px));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02),ri*.8);}'
-        : '',
-    );
-    this.brk = lens(
-      { color: 0x4a0505, emissive: 0xff0a06, emissiveIntensity: 1.6, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 },
-      'brk' + cl,
-      cl
-        ? '{vec2 q=vO.xy*vec2(34.,34.);float px=fwidth(q.x)+fwidth(q.y);vec2 c=fract(q)-.5;float b=smoothstep(.46,.14,max(abs(c.x),abs(c.y)));float bar=.35+.65*step(.5,fract(vO.y*7.+.2));totalEmissiveRadiance*=mix((.10+1.2*b)*bar,.5,smoothstep(.5,1.6,px));}'
-        : '',
-    );
+      });
+    this.head = lens({ color: 0x8d949a, emissive: 0xffffff, roughness: 0.08, metalness: 0.7, clearcoat: 1, clearcoatRoughness: 0.02 }, '1.', 1, 1);
+    this.brk = lens({ color: 0x4a0505, emissive: 0xffffff, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }, '0.', 1, 0);
+    // rs и fs: материалы, по которым рисунок света идёт сзади и спереди (прозрачный колпак, красное стекло, белая секция). Нужны там,
+    // где самой лампы внутри нет или она меньше настоящей
+    this.lpX = {};
+    {
+      const r = (this.lpD.rs || '').split(' ').filter(Boolean),
+        f = (this.lpD.fs || '').split(' ').filter(Boolean);
+      for (const n of new Set([...r, ...f])) {
+        const m = M[n];
+        if (!m) continue;
+        const { map, roughness, metalness, clearcoat = 0, clearcoatRoughness = 0, transparent, opacity, depthWrite } = m;
+        this.lpX[n] = lens(
+          { color: m.color, ...(map ? { map } : {}), roughness, metalness, clearcoat, clearcoatRoughness, transparent, opacity, depthWrite, emissive: 0xffffff },
+          f.includes(n) ? (r.includes(n) ? 'step(0.,vLP.z)' : '(vLP.z>0.?1.:2.)') : '(vLP.z>0.?2.:0.)',
+          0,
+          'x' + (r.includes(n) ? 1 : 0) + (f.includes(n) ? 1 : 0),
+        );
+        this.lpX[n].userData.lx = (r.includes(n) ? 1 : 0) + (f.includes(n) ? 2 : 0);
+      }
+    }
     this.dsc = lod ? null : D({ color: 0x86888b, roughness: 0.3, metalness: 1, emissive: 0xff3a08, emissiveIntensity: 0 });
     this.rim = D({ color: K.rim, metalness: 0.82, roughness: K.rimR, clearcoat: 0.5, clearcoatRoughness: 0.1 });
     this.calM = D({ color: K.cal, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 });
@@ -1252,7 +1268,7 @@ export class CarView {
       done = new Set(),
       part = /^(wheel|sp[A-Z]|disc|caliper|drv|hlm|arm|stw)$/;
     const mt = (c, n, g) => {
-      const own_ = own[c] === M.dashm ? null : own[c],
+      const own_ = this.lpX[c] || (own[c] === M.dashm ? null : own[c]),
         b = own_ || own[c] || (c == 'paint2' && isC ? M.p2c : g.attributes.color && M[c + 'v']) || M[c] || M.trim,
         bd = !part.test(n),
         key = c + (b === M.p2c ? 'c' : g.attributes.color ? 'v' : '') + (bd ? 'b' : '') + (real ? 'r' : '');
@@ -1316,7 +1332,7 @@ export class CarView {
       if (ld !== lod) return;
       const wl = /^(wheel|sp[A-Z]|disc|caliper)$/.test(n),
         dr = n == 'drv' || n == 'hlm' || n == 'stw' || n == 'arm',
-        mine = n[0] == ID && /^[A-Z]k?(in|st|[buhtlrmnwyf])?$/.test(n);
+        mine = n[0] == ID && /^[A-Z]k?(in|st|[buhtlrmnwyfpq])?$/.test(n);
       if (!wl && !dr && !mine) return;
       if (wl && X) return; // колёса новой машины собирает dressWheel
       if (/^sp/.test(n) && n != (sp || K.sp)) return;
@@ -1336,6 +1352,7 @@ export class CarView {
       }
       if (/^lens/.test(c)) mesh.renderOrder = 4;
       mesh.userData.k = o.name;
+      if (c == 'tex' && K.id == 'p1gtr' && /^.b?$/.test(n)) (this.stk ||= []).push(mesh); // наклейки McLaren и чужой номер 51: вместе с заводской раскраской
       if (n == 'wheel' || n == 'disc') roll.push(mesh);
       else if (/^sp/.test(n)) {
         roll.push(mesh);
@@ -1347,6 +1364,19 @@ export class CarView {
       else if (n == ID + 'st') {
         mesh.position.sub(new T.Vector3(...G.stc));
         this.steer.add(mesh);
+      } else if (n[1] == 'p' || n[1] == 'q') {
+        // подъёмные фары: крышка с фарами крутится вокруг заднего края, под ней тёмная ниша. Днём всё это спрятано, видна обычная крышка кузова
+        if (!this.podR) {
+          this.podR = new T.Group();
+          this.podR.add((this.podG = new T.Group()));
+          this.podG.position.set(0, G.pod[0], G.pod[1]);
+          this.podR.visible = false;
+          this.podK = 0;
+          this.body.add(this.podR);
+        }
+        if (n[1] == 'p') mesh.position.y -= G.pod[0], (mesh.position.z -= G.pod[1]);
+        else mesh.castShadow = false;
+        (n[1] == 'p' ? this.podG : this.podR).add(mesh);
       } else {
         {
           const q = /^[A-Z]k?([buhtlrmnw])$/.exec(n);
@@ -1381,7 +1411,11 @@ export class CarView {
     if (G.stc) this.steer.position.set(...G.stc);
     else {
       const k = G.lie ? 0.84 : 1;
-      this.steer.position.set(dx, dy + 0.365 * k, dz + (G.lie ? 0.4 : 0.44));
+      let y = dy + 0.365 * k,
+        z = dz + 0.44;
+      // из салона верх руля виден градусов на шестнадцать ниже глаз: и руль в кадре, и дорогу не закрывает
+      if (G.lie && G.eye) y = Math.min(y + 0.1, Math.max(y, G.eye[1] - 0.15 - 0.29 * ((z = dz + 0.5) - G.eye[2])));
+      this.steer.position.set(dx, y, z);
       this.steer.rotation.x = -0.34;
     }
     if (!lod && !isC) {
@@ -1740,7 +1774,7 @@ export class CarView {
       });
     for (const q of Z) q.dispose();
     this.root.removeFromParent();
-    const S = new Set([...E, this.p1, this.p2, this.head, this.brk, this.dsc, this.rim, this.calM, this.blurM, this.glM, this.suitM, this.helM, this.strM, this.pipM, this.xm, this.nm, this.ntm, this.let, this.gl?.material]);
+    const S = new Set([...E, this.p1, this.p2, this.head, this.brk, ...Object.values(this.lpX), this.dsc, this.rim, this.calM, this.blurM, this.glM, this.suitM, this.helM, this.strM, this.pipM, this.xm, this.nm, this.ntm, this.let, this.gl?.material]);
     if (this.mats) for (const m of this.mats.values()) S.add(m);
     for (const m of S) m?.dispose();
     this.tD?.value?.dispose();
@@ -1842,7 +1876,8 @@ export class CarView {
       Q = mode == 1 ? new Float32Array(nv * 2) : null,
       M4 = new T.Matrix4(),
       n3 = new T.Matrix3(),
-      sq = x => Math.min(1, Math.sqrt(x)) * 255;
+      sq = x => Math.min(1, Math.sqrt(x)) * 255,
+      xl = new Map(Object.values(this.lpX || {}).map(m => [m, m.userData.lx]));
     let b = 0,
       i = 0;
     for (const { o, src, k: n, I: ix } of U_) {
@@ -1858,7 +1893,9 @@ export class CarView {
       n3.getNormalMatrix(M4);
       const E = M4.elements,
         F = n3.elements,
-        kd = m === this.head ? 1 : m === this.brk ? 2 : 0;
+        // метка лампы: 100 фара, 200 фонарь (без рисунка горят целиком), 130 и 230 соседняя поверхность, где светится только рисунок
+        kd = m === this.head ? 100 : m === this.brk ? 200 : 0,
+        kx = xl.get(m);
       for (let j = 0; j < n; j++) {
         const d = b + j;
         let q = src[j] * p.s + p.o,
@@ -1893,7 +1930,7 @@ export class CarView {
           C[d * 4 + 2] = sq(c.b * (cl ? cl.A[q + 2] * cl.k : 1));
           S[d * 4] = (m.roughness ?? 0.6) * 255;
           S[d * 4 + 1] = (m.metalness ?? 0) * 255;
-          S[d * 4 + 2] = kd * 100;
+          S[d * 4 + 2] = kx ? (P[d * 3 + 2] > 0 ? (kx & 2 ? 130 : 0) : kx & 1 ? 230 : 0) : kd;
         }
       }
       I.set(ix, i);
@@ -1971,7 +2008,7 @@ export class CarView {
     const go = (o, h) => {
       if (h && !o.visible) return;
       for (const q of o.children) {
-        if (!q.visible || q === this.skin?.g || q === this.skin?.sh || q === this.fr || q === this.sp) continue;
+        if (!q.visible || q === this.skin?.g || q === this.skin?.sh || q === this.fr || q === this.sp || q === this.podR) continue;
         if (
           q.isMesh &&
           !q.isInstancedMesh &&
@@ -2063,27 +2100,25 @@ export class CarView {
           g.add(e);
         };
       for (const [m, L] of by) add(this.bake(L, bi, 1, 0.02 * gr), m, L[0]);
-      this.fbk = { value: 1 };
       const fm =
         this.fmt ||
         (this.fmt = fx(new T.MeshStandardMaterial(), {
           dyn: 1,
           key: 'farcar',
-          u: { uBk: this.fbk },
-          vp: 'attribute vec4 aC,aS;attribute float _ao;varying vec3 vC;varying vec3 vS;',
-          v: [['#include <begin_vertex>', '#include <begin_vertex>\nvC=aC.rgb*aC.rgb*(.35+.65*_ao);vS=aS.xyz;']],
-          fp: 'uniform float uBk;varying vec3 vC;varying vec3 vS;',
+          u: { ...this.lpU },
+          vp: 'attribute vec4 aC,aS;attribute float _ao;varying vec3 vC;varying vec3 vS;varying vec3 vLP;',
+          v: [['#include <begin_vertex>', '#include <begin_vertex>\nvC=aC.rgb*aC.rgb*(.35+.65*_ao);vS=aS.xyz;vLP=position;']],
+          fp: 'varying vec3 vC;varying vec3 vS;varying vec3 vLP;' + LAMPFN,
           f: [
             ['#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=vC;'],
             ['#include <roughnessmap_fragment>', 'float roughnessFactor=vS.x;'],
             ['#include <metalnessmap_fragment>', 'float metalnessFactor=vS.y;'],
             [
               '#include <emissivemap_fragment>',
-              'if(vS.z>.6)totalEmissiveRadiance+=vec3(1.,.04,.02)*uBk;else if(vS.z>.2)totalEmissiveRadiance+=vec3(.87,.92,1.)*4.4;',
+              'if(vS.z>.3){float nv=clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.);vec3 dc=diffuseColor.rgb;totalEmissiveRadiance+=lampE(vLP,nv,vS.z>.6?0.:1.,length(vViewPosition)*.0011,1.,(vS.z>.45&&vS.z<.6)||vS.z>.85?0.:1.,dc);diffuseColor.rgb=dc;}',
             ],
           ],
         }));
-      fm.userData.bk = this.fbk;
       add(this.bake(rest, bi, 2, LOW ? 0.04 : 0.022 * gr), fm);
       if (LOW) add(this.bake(rest, bi, 2, 0.1), fm); // ещё грубее для тех, кто дальше трёх десятков метров: там машина уже в полсотни точек
       g.visible = false;
@@ -2143,7 +2178,6 @@ export class CarView {
       const ok = !this.own.size && !op;
       f = D > (ok ? (this.fOn ? 15 : 18) : this.fOn ? 23 : 27) && !(this.mz.value < 1.6);
       this.setFar(f);
-      if (f) this.fbk.value = this.brk.emissiveIntensity;
       if (LOW && f) {
         const [a, b] = this.fr.children;
         b.visible = !(a.visible = D * CarView.ld < (b.visible ? 28 : 32));
@@ -2203,9 +2237,76 @@ export class CarView {
       }
     }
   }
-  livery(k, c) {
+  // пятна света одной стороны (для ореола): [x (0 у полосы во всю ширину), y, z, полуширина, полувысота], крупное первым. r 1 сзади, 0 спереди
+  lampGlow(r) {
+    const k = r ? '_lr' : '_lf';
+    if (this.g[k]) return this.g[k];
+    let mt = [r ? this.brk : this.head];
+    const X = Object.values(this.lpX).filter(m => m.userData.lx & (r ? 1 : 2)), // своей лампы в сетке нет: глубину берём у колпака
+     
+      T3 = [],
+      p = new T.Vector3(),
+      inv = new T.Matrix4(),
+      a = new T.Matrix4();
+    this.body.updateMatrixWorld(true);
+    inv.copy(this.body.matrixWorld).invert();
+    const go = o => {
+      if (!o.isMesh || !o.material || !mt.includes(o.material) || o.isInstancedMesh || (this.podG && o.parent === this.podG)) return;
+      const q = o.geometry.attributes.position,
+        I = o.geometry.index;
+      a.multiplyMatrices(inv, o.matrixWorld);
+      for (let i = 0, n = I ? I.count : q.count; i < n; i++) {
+        p.fromBufferAttribute(q, I ? I.getX(i) : i).applyMatrix4(a);
+        T3.push(p.x, p.y, p.z);
+      }
+    };
+    this.body.traverse(go);
+    if (!T3.length && X.length) (mt = X), this.body.traverse(go);
+    return (this.g[k] = lampGlow(this.cfg.id, r, T3, this.g));
+  }
+  lampBox(r) {
+    return this.lampGlow(r)[0];
+  }
+  // подъёмные фары: to 1 открыть, 0 закрыть. У разбитой машины они остаются как были, без капота прячутся
+  pods(to, dt) {
+    const k = (this.podK += Math.max(-dt * 1.6, Math.min(dt * 1.6, to - this.podK)));
+    this.podR.visible = k > 0.002 && !this.far && !(this.pn.h?.st > 0);
+    if (this.podR.visible) this.podG.rotation.x = -this.g.pod[2] * k * k * (3 - 2 * k);
+  }
+  // k рисунок, c его цвет, s регуляторы из стиля машины (ls, lz, ly, la, lm)
+  livery(k, c, s) {
     this.lv.value.x = k;
     this.lc.value.setHex(c);
+    livSet(this.lvU, k, (this.lvS = s));
+    this.setNum(this.num);
+  }
+  // номер на бортах меняется на готовой машине; цвет цифр выбирается по тому, что под ними: краска или второй цвет рисунка
+  setNum(n) {
+    const c = this.p1.color,
+      id = this.cfg.id,
+      q = String(n ?? (id == 'K' ? '63' : '')),
+      lum = c => c.r * 0.3 + c.g * 0.6 + c.b * 0.1,
+      k = this.lv.value.x,
+      a = lum(c),
+      b = lum(this.lc.value),
+      of = v => (id == 'K' || id == 'S' ? '#f2f0ea' : v > 0.18 ? '#0c0d0f' : '#f2f0ea'),
+      ink = of(k == 9 ? (a + b) / 2 : a),
+      inkT = of(k == 9 ? (a + b) / 2 : k == 3 || k == 14 ? b : a);
+    if (q === this.num && ((ink === this.ink && inkT === this.inkT) || !q)) return;
+    this.num = q;
+    this.ink = ink;
+    this.inkT = inkT;
+    const t = this.tD.value;
+    this.tD.value = decal(id, q, ink, this.lod ? 0.5 : 1, undefined, this.X ? this.g : undefined, inkT);
+    t.dispose();
+    livNum(this.lvU, q, RNUM[id] || this.g.rn, RTOP[id] || this.g.rt);
+  }
+  // раскраска, нарисованная на кузове с завода: её видно, пока игрок не выбрал «Своя окраска»
+  bare(on) {
+    if (!this.X?.tex || !this.g.pat || !this.p1.map === !!on) return;
+    for (const m of this.stk || []) m.visible = !on;
+    this.p1.map = on ? null : this.X.tex;
+    this.p1.needsUpdate = true;
   }
   // живой полёт: кузов отрывается от подвески, колёса повисают, машина кренится за рулём и оседает на пружины при посадке
   flight(c, dt) {
@@ -2477,8 +2578,22 @@ export class CarView {
       this.lb[1].color.setRGB(...(q >= 0.5 && (q * 8) % 1 < 0.6 ? [0.12, 0.5, 11] : [0.01, 0.02, 0.3]));
       this.lg.color.setRGB(q < 0.5 ? 0.42 : 0.02, 0.02, q >= 0.5 ? 0.55 : 0.02);
     }
-    this.brk.emissiveIntensity = this.burn.value > 0.5 ? 0 : (c.gear < 0 ? c.thr : c.brk) > 0.08 ? 15 : 1.7;
-    this.head.emissiveIntensity = c.wr || this.burn.value > 0.5 ? 0 : c.dmg > 0.55 ? (Math.random() < 0.12 ? 1 : 4) : this.real ? 6 : 4.4;
+    if (this.podR) this.pods(c.wr || this.burn.value > 0.5 ? this.podK : U.night.value > 0.3 ? 1 : 0, dt);
+    {
+      // габарит, тормоз, задний ход, фары
+      const m = this.lpU.lpM.value,
+        dead = this.burn.value > 0.5,
+        rv = c.gear < 0,
+        bk = (rv ? c.thr : c.brk) > 0.08 ? 1 : 0,
+        q = Math.min(1, dt * 22);
+      const nt = Math.min(1, U.night.value * 1.6);
+      m.x = dead ? 0 : 0.1 + 1.2 * nt; // днём габариты почти погашены: видно стекло и его глубину
+      this.lpU.lpK.value.z = nt; // днём ближний свет слабее, дневные полосы как были
+      m.y = dead ? 0 : m.y + (bk - m.y) * q;
+      m.z = dead || !rv ? 0 : 1;
+      this.head.emissiveIntensity = 1; // заставка гаража приглушает фары именно этим числом
+      m.w = c.wr || dead ? 0 : c.dmg > 0.55 ? (Math.random() < 0.12 ? 0.2 : 0.8) : 1;
+    }
     if (c.pop > 0) {
       this.fire = Math.max(this.fire, c.pop);
       c.pop = 0;
@@ -2493,7 +2608,7 @@ export class CarView {
       0.42 + 0.1 * this.nb - 0.42 * this.nv,
       0.11 + 1.1 * this.nb + 0.3 * this.nv,
     );
-    this.flame.visible = p > 0.01;
+    this.flame.visible = p > 0.01 && !(this.pn[this.worn?.ex ? 'u' : G.on?.[1]]?.st == 2); // трубы улетели вместе с бампером: огню выходить неоткуда
     this.gl.visible = p > 0.01 && al < 1 && !CarView.race; // в гонке дорогу освещает слой эффектов
     this.gl.material.opacity = p * 0.75;
     this.flap(c, dt);
@@ -2833,8 +2948,11 @@ export class CarView {
         o.rotation.y = Math.PI;
         o.layers.set(1);
         this.body.add(o);
-        B(0.53 * (G.ps || 1), 0.135 * (G.ps || 1), 0.012, M.trim, h.point.clone().add(V(0, 0, -0.006)));
-        if (!G.ps) for (const s of [-0.17, 0.17]) B(0.05, 0.022, 0.03, M.chrome, h.point.clone().add(V(s, 0.082, -0.018)));
+        const set = [o, B(0.53 * (G.ps || 1), 0.135 * (G.ps || 1), 0.012, M.trim, h.point.clone().add(V(0, 0, -0.006)))];
+        if (!G.ps) for (const s of [-0.17, 0.17]) set.push(B(0.05, 0.022, 0.03, M.chrome, h.point.clone().add(V(s, 0.082, -0.018))));
+        // номер держится на своей панели: оторвался бампер или крышка, номер улетает вместе с ними
+        const e = this.pn[G.on?.[0]];
+        if (e) e.in.add(...set);
       }
     }
     if ('MRTSDO'.includes(K.id)) {

@@ -550,8 +550,12 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
         q = new T.InstancedBufferGeometry();
       q.index = p.index;
       q.attributes.position = p.attributes.position;
-      this.fp = new Float32Array(32 * 4);
-      this.fc = new Float32Array(32 * 3);
+      this.fp = new Float32Array(96 * 4);
+      this.fc = new Float32Array(96 * 3);
+      this.fr = new Float32Array(96 * 4);
+      this.fu = new Float32Array(96 * 4);
+      q.setAttribute('ir', new T.InstancedBufferAttribute(this.fr, 4).setUsage(T.DynamicDrawUsage));
+      q.setAttribute('iu', new T.InstancedBufferAttribute(this.fu, 4).setUsage(T.DynamicDrawUsage));
       q.setAttribute('ip', new T.InstancedBufferAttribute(this.fp, 4).setUsage(T.DynamicDrawUsage));
       q.setAttribute('ic', new T.InstancedBufferAttribute(this.fc, 3).setUsage(T.DynamicDrawUsage));
       q.instanceCount = 0;
@@ -562,10 +566,12 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
             transparent: true,
             depthWrite: false,
             blending: T.AdditiveBlending,
+            side: 2,
+            // ореол лежит в плоскости лампы и повторяет её очертания: ip место и поле вокруг, ir вправо и полуширина, iu вверх и полувысота
             vertexShader:
-              'attribute vec4 ip;attribute vec3 ic;varying vec2 q;varying vec3 c;void main(){q=position.xy*2.;c=ic;vec4 p=viewMatrix*vec4(ip.xyz,1.);p.xyz-=normalize(p.xyz)*.35;p.xy+=position.xy*ip.w*vec2(1.7,1.);gl_Position=projectionMatrix*p;}',
+              'attribute vec4 ip,ir,iu;attribute vec3 ic;varying vec2 q,h;varying float m;varying vec3 c;void main(){h=vec2(ir.w,iu.w);m=ip.w;q=position.xy*2.*(h+m);c=ic;vec4 p=viewMatrix*vec4(ip.xyz+ir.xyz*q.x+iu.xyz*q.y,1.);p.xyz-=normalize(p.xyz)*.3;gl_Position=projectionMatrix*p;}',
             fragmentShader:
-              'varying vec2 q;varying vec3 c;void main(){float r=length(q);float a=pow(max(1.-r,0.),3.6)*.50+exp(-q.y*q.y*260.)*pow(max(1.-abs(q.x),0.),2.)*.30;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*a+mix(c,vec3(m),.42)*exp(-r*r*130.)*.75,1.);}',
+              'varying vec2 q,h;varying float m;varying vec3 c;void main(){float r=min(h.x,h.y)*.7;vec2 e=abs(q)-h+r;float d=max(length(max(e,0.))+min(max(e.x,e.y),0.)-r,0.)/m;gl_FragColor=vec4(c*pow(max(1.-d,0.),3.2),1.);}',
           }),
         ),
       );
@@ -847,7 +853,7 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
       let k = 0;
       if (nt > 0)
         for (const c of cars) {
-          if (!c || c.wr || c.hid || c.out || c.fan > 0 || k > 28) continue;
+          if (!c || c.wr || c.hid || c.out || c.fan > 0 || k > 85) continue;
           const V = vOf(c);
           if (!V || !V.root.visible) continue; // машина мигнула, и огни вместе с ней
           const dx = c.x - cam.position.x,
@@ -861,24 +867,35 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
               (c === P ? (inn ? 0 : Math.max(0, this.U.night.value - 0.45)) : nt) *
               (rear ? 1 : Math.min(1, 0.3 + D * 0.028)); // вблизи фары не слепят и не закрывают кузов
           if (w < 0.05) continue;
-          const q = this.lp(V);
-          for (let s = 1; s > -2; s -= 2) {
-            this.e
-              .set(s * (rear ? q[0] : (V.g.hl?.[0] ?? 0.64)), rear ? q[1] : (V.g.hl?.[1] ?? V.g.H * 0.53), rear ? (V.g.tl ? V.g.tl[2] - 0.05 : V.g.L[1]) : V.g.hl ? V.g.hl[2] + 0.08 : V.g.L[0] - 0.12)
-              .applyMatrix4(V.root.matrixWorld)
-              .toArray(this.fp, k * 4);
-            const br = c.brk > 0.1;
-            this.fp[k * 4 + 3] = rear ? (br ? 1.9 : 1.25) * Math.min(1, 0.46 + D * 0.022) + D * 0.013 : /* вблизи пятно меньше: иначе тёмная машина сзади вся красная */ Math.min(1.7, 0.3 + D * 0.045) + D * 0.016;
-            const C = rear ? (br ? CB : CR) : CF;
-            for (let j = 0; j < 3; j++) this.fc[k * 3 + j] = C[j] * w;
-            k++;
-          }
+          const Bx = !rear && V.podK > 0.5 ? [[V.g.pod[3], V.g.pod[4], V.g.pod[5], 0.09, 0.035]] : V.lampGlow ? V.lampGlow(rear) : [[0.64, V.g.H * 0.55, rear ? V.g.L[1] : V.g.L[0], 0.1, 0.04]], // открыты подъёмные фары: светят они
+            br = V.lpU ? V.lpU.lpM.value.y : c.brk > 0.1 ? 1 : 0,
+            E = V.root.matrixWorld.elements,
+            C = rear ? (br > 0.5 ? CB : CR) : CF,
+            // вблизи ореол еле виден, форму показывает сама лампа; вдали он растёт, чтобы машину было видно
+            I = w * (rear ? 0.07 + 0.07 * br : 0.09) * (1 + Math.min(3, D * 0.045)),
+            mg = (rear ? 0.05 + 0.04 * br : 0.08) + D * 0.0065;
+          for (const b of D > 45 ? Bx.slice(0, 2) : Bx)
+            for (let s = 1; s > (b[0] ? -2 : 0) && k < 96; s -= 2) {
+              this.e
+                .set(s * b[0], b[1], b[2] + (rear ? -0.03 : 0.03))
+                .applyMatrix4(V.root.matrixWorld)
+                .toArray(this.fp, k * 4);
+              this.fp[k * 4 + 3] = mg;
+              for (let j = 0; j < 3; j++) {
+                this.fr[k * 4 + j] = E[j];
+                this.fu[k * 4 + j] = E[4 + j];
+                this.fc[k * 3 + j] = C[j] * I;
+              }
+              this.fr[k * 4 + 3] = b[3];
+              this.fu[k * 4 + 3] = b[4];
+              k++;
+            }
         }
       const g = this.fl.geometry;
       g.instanceCount = k;
       this.fl.visible = k > 0;
       if (k) {
-        g.attributes.ip.needsUpdate = g.attributes.ic.needsUpdate = true;
+        for (const n of ['ip', 'ic', 'ir', 'iu']) g.attributes[n].needsUpdate = true;
       }
     }
     // хвосты

@@ -258,7 +258,7 @@ def polish(i, src=None, dst=None):
         if n: log.append(f'  матовая проволока: {n} граней')
     if len(i) > 1: liner(P, info, o.get('sill', 0))
     for op in o.get('after', []): OPS[op[0]](P, info, log, **op[1])
-    if len(i) > 1: shards(P, info, log); bury(P, info, log)
+    if len(i) > 1: patchy(P, info, log); shards(P, info, log); bury(P, info, log)
     if 'skin' in o: im = skin(P, info, im, o['skin'], log)
     save(dst or i, P, info, im)
     t = lambda l: sum(len(q['I']) for k, q in P.items() if k.startswith(f'L{l}_') and '_Zk' not in k)
@@ -286,6 +286,37 @@ def liner(P, info, sill=0):
             for h, r in ((h1, info['RA'][0]), (h0, info['RA'][1])): # поднятый угол скользит по дуге арки, а не въезжает в шину
                 g = up & (np.abs(Z - h) < r + .3); r0 = np.maximum(np.hypot(q[g, 1] - r, Z[g] - h), r + .085); Z[g] = h + np.sign(Z[g] - h) * np.maximum(np.abs(Z[g] - h), np.sqrt(np.maximum(r0 ** 2 - (Y[g] - r) ** 2, 0)))
             P[k] = {**P[k], 'P': np.stack([q[:, 0], Y, Z], 1).astype('f4')}
+
+
+def patchy(P, info, log):
+    """чёрные заплатки посреди краски: наружная грань лежит вровень с кузовом, но при сборке попала в изнанку. Возвращаем ей краску и гладкий свет соседей"""
+    from scipy.spatial import cKDTree
+    tot = 0
+    for l in (0, 1):
+        for sd in 'tlp':
+            W = {k: P.pop(k) for k in list(P) if re.search('_Zw_|_Zin_|_Zk', k)}; V = View(P, info, sd, l=l); P.update(W); N = V.N
+            inn = [j for j, k in enumerate(N) if k.endswith('_inner')]; pa = [j for j, k in enumerate(N) if k.endswith('_paint1')]; gl = [j for j, k in enumerate(N) if k.endswith('_glass')]
+            B, M = np.isin(V.A, inn), np.isin(V.A, pa); L, n = nd.label(B)
+            if not n or not pa: continue
+            G = V.cast([k for k in P if k.startswith(f'L{l}_Z') and k.endswith('_glass') and '_Zk' not in k])[0] > V.Z if l == 0 else np.zeros_like(M); ok = np.zeros(n + 1, bool)
+            for q, (sl, sz) in enumerate(zip(nd.find_objects(L), np.bincount(L.ravel(), minlength=n + 1)[1:]), 1):
+                if sz < 3 or sz > 2400: continue
+                t = tuple(slice(max(a.start - 8, 0), a.stop + 8) for a in sl); m = L[t] == q; r = nd.binary_dilation(m, iterations=2) & ~m; a = (M[t] & r).sum() / r.sum(); g = (G[t] & r & ~M[t]).sum() / r.sum()
+                if a < .75 and not (a > .4 and a + g > .85): continue
+                i = nd.distance_transform_edt(~M[t], return_distances=False, return_indices=True); ok[q] = np.median(np.abs(V.Z[t] - V.Z[t][i[0], i[1]])[m]) < .0035
+            ok = ok[L]
+            if not ok.any(): continue
+            T = cKDTree(np.concatenate([P[N[j]]['P'] for j in pa])); Nn = np.concatenate([P[N[j]]['N'] for j in pa])
+            for j in inn:
+                m = V.A == j; k = N[j]; q = P[k]; f = np.bincount(V.F[m & ok], minlength=len(q['I'])) > .5 * np.maximum(np.bincount(V.F[m], minlength=len(q['I'])), 1)
+                if not f.any(): continue
+                w = sub(q, f); r = sub(q, ~f); e, i = T.query(w['P'], k=4); nn = (Nn[i] / np.maximum(e, 1e-4)[..., None]).sum(1); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); w['N'] = nn.astype('f4')
+                I = w['I']; c = np.cross(w['P'][I[:, 1]] - w['P'][I[:, 0]], w['P'][I[:, 2]] - w['P'][I[:, 0]]); w['I'] = np.where((c * nn[I].mean(1)).sum(1)[:, None] < 0, I[:, ::-1], I)
+                if 'ao' in w: w['ao'] = np.maximum(w['ao'], .95)
+                if r is None: del P[k]
+                else: P[k] = r
+                put(P, re.sub('_inner$', '_paint1', k), w); tot += int(f.sum()) if l == 0 else 0
+    if tot: log.append(f'  чёрные заплатки в краске: {tot} граней снова крашеные')
 
 
 def bury(P, info, log):
@@ -827,5 +858,7 @@ if __name__ == '__main__':
     if A == ['all']: A = sorted(x[:-4] for x in os.listdir(f'{cario.G}/assets/cars') if x.endswith('.glb'))
     from concurrent.futures import ProcessPoolExecutor
     if K.get('out'): os.makedirs(K['out'], exist_ok=True)
+    for a in [a for a in A if len(a) == 1]: print(polish(a, None, f'{K["out"]}/{a}.glb' if K.get('out') else None), flush=True) # прежние лежат в одном cars.json: только по очереди
+    A = [a for a in A if len(a) > 1]
     with ProcessPoolExecutor(int(K.get('n', 3))) as p:
         for r in [p.submit(polish, a, None, f'{K["out"]}/{a}.glb' if K.get('out') else None) for a in A]: print(r.result(), flush=True)
