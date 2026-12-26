@@ -2343,36 +2343,21 @@ function lobby(dt) {
   if (me.parentNode !== box) box.append(me);
   tag(me, P, pv.g.H, myName() || 'Ты', NET.rdy);
 }
-// имена друзей над машинами в гонке: сколько до них метров и что они сказали
+// имена друзей над машинами в гонке: сколько до них метров и что они сказали. Рисуют их приборы (Hud.tags), здесь только слова
 function raceTags() {
   if (!CUR?.net || st == 'menu') return;
-  const box = $('names');
   if (cc.lb?.parentNode) cc.lb.remove();
   let lead = P.dist;
   for (const f of NET.F) {
     const c = f.car;
     if (!c) continue;
-    if (!f.lb) {
-      f.lb = document.createElement('div');
-    }
-    if (f.lb.parentNode !== box) box.append(f.lb);
-    if (c.hid || c.out || st == 'finish') {
-      f.lb.style.display = 'none';
-      continue;
-    }
+    if (f.lb?.parentNode) f.lb.remove();
+    if (c.hid || c.out || st == 'finish') continue;
     lead = Math.max(lead, c.dist);
     const g = c.dist - P.dist,
       D = Math.hypot(c.x - P.x, c.z - P.z),
       say = f.sy && f.sy[1] > U.time.value ? f.sy[0] : null;
-    tag(
-      f.lb,
-      c,
-      CARS[clamp(f.fp?.car | 0, 0, CARS.length - 1)].g.H,
-      say ? NET.name(f) + ': ' + say : NET.name(f) + (D > 18 ? '  ' + (g > 0 ? '+' : '−') + Math.round(Math.abs(g)) + ' м' : ''),
-      0,
-    );
-    f.lb.className = 'rt';
-    if (D > 420) f.lb.style.display = 'none';
+    c.nm = say ? NET.name(f) + ': ' + say : NET.name(f) + (D > 18 ? '  ' + (g > 0 ? '+' : '−') + Math.round(Math.abs(g)) + ' м' : '');
   }
   // отставшему немного помогает мотор, чтобы ехать рядом, а не в разных концах города
   {
@@ -6000,6 +5985,15 @@ function boardRows() {
     };
   });
 }
+// первые трое (в дуэли и вдвоём в комнате двое) стоят на ступенях со своими машинами, остальные строками ниже
+function podium(L) {
+  const R = ranking(),
+    pod = L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], ok: r.L[2] == 'готов', me: r.me, pic: FCS.pic(R[i]) }));
+  if (bestR && pod.some(q => q.me)) L.push({ L: ['Твой лучший круг', fmt(bestR)] });
+  // таблица короткая: рядом видно, как прошёл сам заезд
+  if (L.length < 3) L.push({ L: ['Максимальная скорость', Math.round(RUN.top) + ' км/ч'] }, ...(RUN.kill ? [{ L: ['Соперников разбито', RUN.kill] }] : []));
+  return [L, pod];
+}
 // итоги в комнате живые: кто доехал позже, получает своё настоящее время, и таблица у всех одна и та же
 let nbK = '',
   nbT = 0;
@@ -6014,7 +6008,7 @@ function netBoard(dt) {
   nbK = k;
   fin.t = t;
   $('over').querySelector('.x-name').textContent = t;
-  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(L));
+  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(...podium(L)));
   if (!a) return;
   a.disabled = !NET.F.length;
   a.querySelector('.x-t').textContent = !NET.F.length ? 'Друзья вышли' : NET.rdy ? 'Ждём остальных' : 'Ещё раз';
@@ -6043,12 +6037,9 @@ function board() {
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
   else {
-    // первые трое стоят на ступенях со своими машинами, остальные строками ниже. В комнате все строками: таблица там живая (netBoard)
-    const L = boardRows(),
-      R = ranking();
-    if (!CUR?.net && L.length > 3) pod.push(...L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], me: r.me, pic: FCS.pic(R[i]) })));
+    const [L, D] = podium(boardRows());
     T_.push(...L);
-    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
+    pod.push(...D);
   }
   SC.board({
     title: fin.t,
@@ -6476,24 +6467,46 @@ function camUpdate(dt, snap) {
   } else if (st == 'finish') {
     // после финиша камера держится рядом с машиной и меняет ракурс, в кусты и стены не попадает
     cc.tvT -= dt;
-    if (cc.init != 1 || cc.tvT < 0) {
-      cc.shot = cc.init != 1 ? 0 : ((cc.shot || 0) + 1) % 4;
-      cc.init = 1;
-      cc.tvT = 4.6;
-      cc.tw = 0;
-      cc.ss = Math.random() < 0.5 ? 1 : -1;
-      post.first = true;
-    }
-    cc.tw += dt;
-    const L = 0, // крылья итогов стоят по обе стороны, машина остаётся посередине
-      q = [
+    const SH = [
         [2.55, 5.2, 0.55, 0.35, 46],
         [0.62, 5.6, 0.42, -0.1, 42],
         [1.9, 9.5, 3.4, 0.1, 44],
         [-0.5, 6.4, 1.1, 0.16, 40],
-      ][cc.shot],
-      a = c.yaw + cc.ss * (q[0] + q[3] * cc.tw * 0.55),
-      R = q[1] * (innerWidth > 860 ? 1.2 : 1) + (pv.g.L[0] - pv.g.L[1] - 4.8) * 0.6;
+      ],
+      an = (q, s, t) => c.yaw + s * (q[0] + q[3] * t * 0.55),
+      ra = q => q[1] * (innerWidth > 860 ? 1.2 : 1) + (pv.g.L[0] - pv.g.L[1] - 4.8) * 0.6,
+      // чужая машина между камерой и своей: такой ракурс не берём
+      shut = (q, s, t) => {
+        const dx = -Math.sin(an(q, s, t)),
+          dz = -Math.cos(an(q, s, t)),
+          l = ra(q);
+        for (const o of [...(PL?.cars || []), ...(PL?.parked || []).filter(e => !e.off), ...riv]) {
+          if (o === c || o.hid || o.out) continue;
+          const x = o.x - c.x + dx * l,
+            z = o.z - c.z + dz * l,
+            f = x * dx + z * dz;
+          if (f > -3 && f < l - 1.6 && Math.abs(x * dz - z * dx) < 2.3) return true;
+        }
+        return false;
+      };
+    cc.shT = cc.init == 1 && shut(SH[cc.shot], cc.ss, cc.tw) ? (cc.shT || 0) + dt : 0;
+    if (cc.init != 1 || cc.tvT < 0 || (cc.shT > 0.12 && cc.tw > 1.2)) {
+      cc.shot = cc.init != 1 ? 0 : ((cc.shot || 0) + 1) % 4;
+      cc.ss = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < 8 && shut(SH[cc.shot], cc.ss, 0); i++) {
+        cc.ss = -cc.ss;
+        if (i % 2) cc.shot = (cc.shot + 1) % 4;
+      }
+      cc.init = 1;
+      cc.tvT = 4.6;
+      cc.tw = cc.shT = 0;
+      post.first = true;
+    }
+    cc.tw += dt;
+    const L = 0, // крылья итогов стоят по обе стороны, машина остаётся посередине
+      q = SH[cc.shot],
+      a = an(q, cc.ss, cc.tw),
+      R = ra(q);
     cam.position.set(c.x + Math.sin(a) * R, y + q[2] + (pv.g.H - 1.1) * 0.4, c.z + Math.cos(a) * R);
     cam.position.y = Math.max(cam.position.y, W.hAt(cam.position.x, cam.position.z) + 0.4);
     camIn(cam.position);

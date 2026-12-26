@@ -31,8 +31,8 @@
     if (m == 0) {
       const P = g.P, before = g.riv.filter(c => c.fin != null && c.fin < P.fin).length + 1;
       is('Гонка: место равно числу пришедших раньше', f.t, before == 1 ? 'Победа' : before + '-е место');
-      const T2 = [...document.querySelectorAll('#over .x-res > div')].map(d => d.textContent); say('таблица: ' + T2.join(' / ')); is('Гонка: строк в таблице', T2.length, g.riv.length + 1);
-      is('Гонка: ты в таблице на своём месте', [...document.querySelectorAll('#over .x-res > div')].findIndex(d => d.classList.contains('me')) + 1, before);
+      const T2 = [...document.querySelectorAll('#over .x-pod > div, #over .x-res > div:not(.x-pod, .kv)')].map(d => d.textContent); say('таблица: ' + T2.join(' / ')); is('Гонка: строк в таблице', T2.length, g.riv.length + 1);
+      is('Гонка: ты в таблице на своём месте', [...document.querySelectorAll('#over .x-pod > div, #over .x-res > div:not(.x-pod, .kv)')].findIndex(d => d.classList.contains('me')) + 1, before);
     }
   }
   if (what == 'stay' || what == 'back') for (const m of L) {
