@@ -12,7 +12,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
-import { forkAt, forkTy, lane, midAt, onFork } from './forks.js';
+import { beside, forkAt, forkTy, lane, midAt, onFork, put } from './forks.js';
 import { LANDN, LANDS } from './lands.js';
 import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
@@ -2887,7 +2887,7 @@ function modeStep(dt) {
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
-        c.place(at, trk.line[i]);
+        put(c, at, beside(trk, P, at), trk.line[i]);
         c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
         if (hu) appear(c);
@@ -3209,7 +3209,7 @@ function reset() {
   const s = P.dist,
     f = frame(trk, s),
     o = clamp(P.d, -3, 3);
-  P.place(s, o);
+  put(P, s, P.d, o);
   P.gear = 2;
   const v0 = 12;
   P.vx = Math.sin(P.yaw) * v0;
@@ -4182,7 +4182,7 @@ function respawn() {
   P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
-  P.place(P.dist, clamp(trk.line[i], -4, 4));
+  put(P, P.dist, P.d, clamp(trk.line[i], -4, 4));
   P.nos = nos;
   const v0 = trk.v[i] * 0.5;
   P.gear = v0 > 28 ? 3 : 2;

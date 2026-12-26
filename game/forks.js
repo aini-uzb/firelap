@@ -120,6 +120,21 @@ export function along(T, s0, d0, s1, m, tg, k = 1, e = 0) {
   }
   return cl(d0 * k + e, -H + m, H - m);
 }
+// вернуть машину на дорогу (сброс, после аварии, подмога полиции): кто был на второй дороге, на ней и остаётся. d где была, o место на главной
+export function put(c, s, d, o) {
+  const T = c.T,
+    k = lane(T, s, d),
+    F = k && forkAt(T, s);
+  c.place(s, k ? k + F.line[Math.floor((((s % T.L) + T.L) % T.L) / T.ds) % T.N] : o);
+  if (!k) return;
+  c.yaw += Math.atan((midAt(T, F, s + 3) - midAt(T, F, s - 3)) / 6);
+  c.fk = { F, on: true };
+}
+// середина той же второй дороги, по которой едет p, в метре s. Или 0
+export const beside = (T, p, s) => {
+  const F = T.forks && forkAt(T, p.s);
+  return F && lane(T, p.s, p.d) && forkAt(T, s) == F ? midAt(T, F, s) : 0;
+};
 // собрать развилки карты. vmax(кривизна) даёт скорость поворота, как у главной дороги
 export function makeForks(D, T, wl, wr) {
   if (!D.forks?.length) return;

@@ -1,6 +1,6 @@
 import { buildCityMap, base as gridBase, ROUTE, HW } from './grid.js';
 import { LANDS, pathOf, profile, within, zones } from './lands.js';
-import { makeForks, forkSpeeds, forkStep, forkWall, forkAt, midAt, onFork, mouth, level } from './forks.js';
+import { makeForks, forkSpeeds, forkStep, forkWall, forkAt, midAt, onFork, mouth, level, put } from './forks.js';
 import { noise, rng } from './noise.js';
 // Трасса, физика и соперники. Без зависимостей от графики.
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -1584,7 +1584,7 @@ export class Rival {
       this.fixed = true;
       this.ghost = 2;
       const i = Math.floor(this.s / T.ds) % T.N;
-      this.place(this.dist, T.line[i]);
+      put(this, this.dist, this.d, T.line[i]);
       this.alt = this.air = this.va = this.rp = 0;
       this.v = T.v[i] * 0.5 * this.edge ** 2;
     }
