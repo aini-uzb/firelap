@@ -275,7 +275,7 @@ export function viaduct(B, q, hAt, solid, M4) {
   const key = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150),
     raw = (x, z) => B.set(0, 0, 0, 0, key(x, z)),
     edge = q.edge ?? 0x25f0dc;
-const W = 7.4,
+  const W = 7.4,
     D = -1.25,
     n = Math.round((q.half * 2) / 10),
     hs = u => q.y + q.up * (1 - Math.pow(clamp((Math.abs(u) - 70) / (q.half - 70), 0, 1), 1.6)) + 0.4,
@@ -304,7 +304,7 @@ const W = 7.4,
     if (i % 3 || Math.abs(u0) < 27) continue;
     const g = pt(u0, 0, 0),
       h0 = hAt(g[0], g[2]);
-    if (y0 - h0 < 3.4) continue;
+    if (y0 - h0 < 3.4 || (q.free && !q.free(g[0], g[2]))) continue; // free: опора не на дороге развилки
     B.set(g[0], 0, g[2], q.ry - Math.PI / 2, key(m[0], m[2]));
     B.box(-0.9, 0.9, y0 + D - 1.1, y0 + D, -4.9, 4.9, 0xb4aea2, CON);
     for (const e of [-3.4, 3.4]) {

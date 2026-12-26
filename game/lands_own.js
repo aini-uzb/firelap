@@ -292,5 +292,5 @@ export function own({ LES, noise, ridge, cl, ss, mix, bump, line, poly, pit, mid
       [0, -1130, 130],
     ],
   };
-  return { lands, order: ['tash', 'fan'] };
+  return { lands, order: ['tash', 'fan', 'dry'] };
 }
