@@ -12,7 +12,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
-import { LANDN } from './lands.js';
+import { LANDN, LANDS } from './lands.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
@@ -154,12 +154,13 @@ if (!store.get('v10', 0)) {
   store.set('v10', 1);
 }
 {
-  const q = /check.*[?&]map=(\d)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
+  const q = /check.*[?&]map=(\d+)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
   if (q && !sessionStorage.getItem('pk_go')) OPT.map = +q[1];
 }
-if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
+if (!(OPT.map == 0 || LANDN[OPT.map])) OPT.map = 0;
 const CITY = OPT.map == 0,
   LAND = LANDN[OPT.map], // имя открытой карты из lands.js
+  KIN = LAND && LANDS[LAND].kin, // чьи у неё деревья и поверхности: у короткого кольца и новой карты взяты у готовой
   KB = CITY ? 'bestG' : LAND == 'les' ? 'best3' : 'best_' + LAND, // best2 и ghost2 остались от прежней короткой лесной трассы
   KG = CITY ? 'ghostG' : LAND == 'les' ? 'ghost3' : 'ghost_' + LAND;
 if (!store.get('v12', 0)) {
@@ -500,7 +501,7 @@ async function boot() {
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
-  const TREES = LAND && LAND != 'les' ? '_' + LAND : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
+  const TREES = KIN && KIN != 'les' ? '_' + KIN : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
   const L = {
     grass: ['grass.jpg'],
     gravel: ['gravel.jpg'],
@@ -528,8 +529,8 @@ async function boot() {
     bark_oak: ['bark_oak.jpg'],
     bark_birch: ['bark_birch.jpg'],
     bark_pine: ['bark_pine.jpg'],
-    ...(LAND == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
-    ...(LAND == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
+    ...(KIN == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
+    ...(KIN == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
   };
   {
     const c = CARS.find(c => c.id == OPT.main) || CARS[OPT.car];
@@ -541,7 +542,7 @@ async function boot() {
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : LAND, 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : KIN, 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
@@ -2059,7 +2060,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: [0, 1, 2, 3], laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: LANDN.flatMap((q, i) => (!i || q ? [i] : [])), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2111,6 +2112,8 @@ const NET = new Net({
     f.lb?.remove();
   },
   remap(m, code) {
+    // у хозяина игра новее и карты с таким номером у нас нет: не зацикливаемся на перезагрузке, а говорим как есть
+    if (m && !LANDN[m]) return void (NET.quit(), hint('У друга новее версия игры: этой карты у тебя нет. Обнови игру', 6), netUI());
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}
@@ -3005,7 +3008,7 @@ function mode(m, again) {
   }
 }
 // витрина: машина одна на солнечном участке
-const SHOW = CITY ? 7187.8 : { les: 404, sea: 330, red: 330 }[LAND];
+const SHOW = CITY ? 7187.8 : (LANDS[LAND].show ?? { les: 404, sea: 330, red: 330 }[KIN]);
 function toMenu() {
   st = 'menu';
   TUT?.hide();

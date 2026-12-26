@@ -537,7 +537,7 @@ export async function buildLand(trk, A, Q) {
     );
   // ---------- вода
   {
-    const wide = D.id == 'sea' ? 4 : 2, // у моря до самого горизонта
+    const wide = D.kin == 'sea' ? 4 : 2, // у моря до самого горизонта
       g = new T.PlaneGeometry(sx * wide, sz * wide, 24, 24).rotateX(-Math.PI / 2).translate(CX, SEA, CZ),
       o = add(new T.Mesh(g, MT.water), 0, 1);
     o.frustumCulled = false;
@@ -649,7 +649,7 @@ export async function buildLand(trk, A, Q) {
     add,
     S,
     // у моря хвоя тёмная, а не салатовая; в каньоне листва сухая
-    leaf: { sea: { k: 'Sea', c: '.66,.74,.84', t: '.070,.092,.022' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.id],
+    leaf: { sea: { k: 'Sea', c: '.66,.74,.84', t: '.070,.092,.022' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.kin],
   });
   await pause();
   const hm = hamlet({ S, add, inst, split, cells, trk, F, G, A, Q, D, MT, at, solid, hAt, dAt, farD, upAt, BR, plan, zone: trk.zone, K, kc, conc, adQ: st.adQ, adM: st.adM });

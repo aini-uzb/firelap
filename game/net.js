@@ -114,7 +114,7 @@ export class Net {
       this.hp = h.peer;
       this.peers();
       const m = h.presence.set?.map;
-      if (m != null && m != this.cb.map()) this.cb.remap(Math.max(0, Math.min(3, m | 0)), code);
+      if (m != null && m != this.cb.map()) this.cb.remap(m | 0, code);
     });
   }
   async run(f) {
@@ -233,7 +233,7 @@ export class Net {
     // хозяин поставил то, о чём просили: дальше снова показываем, как у него
     if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
-    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(Math.max(0, Math.min(3, p.set.map | 0)), this.code);
+    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
     this.cb.pay?.(f, p);
     {
       const m = p.m;

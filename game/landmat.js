@@ -33,7 +33,7 @@ const LOOK = {
 export function landMats(A, D, F, L, TUN = []) {
   const P = LOOK[D.look || 'les'],
     red = D.look == 'red',
-    lay = layers(D.id, D.lay),
+    lay = layers(D.kin, D.lay),
     { asph, asp2, lawn, soil, mead, need, leaf, mrok, grav, pebb, farr } = lay,
     holes = D.tunnels.length > 0, // у входа в тоннель в земле дыра: в картинке высот там стоит -2
     // дыра только на высоту портала: скала над ним остаётся
@@ -144,7 +144,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
       fp:
         (k == 'R' ? '#define RING\n' : '') +
         `uniform sampler2D tN,uM,uK;uniform highp sampler2D uF;uniform vec4 uRn;varying vec4 vR;varying vec3 vW,vGn;vec3 gN=vec3(0.,1.,0.),gT=vec3(0.);vec2 gM=vec2(0.);float gR=.96,gH=0.,gK=0.;` +
-        (RICH ? groundWords(D.id) + AXES : 'uniform sampler2D tG;') +
+        (RICH ? groundWords(D.kin) + AXES : 'uniform sampler2D tG;') +
         TRAIL +
         BUMP +
         MEAD +
@@ -180,7 +180,7 @@ vec3 tileP(){vec2 g=position.xz,q=iT.xy+g*iT.z;float m=smoothstep(iT.w*.75,iT.w,
       'varying vec4 vR;varying vec3 vW;uniform float uWet,uNight;float tLp=0.,rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
       RAINU +
       (LOW ? 'vec3 cshP;' : CSH) +
-      (RICH ? BUMP + groundWords(D.id) + AXES + ASPHR : ASPH + 'float lq(float x,float c,float w,float p){return 1.-smoothstep(w,w+max(p*1.1,.012),abs(x-c));}') +
+      (RICH ? BUMP + groundWords(D.kin) + AXES + ASPHR : ASPH + 'float lq(float x,float c,float w,float p){return 1.-smoothstep(w,w+max(p*1.1,.012),abs(x-c));}') +
       EDGE,
     f: [
       [

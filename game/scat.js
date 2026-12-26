@@ -126,7 +126,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
     tSc = { value: tex(0, T.RGBA_BPTC_Format, 1) },
     tSn = { value: tex(one * H.layers, T.RED_GREEN_RGTC2_Format, 0) };
   // ---------- материалы
-  const { mrok } = layers(D.id, D.lay),
+  const { mrok } = layers(D.kin, D.lay),
     vp = 'attribute vec2 aL;varying vec2 vSu;varying vec3 vSw,vSn,vSk;',
     vert = '{mat4 m_=modelMatrix*instanceMatrix;vec4 w_=m_*vec4(transformed,1.);vSu=uv;vSw=w_.xyz;vSn=mat3(m_)*normal;vSk=vec3(aL,position.y*length(instanceMatrix[1].xyz));}',
     fp = 'uniform sampler2D tN;uniform highp sampler2DArray tSc,tSn;uniform vec4 uRn;varying vec2 vSu;varying vec3 vSw,vSn,vSk;vec3 gS=vec3(0.,1.,0.);float gSr=.9;',
@@ -140,7 +140,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
       u: groundU({ ...u }),
       vp,
       v: [['#include <begin_vertex>', '#include <begin_vertex>\n' + vert]],
-      fp: fp + groundWords(D.id),
+      fp: fp + groundWords(D.kin),
       f: [
         [
           '#include <color_fragment>',
