@@ -358,7 +358,7 @@ export class Warn {
     }
     let left = LIM;
     // j угроза, как считать, номер способности. Ответ живёт до следующей проверки, время до удара тикает
-    const see = (j, k, x, z, f, now) => {
+    const see = (j, k, x, z, f, now, sure = 1) => {
       let w = W.get(j);
       if (!w) W.set(j, (w = { t: 0, n: 0, m: 0, on: 0, a: 9 }));
       w.see = this.at;
@@ -377,7 +377,7 @@ export class Warn {
           w.t = r;
           w.m = 0;
           w.n++;
-          if (w.n > 1 || r < 0.4) w.on = 1; // два ответа подряд: точно в тебя
+          if (w.n > sure || r < (sure > 1 ? 0.25 : 0.4)) w.on = 1; // два ответа подряд: точно в тебя
         } else {
           w.n = 0;
           w.m++;
@@ -391,7 +391,7 @@ export class Warn {
       if (p.c === P || !reach(p.x, p.z, (Math.max(p.v, p.fr ? 520 : 0) + v) * N * H)) continue;
       // не по тебе и летит прочь: не заденет
       if (p.tg !== P && (P.x - p.x) * Math.sin(p.h) + (P.z - p.z) * Math.cos(p.h) < -4 && !p.fr) continue;
-      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars, p.tg === P ? N : 27)); // летит в другого и заденет тебя по дороге: дальше секунды не угадать
+      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars, p.tg === P ? N : 27), 0, p.tg === P ? 1 : 2); // летит в другого и заденет тебя по дороге: дальше секунды не угадать
     }
     // ствол уже горит, снаряд вылетит через миг
     for (const q of A.q)
@@ -422,7 +422,7 @@ export class Warn {
         }), 1);
     }
     for (const z of A.zones)
-      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - this.up(z)) < 4.5) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r, z.t < 0 ? 1.6 : NEAR), 1);
+      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - this.up(z)) < 4.5) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r - Math.min(1.5, t * 2), z.t < 0 ? 1.6 : NEAR), 1);
     for (const w of A.walls)
       if (!(w.c === P && w.own > 0) && !w.did.has(P) && w.hp > 0 && w.L >= 1e9 && reach(w.x, w.z, R) && Math.abs(y - this.up(w)) < 2.6)
         see(w, 14, w.x, w.z, () => this.spot((q, t) => w.t + t > 0.25 && Math.abs((q.x - w.x) * w.tx + (q.z - w.z) * w.tz) < 2.4 && Math.abs((q.x - w.x) * w.tz - (q.z - w.z) * w.tx) < w.w + 0.7 && !(P.com > t)), 1);
@@ -437,7 +437,7 @@ export class Warn {
         g = z.to || { x: f.x + f.tz * z.d1, z: f.z - f.tx * z.d1, s, y: groundY(f, z.d1) };
         t0 = z.t0 - z.t;
       }
-      if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2, z.on ? NEAR : 1.6), 1);
+      if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2 - Math.min(1, t * 1.5), z.on ? NEAR : 1.6), 1);
     }
     for (const b of hk.belts?.() || []) {
       if (b.hit || P.br || (P.alt || 0) > 0.5) continue;

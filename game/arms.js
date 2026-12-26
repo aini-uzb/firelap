@@ -315,7 +315,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
     let z = null;
     // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
-    const soon = k < 3 && !c.me && tg?.me && Math.hypot(tg.x - c.x, tg.z - c.z) < 48 ? 0.26 : 0;
+    const soon = k < 3 && !c.me && tg?.me ? cl(0.26 - (Math.hypot(tg.x - c.x, tg.z - c.z) - 48) * 0.006, 0, 0.26) : 0; // полсекунды на ответ есть всегда
     const ct = this.cast(c, () => {
       if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.wait({ t: soon + i * 0.13, c, k, tg, back, soon });
       else if (soon) this.wait({ t: soon, c, k, tg, back, soon, vol: 1 });
@@ -387,7 +387,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         else this.ct.L = L;
       }
       const m = c.me || vis ? null : L.find(o => o.me),
-        soon = m && Math.hypot(m.x - c.x, m.z - c.z) < 60 ? 0.3 : 0; // в упор: сначала предупреждение, как у очереди
+        soon = m ? cl(0.3 - (Math.hypot(m.x - c.x, m.z - c.z) - 60) * 0.006, 0, 0.3) : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
         this.wait({
           t: soon + i * 0.07,
