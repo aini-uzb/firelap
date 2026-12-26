@@ -106,6 +106,18 @@
       await SCENE(async () => { g.P.arm = []; g.P.lapN = 2; g.P.wr = null; g.P.place(2 * g.trk.L - 6, 0); g.P.lapN = 2; g.P.dist = 2 * g.trk.L - 6; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; g.riv.forEach((c, i) => c.place(2 * g.trk.L - 30 - i * 40, 2)); for (let i = 0; i < 300 && g.st != 'finish'; i++) g.advance(1 / 60); step(70); await see('21_cherta', 1); step(60 * 7); await w(500); await see('22_itogi'); });
       window.__noin = 1; window.__auto = 0.95;
     },
+    // итоги каждого режима: ступени в гонке, дуэли, строки в остальных; у гонки ещё и место не из первых трёх с самым длинным именем
+    async itogi() {
+      const end = async (n, f, m) => { race(m); g.P.arm = []; g.riv.forEach((c, i) => (c.name = ['Абдурахмон М', 'Александр_Шт'][i] || c.name)); f(); for (let i = 0; i < 60 * 30 && $('over').hidden; i++) g.advance(1 / 60); await w(300); g.SC.skip?.(); step(60); await see(n); $('over').hidden = true; };
+      const line = (P_, R) => () => { const L = (g.OPT.mode ? 1 : 2) * g.trk.L; g.P.wr = null; g.riv.forEach((c, i) => c.place(L + R(i), ((i % 3) - 1) * 3)); step(2); g.P.place(L - P_, 0); g.P.lapN = g.OPT.mode ? 1 : 2; g.P.dist = L - P_; g.P.vx = Math.sin(g.P.yaw) * 45; g.P.vz = Math.cos(g.P.yaw) * 45; }, id = q => g.MODES.findIndex(m => m.id == q);
+      await SCENE(async () => {
+        await end('60_itogi_gonka1', line(6, i => -40 - i * 30), 0); await end('61_itogi_gonka5', line(60, i => (i < 4 ? 5 + i * 3 : -90 - i * 30)), 0);
+        await end('62_itogi_duel1', line(6, () => -80), id('duel')); await end('63_itogi_duel2', line(60, () => 5), id('duel'));
+        await end('64_itogi_vylet', () => { g.riv.forEach((c, i) => c.place(g.P.dist + 60 + i * 20, 0)); g.RUN.out = 0.05; }, id('elim'));
+        for (const q of ['smash', 'stunt', 'gates', 'hunt']) await end('65_itogi_' + q, () => { g.RUN.left = 0.05; g.RUN.kill = 3; }, id(q));
+      });
+      window.__noin = 1; window.__auto = 0.95;
+    },
     async kamery() { for (let i = 1; i < 4; i++) { g.setCam(i); set({ arm: [0, 5, 12], mag: 3 }); await see('25_kamera' + i); } g.setCam(0); step(5); },
     async pauza() { race(0); set(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await see('23_pauza'); $('pbook')?.click(); await w(400); await see('24_arsenal'); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); if (!$('over').hidden) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); step(5); },
     async rezhimy() { for (let m = 1; m < g.MODES.length; m++) { race(m); const id = g.MODES[m].id; if (id == 'stunt') { g.RUN.score = 12450; g.RUN.mult = 5; } if (id == 'elim') g.RUN.out = 4.2; if (id == 'gates') { g.RUN.gate = 12; g.RUN.left = 4.6; } if (id == 'hunt') step(60 * 14, () => (g.P.ghost = 1)); g.P.arm = [1, 5]; step(40); await see('3' + m + '_' + id); } },

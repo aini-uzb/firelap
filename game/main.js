@@ -5996,6 +5996,15 @@ function boardRows() {
     };
   });
 }
+// первые трое (в дуэли и вдвоём в комнате двое) стоят на ступенях со своими машинами, остальные строками ниже
+function podium(L) {
+  const R = ranking(),
+    pod = L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], ok: r.L[2] == 'готов', me: r.me, pic: FCS.pic(R[i]) }));
+  if (bestR && pod.some(q => q.me)) L.push({ L: ['Твой лучший круг', fmt(bestR)] });
+  // таблица короткая: рядом видно, как прошёл сам заезд
+  if (L.length < 3) L.push({ L: ['Максимальная скорость', Math.round(RUN.top) + ' км/ч'] }, ...(RUN.kill ? [{ L: ['Соперников разбито', RUN.kill] }] : []));
+  return [L, pod];
+}
 // итоги в комнате живые: кто доехал позже, получает своё настоящее время, и таблица у всех одна и та же
 let nbK = '',
   nbT = 0;
@@ -6010,7 +6019,7 @@ function netBoard(dt) {
   nbK = k;
   fin.t = t;
   $('over').querySelector('.x-name').textContent = t;
-  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(L));
+  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(...podium(L)));
   if (!a) return;
   a.disabled = !NET.F.length;
   a.querySelector('.x-t').textContent = !NET.F.length ? 'Друзья вышли' : NET.rdy ? 'Ждём остальных' : 'Ещё раз';
@@ -6039,12 +6048,9 @@ function board() {
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
   else {
-    // первые трое стоят на ступенях со своими машинами, остальные строками ниже. В комнате все строками: таблица там живая (netBoard)
-    const L = boardRows(),
-      R = ranking();
-    if (!CUR?.net && L.length > 3) pod.push(...L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], me: r.me, pic: FCS.pic(R[i]) })));
+    const [L, D] = podium(boardRows());
     T_.push(...L);
-    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
+    pod.push(...D);
   }
   SC.board({
     title: fin.t,

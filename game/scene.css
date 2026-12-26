@@ -49,6 +49,12 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-pod.x-pod .p1 { --l: #ffc83c; --s: 9.6rem; order: 2; background: linear-gradient(180deg, rgba(255, 190, 60, 0.34), rgba(80, 40, 20, 0.1)); }
 .x-pod.x-pod .p2 { order: 1; }
 .x-pod.x-pod .p3 { --l: #ff9a5c; --s: 7.4rem; order: 3; }
+.x-pod.x-pod.two { grid-template-columns: 1.12fr 1fr; gap: 1rem; padding: 0 2.4rem; height: 19.6rem; }
+.x-pod.x-pod.two > div { order: 0; }
+.x-pod.x-pod.two .p1 { --s: 9.2rem; }
+.x-pod.x-pod.two .p2 { --s: 7.6rem; }
+.x-pod.x-pod.two canvas { width: 100%; }
+.x-pod.x-pod .ok small { color: #6dffb0; font-weight: 800; }
 .x-pod.x-pod .me { background: linear-gradient(180deg, rgba(168, 64, 255, 0.85), rgba(255, 60, 240, 0.16)); }
 .x-pod canvas { position: absolute; left: 50%; bottom: calc(100% - 1.1rem); width: 104%; height: auto; transform: translateX(-50%); filter: drop-shadow(0 0.6rem 0.7rem rgba(6, 2, 20, 0.75)); }
 .x-pod.x-pod b { font: 900 3.6rem/0.9 var(--geo); color: #fff; }
