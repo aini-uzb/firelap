@@ -1,9 +1,10 @@
 """Конструктор ламп: стекло, корпус со стенками, световоды, линзы, чаши отражателей строятся по поверхности самой машины, одинаково для вида вблизи (L0), соперника (L1) и дали (L2).
 Место на лампе задаётся двумя числами: |x| и y в метрах (как в game/lamps*.js); глубина d в метрах внутрь от стекла. Как пользоваться: lamp4.py"""
-import os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inspect, os, re, struct, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np, cv2, cario
 from scipy.spatial import Delaunay
 from cario import sub, tris, mid, area, pieces
+exec(inspect.getsource(cario.raster).replace('0x4000', '0'), cario.__dict__) # короткая работа с обычным приоритетом, иначе ждёт минутами, когда компьютер занят
 HERE = os.path.dirname(os.path.abspath(__file__)); BASE = f'{HERE}/out/base4'
 COL = dict(gloss=(.02, .02, .022), chrome=(.6, .6, .62), trim=(.02, .02, .022), metal=(.3, .3, .32), accent=(.04, .03, .03)); SC = 2000 # точек на метр при работе с очертаниями
 def rr(x0, x1, y0, y1, r=.01, n=6): # прямоугольник со скруглением
@@ -54,6 +55,10 @@ class Build:
     def __init__(s, i, src=None):
         s.i = i; s.P, s.info, s.im = cario.load(src or f'{BASE}/{i}.glb'); s.log = []; s.pan = ''; s.rear = 0; s.lods = (0, 1, 2); s.mir = 1; s.sk = {}; s.R, s.F, s.opt = [], [], {}; s.n0 = s.count()
     def count(s): return [sum(len(q['I']) for k, q in s.P.items() if k[1] == str(l) and '_Zk' not in k) for l in (0, 1, 2)]
+    def center(s, a, k=0):
+        """кузов стоит в модели чуть боком: сдвиг a и поворот k (метр на метр), колёса и обвес на месте"""
+        for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p
+        s.log.append(f'кузов поставлен ровно: сдвиг {a * 1000:.1f} мм, поворот {k * 57.3:.2f}°')
     # ---- убрать старое
     def rm(s, m, box, by='mid', to=None, col=None, pan=None, lods=(0, 1, 2), rgb=None, tol=.06, n=None, side=0, near=None):
         """грани материала m (выражение: 'brake|lensr', с панелью 'u_brake') внутри рамки: |x| от до, y от до, z от до. by piece: кусок целиком внутри рамки; to: не убрать, а перевести в другой вид"""
@@ -97,7 +102,7 @@ class Build:
         k = (l, s.rear); d = .005
         if k not in s.sk:
             ks = [q for q in s.P if re.match(f'L{l}_Z([a-z]?)_', q) and not re.search('_Z[yf]_|_(lens|lensr|lenso|brake|head|glass|signal)$', q)]; D = cario.raster(s.P, ks, ax=(0, 1, 2), sg=-1 if s.rear else 1, x0=0, x1=1.2, y0=0, y1=1.4, d=d, near=-99)[0]; s.sk[k] = cv2.dilate(np.where(D > -5, D, -9).astype('f4'), np.ones((3, 3), 'u1'))
-        D = s.sk[k]; X = np.asarray(X); i = np.clip((X[:, 1] / d).astype(int), 0, D.shape[0] - 1); j = np.clip((np.abs(X[:, 0]) / d).astype(int), 0, D.shape[1] - 1); w = -1. if s.rear else 1.; g = D[i, j] - w * zf(X) + .003; return np.where(g > .06, 0, np.clip(g, 0, .03)) if len(g) else 0.
+        D = s.sk[k]; X = np.asarray(X); i = np.clip((X[:, 1] / d).astype(int), 0, D.shape[0] - 1); j = np.clip((np.abs(X[:, 0]) / d).astype(int), 0, D.shape[1] - 1); w = -1. if s.rear else 1.; g = D[i, j] - w * zf(X) + .003; return (np.where(g > .06, 0, np.clip(g, 0, .03)) if l == 1 else np.where(g > .09, 0, np.clip(g, 0, .06))) if len(g) else 0.
     def lift(s, l, V, zf):
         """выдвигает точки V вместе с лампой, одинаково для стекла и всего, что под ним"""
         if l: e = s.shift(l, V[:, :2], zf); V = V.copy(); V[:, 2] += (-1. if s.rear else 1.) * e
@@ -110,7 +115,7 @@ class Build:
     def sheet(s, mat, poly, zf, d=0., step=.012, col=None, lods=None, sx=1., sy=1., hole=(), ao=.95, far=.003, pan=None, flip=0):
         """лист по поверхности, обрезанный по очертанию poly; hole вырезы; sx sy во сколько раз реже точки вдоль осей"""
         for l in s.lod(lods):
-            h = step * (1, 2.2, 5)[l]; S = np.array([sx, sy]); B = [resample(ccw(poly) / S, h)] + [resample(ccw(q) / S, h) for q in hole]; lo, hi = B[0].min(0), B[0].max(0); g = np.stack(np.meshgrid(np.arange(lo[0] + h / 2, hi[0], h), np.arange(lo[1] + h / 2, hi[1], h * .87)), -1); g[1::2, :, 0] += h / 2; g = g.reshape(-1, 2)
+            h = step * (1, 2.2, 5)[l]; S = np.array([sx, sy]); h = min(h, np.linalg.norm(np.diff(np.array(poly) / S, axis=0), axis=1).sum() / 12); B = [resample(ccw(poly) / S, h)] + [resample(ccw(q) / S, h) for q in hole]; lo, hi = B[0].min(0), B[0].max(0); g = np.stack(np.meshgrid(np.arange(lo[0] + h / 2, hi[0], h), np.arange(lo[1] + h / 2, hi[1], h * .87)), -1); g[1::2, :, 0] += h / 2; g = g.reshape(-1, 2)
             on = inside(B[0], g)
             for q in B[1:]: on &= ~inside(q, g)
             g = g[on]; E = np.concatenate(B)
@@ -123,12 +128,13 @@ class Build:
         for l in s.lod(lods):
             P = ccw(poly) if closed else np.array(poly, 'f8'); P = resample(P, step * (1, 2.2, 5)[l], closed); n = len(P); t = np.roll(P, -1, 0) - np.roll(P, 1, 0) if closed else np.gradient(P, axis=0); m = np.stack([-t[:, 1], t[:, 0]], 1); m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9); m = -m if out else m
             a, b = s.frame(P, zf, d0)[0], s.frame(P, zf, d1)[0]; N = np.concatenate([m, np.zeros((n, 1))], 1); i = np.arange(n if closed else n - 1); j = (i + 1) % n; s.put(l, mat, s.lift(l, np.concatenate([a, b]), zf), np.concatenate([N, N]), np.concatenate([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1)]), col, ao, pan)
-    def tube(s, mat, path, zf, d=0., r=.004, h=None, closed=0, n=5, step=.008, col=None, lods=(0, 1), flat=0, ao=.95, pan=None):
+    def tube(s, mat, path, zf, d=0., r=.004, h=None, closed=0, n=5, step=.008, col=None, lods=None, flat=0, ao=.95, pan=None):
         """световод: полукруглая жилка (flat=1 плоская полоса с ребром) вдоль пути, r полуширина, h высота над глубиной d"""
-        h = r if h is None else h
+        h = r if h is None else h; lods = lods or ((0, 1, 2) if mat in ('head', 'brake') else (0, 1))
         for l in s.lod(lods):
             P = resample(path, step * (1, 2.2, 5)[l], closed); m = len(P); C, N = s.frame(P, zf, d); t = np.roll(C, -1, 0) - np.roll(C, 1, 0) if closed else np.gradient(C, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9); b = np.cross(t, N); b /= np.linalg.norm(b, axis=1, keepdims=True); k = n if l == 0 else 3
-            if flat: pr = [(-r, 0, -1, .1), (-r, h, -1, .1), (-r, h, 0, 1), (r, h, 0, 1), (r, h, 1, .1), (r, 0, 1, .1)]; seg = [(0, 1), (2, 3), (4, 5)]
+            if l == 2: pr = [(-r, h, 0, 1), (r, h, 0, 1)]; seg = [(0, 1)]
+            elif flat: pr = [(-r, 0, -1, .1), (-r, h, -1, .1), (-r, h, 0, 1), (r, h, 0, 1), (r, h, 1, .1), (r, 0, 1, .1)]; seg = [(0, 1), (2, 3), (4, 5)]
             else: a = np.linspace(0, np.pi, k + 1); pr = [(-r * np.cos(q), h * np.sin(q), -np.cos(q), np.sin(q) + 1e-3) for q in a]; seg = [(q, q + 1) for q in range(k)]
             V = np.concatenate([C + b * u + N * v for u, v, _, _ in pr]); M = np.concatenate([b * u + N * v for _, _, u, v in pr]); i = np.arange(m if closed else m - 1); j = (i + 1) % m; T = [np.stack([i + p * m, j + p * m, j + q * m], 1) for p, q in seg] + [np.stack([i + p * m, j + q * m, i + q * m], 1) for p, q in seg]; s.put(l, mat, s.lift(l, V, zf), M, np.concatenate(T), col, ao, pan)
     def bowl(s, mat, x, y, rs, ds, zf, col=None, n=40, lods=(0, 1), ry=None, sq=None, flut=0, ao=.9, pan=None, a=(0, 2 * np.pi), z=None):
@@ -140,9 +146,22 @@ class Build:
             du = np.gradient(V, axis=0) if m > 1 else V; dv = (np.roll(V, -1, 1) - np.roll(V, 1, 1)) if full else np.gradient(V, axis=1); dv[0 if R[0] < 1e-6 else slice(0, 0)] = 0; N = np.cross(du, dv); N = N * np.sign((N * np.array([0, 0, -w])).sum(-1, keepdims=True) + 1e-12)
             if R[-1] < 1e-6: N[-1] = [0, 0, -w]
             if R[0] < 1e-6: N[0] = [0, 0, -w]
-            i, j = np.meshgrid(np.arange(m - 1), np.arange(k if full else k - 1), indexing='ij'); i, j = i.ravel(), j.ravel(); j2 = (j + 1) % k; g = lambda p, q: p * k + q; s.put(l, mat, V.reshape(-1, 3) + (np.array([0, 0, -w]) * float(np.median(s.shift(l, V.reshape(-1, 3)[:, :2], (lambda Y: np.full(len(Y), z)) if z is not None else zf))) if l else 0), N.reshape(-1, 3), np.concatenate([np.stack([g(i, j), g(i, j2), g(i + 1, j2)], 1), np.stack([g(i, j), g(i + 1, j2), g(i + 1, j)], 1)]), col, ao, pan)
+            i, j = np.meshgrid(np.arange(m - 1), np.arange(k if full else k - 1), indexing='ij'); i, j = i.ravel(), j.ravel(); j2 = (j + 1) % k; g = lambda p, q: p * k + q; s.put(l, mat, V.reshape(-1, 3) + (np.array([0, 0, -w]) * float(np.percentile(s.shift(l, V.reshape(-1, 3)[:, :2], (lambda Y: np.full(len(Y), z)) if z is not None else zf), 50 if l == 1 else 92)) if l else 0), N.reshape(-1, 3), np.concatenate([np.stack([g(i, j), g(i, j2), g(i + 1, j2)], 1), np.stack([g(i, j), g(i + 1, j2), g(i + 1, j)], 1)]), col, ao, pan)
     def ball(s, mat, x, y, r, zf, d, h, n=36, m=6, col=None, lods=(0, 1, 2), ry=None, z=None, pan=None): # линза: выпуклая шапка радиуса r, край на глубине d, вершина на h ближе к нам
         t = np.linspace(0, 1, m + 1); s.bowl(mat, x, y, r * np.sin(t[::-1] * np.pi / 2), d - h * np.cos(t[::-1] * np.pi / 2), zf, col, n, lods, ry, z=z, pan=pan)
+    def clear(s, x, y, r, z0, z1, mats='(head|lens|lensr|chrome|gloss|trim|metal|accent|carbon|tex|inner|gap|signal|mirror)', ry=None, **k): # убрать всё, кроме краски, внутри трубы радиуса r
+        return s.rm(f'[a-z]?_{mats}', (0, 2, 0, 2, z0, z1), near=lambda c: (np.abs(c[:, 0]) - x) ** 2 + ((c[:, 1] - y) / ((ry or r) / r)) ** 2 < r * r, **k)
+    def eye(s, x, y, R, z, ring=0, w=.004, ball=0, depth=.045, bowl='chrome', col=None, glass=1, fire='l', low=1., bulge=.35, flut=0, rim=0, z2=None, rd=.002, dome=.008, glow=.22):
+        """круглая фара целиком: колпак, ободок света ring, чаша отражателя и линза ball. x y центр, R радиус колпака, z передняя кромка"""
+        s.rear = 0; zf = z if callable(z) else Flat(z); C = col or ((.62, .62, .64) if bowl == 'chrome' else (.016, .016, .018)); q = max(ball, R * .16)
+        if rim: s.bowl('gloss', x, y, [R + rim, R + rim, R + rim * .3, R], [.02, -.004, -.006, .002], zf, (.014, .014, .016), n=48, lods=(0, 1))
+        if bowl: t = np.linspace(0, 1, 7); s.bowl(bowl, x, y, R * .985 + (q * 1.08 - R * .985) * t, .004 + depth * (1 - (1 - t) ** 2), zf, C, n=44, flut=flut, lods=(0, 1))
+        if ring: s.tube('head', circ(x, y, ring, 56), zf, rd, w, w, closed=1, n=4, lods=(0, 1)); s.light('rd', x, y, ring, w * .95)
+        if ball: s.bowl('gloss', x, y, [ball * 1.12, ball * 1.12, ball], [depth + .004, depth - .008, depth - .004], zf, (.012, .012, .013), lods=(0,)); s.ball('head', x, y, ball, zf, depth, ball * bulge, lods=(0, 1))
+        if bowl == 'head': s.light('od', x, y, R * .9, glow)
+        if ball and fire: s.light('o' + fire, x, y, ball * .97, low)
+        if glass: s.ball('lens', x, y, R * .99, zf, .001, dome, n=44, m=4, lods=(0, 1))
+        if 2 in s.lods: s.sheet('head', circ(x, y, R, 14), zf, 0, lods=(2,), step=.02)
     def outline(s, keys, box, l='L0', rear=None, grow=0, close=.006, eps=.0012):
         """очертание того, что нарисовано деталями keys (вид прямо сзади или спереди)"""
         d = .0015; x0, x1, y0, y1 = box; rear = s.rear if rear is None else rear; ks = [k for k in s.P if re.fullmatch(f'{l}_Z{keys}', k)]; D = cario.raster(s.P, ks, ax=(0, 1, 2), sg=-1 if rear else 1, x0=x0, x1=x1, y0=y0, y1=y1, d=d, near=-99)[0]; m = (D > -5).astype('u1'); k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(close / d) + 1,) * 2); m = cv2.morphologyEx(np.pad(m, 20), cv2.MORPH_CLOSE, k)[20:-20, 20:-20]
