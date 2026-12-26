@@ -1873,6 +1873,7 @@ export class CarView {
       O = mode ? new Uint8Array(nv).fill(255) : null,
       C = mode == 2 ? new Uint8Array(nv * 4) : null,
       S = mode == 2 ? new Uint8Array(nv * 4) : null,
+      fine = mode == 2 && gr && !LOW ? new Uint8Array(nv) : null, // спицы сводим мельче кузова: в клетке 2 см диск с тонкими спицами заплывал в сплошной светлый круг
       Q = mode == 1 ? new Float32Array(nv * 2) : null,
       M4 = new T.Matrix4(),
       n3 = new T.Matrix3(),
@@ -1891,7 +1892,11 @@ export class CarView {
         c = m.color || new T.Color(0x222222);
       M4.multiplyMatrices(inv, o.matrixWorld);
       n3.getNormalMatrix(M4);
-      const E = M4.elements,
+      if (fine && /^L\d_sp[A-Z]_/.test(o.userData.k || '')) fine.fill(1, b, b + n);
+      // у дальнего колеса нет ни тени внутри обода, ни щелей между спицами: без темноты за спицами оно светлая тарелка
+      const wd = !C ? 0 : /^L\d_disc_/.test(o.userData.k || '') ? 2 : /^L\d_wheel_rimlip/.test(o.userData.k || '') ? 1 : 0,
+        W = wd && o.matrix.elements,
+        E = M4.elements,
         F = n3.elements,
         // метка лампы: 100 фара, 200 фонарь (без рисунка горят целиком), 130 и 230 соседняя поверхность, где светится только рисунок
         kd = m === this.head ? 100 : m === this.brk ? 200 : 0,
@@ -1901,7 +1906,9 @@ export class CarView {
         let q = src[j] * p.s + p.o,
           x = p.A[q] * p.k,
           y = p.A[q + 1] * p.k,
-          z = p.A[q + 2] * p.k;
+          z = p.A[q + 2] * p.k,
+          dk = 1;
+        if (wd) dk = wd == 2 ? 0.16 : Math.min(1, Math.max(0.1, (W[0] * x + W[4] * y + W[8] * z + W[12] - 0.08) / 0.05));
         P[d * 3] = E[0] * x + E[4] * y + E[8] * z + E[12];
         P[d * 3 + 1] = E[1] * x + E[5] * y + E[9] * z + E[13];
         P[d * 3 + 2] = E[2] * x + E[6] * y + E[10] * z + E[14];
@@ -1925,9 +1932,9 @@ export class CarView {
         }
         if (C) {
           q = cl ? src[j] * cl.s + cl.o : 0;
-          C[d * 4] = sq(c.r * (cl ? cl.A[q] * cl.k : 1));
-          C[d * 4 + 1] = sq(c.g * (cl ? cl.A[q + 1] * cl.k : 1));
-          C[d * 4 + 2] = sq(c.b * (cl ? cl.A[q + 2] * cl.k : 1));
+          C[d * 4] = sq(c.r * (cl ? cl.A[q] * cl.k : 1) * dk);
+          C[d * 4 + 1] = sq(c.g * (cl ? cl.A[q + 1] * cl.k : 1) * dk);
+          C[d * 4 + 2] = sq(c.b * (cl ? cl.A[q + 2] * cl.k : 1) * dk);
           S[d * 4] = (m.roughness ?? 0.6) * 255;
           S[d * 4 + 1] = (m.metalness ?? 0) * 255;
           S[d * 4 + 2] = kx ? (P[d * 3 + 2] > 0 ? (kx & 2 ? 130 : 0) : kx & 1 ? 230 : 0) : kd;
@@ -1945,9 +1952,10 @@ export class CarView {
         mp = new Uint32Array(nv),
         k = 1 / gr;
       for (let j = 0; j < nv; j++) {
-        const X = Math.round(P[j * 3] * k) + 400,
-          Y_ = Math.round(P[j * 3 + 1] * k) + 400,
-          Z = Math.round(P[j * 3 + 2] * k) + 800;
+        const e = fine?.[j] ? k * 2.75 : k,
+          X = Math.round(P[j * 3] * e) + (e > k ? 1424 : 400), // своя область ключей, чтобы спица не слилась с шиной
+          Y_ = Math.round(P[j * 3 + 1] * e) + 400,
+          Z = Math.round(P[j * 3 + 2] * e) + 800;
         let h = X * 2097152 + Y_ * 2048 + Z;
         if (mode) {
           const nx = N[j * 4],
