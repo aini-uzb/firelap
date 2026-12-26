@@ -136,6 +136,11 @@ def gtr(P, info, log):
     e = take(P, 'b_inner', (0, .42, .56, .69, 2.33, 2.46)) + take(P, 'b_inner', (0, .46, .255, .312, 2.39, 2.52), by='mid') + take(P, 'b_trim', (0, .43, .57, .614, 2.385, 2.47), size=(0, .06)) + take(P, 'b_trim', (0, .43, .60, .675, 2.36, 2.46), by='mid', test=lambda q, c, p: np.abs(q['col'][q['I']] - LIN).max((1, 2)) < .0016) + take(P, 'b_trim', (0, .02, .6, .67, 2.41, 2.45), size=(.09, .2)) + take(P, 'b_gloss', (0, .06, .63, .68, 2.40, 2.45), size=(0, .05)); g = honey(P, 'b_(trim|gloss)', 'b_trim', (0, .425, .598, .672), up=-.002)
     for l in '01': pane(P, f'L{l}_Zb_trim', [0, .1, .2, .3, .36, .412], [.262, .3005], lambda x, y: 2.424 - (y - .262) * .1, side=1, col=(.016, .016, .018))
     log.append(f'решётка: обломков {e}, рваных сот {g}; кубы у труб прижаты: {flat_box(P, (.35, .95, .15, .50), -1.96)}')
+    # ступица: заглушка была клетчатая, на спице лежали чёрные осколки; полка арок наполовину белая зубцами
+    s = 0
+    for k in [k for k in P if re.match(r'L\d_Zsp\d_trim', k)]:
+        q = P[k]; m = mid(q); r = np.hypot(m[:, 1], m[:, 2]); q['col'] = q['col'].copy(); q['col'][np.unique(q['I'][(r < .05) & (m[:, 0] > .05)])] = (.052, .053, .052); s += cut(P, k, (r > .05) & (r < .235) & (m[:, 0] > .05), 'rim', pan=k[4:7])
+    log.append(f'чёрные осколки на спицах стали металлом диска: {s}, полка арок чёрная: {arch_dark(P, info)}')
 @fix
 def lbgtr(P, info, log):
     log.append(f'лампы наугад убраны: {undome(P)}, краска кузова внутри фары: {take(P, "[a-z]*_paint1", (.66, .84, .63, .79, 1.7, 2.15), size=(0, .09))}, отражатели: {refl(P, .59, .89, .58, .84, 1.58, 2.23)}')
@@ -261,6 +266,14 @@ def rx7(P, info, log):
     v[f, 1] = np.interp(v[f, 0], u[:, 0], u[:, 1]); v[f, 2] = np.interp(v[f, 0], u[:, 0], u[:, 2])
     log.append(f'щель носа закрыта: {int(f.sum())} точек, поддон чёрный: {take(P, "_chrome", (0, .77, .25, .43, -2.18, -1.59), "trim", col=(.02, .021, .022), size=(1.2, 2))}')
     log.append(f'задняя панель: убраны внутренние слои {old}, стекло стало глянцем {t}, окна ламп вырезаны {n}')
+    # заплата номера на носу отсвечивала ступенькой: нормали по гладкой поверхности носа; то же у нижнего края задней чёрной панели
+    q = P['L0_Zb_paint1']; v = q['P'].astype('f8'); h = (np.abs(v[:, 0]) < .36) & (v[:, 1] > .45) & (v[:, 1] < .70) & (v[:, 2] > 2.05) & (q['N'][:, 2] > .2); x, y, z = v[h].T; y = y - .55; W = np.ones(len(x))
+    B = lambda x, y: np.stack([np.ones_like(x), x * x, x ** 4, y, y * y, y ** 3, x * x * y, x * x * y * y, y ** 4], -1)
+    for _ in range(8): a = np.linalg.lstsq(B(x, y) * W[:, None], z * W, rcond=None)[0]; r = z - B(x, y) @ a; W = 1 / (1 + (r / .002) ** 2)
+    e = 1e-4; nn = np.stack([-(B(x + e, y) - B(x - e, y)) @ a / (2 * e), -(B(x, y + e) - B(x, y - e)) @ a / (2 * e), np.ones_like(x)], -1); nn /= np.linalg.norm(nn, axis=1, keepdims=True); N0 = q['N'][h].astype('f8')
+    w = np.clip((.34 - np.abs(x)) / .08, 0, 1) * np.clip((.15 - y) / .04, 0, 1) * (np.abs(r) < .008) * ((nn * N0).sum(1) > .8); nn = N0 * (1 - w[:, None]) + nn * w[:, None]; q['N'] = q['N'].copy(); q['N'][h] = nn / np.linalg.norm(nn, axis=1, keepdims=True)
+    for l in '01': pane(P, f'L{l}_Zb_paint1', np.linspace(.195, .25, 6), np.linspace(.458, .632, 12), lambda x, y: float((B(np.array([abs(x)]), np.array([y - .55])) @ a)[0]) - .0055, side=1) # подложка под щелями у краёв заплаты
+    log.append(f'нормали носа выровнены: {int((w > 0).sum())}, панели: {renorm(P, "_gloss", 75, (0, .85, .70, .95, -2.2, -1.83))}')
 @fix
 def sti(P, info, log):
     log.append('задняя арка: ' + arch_lip(P, info, 1, 'L0_Zu_paint1'))
