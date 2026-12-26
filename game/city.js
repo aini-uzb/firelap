@@ -1198,6 +1198,8 @@ export async function buildCity(trk, A, Q) {
     FN_ = ['par', 'steel', 'hedge', 'guard', 'wood', 'wall', 'block', 'noise', 'hoard', 'lux'],
     CUT = [], // секции вдоль коротких путей: путь, сторона, по порядку
     COV = [], // где край дороги это стена дома, а не ограда
+    HW = [], // стены домов у края: прямая для каждых двух метров
+    PLAN_ = { down: 1, biz: 1, shop: 1, tech: 1, neon: 1, sea: 1, mid: 1, mid2: 1 },
     SEC = [[], []], // секции ограды по четыре метра: слева и справа, номер по длине дороги
     tie = (L, refs) => L.forEach((M, i) => M.at && (M.at.ref ? (M.at.ref.more ||= []).push(refs[i]) : (M.at.ref = refs[i])));
   {
@@ -1260,12 +1262,32 @@ export async function buildCity(trk, A, Q) {
       }
       return (lo + hi) / 2;
     };
+    const RUNS = [], // участки, где край это дома
+      CC = cov.map(c => {
+        // просвет до двенадцати метров между домами тоже их участок: решётка идёт от стены до стены
+        const n = (N + 1) >> 1,
+          o = Uint8Array.from({ length: n }, (_, k) => +!!(c[k * 2] && c[WI(k * 2 + 1)]));
+        for (let k = 1; k < n; k++)
+          if (!o[k] && o[k - 1]) {
+            let q = k;
+            while (q < n && q < k + 4 && !o[q]) q++;
+            if (q < n && o[q] && q <= k + 3) o.fill(1, k, q);
+          }
+        return o;
+      });
     for (const sd of [1, -1])
       for (let i = 0; i < N; i += 2) {
         const k = zn(i),
           s = i * ds;
-        if ((k == 'tunnel' && s > G.TA - 3 && s < G.TB + 3) || G.inGal(s, 1)) continue;
-        if (cov[sd > 0 ? 0 : 1][i] && cov[sd > 0 ? 0 : 1][WI(i + 1)]) continue;
+        const in_ = s => (s > G.TA - 3 && s < G.TB + 1 && zn(Math.round(s / ds)) == 'tunnel') || G.inGal(s, 0);
+        let v0 = 0; // после тоннеля и галереи ограда начинается сразу от их стены
+        if ((k == 'tunnel' && s > G.TA - 3 && s < G.TB + 3) || G.inGal(s, 1)) {
+          while (v0 < 1 && in_(s + v0 * 2 * ds)) v0 += 0.05;
+          if (v0 > 0.95) continue;
+        } else if (CC[sd > 0 ? 0 : 1][i >> 1]) {
+          (RUNS[sd > 0 ? 0 : 1] ||= []).push(i);
+          continue;
+        }
         const j = WI(i + 1),
           t0 = k == 'sea' && sd > 0 ? 'par' : KT[k],
           [t, view] = RICH ? vary(t0, k, s, sd) : [t0, t0], // вид для физики и то, как он выглядит
@@ -1287,6 +1309,7 @@ export async function buildCity(trk, A, Q) {
         if (!o0 && !o1) continue;
         if (!o0) u0 = half(out, 0, 1);
         if (!o1) u1 = half(out, 0, 1);
+        u0 = Math.max(u0, v0);
         if (u1 - u0 < 0.03) continue;
         const A_ = at(u0),
           B_ = at(u1);
@@ -1295,6 +1318,133 @@ export async function buildCity(trk, A, Q) {
         SEC[sd > 0 ? 0 : 1][i >> 1] = lay(A_, B_, sd, t, view, { i, cl: LUMP[view] });
         FK[sd > 0 ? 0 : 1][i] = FK[sd > 0 ? 0 : 1][j] = FN_.indexOf(t) + 1;
       }
+    // у домов край ровно там, где стоит стена, а не по линии тротуара; просветы между домами закрыты решёткой
+    {
+      const LA = G.lots.filter(l => !l.inner).map(l => [l.x, l.z, G.cor(l.x, l.z, l.w, l.d, l.ry)]),
+        PRO = 0.24, // насколько цоколь и витрина выступают из стены
+        at = (u, sd, h) => {
+          // точка у края: u место в узлах дороги, h сколько от края наружу
+          const i = Math.floor(u),
+            t = u - i,
+            a = WI(i),
+            b = WI(i + 1),
+            w = lerp(G.wl[a], G.wl[b], t) + h,
+            tx = lerp(G.tx[a], G.tx[b], t),
+            tz = lerp(G.tz[a], G.tz[b], t);
+          return [lerp(G.x[a], G.x[b], t) + tz * sd * w, lerp(G.z[a], G.z[b], t) - tx * sd * w, tz * sd, -tx * sd];
+        },
+        fac = (u, sd) => {
+          // сколько от края до стены дома; null: стены тут нет
+          const [x, z, dx, dz] = at(u, sd, -1);
+          let b = 9;
+          for (const [X, Z, P] of LR) {
+            if (Math.abs(X - x) + Math.abs(Z - z) > 110) continue;
+            for (let k = 0; k < 4; k++) {
+              const p = P[k],
+                q = P[(k + 1) & 3],
+                ex = q[0] - p[0],
+                ez = q[1] - p[1],
+                D = dx * ez - dz * ex;
+              if (Math.abs(D) < 1e-6) continue;
+              const t = ((p[0] - x) * ez - (p[1] - z) * ex) / D,
+                v = ((p[0] - x) * dz - (p[1] - z) * dx) / D;
+              if (t > 0 && t < b && v >= 0 && v <= 1) b = t;
+            }
+          }
+          return b < 4.2 ? b - 1 : null;
+        },
+        road = (u, sd) => {
+          const p = at(u, sd, 0.4),
+            q = G.locB(p[0], p[1]);
+          return q.b && q.a < q.b.w + 0.1;
+        };
+      let LR = LA;
+      HW.push([], []);
+      for (const sd of [1, -1]) {
+        const o = sd > 0 ? 0 : 1,
+          L_ = RUNS[o] || [];
+        for (let a = 0, b; a < L_.length; a = b) {
+          for (b = a + 1; b < L_.length && L_[b] == L_[b - 1] + 2; ) b++;
+          const u0 = L_[a],
+            u1 = L_[b - 1] + 2,
+            open = [],
+            m = WI((u0 + u1) >> 1),
+            far = 120 + (u1 - u0) * ds * 0.5;
+          LR = LA.filter(q => Math.abs(q[0] - G.x[m]) + Math.abs(q[1] - G.z[m]) < far * 1.5);
+          let g0 = null;
+          for (let u = u0; u <= u1 + 1e-6; u += 0.125) {
+            const no = fac(u, sd) == null;
+            if (no && g0 == null) g0 = u;
+            if ((!no || u + 0.125 > u1 + 1e-6) && g0 != null) {
+              const fine = (lo, hi, s) => {
+                  for (let q = 0; q < 8; q++) {
+                    const m = (lo + hi) / 2;
+                    (fac(m, sd) == null) == s ? (lo = m) : (hi = m);
+                  }
+                  return (lo + hi) / 2;
+                },
+                A_ = g0 > u0 ? fine(g0 - 0.125, g0, false) : g0,
+                B_ = no ? u1 : fine(u - 0.125, u, true);
+              if ((B_ - A_) * ds > 0.25) {
+                // там, где дома кончаются, решётка сходится с обычной оградой
+                const near = (u, k) => Math.min(1.6, ...[0.03, 0.1, 0.2, 0.3].map(q => fac(u + q * k, sd) ?? 9)); // лицо крайнего дома, а не его боковая стена
+                open.push([A_, B_, A_ < u0 + 0.02 ? 0.2 : near(A_, -1), B_ > u1 - 0.02 ? 0.2 : near(B_, 1)]);
+              }
+              g0 = null;
+            }
+          }
+          const pl = []; // узел, сколько от края до стены в начале и в конце
+          for (let i = u0; i < u1; i += 2) {
+            const k = zn(i),
+              c = i >> 1;
+            for (const [A_, B_, hA, hB] of open) {
+              let p = Math.max(A_, i),
+                q = Math.min(B_, i + 2);
+              if (q - p < 0.02) continue;
+              // короткий путь выходит сюда: его проезд не загораживаем
+              while (p < q && road(p, sd)) p += 0.05;
+              while (q > p && road(q, sd)) q -= 0.05;
+              if (q - p < 0.02) continue;
+              const h = u => lerp(hA, hB, (u - A_) / (B_ - A_ || 1)),
+                a = at(p, sd, h(p)),
+                b = at(q, sd, h(q)),
+                [t, view] = !RICH || PLAN_[k] ? ['lux', 'lux'] : ['wall', 'forge'];
+              a[2] = G.base(a[0], a[1]) + 0.1;
+              b[2] = G.base(b[0], b[1]) + 0.1;
+              const S_ = lay(a, b, sd, t, view, { i, cl: LUMP[view], g0: p, g1: q });
+              if (SEC[o][c]) S_.alt = SEC[o][c]; // два просвета в одном отрезке
+              SEC[o][c] = S_;
+              for (const n of [i, i + 1]) if (n > p - 0.5 && n < q + 0.5) FK[o][WI(n)] = FN_.indexOf(t) + 1;
+            }
+            // сплошная стена: прямая вдоль неё на каждые два метра, нигде не глубже самой стены
+            for (const n of [i, i + 1]) {
+              const H_ = [0.01, 0.25, 0.5, 0.75, 0.99].map(t => fac(n + t, sd));
+              let h0 = H_.find(h => h != null);
+              if (h0 == null) continue;
+              let h1 = H_.findLast(h => h != null);
+              if (Math.abs(h1 - h0) > 0.35) h0 = h1 = Math.min(h0, h1); // уступ между домами: держим по тому, что ближе
+              const ov = Math.max(0, ...H_.map((h, q) => (h == null ? 0 : lerp(h0, h1, q / 4) - h))) + PRO;
+              pl.push([n, h0 - ov, h1 - ov]);
+            }
+          }
+          // на уступах стена для машины идёт наискось: углом дома её не цепляет
+          const face = (n, u) => {
+            for (const [A_, B_, hA, hB] of open) if (u >= A_ - 0.03 && u <= B_ + 0.03) return lerp(hA, hB, (u - A_) / (B_ - A_ || 1)) - 0.17;
+            return n < u0 || n >= u1 ? 0.03 : 9;
+          };
+          pl.forEach((p, q) => {
+            const n = p[0],
+              A_ = pl[q - 1]?.[0] == n - 1 ? pl[q - 1][3] : face(n - 1, n),
+              B_ = pl[q + 1]?.[0] == n + 1 ? pl[q + 1][1] : face(n + 1, n + 1);
+            p[3] = p[2]; // свой конец до сглаживания
+            const a = at(n, sd, Math.min(p[1], A_)),
+              b = at(n + 1, sd, Math.min(p[2], B_)),
+              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            HW[o][WI(n)] = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, ox: ((b[1] - a[1]) / l) * sd, oz: (-(b[0] - a[0]) / l) * sd };
+          });
+        }
+      }
+    }
     for (const b of G.BR) {
       const e2 = [];
       CUT.push(e2);
@@ -1313,8 +1463,10 @@ export async function buildCity(trk, A, Q) {
           },
           out = u => {
             const p = P(u),
-              m = G.loc(p[0], p[1]);
-            return m.a > 1e8 ? 1 : m.a - G.wl[m.i] - 0.1;
+              m = G.loc(p[0], p[1]),
+              r = m.a > 1e8 ? 1 : m.a - G.wl[m.i] - 0.1,
+              q = G.locB(p[0], p[1]);
+            return q.b && q.b !== b && q.a < 1e7 ? Math.min(r, q.a - q.b.w - 0.1) : r; // два пути сходятся: ограды между ними нет
           },
           stop = b.roof ? [b.r0, b.r1, b.r2] : [b.r1, b.r2],
           put = (u0, u1) => {
@@ -1519,7 +1671,7 @@ export async function buildCity(trk, A, Q) {
     const e = G.loc(x, z),
       i = e.i,
       sd = e.d > 0 ? 0 : 1,
-      far = e.a > G.wl[i] + 1.6;
+      far = e.a > G.wl[i] + 3.2;
     if (far) return { k: 'conc', gap: 0.1 };
     const t = FN_[FK[sd][i] - 1];
     if (t) return { k: KW[t], gap: GP[t] ?? 0.06 };
@@ -1531,9 +1683,9 @@ export async function buildCity(trk, A, Q) {
     if (l.seg) {
       // лавка закрыта железной шторой: гремит, а не бьётся
       const u = (x - l.x) * nz - (z - l.z) * nx;
-      if (l.seg.some(q => q[2] && u > q[0] && u < q[1])) return { k: 'sheet', gap: 0.42 };
+      if (l.seg.some(q => q[2] && u > q[0] && u < q[1])) return { k: 'sheet', gap: 0.06 };
     }
-    return { k: l.shop ? 'glass' : l.st == 4 || l.st == 1 ? 'brick' : 'conc', gap: 0.42, face: l.shop && { x: l.x + nx * o, z: l.z + nz * o, nx, nz } };
+    return { k: l.shop ? 'glass' : l.st == 4 || l.st == 1 ? 'brick' : 'conc', gap: 0.06, face: l.shop && { x: l.x + nx * o, z: l.z + nz * o, nx, nz } };
   };
   await pause();
   // ---------- трава пучками на газонах вдоль дороги
@@ -2149,7 +2301,15 @@ export async function buildCity(trk, A, Q) {
       let s = z.s + 20;
       if (z.k == 'tunnel') s = G.TA - 34;
       if (z.k == 'down') continue;
-      while (trk.ramps.some(r => s > r.s - 14 && s < r.s + 80) || G.inGal(s, 60)) s += 20;
+      // опоры не стоят на проезде короткого пути
+      const inB = s =>
+        [-1, 1].some(e => {
+          const j = WI(Math.round(s / ds)),
+            p = pt(j, e * (G.wl[j] - 0.6)),
+            q = G.locB(p[0], p[1]);
+          return q.b && q.a < q.b.w + 1.2;
+        });
+      while (trk.ramps.some(r => s > r.s - 14 && s < r.s + 80) || G.inGal(s, 60) || inB(s)) s += 20;
       gan(s, ks.indexOf(z.k));
     }
     // стрелки поворотов теперь голограммы, их ставит signs.js
@@ -2942,7 +3102,7 @@ export async function buildCity(trk, A, Q) {
     solid,
     wallAt,
     ease: (q, k = 1) => ((easy = q > 2), (farK = k)),
-    fence: { sec: SEC, cut: CUT, cov: COV, room },
+    fence: { sec: SEC, cut: CUT, cov: COV, wall: HW, room },
     treeHide: upd.hide,
     treeRefs: upd.refs,
     panes,

@@ -128,9 +128,13 @@ export class Solids {
         // ox, oz: наружу; fx: на сколько лицо секции ближе к дороге, чем её середина. Край для машины ровно там, где видно ограду
         Object.assign(s, { id: s.k, k, sd, n, L, x: e[12], y: e[13], z: e[14], ox: e[0] / l, oz: e[2] / l, fx: s.fx ?? k.fx ?? 0, a: k.a, b: k.b, h: k.h, st: 0, of: 0 });
       };
-    this.E = F && { S: F.sec, R: F.room, C: F.cut || [] };
+    this.E = F && { S: F.sec, R: F.room, C: F.cut || [], H: F.wall || null };
     if (F) {
-      F.sec.forEach((L, sd) => L.forEach((s, n) => sec(s, sd, n, L)));
+      F.sec.forEach((L, sd) =>
+        L.forEach((s, n) => {
+          for (let q = s; q; q = q.alt) sec(q, sd, n, L);
+        }),
+      );
       for (const b of this.E.C) for (const L of b) L.forEach((s, n) => sec(s, 0, n, L));
     }
     // деревья: те, до которых машина может доехать
@@ -195,13 +199,14 @@ export class Solids {
         const q = G.locB(x, z);
         if (!q.b || q.a > 1e7) return null;
         o.a = 1e8;
-        o.i = o.w = o.sd = o.nx = o.nz = 0;
+        o.i = o.v = o.w = o.sd = o.nx = o.nz = 0;
         o.cut = q.a - q.b.w;
         return o;
       }
       const s = e.d > 0 ? -1 : 1;
       o.a = e.a;
       o.i = e.i;
+      o.v = (e.i + Math.max(-1, Math.min(0.999, e.u / T_.ds)) + T_.N) % T_.N; // место вдоль дороги в узлах
       o.w = G.wl[e.i];
       o.sd = e.d > 0 ? 0 : 1;
       o.nx = G.tz[e.i] * s;
@@ -239,6 +244,7 @@ export class Solids {
     const s = d > 0 ? -1 : 1;
     o.a = Math.abs(d);
     o.i = i;
+    o.v = (i + Math.max(-1, Math.min(0.999, ((x - T_.x[i]) * T_.tx[i] + (z - T_.z[i]) * T_.tz[i]) / T_.ds)) + T_.N) % T_.N;
     o.w = (d > 0 ? T_.wl : T_.wr)[i];
     o.sd = d > 0 ? 0 : 1;
     o.nx = T_.tz[i] * s;
@@ -246,16 +252,29 @@ export class Solids {
     o.cut = 1e9;
     return o;
   }
+  // секция ограды в этом месте. Между домами она только в самом просвете, дальше стена
+  sx(e) {
+    let s = this.E.S[e.sd][Math.floor(e.v) >> 1];
+    while (s && s.g0 != null && (e.v < s.g0 - 0.03 || e.v > s.g1 + 0.03)) s = s.alt;
+    return s;
+  }
+  // стена дома у края: прямая ровно по цоколю. Насколько точка за ней (меньше нуля: перед ней); null: здесь дома нет
+  home(e, x, z) {
+    const h = (this._h = this.E?.H?.[e.sd][Math.floor(e.v)]);
+    return h ? (x - h.x) * h.ox + (z - h.z) * h.oz : null;
+  }
   // куда не залетают обломки: дома и всё, что стоит за оградой вплотную
   wall(x, z, r, y) {
     const e = this.edge(x, z);
     if (!e || e.a > 1e7 || e.cut + r < 0) return null;
     // низко летящее отскакивает от ограды, а не проходит сквозь неё
-    const s = y != null && this.E && (e.cut < e.a - e.w ? null : this.E.S[e.sd][e.i >> 1]);
+    const s = y != null && this.E && (e.cut < e.a - e.w ? null : this.sx(e));
     if (s && y < s.y + s.h) {
       const q = (x - s.x) * s.ox + (z - s.z) * s.oz - s.fx - s.of + r * 0.5;
       if (q > 0 && q < 0.8) return [-s.ox, -s.oz, q];
     }
+    const w = this.E && !(e.cut < e.a - e.w) && !this.sx(e) ? this.home(e, x, z) : null;
+    if (w != null) return w + r > 0 ? [-this._h.ox, -this._h.oz, Math.min(w + r, 2)] : null;
     const m = this.E ? this.E.R[e.sd][e.i] : 0,
       p = e.a + r - (e.w + (m > 2.3 ? m + 6 : m > 0.6 ? 1.2 : 0.1));
     return p > 0 ? [e.nx, e.nz, Math.min(p, 2)] : null;
@@ -271,8 +290,12 @@ export class Solids {
         s = p && this.cutAt(x, z);
       return p ? this.hold(c, s, p[0], p[1], s ? p[2] - s.of : p[2]) : null;
     }
-    const s = this.E.S[e.sd][e.i >> 1];
-    if (!s) return e.a + r > e.w ? this.hold(c, null, e.nx, e.nz, e.a + r - e.w) : null; // стена дома, тоннеля
+    const s = this.sx(e);
+    if (!s) {
+      const w = this.home(e, x, z);
+      if (w != null) return w + r > 0 ? this.hold(c, null, -this._h.ox, -this._h.oz, w + r) : null; // стена дома
+      return e.a + r > e.w ? this.hold(c, null, e.nx, e.nz, e.a + r - e.w) : null; // тоннель
+    }
     const p = (x - s.x) * s.ox + (z - s.z) * s.oz + r - s.fx + 0.02 - s.of;
     return p > 0 ? this.hold(c, s, -s.ox, -s.oz, p) : null;
   }
@@ -288,8 +311,12 @@ export class Solids {
         d = s ? p[2] - s.of : p[2];
       return d > 0 ? [p[0], p[1], d, s] : null;
     }
-    const s = this.E?.S[e.sd][e.i >> 1];
-    if (!s) return e.a + r > e.w ? [e.nx, e.nz, e.a + r - e.w, null] : null;
+    const s = (this.E && this.sx(e));
+    if (!s) {
+      const w = this.home(e, x, z);
+      if (w != null) return w + r > 0 ? [-this._h.ox, -this._h.oz, w + r, null] : null;
+      return e.a + r > e.w ? [e.nx, e.nz, e.a + r - e.w, null] : null;
+    }
     const p = (x - s.x) * s.ox + (z - s.z) * s.oz + r - s.fx - s.of;
     return p > 0 ? [-s.ox, -s.oz, p, s] : null;
   }
@@ -331,7 +358,10 @@ export class Solids {
       nx = t[1] * g;
       nz = -t[0] * g;
       if (o > -9) s = this.cutAt(c.x, c.z);
-    } else if (o > -9) s = this.E.S[e.sd][e.i >> 1];
+    } else if (o > -9 && !(s = this.sx(e))) {
+      const w = this.home(e, c.x, c.z);
+      if (w != null) ((o = w), (nx = -this._h.ox), (nz = -this._h.oz));
+    }
     const fly = c.ovr;
     c.ovr = 0;
     if (o < -9 || (s && !fly && this.floor(c) < s.y + s.h - 0.05)) return;
@@ -399,7 +429,7 @@ export class Solids {
   side(c) {
     if (!this.E || !c.me) return;
     const e = this.edge(c.x, c.z, this.T.gr ? null : c.f),
-      o = e ? Math.min(e.a - e.w, e.cut) : 9;
+      o = e ? Math.min(this.home(e, c.x, c.z) ?? e.a - e.w, e.cut) : 9;
     c.lost = o > 1.2 ? (c.lost || 0) + 1 / 240 : 0;
   }
   // сколько скорости стоит удар и как разворачивает машину. bo: каким местом задели, вперёд или назад от середины
@@ -1059,7 +1089,7 @@ export class Solids {
   // разбитая машина ударилась о край в точке x z со скоростью v
   wreck(x, z, vx, vz, v) {
     const e = this.E && this.edge(x, z),
-      s = e && (e.cut < e.a - e.w ? this.cutAt(x, z) : this.E.S[e.sd][e.i >> 1]);
+      s = e && (e.cut < e.a - e.w ? this.cutAt(x, z) : this.sx(e));
     if (s && v > 5) this.strike({ x, z, vx, vz }, s, v, s.ox, s.oz);
   }
   // разбитые машины и сбитый поток тоже валят то, во что влетели

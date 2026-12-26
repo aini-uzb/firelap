@@ -97,6 +97,21 @@
 | Tesla Cybertruck | [The Tesla Cybertruck](https://sketchfab.com/3d-models/fb9ac6229f6d4b2aae553b141668ba2f) | The Exceptionist | CC BY 4.0 |
 <!-- конец новых машин -->
 
+## Обычные машины на дороге
+
+Модели взяты из открытого каталога Objaverse (это модели со Sketchfab, лицензия у каждой записана в каталоге: CC BY). Все переработаны в `tools/blender/civ.py`: собраны заново по деталям (капот, бамперы, двери, стёкла, фары отдельно), сделаны три ступени подробности, добавлены номера латиницей, водитель, моторный отсек, шашка такси. Значки марок убраны.
+
+| В игре | Модель | Автор | Лицензия |
+|---|---|---|---|
+| Седан (и такси) | [Kia Optima](https://sketchfab.com/3d-models/none-a50e6423aa49488bb1e6936979884748) | Savelliy 07 | CC BY 4.0 |
+| Хэтчбек | [Ford Focus ST](https://sketchfab.com/3d-models/none-9a4b0859a3484e2ebfbc9eb54537b5eb) | Savelliy 07 | CC BY 4.0 |
+| Внедорожник | [Hyundai ix35](https://sketchfab.com/3d-models/none-e239ad27c5854f4189fe467ffb1ec303) | Savelliy 07 | CC BY 4.0 |
+| Фургон | [Mercedes Sprinter](https://sketchfab.com/3d-models/none-152f62800be34652af0545487129ca2e) | Savelliy 07 | CC BY 4.0 |
+| Универсал (и такси) | [E63 Wagon](https://sketchfab.com/3d-models/none-da7dc289aeee4c8590762a1218b1bc6d) | SINNIK | CC BY 4.0 |
+| Лимузин | [Gourami Luxury Saloon](https://sketchfab.com/3d-models/none-bf29aca039c447ab913608e3f6818875) | Fishboe | CC BY 4.0 |
+| Пикап | [Hilux-like pick-up truck](https://sketchfab.com/3d-models/none-501c2fa5bd1a4ecd822365fa7daa8019) | matisosanimation | CC BY 4.0 |
+| Автобус | [Generic Town Bus](https://sketchfab.com/3d-models/none-14fe03d792914d51b6c6250b393c44fd) | own.guest | CC BY 4.0 |
+
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
 
 # Картинка

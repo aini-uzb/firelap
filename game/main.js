@@ -5281,6 +5281,16 @@ function street(e) {
       snd.car(Math.min(7, k[3] * 0.7), c);
       sparks(k[0], k[1], k[2], c.b.v[0], c.b.v[2], 6, 4);
     }
+  } else if (t == 'civ') {
+    // обычная машина ломается: стекло сыплется, фара гаснет, деталь отлетает
+    const [, , k, , x, y, z, v] = e,
+      g = c.b?.g ?? c.y ?? 0;
+    if (Math.hypot(x - P.x, z - P.z) > 90) return;
+    if (k == 'p') (snd.play('car', 0.5, { n: 4, r: 0.8, ...snd.near(c) }), debris(x, y, z, (c.vx || 0) * 0.6, (c.vz || 0) * 0.6, 4, c.col, g));
+    else {
+      snd.play('glass', k == 'g' ? 0.55 : 0.3, { n: 2, r: k == 'g' ? 1 : 1.35, ...snd.near(c) });
+      GS.burst(x, y + (k == 'g' ? 0.35 : 0), z, (c.vx || 0) * 0.7, (c.vz || 0) * 0.7, g, { n: k == 'g' ? 26 : 9, w: k == 'g' ? 1.1 : 0.3 });
+    }
   } else if (t == 'prop') {
     snd.prop(c.t, e[2], c);
     const y = c.y + 0.4;

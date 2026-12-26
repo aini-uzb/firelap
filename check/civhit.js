@@ -10,9 +10,9 @@
   let bad = 0;
   for (const [n, k] of K.entries()) {
     PL.cars.length = 0; away(); P.wr = null; P.dmg = 0; P.place(+s0, 0); P.vx = P.vz = 0;
-    PL.traffic ? (PL.nt = 1e9) : 0; const i = W(Math.round((+s0 + 40) / T.ds)), c = PL.civ1(k, +s0 + 40, 0, 0); let line = k;
+    PL.traffic ? (PL.nt = 1e9) : 0; const i = W(Math.round((+s0 + 40) / T.ds)), c = PL.civ1(k, +s0 + 40, 0); let line = k;
     const shot = m => { const c_ = g.cam, a = c.wr ? c.b.p : [c.x, (c.y || 0) + 0.6, c.z], H = Math.atan2(T.tx[i], T.tz[i]) + 2.5; for (let q = 0; q < 8; q++) { c_.up.set(0, 1, 0); c_.position.set(a[0] + Math.sin(H) * 5.4, a[1] + 1.5, a[2] + Math.cos(H) * 5.4); c_.lookAt(a[0], a[1], a[2]); c_.fov = 52; c_.updateProjectionMatrix(); c_.updateMatrixWorld(true); g.post.first = true; g.draw(); } x.drawImage(cv, m * w, n * h, w, h); x.font = '600 18px sans-serif'; x.fillStyle = '#fff'; x.fillText(k + ' ' + ['до', 'первый удар', 'второй', 'третий'][m], m * w + 8, n * h + 22); };
-    g.advance(1 / 60); shot(0);
+    for (let q = 0; q < 6; q++) g.advance(1 / 60); shot(0);
     for (let m = 1; m < 4; m++) {
       // игрок в 14 м позади (или сбоку) и едет точно в середину машины
       const a = c.wr ? [c.b.p[0], c.b.p[2]] : [c.x, c.z], j = W(T.near ? T.near(a[0], a[1]) : T.gr.loc(a[0], a[1]).i), H = Math.atan2(T.tx[j], T.tz[j]) + (m == 2 ? 0.25 : 0), X0 = [...a], D = 14;
