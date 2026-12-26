@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fx, LITE, LOW, RICH, RAINU, rainU, CSH, cshU } from './gfx.js';
 import { groundU, wallU } from './tex.js';
 import { PAVEG, ASPHR, ROADF, ROADN, BD2, WALKG, WALKF, WALKN, LANDG, LANDF, LANDN } from './pave.js';
-import { HALF, frame, groundY, noise, rng, clamp, lerp, sstep, rampH, lump } from './sim.js';
+import { HALF, frame, groundY, noise, rng, clamp, lerp, sstep, rampH, lump, locate } from './sim.js';
 import { HW, SW, RH, SEA, SEAX } from './grid.js';
 import { forest } from './world.js';
 import { fan } from './man.js';
@@ -189,6 +189,12 @@ export async function buildCity(trk, A, Q) {
     boards = [],
     HS = houses({
       A, Q, S, add, cells, hAt, lump, red: roofs.red, boards,
+      uDl: uL.uDl,
+      // метр дороги и отступ от её середины; в тоннеле и под домом уличных фонарей нет
+      onRoad: (x, z) => {
+        const l = locate(trk, x, z, G.loc(x, z).i * trk.ds);
+        return Math.abs(l.d) > 90 || trk.inTun?.(l.s) || G.inGal(l.s, 4) ? null : l;
+      },
       // не заходит ли точка туда, где ездят: на повороте прямая стена ближе к дороге, чем её середина
       off: (x, z) => {
         const e = G.loc(x, z);

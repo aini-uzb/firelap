@@ -59,22 +59,27 @@ const LOWF = `#include <color_fragment>
        vec2 cv=vC.zw-vC.xy;float ar=cv.x*cv.y;o=mix(o,mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar),lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed))+vec3(.62,.78,1.)*(1.-uNight)*sm*ar*.09,lod);}
       float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*.9*exp(-max(y-4.,0.)/6.5);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.4*(1.-smoothstep(.10,.10+pm,abs(vSc.y-y-.55)))*min(1.,.18/max(pm,.02));
       diffuseColor.rgb=o;}}`;
-export function facadeMat(A) {
+// Свет фонарей на стене (полный режим): vLs метры дороги у левого и правого края лица дома, расстояние лица от середины дороги со знаком, есть ли фонари.
+// Лампа на высоте 9.4 м светит вниз: под каждой на стене пятно, над лампой темно. Номера сбитых в uDl, под ними темно
+const LAMPW = `if(vLs.w>.5&&uNight>.05){float bk=vSc.z*.5-vP.z,rs=mix(vLs.x,vLs.y,vP.x/vSc.x+.5),rd=abs(vLs.z)+bk,du=sign(vLs.y-vLs.x),h=9.4-y-(shop?0.:4.6),k=floor(rs/40.+.5),s=0.;if(rd<48.&&h>-3.)for(int i=-1;i<=1;i++){float q=k+float(i),d0=1.;for(int j=0;j<6;j++)d0*=step(.5,abs(q-uDl[j]));
+       vec2 L=vec2((q*40.-rs)*du,rd-((mod(q,2.)<.5)==(vLs.z>0.)?7.4:-7.4));float r2=L.x*L.x+L.y*L.y+h*h,ir=inversesqrt(r2),c=n.x*L.x+n.z*L.y+wNm.x*(n.z*L.x-n.x*L.y)+wNm.y*h;s+=d0*max(c*ir,0.)*smoothstep(-.04,.42,h*ir)/r2;}
+       fE+=o*vec3(1.,.70,.40)*uNight*s*125.;wm*=.42;}`;
+export function facadeMat(A, uDl) {
   return fx(new T.MeshStandardMaterial({ roughness: 0.8, metalness: 0 }), {
     key: LOW ? 'cfacL' : RICH ? 'cfacR' : 'cfac7',
-    u: { ...(RICH ? wallU({}) : {}), tN: U.noiseT, tRm: { value: A.rooms }, tFr: { value: A.front }, uNight: U.night, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time },
-    vp: 'attribute vec4 iA,iB,iC,iD;varying vec3 vP,vN0,vE,vWp;flat varying vec3 vSc,vTw;flat varying vec4 vA,vB,vC,vD;',
+    u: { ...(RICH ? { ...wallU({}), uDl } : {}), tN: U.noiseT, tRm: { value: A.rooms }, tFr: { value: A.front }, uNight: U.night, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time },
+    vp: 'attribute vec4 iA,iB,iC,iD;varying vec3 vP,vN0,vE,vWp;flat varying vec3 vSc,vTw;flat varying vec4 vA,vB,vC,vD;' + (RICH ? 'attribute vec4 iE;flat varying vec4 vLs;' : ''),
     v: [
       [
         '#include <begin_vertex>',
         `#include <begin_vertex>
-     vSc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vP=position*vSc;vN0=normal;vA=iA;vB=iB;vC=iC;vD=iD;mat3 rm=mat3(instanceMatrix[0].xyz/vSc.x,instanceMatrix[1].xyz/vSc.y,instanceMatrix[2].xyz/vSc.z);vE=vP-transpose(rm)*(cameraPosition-instanceMatrix[3].xyz);vWp=(instanceMatrix*vec4(position,1.)).xyz;vTw=cross(vec3(0.,1.,0.),rm*normal);`,
+     vSc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vP=position*vSc;vN0=normal;vA=iA;vB=iB;vC=iC;vD=iD;mat3 rm=mat3(instanceMatrix[0].xyz/vSc.x,instanceMatrix[1].xyz/vSc.y,instanceMatrix[2].xyz/vSc.z);vE=vP-transpose(rm)*(cameraPosition-instanceMatrix[3].xyz);vWp=(instanceMatrix*vec4(position,1.)).xyz;vTw=cross(vec3(0.,1.,0.),rm*normal);${RICH ? 'vLs=iE;' : ''}`,
       ],
     ],
     fp:
       `uniform vec4 uBr[${SU.uBr.value.length}],uBt[${SU.uBr.value.length}];uniform int uBc;uniform float uTm;` +
       'varying vec3 vP,vN0,vE,vWp;flat varying vec3 vSc,vTw;flat varying vec4 vA,vB,vC,vD;uniform sampler2D tN,tRm,tFr;uniform float uNight;float fR=.85,fM=0.,fH=0.,fB=0.,fS=1.;vec3 fE=vec3(0.);' +
-      (RICH ? CLADR : '') +
+      (RICH ? CLADR + 'uniform float uDl[6];flat varying vec4 vLs;' : '') +
       'vec3 neo(float k){float p=h1(k*3.71+1.3);return p<.34?vec3(.02,.56,.88):p<.60?vec3(1.,.40,.07):p<.82?vec3(1.,.07,.16):vec3(.16,.22,1.);}'.replace('vec3 neo', RM + '\nvec3 neo') +
       `
      // расстояние до края проёма в метрах, внутри меньше нуля; r: высота арки
@@ -181,7 +186,7 @@ export function facadeMat(A) {
        {vec2 cv=wr.zw-wr.xy;float ar=cv.x*cv.y;${RICH ? 'if(no)ar=0.;' : ''}vec3 av=mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar);o=mix(o,av,lod);fR=mix(fR,.45,lod);fM=mix(fM,glassT?.45:0.,lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed)),lod);}
        fB=(1.-smoothstep(.02,.16,px))*(1.-step(.001,open));${RICH ? 'wNm*=glassT?0.:1.-open;' : ''}}
       // ночью низ стены освещён фонарями и вывесками, у части домов светится кромка крыши
-      float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);
+      float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;${RICH ? LAMPW : ''}vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);
       diffuseColor.rgb=o;}}`,
       ],
       [

@@ -97,7 +97,7 @@ const TRIMR = `#include <color_fragment>
  if(vTn.y>.5&&min(vTs.x,vTs.z)>3.){vec2 q=vT.xz+vTs.zx,x=dFdx(q),y=dFdy(q);vec3 n=texture2D(tN,vTw.xz*.045).rgb,m=texture2D(tN,vTw.xz*.013).rgb;vec4 t=waC(${LW.btmn},q,x,y);vec2 b=vTs.xz*.5-abs(vT.xz);float ed=min(b.x,b.y);vec3 c=t.rgb*WM[${LW.btmn}]*mix(vec3(.105,.105,.110),vec3(.225,.215,.200),smoothstep(.3,.7,m.g))*(.72+.5*n.g);
   if(ds<90.)wNm=waN(${LW.btmn},q,x,y);c*=1.-.45*exp(-max(ed-.5,0.)*1.6);c=mix(c,vec3(.040,.042,.046),smoothstep(.64,.70,n.b*.6+m.r*.45)*.55);diffuseColor.rgb=mix(c,diffuseColor.rgb,1.-step(.45,ed));}
  else{vec2 q=abs(vTn.y)>.5?vT.xz:vec2(abs(vTn.x)>.5?vT.z:vT.x,vT.y);q+=vTs.xz;vec2 x=dFdx(q),y=dFdy(q);if(abs(vTn.y)<.5){tT=abs(vTn.x)>.5?zA:vTx;tB=vec3(0.,1.,0.);}vec3 n=texture2D(tN,q*vec2(.31,.045)+vTs.xz).rgb,m=texture2D(tN,q*.07+vTs.zx).rgb;vec4 t=waC(${LW.stuc},q,x,y);diffuseColor.rgb*=lu(t.rgb)*WI[${LW.stuc}]*(.80+.24*m.g+.12*n.r)*(1.-.20*smoothstep(.5,.8,n.r));}}`;
-export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone }) {
+export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone, onRoad, uDl }) {
   const small = !Q.lo && !LITE,
     B = new Block(),
     fac = [],
@@ -758,7 +758,20 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
   };
   function finish() {
     const C = new T.Color(),
-      fm = facadeMat(A);
+      fm = facadeMat(A, uDl);
+    if (RICH) {
+      // где на дороге стоит лицо дома: по этим числам фонари освещают стены (facade.js, LAMPW)
+      const p = new T.Vector3();
+      for (const e of fac) {
+        const at = (x, z) => onRoad(p.set(x, 0, z).applyMatrix4(e.m).x, p.z),
+          a = at(-0.5, 0.5),
+          b = a && at(0.5, 0.5),
+          c = b && at(0, -0.5),
+          M = e.m.elements,
+          w = Math.hypot(M[0], M[2]);
+        e.e = c && a.d * b.d > 0 && Math.abs(a.d) < 60 && Math.abs(c.d) > Math.abs(a.d + b.d) / 2 && Math.abs(b.s - a.s) > w * 0.6 && Math.abs(b.s - a.s) < w * 1.7 ? [a.s, b.s, (a.d + b.d) / 2, 1] : [0, 0, 99, 0];
+      }
+    }
     for (const L of parts(fac, e => e.m)) {
       const n = L.length,
         g = new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
@@ -768,6 +781,7 @@ export function houses({ A, Q, S, add, cells, hAt, lump, red, boards, off, lone 
         ['iB', 'b'],
         ['iC', 'c'],
         ['iD', 'd'],
+        ...(RICH ? [['iE', 'e']] : []),
       ]) {
         const q = new Float32Array(n * 4);
         L.forEach((e, i) => q.set(e[f], i * 4));
