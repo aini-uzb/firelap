@@ -495,6 +495,50 @@ WHEEL = dict(m4=lambda P: [vent(P)] + [cap(P, a, cario.load(f'{HERE}/out/base2/b
     etron=lambda P: [brake(P, a) for a in (0, 1)], a45=lambda P: [brake(P, 0, cal=14), brake(P, 1, cal=166, deg=30)], r8=lambda P: [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
     sl65=lambda P: [nuts(P), brake(P, 0, R=.215, x=-.02, cal=180), brake(P, 1, R=.215, x=-.02, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)], ghost=lambda P: [hub_rr(P, 0), hub_rr(P, 1), brake(P, 0, holes=0, cal=180), brake(P, 1, holes=0, cal=180, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)])
 
+def under_wing(P, k='L0_Zw_gloss', h=.013):
+    """SL65: рваный низ заводского крыла заменён ровным: копия верха на h ниже и кромка по контуру"""
+    q = P[k]; t = tris(q); l = np.asarray(pieces(q)[1] if isinstance(pieces(q), tuple) else pieces(q)); top = max(np.unique(l), key=lambda i: t[l == i][:, :, 1].max()); T = t[l == top].astype('f8'); v = np.round(T.reshape(-1, 3) / 2e-4).astype('i8'); _, i, r = np.unique(v, axis=0, return_index=True, return_inverse=True); V = T.reshape(-1, 3)[i]; I = r.reshape(-1, 3); I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]
+    nm = np.zeros_like(V); f = np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]])
+    for c in range(3): np.add.at(nm, I[:, c], f)
+    nm /= np.maximum(np.linalg.norm(nm, axis=1), 1e-9)[:, None]; D = V - [0, h, 0]; P[k] = sub(q, l == top); n = mesh(P, k, D, -nm, I[:, ::-1], .7)
+    e = np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]); s = np.sort(e, 1); _, j, c = np.unique(s, axis=0, return_index=True, return_counts=True); e = e[j[c == 1]]; A, B = V[e[:, 0]], V[e[:, 1]]; W = np.concatenate([A, B, D[e[:, 1]], D[e[:, 0]]]); m = len(e); g = np.cross(B - A, np.tile([0, -1., 0], (m, 1))); g /= np.maximum(np.linalg.norm(g, axis=1), 1e-9)[:, None]; a = np.arange(m); mid_ = (A + B) / 2 - V.mean(0); g *= np.sign((g * mid_).sum(1))[:, None]
+    return n + mesh(P, k, W, np.tile(g, (4, 1)), np.concatenate([np.stack([a, a + m, a + 2 * m], 1), np.stack([a, a + 2 * m, a + 3 * m], 1)]), .9)
+
+
+def topy(P, xz):
+    """высота капота сверху в точках (x, z)"""
+    T = np.concatenate([tris(q) for k, q in P.items() if re.match(r'L0_Z[bh]_', k)]).astype('f8'); T = T[(T[:, :, 1].max(1) > .7) & (T[:, :, 2].max(1) > .85) & (np.abs(T[:, :, 0]).min(1) < .35)]; o = np.full(len(xz), np.nan); A, B, C = T[:, 0][:, [0, 2]], T[:, 1][:, [0, 2]], T[:, 2][:, [0, 2]]; d = (B[:, 1] - C[:, 1]) * (A[:, 0] - C[:, 0]) + (C[:, 0] - B[:, 0]) * (A[:, 1] - C[:, 1]); s = np.abs(d) > 1e-9; T, A, B, C, d = T[s], A[s], B[s], C[s], d[s]
+    for i, (x, z) in enumerate(xz):
+        u = ((B[:, 1] - C[:, 1]) * (x - C[:, 0]) + (C[:, 0] - B[:, 0]) * (z - C[:, 1])) / d; v = ((C[:, 1] - A[:, 1]) * (x - C[:, 0]) + (A[:, 0] - C[:, 0]) * (z - C[:, 1])) / d; w = 1 - u - v; f = (u > -1e-4) & (v > -1e-4) & (w > -1e-4)
+        if f.any(): o[i] = (u * T[:, 0, 1] + v * T[:, 1, 1] + w * T[:, 2, 1])[f].max()
+    return o
+
+
+def tail(P, z, r='Zkhd8_'):
+    """E30: хвост ковша задирался на дворники обломком; срезан там, где он уже под капотом"""
+    n = 0
+    for k in [k for k in P if r in k]: f = tris(P[k])[:, :, 2].min(1) > z; n += int((~f).sum()); P[k] = sub(P[k], f)
+    return 'хвост ковша: -%d граней' % n
+
+
+def scoop(P, frm='e30', r='Zkhd8_'):
+    """1M: ковш капота стоял торчком сквозь кузов; взят ровный ковш соседней марки и уложен по своему капоту"""
+    S = cario.load(f'{HERE}/out/base2/{frm}.glb')[0]; tail(S, 1.06, r); K = [k for k in S if r in k]; Z = np.concatenate([S[k]['P'][:, 2] for k in K if k.startswith('L0')]); X, Y = np.meshgrid(np.linspace(-.24, .24, 9), np.linspace(Z.min(), Z.max(), 12)); g = np.stack([X.ravel(), Y.ravel()], 1); d = topy(P, g) - topy(S, g); f = np.isfinite(d); d, g = d[f], g[f]
+    F = lambda x, z: np.stack([np.ones_like(x), x * x, z, z * z], 1); c = np.linalg.lstsq(F(g[:, 0], g[:, 1]), d, rcond=None)[0]; e = F(g[:, 0], g[:, 1]) @ c - d; g, d = g[np.abs(e) < .02], d[np.abs(e) < .02]; c = np.linalg.lstsq(F(g[:, 0], g[:, 1]), d, rcond=None)[0]; e = np.abs(F(g[:, 0], g[:, 1]) @ c - d).max()
+    for k in [k for k in P if r in k]: P.pop(k)
+    for k in K:
+        q = {a: v.copy() for a, v in S[k].items()}; p = q['P'].astype('f8'); p[:, 1] += F(p[:, 0], p[:, 2]) @ c; q['P'] = p.astype('f4'); P[k] = q
+    return 'ковш капота: %d деталей, ошибка посадки %.1f мм' % (len(K), e * 1000)
+
+
+SHIFT = dict(amggt=[(r'_Zksl6_', -.14)], sl65=[(r'_Zw_', .014)]) # губа висела поперёк решётки; крыло врезалось низом в крышку
+
+
+def shift(P, L):
+    for pat, dy in L:
+        for k in [k for k in P if re.search(pat, k)]: P[k] = dict(P[k]); P[k]['P'] = P[k]['P'] + np.array([0, dy, 0], 'f4')
+
+
 LOOSE = dict(m4=[('Z_trim', (.81, 1.16, -2.31), (.84, 1.23, -2.16), 'Zw_trim')], delta=[('Z_inner', (.49, 1.24, -1.39), (.58, 1.38, -1.28), 'Zw_trim')], sl65=[('Zt_trim', (0, .78, -2.37), (.74, .90, -2.07), 'big')])
 
 
@@ -522,7 +566,7 @@ def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += [loose(P, LOOSE[i])] if i in LOOSE else []; r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += [loose(P, LOOSE[i])] if i in LOOSE else []; shift(P, SHIFT.get(i, [])); r += [under_wing(P)] if i == 'sl65' else [scoop(P)] if i == 'b1m' else [tail(P, 1.06)] if i == 'e30' else []; r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
