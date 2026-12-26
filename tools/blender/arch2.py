@@ -65,6 +65,16 @@ def rim(P, info, lod='L0', inn=.010, out=.015, deep=.09, only=(0, 1, 2, 3), near
     return n
 
 
+def wall(P, info, only=(0, 1, 2, 3), lod='L0', dx=.31, r0=.75):
+    """чёрная внутренняя стенка арки за колесом: в щель между шиной и крылом не видно улицу. Лицом наружу, повёрнутое колесо её не достаёт"""
+    n = 0
+    for i in only:
+        o = side(P, info, i, lod); ok = np.isfinite(o['L']); a = np.radians(np.arange(-24, 205, 6.)); L = np.interp(a, o['th'][ok], o['L'][ok]); s, R = o['s'], o['R']; V = []
+        for r in (R * r0 + 0 * a, R + L + .03): y = np.maximum(R + r * np.sin(a), .15); V += list(zip(s * (abs(o['x']) - dx) + 0 * a, y, o['z'] + r * np.cos(a)))
+        m = len(a); n += mesh(P, f'{lod}_Z_inner', V, [(s, 0, 0)] * len(V), [t for j in range(m - 1) for t in ((j, j + 1, m + j + 1), (j, m + j + 1, m + j))], .4)
+    return n
+
+
 if __name__ == '__main__':
     import cario
     for c in sys.argv[1:]:

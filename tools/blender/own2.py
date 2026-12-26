@@ -6,7 +6,7 @@ import numpy as np, cario
 from cario import sub, tris, mid, move, pieces
 from lampkit2 import *
 from grille2 import edge, grille, plug
-from wheel2 import brake, lip, mesh
+from wheel2 import brake, cap, hub_rr, lip, mesh, spokes
 from mirror2 import glass
 from holes2 import sew
 import arch2
@@ -355,7 +355,7 @@ def etron(P):
     # корпус фонаря родной и подробный: светят его же детали. Полоса во всю ширину, стрелки, наружный бумеранг; ниже решётка стопа и задний ход
     LIGHT['etron'] = dict(r=[['bt', 0, .868, .62, .024, .004], ['pt', .022, .62, .880, .775, .888], ['pt', .022, .845, .915, .822, .845, .790, .785], ['bs', .690, .777, .125, .036, .006], ['br', .527, .792, .050, .030, .004]],
         f=[['pd', .0095, .800, .672, .748, .729, .912, .772], ['pd', .0085, .575, .689, .716, .725, .684, .690], ['bl', .850, .724, .030, .015, .010], ['bl', .647, .678, .020, .0075, .003]])
-    n = to(P, 1, (.80, .92, .69, .75), '_chrome$', 'head', z=(2.095, 2.135), n=(80, 110)); n += to(P, 1, (.61, .68, .665, .695), '_chrome$', 'head', z=(2.155, 2.34), n=(4, 80)); return [n, soft(P, '_carbon$', (0, 1, .2, .85), z=(1.9, 2.7), deg=60)]
+    n = to(P, 1, (.80, .92, .69, .75), '_chrome$', 'head', z=(2.095, 2.135), n=(80, 110)); n += to(P, 1, (.61, .68, .665, .695), '_chrome$', 'head', z=(2.155, 2.34), n=(4, 80)); return [n, soft(P, '_carbon$', (0, 1, .2, .85), z=(1.9, 2.7), deg=60), spokes(P, 0, 'wheel_etron.npz'), spokes(P, 1, 'wheel_etron.npz', dx=-.002)]
 
 
 @car
@@ -452,18 +452,35 @@ MIR = dict(m4=(.93, 1.12, .945, 1.12, .43, .66), m6=(.86, 1.12, .94, 1.13, .40, 
 
 
 # тормоза и борта дисков: код -> [(ось, что сделать)]; родные диски смялись при упрощении, часть суппортов рассыпалась
-WHEEL = dict(e30=lambda P: [brake(P, a, holes=0) for a in (0, 1)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
+def vent(P):
+    """M4: за передним колесом край крыла был рваным, сверху ровная чёрная вставка, как у настоящей решётки за аркой"""
+    ys = (.632, .600, .566, .532); L = ((1.300, .998), (1.304, .990), (1.292, .986), (1.282, .986)); R = ((1.212, .9665), (1.208, .9595), (1.204, .9525), (1.200, .9475)); n = 0
+    for s in (1, -1):
+        V, N, T = [], [], []
+        for j, y in enumerate(ys):
+            (z0, x0), (z1, x1) = L[j], R[j]
+            for k in (0, .5, 1): V.append((s * (x0 + (x1 - x0) * k + .002), y, z0 + (z1 - z0) * k)); N.append((s, 0, -.35))
+        T += [t for j in range(3) for k in range(2) for t in ((j * 3 + k, j * 3 + k + 1, j * 3 + k + 4), (j * 3 + k, j * 3 + k + 4, j * 3 + k + 3))]; n += mesh(P, 'L0_Z_trim', V, N, T, .8, (.012, .012, .013))
+        for j in range(3): # три ребра решётки
+            y = .612 - .028 * j; a = np.interp(y, ys[::-1], [q[0] for q in L[::-1]]) - .01, np.interp(y, ys[::-1], [q[1] for q in L[::-1]]); b = np.interp(y, ys[::-1], [q[0] for q in R[::-1]]) + .004, np.interp(y, ys[::-1], [q[1] for q in R[::-1]])
+            V = [(s * (x + h), y + dy, z) for dy, h in ((.004, .002), (.001, .008), (-.004, .002)) for z, x in (a, b)]; n += mesh(P, 'L0_Z_trim', V, [(s, .6, 0)] * 2 + [(s, .2, 0)] * 2 + [(s, -.8, 0)] * 2, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4)], .9, (.03, .03, .032))
+    return n
+
+
+WHEEL = dict(m4=lambda P: [vent(P)] + [cap(P, a, cario.load(f'{HERE}/out/base2/b1m.glb')[0], .0168 - .1052, 1.12) for a in (0, 1)], e30=lambda P: [brake(P, a, holes=0) for a in (0, 1)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
     b1m=lambda P: [brake(P, a) for a in (0, 1)], m8=lambda P: [brake(P, 0, cal=180), brake(P, 1, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
     m6=lambda P: [brake(P, 0, cal=180), brake(P, 1, cal=0, deg=27)], rs5=lambda P: [brake(P, 0, cal=0, deg=36), brake(P, 1, cal=0, deg=28)],
     etron=lambda P: [brake(P, a) for a in (0, 1)], a45=lambda P: [brake(P, 0, cal=14), brake(P, 1, cal=166, deg=30)], r8=lambda P: [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
-    sl65=lambda P: [nuts(P), brake(P, 0, R=.215, x=-.02, cal=180), brake(P, 1, R=.215, x=-.02, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)], ghost=lambda P: [brake(P, 0, holes=0, cal=180), brake(P, 1, holes=0, cal=180, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)])
+    sl65=lambda P: [nuts(P), brake(P, 0, R=.215, x=-.02, cal=180), brake(P, 1, R=.215, x=-.02, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)], ghost=lambda P: [hub_rr(P, 0), hub_rr(P, 1), brake(P, 0, holes=0, cal=180), brake(P, 1, holes=0, cal=180, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)])
+
+WALL = ('b1m', 'm6', 'm8', 'etron', 'sl65', 'ghost', 'delta')
 
 
 def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
