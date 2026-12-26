@@ -148,6 +148,7 @@ export function player(name, o = {}) {
     },
     kicked: (x, z, big, f, k) => G.hits.push([big, k]),
     gone: f => G.gone.push(N.name(f)),
+    back: f => G.gone.splice(G.gone.indexOf(N.name(f)), 1),
     changed: by => G.log.push(['changed', by]),
   }));
   G.nset = (k, v) => {

@@ -2210,6 +2210,13 @@ const NET = new Net({
       msg(NET.name(f) + ' вышел', riv.some(q => !q.out) ? '' : 'Можешь доехать один', 3);
     }
   },
+  back(f) {
+    const c = f.car;
+    if (!c || !c.out || st == 'menu') return;
+    c.out = c.hid = 0;
+    views[c.vi + 1].root.visible = true;
+    msg(NET.name(f) + ' на трассе', '', 2);
+  },
 });
 // машина друга своя в каждом месте комнаты: кузов и цвет как у него
 const NV = [];
@@ -3262,9 +3269,17 @@ for (const [i, k] of [
 }
 $('tC').onclick = nextCam;
 $('tP').onclick = () => pause();
-let gpB = {};
+let gpB = {},
+  gpN = 0, // пауза снята: кнопка, которой её сняли, ещё зажата и второй раз не считается
+  gpT = -1e9; // когда последний раз управляли геймпадом
 function input() {
-  const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+  const g = KY.gamepad();
+  // геймпад пропал посреди заезда: зажатое отпущено, а если играли на нём, игра ждёт на паузе
+  if (!g && gpB.on) {
+    gpB = {};
+    xOn = false;
+    if (performance.now() - gpT < 8000 && !paused && !CUR?.net && !window.__auto) pause();
+  }
   const k = a => (KY.held(a, key) ? 1 : 0);
   let s = (k('lf') || tb.l ? 1 : 0) - (k('rt') || tb.r ? 1 : 0),
     th = k('gas') || tb.g ? 1 : 0,
@@ -3273,6 +3288,8 @@ function input() {
     ns = k('nos') || tb.n ? 1 : 0;
   I.fast = 0;
   if (g) {
+    gpB.on = true;
+    if (g.buttons.some(b => b.pressed) || Math.abs(g.axes[0] || 0) > 0.3) gpT = performance.now();
     const x = g.axes[0] || 0;
     if (Math.abs(x) > 0.08) {
       s = -Math.sign(x) * Math.pow((Math.abs(x) - 0.08) / 0.92, 1.5);
@@ -3286,7 +3303,7 @@ function input() {
     ns = ns || v('nos') > 0.4 ? 1 : 0;
     const ed = (a, f, up) => {
       const b = v(a) > 0.4;
-      if (b && !gpB[a]) f();
+      if (b && !gpB[a] && !gpN) f();
       else if (!b && gpB[a]) up?.();
       gpB[a] = b;
     };
@@ -3296,6 +3313,7 @@ function input() {
       ed('back', xDown, xUp);
     }
     if ((st == 'race' || st == 'grid') && !KY.wait) ed('pause', () => pause());
+    gpN = 0;
   }
   if (st == 'grid' && !CUR?.auto) {
     if (th > 0.4 && !(I.t0 > 0.4)) RUN.gs = cd;
@@ -5781,7 +5799,7 @@ let shake = 0,
 function rumble(a, b, ms) {
   if (!OPT.vib) return;
   try {
-    const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+    const g = KY.gamepad();
     g?.vibrationActuator
       ?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(a, 0, 1), weakMagnitude: clamp(b, 0, 1) })
       ?.catch?.(() => {});
@@ -6070,6 +6088,7 @@ function pause() {
   if (!paused) {
     o.hidden = true;
     last = performance.now();
+    gpN = 1;
     return;
   }
   const b = node_('div', 'x-glass'),

@@ -367,7 +367,14 @@ export class Net {
       for (const [k, v] of N) this.cb.edited?.(f, k, v);
     } else if (f.es == null) f.es = 0;
     // друг ушёл в меню посреди гонки: его машина не стоит столбом посреди дороги
-    if (p.pl === 1) f.pl = 1;
+    if (p.pl === 1) {
+      f.pl = 1;
+      // его компьютер долго готовил старт: машину уже убрали с дороги, а он всё-таки поехал
+      if (f.no == 2 && this.on && this.cb.racing()) {
+        f.no = 0;
+        this.cb.back?.(f);
+      }
+    }
     else if (f.pl && this.on && this.cb.racing()) {
       f.pl = 0;
       f.no = 1;
@@ -520,7 +527,7 @@ export class Net {
       if (this.since() > 4)
         for (const f of this.F)
           if (!f.pl && !f.no) {
-            f.no = 1;
+            f.no = 2;
             this.cb.gone(f);
           }
       const w = P.wr,

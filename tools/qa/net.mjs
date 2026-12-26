@@ -256,4 +256,16 @@ await part(13, 'четверо, у одного оборвалась связь,
   A.kill(), B.kill(), C.kill(), D.kill(), E.kill();
 });
 
+await part(14, 'у друга старт грузился двенадцать секунд', async () => {
+  const [A, B] = await pair('Хозяин', 'Гость'),
+    go = B.N.cb.start;
+  B.N.cb.start = s => setTimeout(() => go(s), 12500);
+  A.N.ready(), B.N.ready();
+  await till(() => A.gone.length, 14);
+  is('пока его нет, машина не стоит столбом', [A.st, A.gone], ['race', ['Гость']]);
+  await till(() => !A.gone.length, 6);
+  is('поехал: машина вернулась', [B.st, A.gone], ['race', []]);
+  A.kill(), B.kill();
+});
+
 end();

@@ -6,6 +6,7 @@ import { el, rub, stars, calm, cl } from './glass.js';
 import { icon, svg } from './icons.js';
 import { anchor } from './parts.js';
 import { Ring } from './ring.js';
+import { KB } from './keys.js';
 
 const PI = Math.PI,
   mix = (a, b, k) => a + (b - a) * k,
@@ -349,7 +350,8 @@ export function initScene(g) {
   function launch(fn, a, b) {
     if (S?.k == 'go') return S.skip();
     if (skip()) return fn();
-    if (cov) return;
+    // только что вышли в меню, шторка ещё уходит: старт ждёт её, а не теряется, иначе кнопка «Гонка» больше не нажалась бы
+    if (cov) return void setTimeout(() => launch(fn, a, b), 60);
     const P = g.P,
       c = g.cam,
       p0 = c.position.clone(),
@@ -967,7 +969,7 @@ export function initScene(g) {
   );
   let ga = 0;
   setInterval(() => {
-    const p = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected),
+    const p = KB.gamepad(),
       a = !!p?.buttons.some((b, i) => b.pressed && (S?.k == 'boot' || i == 0));
     if (a && !ga && (S || gE)) hit(1);
     ga = a;

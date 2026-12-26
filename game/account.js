@@ -181,8 +181,8 @@ export function initAccount(g) {
     i.addEventListener('keydown', e => {
       if (/^(Enter|NumpadEnter)$/.test(e.code)) f();
     });
+  // здесь уже лежит прогресс нового игрока: сохранять нечего, иначе машины и обвес прежнего легли бы поверх
   const go = () => {
-    g.save?.();
     window.__frozen = 1;
     g.cover(() => location.reload());
   };

@@ -88,7 +88,18 @@ const load = () => {
 };
 load();
 
+// каким геймпадом играют: виртуальные джойстики и пустые приставки часто стоят в списке первыми. Нажал на другом, он и главный
+let gp = -1;
+const live = x => x.buttons.some(b => b.pressed) || Math.abs(x.axes[0] || 0) > 0.5 || Math.abs(x.axes[1] || 0) > 0.5;
+
 export const KB = {
+  gamepad() {
+    const L = [...(navigator.getGamepads?.() || [])].filter(x => x && x.connected);
+    let g = L.find(x => x.index === gp);
+    if (!g || !live(g)) g = L.find(live) || g || L.find(x => x.mapping == 'standard') || L[0];
+    gp = g ? g.index : -1;
+    return g;
+  },
   wait: false, // открыто ожидание новой клавиши: меню и игра в это время нажатия не слушают
   code: e => (/^Shift/.test(e.code) ? 'Shift' : e.code),
   act: c => by[c],
