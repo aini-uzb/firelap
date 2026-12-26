@@ -496,6 +496,7 @@ async function boot() {
     tuft: ['tuft.png', { clamp: 1, an: 2 }],
     street: ['street.webp', { clamp: 1 }],
     ...(CITY && { rooms: ['rooms.webp', { clamp: 1, an: 4 }], front: ['front.webp', { clamp: 1, an: 4 }] }),
+    ...(CITY ? { adsA: ['ads_a.webp', { clamp: 1 }], adsB: ['ads_b.webp', { clamp: 1 }], adsF: ['ads_f.webp', { clamp: 1 }], adsG: ['ads_g.webp', { clamp: 1 }] } : { adsS: ['ads_s.webp', { clamp: 1 }] }),
     fxSmoke: ['fx_smoke.webp', { clamp: 1, lin: 1, an: 1 }],
     fxFire: ['fx_fire.webp', { clamp: 1, lin: 1, an: 1 }],
     fxFireV: ['fx_fire_v.webp', { clamp: 1, lin: 1, nomip: 1, an: 1 }],
@@ -710,6 +711,7 @@ async function boot() {
     };
   }
   SO = new Solids(W, PL, trk, OPT, { scene, props: e => PL.moved.push(e), nick: nickOf });
+  PL.SO = SO;
   U.spare = () => SO.warm();
   CSH = new Crash({
     get P() {
@@ -1733,12 +1735,15 @@ function effects(dt) {
     }
   }
   for (const c of PL.cars)
-    if (c.dead && !c.wr) {
-      const v = c.speed || 0;
-      if (Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 90) {
-        if (v > 4 && Math.random() < dt * 40) puff(c.x, c.y + 0.15, c.z, c.vx * 0.2, c.vz * 0.2, 0.7, 0.26, SMK, 1.6);
-        if (Math.random() < dt * 7)
-          puff(c.x + Math.sin(c.yaw) * c.hl * 0.8, c.y + 0.8, c.z + Math.cos(c.yaw) * c.hl * 0.8, 0, 0, 0.5, 0.24, [0.2, 0.2, 0.21], 2);
+    if (c.wr && Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < 90) {
+      // шины визжат и дымят, пока сбитую несёт на колёсах; из-под капота идёт пар
+      const b = c.b,
+        R = b.R,
+        v = Math.hypot(b.v[0], b.v[2]);
+      if (!b.z && v > 4 && b.on && R[4] > 0.6 && Math.random() < dt * 40) puff(c.x, c.y + 0.15, c.z, c.vx * 0.2, c.vz * 0.2, 0.7, 0.26, SMK, 1.6);
+      if (c.wt < 25 && Math.random() < dt * 7) {
+        const l = c.hl * 0.75;
+        puff(b.p[0] + R[2] * l + R[1] * 0.4, b.p[1] + R[5] * l + R[4] * 0.4, b.p[2] + R[8] * l + R[7] * 0.4, 0, 0, 0.5, 0.24, [0.2, 0.2, 0.21], 2);
       }
     }
   for (const c of riv) {
@@ -2998,6 +3003,11 @@ function nextCam() {
 let stuT = 0,
   stuH = 0;
 function unstick(dt) {
+  if (P.lost > 0.6 && st == 'race' && !P.wr && !KC && !window.__free) {
+    // взрывом или с трамплина занесло за ограду: сразу обратно на дорогу
+    P.lost = stuT = stuH = 0;
+    return reset();
+  }
   if (
     st != 'race' ||
     P.wr ||
@@ -3028,8 +3038,7 @@ function unstick(dt) {
     stuH = 1;
     msg('Застрял?', touch ? 'Сейчас вернём на трассу' : 'R вернёт на трассу', 1.6);
   }
-  if (stuT > (P.oS ? 2.6 : 4.2)) {
-    // за выбитой оградой возвращаем раньше
+  if (stuT > 4.2) {
     stuT = stuH = 0;
     reset();
   }
@@ -4047,11 +4056,12 @@ function dodge() {
   let w = trk.line[Math.floor(((P.s + P.speed * 0.8) % trk.L) / trk.ds) % trk.N],
     o = 0;
   for (const c of [...PL.cars, ...riv]) {
-    if (c.wr || c.out || c.hunt) continue;
+    if ((c.wr && !c.tr) || c.out || c.hunt) continue;
     let g = c.s - P.s;
     if (g < -trk.L / 2) g += trk.L;
-    if (g > -2 && g < (c.onc ? 95 : 45) && Math.abs(c.d - (w + o)) < (c.hw || 1) + 1.6) {
-      const e = (c.hw || 1) + 2.1;
+    const hw = (c.wr && c.ew) || c.hw || 1;
+    if (g > -2 && g < (c.onc ? 95 : 45) && Math.abs(c.d - (w + o)) < hw + 1.6) {
+      const e = hw + 2.1;
       let t = c.d + (w + o >= c.d ? e : -e);
       if (Math.abs(t) > 7.4) t = c.d - (w + o >= c.d ? e : -e);
       o = t - w;
@@ -4203,8 +4213,9 @@ const ARH = {
         }
         continue;
       }
-      const b = c.b,
-        k = 1 - D / z.R,
+      const b = c.b;
+      b.wake();
+      const k = 1 - D / z.R,
         sw = (6 + 16 * k) * dt;
       b.v[0] += (dx / D) * (20 + 34 * k) * dt + (dz / D) * sw;
       b.v[2] += (dz / D) * (20 + 34 * k) * dt - (dx / D) * sw;
@@ -4294,11 +4305,7 @@ const ARH = {
     for (const c of PL.cars) {
       if (c.wr || c.dead || z.did.has(c) || Math.hypot(c.x - z.x, c.z - z.z) > z.r) continue;
       z.did.add(c);
-      if (trk.free) {
-        c.dead = 1;
-        c.sp = 1;
-        c.w = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2);
-      }
+      PL.spin(c, (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2));
     }
   },
   sent(c, k, back, z) {
@@ -4916,7 +4923,7 @@ function step(dt) {
     c.step(
       dt,
       go ? tRace : 0,
-      [P, ...riv, ...PL.cars].filter(q => !q.wr && !q.out),
+      [P, ...riv, ...PL.cars].filter(q => (!q.wr || q.tr) && !q.out), // сбитые машины города лежат на дороге: их объезжают
       tRace,
     );
     if (c.wreckNow) {
@@ -5248,12 +5255,16 @@ function street(e) {
     dentAt(pv, (P.x + c.x) / 2, y + 0.5, (P.z + c.z) / 2, nx, nz, clamp(rv * 0.006, 0.015, 0.12) * (P.tough || 1));
     shake = Math.min(1, shake + rv * 0.03);
     if (!mine) return;
-    RUN.tram++;
-    stat('tram', 1);
-    const head = c.onc && P.fwd > 0,
-      big = c.k == 'B';
+    const again = e[5]; // уже сбитую бьём снова: урон настоящий, а трюки и награда только за первый раз
+    if (!again) {
+      RUN.tram++;
+      stat('tram', 1);
+    }
+    const big = c.k == 'B';
     const dead = hurt(rv, (big ? 0.018 : 0.011) / Math.sqrt(P.ram || 1));
-    if (P.nosOn && P.speed > 38) {
+    if (again) {
+      if (dead) crashMe(nx * 3, nz * 3, rv > 46 || big, big ? 'автобус' : null);
+    } else if (P.nosOn && P.speed > 38) {
       P.nos = Math.min(1, P.nos + 0.03);
       trick('Снёс', 150);
       slow = 0.35;
@@ -6136,7 +6147,7 @@ function camIn(p) {
   if (trk.free) {
     const c = P.wr || KC ? cc.p : P,
       h = p.y - trk.gy(p.x, p.z),
-      k = P.oS && !KC && !P.wr ? 1 : trk.gr.see(c.x, c.z, p.x, p.z, Math.max(0, h - 0.9)), // за выбитой оградой стен нет
+      k = trk.gr.see(c.x, c.z, p.x, p.z, Math.max(0, h - 0.9)),
       t = Math.max(0.16, k < 1 ? k - 0.06 : 1);
     cc.oc = t < (cc.oc ?? 1) ? t : Math.min(1, (cc.oc ?? 1) + (t - (cc.oc ?? 1)) * 0.07);
     if (cc.oc < 0.995) {
@@ -6151,7 +6162,7 @@ function camIn(p) {
   }
   const l = locate(trk, p.x, p.z, P.s),
     f = frame(trk, l.s, clF),
-    w = (l.d > 0 ? f.wl : f.wr) + (P.oS && !KC ? 8 : -0.75);
+    w = (l.d > 0 ? f.wl : f.wr) - 0.75;
   if (Math.abs(l.d) > w && Math.abs(l.d) < w + 30) {
     const d = Math.sign(l.d) * w - l.d;
     p.x += f.tz * d;

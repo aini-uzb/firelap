@@ -6,7 +6,7 @@ import { fenceMat, FCOL } from './surf.js';
 import { rng } from './sim.js';
 export const LEN = 4.06;
 // насколько дальше края стоит середина секции, чтобы лицо было вплотную к борту машины
-export const OFF = { guard: 0.17, wood: 0.13, stone: 0.24, conc: 0.27, steel: 0.13 };
+export const OFF = { guard: 0.17, wood: 0.17, stone: 0.24, conc: 0.27, steel: 0.13 };
 export const SOUND = { guard: 'metal', wood: 'wood', stone: 'brick', conc: 'conc', steel: 'steel' };
 const col = (g, c) => {
     g = g.index ? g.toNonIndexed() : g;
@@ -87,10 +87,13 @@ const SHAPE = {
     ]),
     col(B(0.014, 0.07, 0.11, -0.036, 0.674, 1.5), 0xe0541a),
   ],
-  // ранчо: круглые жерди в столбах
+  // деревянный отбойник: толстые брёвна на стойках, внутри стальная полоса. Держит машину на любой скорости
   wood: () => [
-    ...[0.45, 0.85, 1.22].map((y, i) => col(B(0.055, 0.15, LEN, 0, y, 0, 8), [0x7c5833, 0x86603a, 0x8f6942][i])),
-    ...[-1.6, 0.4].map(z => col(B(0.13, 1.42, 0.13, 0.095, 0.7, z), 0x64442a)),
+    ...[0.42, 0.78].flatMap((y, i) => [
+      ext(Array.from({ length: 9 }, (_, q) => [0.02 - Math.cos((q / 8 - 0.5) * Math.PI) * 0.15, y - 0.15 + (q / 8) * 0.3]), [0x7a5633, 0x86603a][i], 8),
+      col(B(0.02, 0.24, LEN + 0.01, 0.03, y, 0, 8), 0x43484d),
+    ]),
+    ...[-1.015, 1.015].flatMap(z => [col(B(0.2, 1.3, 0.2, 0.15, 0.32, z), 0x64442a), col(B(0.23, 0.04, 0.23, 0.15, 0.985, z), 0x43484d)]),
   ],
   stone: () => {
     const R = rng(77),

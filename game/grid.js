@@ -582,15 +582,13 @@ export function buildCityMap(o) {
     return q.b.h(q.u);
   };
   // стены: вся езда идёт внутри коридора дороги и срезок
-  const ext = [new Float32Array(N), new Float32Array(N)], // выбитая ограда: насколько дальше здесь край (solid.js)
-    wAt = (i, d) => wl[i] + ext[d > 0 ? 0 : 1][i];
   const push = (X, Z, r, alt) => {
     const e = loc(X, Z);
     let pm = 1e9,
       nX = 0,
       nZ = 0;
     if (e.a < 1e8) {
-      pm = e.a + r - wAt(e.i, e.d);
+      pm = e.a + r - wl[e.i];
       if (pm <= 0) return null;
       const s = -Math.sign(e.d);
       nX = tz[e.i] * s;
@@ -854,7 +852,6 @@ export function buildCityMap(o) {
     y,
     k: o.k,
     wl,
-    ext,
     zone,
     zAt,
     names,

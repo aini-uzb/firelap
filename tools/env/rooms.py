@@ -271,92 +271,239 @@ def vitrine(x0, x1, y0, y1, h=1.25):
     box(x0, x1, y0 + .02, y0 + .05, h - .04, h - .02, mat(0xfff0d8, emit=6)); area((x0 + x1) / 2, (y0 + y1) / 2, h - .05, x1 - x0, .3, 14)
 
 
-# ---------- магазины: 5.2 x 3.1 x 6
+# ---------- бутики: 5.2 x 3.1 x 6. Чёрный и белый мрамор, латунь, тёплый свет
 SW_, SH_, SD_ = 5.2, 3.1, 6.
+GOLD, NOIR, IVORY = 0xd8a24a, 0x17181b, 0xefe8da
 
 
-def s_cafe():
-    room(SW_, SH_, SD_, 0x8c4a35, 0x7a5532, 0x2b2622, 0x33574c, wb='brick'); counter(-2.2, 1.1, 4.3, 4.9); vitrine(-2.0, -.7, 4.15, 4.7, 1.3)
-    shelf(-2.3, 2.3, 5.98, 1.35, 2.75, 3, .26, DARK, 'jar'); box(.2, .8, 4.45, 4.85, 1.05, 1.45, mat(STEEL, .2, .9)); box(.25, .75, 4.42, 4.45, 1.1, 1.2, mat(BLACK))
-    for x in (-1.5, -.2, 1.1): lamp(x, 4.5, 2.15, SH_, 0xc98a2a, .15, 26)
-    for x, y in ((-1.7, 1.4), (1.5, 1.2), (-1.6, 2.9), (1.7, 2.7), (.0, 2.2)):
-        table(x, y); chair(x - .5, y + .1, math.pi / 2, DARK); chair(x + .5, y - .1, -math.pi / 2, DARK); cup(x + .1, y, .75); cup(x - .12, y + .1, .75); lamp(x, y, 1.95, SH_, BLACK, .13, 20)
-    pic(1.6, 3.0, SW_ / 2, 1.3, 2.1, 0xd99a1e, side=1); pic(3.3, 4.1, SW_ / 2, 1.3, 2.3, 0x23766f, side=1); pic(1.2, 2.2, SW_ / 2, 1.4, 2.4, 0xb3261e, side=-1); plant(2.3, 5.4, 0, 1.6); area(0, 3, 3.0, 4, 5, 50)
+def gold(r=.2): return mat(GOLD, r, 1.)
 
 
-def s_bakery():
-    room(SW_, SH_, SD_, 0xe9dcc3, 0xb9a890, 0xf0ebdf, 0xd9b98a, fb='tile'); vitrine(-2.3, 1.2, 3.4, 4.1); counter(1.3, 2.3, 3.4, 4.1)
-    for z in (1.0, 1.5, 2.0):
-        box(-2.4, 2.4, 5.55, 6, z - .03, z, mat(OAK, .5, bump='wood')); x = -2.2
-        while x < 2.2:
-            r = R.uniform(.09, .15); L = R.random()
-            if L < .5: ball(x, 5.75, z + r * .5, r, mat(R.choice([0xb87534, 0xd09a54, 0x8f5528]), .7), 1.5, 1, .7)
-            else: rod((x, 5.62, z + .02), (x + R.uniform(-.04, .04), 5.9, z + .42), .035, mat(0xc98a48, .7))
-            x += r * 2.4
-    for x in (-1.6, 0, 1.6): lamp(x, 3.6, 2.2, SH_, 0xd8a84a, .2, 30)
-    box(-1.3, 1.3, 5.96, 5.99, 2.35, 2.95, mat(0x2a221c)); [box(-1.1, -.2 + R.uniform(0, .3), 5.94, 5.96, 2.45 + q * .11, 2.48 + q * .11, mat(0xe9e2cf)) for q in range(4)]
-    for q in (-1, 1): shelf(.8, 3.0, SW_ / 2, .1, 2.2, 4, .3, OAK, 'mix', side=q)
-    strips(SW_, SD_, SH_, 2, 90)
+def marble(dark=True, k=1.):
+    """камень с прожилками: шум изгибает полосы, от них остаётся тонкая линия"""
+    key = ('marble', dark, k)
+    if key in M: return M[key]
+    m = bpy.data.materials.new('marble'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Roughness'].default_value = .1; b.inputs['Coat Weight'].default_value = .5
+    tc = N.new('ShaderNodeTexCoord'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.7 * k; n.inputs['Detail'].default_value = 9; n.inputs['Distortion'].default_value = 1.4; L.new(tc.outputs['Object'], n.inputs['Vector'])
+    s = N.new('ShaderNodeMath'); s.operation = 'SUBTRACT'; s.inputs[1].default_value = .5; L.new(n.outputs['Fac'], s.inputs[0]); a_ = N.new('ShaderNodeMath'); a_.operation = 'ABSOLUTE'; L.new(s.outputs[0], a_.inputs[0])
+    r = N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position = 0; r.color_ramp.elements[1].position = .011; c0, c1 = ((.62, .5, .33, 1), (.012, .012, .014, 1)) if dark else ((.42, .38, .33, 1), (.82, .79, .73, 1)); r.color_ramp.elements[0].color = c0; r.color_ramp.elements[1].color = c1
+    L.new(a_.outputs[0], r.inputs[0]); L.new(r.outputs[0], b.inputs['Base Color']); M[key] = m
+    return m
 
 
-def s_books():
-    room(SW_, SH_, SD_, 0x4c5a4a, 0x8a6238, 0xd8d0c0, 0x3d4a3f)
-    for q in (-1, 1): shelf(.3, 5.9, SW_ / 2, .05, 2.6, 7, .28, WOOD, 'book', side=q)
-    shelf(-2.2, 2.2, 5.98, .05, 2.6, 7, .28, WOOD, 'book')
-    for y in (1.7, 3.6):
-        box(-1.0, 1.0, y - .4, y + .4, .7, .75, mat(OAK, .5, bump='wood')); [box(sx * .9 - .03, sx * .9 + .03, y + sy * .34 - .03, y + sy * .34 + .03, 0, .7, mat(DARK)) for sx in (-1, 1) for sy in (-1, 1)]
-        for i in range(6):
-            for j in range(2): X, Y = -.8 + i * .32, y - .18 + j * .36; [box(X - .1, X + .1, Y - .14, Y + .14, .75 + q * .035, .783 + q * .035, mat(R.choice(BR), .5), R.uniform(-.08, .08)) for q in range(R.randint(1, 6))]
-        lamp(-.5, y, 2.1, SH_, 0x2f5d48, .2, 30); lamp(.5, y, 2.1, SH_, 0x2f5d48, .2, 30)
-    strips(SW_, SD_, SH_, 2, 60)
+def lux(wall, floor='white', back=None, ceil=0x1c1a19, cove=1., d=None, w=None, h=None):
+    """коробка бутика: мраморный пол, латунный плинтус, панели на стенах, световой карниз и точечные лампы"""
+    w, h, d = w or SW_, h or SH_, d or SD_; t = .1
+    box(-w / 2 - t, w / 2 + t, -.02, d + t, -t, 0, marble(floor == 'noir') if floor in ('noir', 'white') else mat(floor, .25, bump='floor', clear=.4)); box(-w / 2 - t, w / 2 + t, -.02, d + t, h, h + t, mat(ceil, .7))
+    for s in (-1, 1):
+        box(*sorted((s * w / 2, s * (w / 2 + t))), -.02, d + t, 0, h, mat(wall, .55)); box(*sorted((s * w / 2, s * (w / 2 - .02))), 0, d, 0, .09, gold()); box(*sorted((s * w / 2, s * (w / 2 - .07))), 0, d, h - .16, h - .13, gold(.3)); box(*sorted((s * w / 2, s * (w / 2 - .05))), 0, d, h - .12, h - .09, mat(0xffd9a0, emit=7 * cove))
+        y = .35
+        while y < d - .9: [box(*sorted((s * w / 2, s * (w / 2 - .012))), y + a_, y + b_, z0, z1, gold(.3)) for a_, b_, z0, z1 in ((0, .96, .3, .312), (0, .96, h - .42, h - .408), (0, .012, .3, h - .41), (.948, .96, .3, h - .41))]; y += 1.12
+    B = back if not isinstance(back, int) else mat(back, .5); box(-w / 2 - t, w / 2 + t, d, d + t, 0, h, B or mat(wall, .55)); box(-w / 2, w / 2, d - .02, d, 0, .09, gold()); box(-w / 2, w / 2, d - .05, d, h - .12, h - .09, mat(0xffd9a0, emit=7 * cove))
+    for y in [d * (k + .5) / 4 for k in range(4)]:
+        for x in (-w * .3, 0, w * .3): cyl(x, y, h - .012, h - .002, .05, gold(.3), 14); cyl(x, y, h - .016, h - .012, .036, mat(0xfff0d0, emit=16), 12)
+        area(0, y, h - .05, w * .8, .2, 62 * cove, (1, .88, .7))
 
 
-def s_cloth(pal=None, wall=0xe4e0d8, back=0x6a5a4e, fl=0xa98a64):
-    room(SW_, SH_, SD_, wall, fl, 0xf2efe8, back); P = pal or [0x23406b, 0xe8e2d4, 0x7a2f2a, 0x1c1d20, 0xc7a27a, 0x5c6b4a, 0x8a8d90]
-    rail(1.0, 3.0, SW_ / 2 - .3, 1.6, P, 1); rail(1.0, 3.0, SW_ / 2 - .3, 1.6, P, -1); shelf(3.4, 5.7, SW_ / 2, .3, 2.3, 5, .34, 0xd8d0c0, 'cloth', side=1, pal=P); shelf(3.4, 5.7, SW_ / 2, .3, 2.3, 5, .34, 0xd8d0c0, 'cloth', side=-1, pal=P)
-    rail(-2.0, -.4, 5.6, 1.65, P); rail(.4, 2.0, 5.6, 1.65, P); box(-.75, .75, 2.4, 3.2, 0, .8, mat(0xd9d2c4)); [box(-.6 + q * .33, -.33 + q * .33, 2.5, 2.8, .8, .8 + .045 * R.randint(2, 5), mat(R.choice(P), .9)) for q in range(4)]
-    body(-1.0, 4.4, .0, P[0], P[3], .2, coat=True); body(1.1, 4.3, 0, P[2], P[1], -.3, dress=True); box(-.5, .5, 5.95, 5.99, 1.95, 2.35, mat(0xfff0d8, emit=3)); strips(SW_, SD_, SH_, 3, 120, (1, .94, .86))
+def put(S, x, y, z, a):
+    T = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z')
+    for o in list(bpy.context.scene.collection.objects)[S:]: o.matrix_world = T @ o.matrix_world
 
 
-def s_tech():
-    room(SW_, SH_, SD_, 0xdfe3e6, 0x8b9094, 0xf1f3f4, 0x24303a, fb='tile')
-    for i in range(3):
-        for j in range(2): screen(-2.3 + i * 1.55, -.95 + i * 1.55, 5.98, 1.15 + j * .85, 1.93 + j * .85, [0x1f6fd0, 0xd8622a, 0x23a07a, 0xc02a5a, 0xe0b020, 0x5b3fb0][i + j * 3], 2.6)
-    for y in (1.5, 3.2):
-        for q in (-1, 1): box(q * 1.45 - .55, q * 1.45 + .55, y - .35, y + .35, .84, .9, mat(OAK, .4, bump='wood')); [box(q * 1.45 + sx * .45 - .03, q * 1.45 + sx * .45 + .03, y - .3, y + .3, 0, .84, mat(0xd8dadc)) for sx in (-1, 1)]; [(box(q * 1.45 - .4 + k * .4 - .13, q * 1.45 - .4 + k * .4 + .13, y - .1, y + .1, .9, .915, mat(BLACK, .2)), box(q * 1.45 - .4 + k * .4 - .13, q * 1.45 - .4 + k * .4 + .13, y + .1, y + .11, .91, 1.09, mat([0x3f8fe0, 0xe0e8f0, 0x40c090][k], .3, emit=2.2))) for k in range(3)]
-    for q in (-1, 1): shelf(.6, 4.6, SW_ / 2, .5, 2.4, 4, .3, 0xd8dadc, 'mix', side=q)
-    box(-2.6, 2.6, 5.7, 5.98, .3, .36, mat(0x9fd8ff, emit=2)); strips(SW_, SD_, SH_, 3, 130, (.86, .94, 1))
+def cnt(): return len(bpy.context.scene.collection.objects)
 
 
-def s_grocer():
-    room(SW_, SH_, SD_, 0xe6e8df, 0xb8b4a6, 0xf2f2ee, 0x3c7a52, fb='tile')
-    for q in (-1, 1): shelf(.2, 5.8, SW_ / 2, .1, 2.3, 5, .36, 0xe0e2e2, 'mix', side=q)
-    shelf(-2.2, 2.2, 5.98, .1, 2.3, 5, .3, 0xe0e2e2, 'bottle')
-    for y in (1.2, 3.0):
-        for i in range(4):
-            x = -1.05 + i * .7; c = [0xd8262a, 0xf0a01e, 0x6fae3a, 0xf2d23a, 0x7a2f6b, 0xe06a2a, 0x4f8f3a, 0xc8482a][i + (4 if y > 2 else 0)]; box(x - .33, x + .33, y - .4, y + .4, 0, .62, mat(OAK, .6, bump='wood'))
-            for a in range(4):
-                for b in range(5): ball(x - .22 + a * .145, y - .3 + b * .15, .66 + R.uniform(0, .05), .072, mat(c, .4), n=8)
-    for x in (-1.2, 0, 1.2): box(x - .5, x + .5, 2.0, 2.02, 2.45, 2.8, mat([0xb3261e, 0xe0a020, 0x2f7a4b][int(x + 1.5) % 3])); box(x - .36, x + .3, 1.985, 2.0, 2.55, 2.68, mat(WHITE))
-    strips(SW_, SD_, SH_, 3, 140, (.95, 1, .95))
+def sofa(x, y, a, c, w=1.5):
+    S = cnt(); m = mat(c, .75)
+    box(-w / 2, w / 2, -.38, .38, .16, .42, m); box(-w / 2, w / 2, .22, .42, .4, .82, m); [box(s * w / 2 - .09, s * w / 2 + .09, -.38, .42, .16, .6, m) for s in (-1, 1)]; [box(x0, x0 + w / 2 - .12, -.36, .2, .42, .52, m) for x0 in (-w / 2 + .1, .02)]; [cyl(sx * (w / 2 - .05), sy * .32, 0, .16, .014, gold()) for sx in (-1, 1) for sy in (-1, 1)]
+    put(S, x, y, 0, a)
 
 
-def s_barber():
-    room(SW_, SH_, SD_, 0xe8e6e0, 0x2a2b2d, 0xe8e4da, 0x2c4a5e, fb='tile')
-    for i in range(3):
-        y = 1.2 + i * 1.6; box(-2.6, -2.57, y - .5, y + .5, .95, 2.15, mat(0xb8c8d0, .05, 1)); box(-2.6, -2.3, y - .55, y + .55, .82, .88, mat(WOOD, .4)); [bottle(-2.45, y - .4 + k * .13, .88, .7) for k in range(6)]; box(-2.59, -2.56, y - .55, y - .5, .95, 2.15, mat(0xffe8c0, emit=6)); box(-2.59, -2.56, y + .5, y + .55, .95, 2.15, mat(0xffe8c0, emit=6)); spot(-2.2, y, 1.7, 22)
-        cyl(-1.5, y, 0, .06, .3, mat(STEEL, .2, .9), 20); cyl(-1.5, y, .06, .5, .06, mat(STEEL, .2, .9)); box(-1.78, -1.22, y - .28, y + .28, .5, .64, mat(0x7a1f1a, .35, clear=.4)); box(-1.3, -1.18, y - .27, y + .27, .6, 1.25, mat(0x7a1f1a, .35, clear=.4)); [box(-1.75, -1.25, y + s * .3 - .03, y + s * .3 + .03, .72, .78, mat(BLACK, .3)) for s in (-1, 1)]
-    box(1.9, 2.55, 1.2, 4.2, .0, .42, mat(0x3a2719)); box(1.9, 2.5, 1.25, 4.15, .42, .55, mat(0x4a5a3f, .8)); box(2.4, 2.58, 1.2, 4.2, .55, 1.0, mat(0x4a5a3f, .8)); [pic(1.4 + k * .9, 2.0 + k * .9, SW_ / 2, 1.45, 2.2, BR[k], side=1) for k in range(3)]
-    lathe(.9, 5.6, 0, [(.1, .6), (.12, .62), (.12, 1.9), (.1, 1.92)], mat(WHITE, .3)); [box(.79, 1.01, 5.47, 5.49, .7 + k * .2, .8 + k * .2, mat([0xb3261e, 0x1f5b99][k % 2])) for k in range(6)]; shelf(-1.4, .4, 5.98, .9, 2.2, 3, .24, WOOD, 'bottle'); strips(SW_, SD_, SH_, 3, 100, (1, .93, .82))
+def globe(x, y, z, h=3.1, r=.1, W=16): rod((x, y, z + r), (x, y, h), .005, gold()); ball(x, y, z, r, mat(0xffe3b4, .3, emit=5)); spot(x, y, z - r - .04, W, (1, .82, .56), r)
 
 
-def s_bar():
-    room(SW_, SH_, SD_, 0x3a2a30, 0x3c2a1c, 0x17161a, 0x2a1c18, wb='brick'); counter(-2.2, 1.5, 3.9, 4.5, 1.1, 0x4a2c18, 0x1c1a18); shelf(-2.2, 1.7, 5.98, .95, 2.6, 4, .26, 0x2a1a12, 'bottle')
-    box(-2.2, 1.7, 5.9, 5.96, .97, .99, mat(0xff9a3a, emit=14)); box(-2.2, 1.7, 5.9, 5.96, 1.79, 1.81, mat(0xff9a3a, emit=14)); area(-.2, 5.6, 1.4, 3.6, .3, 26, (1, .62, .28), (math.pi / 2, 0, 0))
-    for i in range(5): x = -1.9 + i * .8; cyl(x, 3.5, 0, .03, .2, mat(STEEL, .2, .9)); cyl(x, 3.5, .03, .72, .025, mat(STEEL, .2, .9)); cyl(x, 3.5, .72, .8, .18, mat(0x7a1f1a, .4))
-    for x in (-1.6, -.4, .8): lamp(x, 4.1, 2.0, SH_, 0xb8792a, .14, 26)
-    for x, y in ((-1.7, 1.3), (1.6, 1.4), (.0, 2.0), (1.8, 2.9)): table(x, y, .32, .74, 0x5a3a22); chair(x - .5, y, math.pi / 2, 0x2a1a14); chair(x + .5, y, -math.pi / 2, 0x2a1a14); ball(x, y, .8, .03, mat(0xffb04a, emit=20)); spot(x, y, .95, 5, (1, .6, .25)); bottle(x + .12, y + .05, .74)
-    T = [(1.9, 2.4), (2.3, 2.7), (2.5, 2.2)]; rod((2.55, 2.0, 1.5), (2.55, 3.6, 1.5), .02, mat(0xff2a5a, emit=16)); rod((2.55, 2.0, 1.9), (2.55, 3.6, 1.9), .02, mat(0x2ad0ff, emit=14)); rod((2.55, 2.0, 1.5), (2.55, 2.0, 1.9), .02, mat(0xff2a5a, emit=16)); rod((2.55, 3.6, 1.5), (2.55, 3.6, 1.9), .02, mat(0x2ad0ff, emit=14)); spot(2.2, 2.8, 1.7, 14, (1, .25, .5)); pic(1.2, 2.3, SW_ / 2, 1.3, 2.2, 0xd99a1e, side=-1); area(0, 2.4, 3, 4, 4, 22, (1, .7, .45))
+def ring(x, y, z, r, h=3.1, W=60):
+    """люстра-кольцо"""
+    V, F, n = [], [], 48
+    for i in range(n):
+        t = i / n * math.tau; V += [(x + math.cos(t) * (r + dx), y + math.sin(t) * (r + dx), z + dz) for dx, dz in ((-.02, -.02), (.02, -.02), (.02, .02), (-.02, .02))]
+    for i in range(n): F += [(i * 4 + j, ((i + 1) % n) * 4 + j, ((i + 1) % n) * 4 + (j + 1) % 4, i * 4 + (j + 1) % 4) for j in range(4)]
+    mesh(V, F, gold(.25)); F = [(i * 4, ((i + 1) % n) * 4, ((i + 1) % n) * 4 + 1, i * 4 + 1) for i in range(n)]; mesh([(a_, b_, c_ - .004) for a_, b_, c_ in V], F, mat(0xffe6bc, emit=9)); [rod((x, y, h), (x + math.cos(t) * r, y + math.sin(t) * r, z), .003, gold()) for t in (0, 2.09, 4.19)]; spot(x, y, z - .1, W, (1, .85, .62), r * .5)
+
+
+def plinth(x, y, s=.2, h=1.0, c=None): box(x - s, x + s, y - s, y + s, 0, h, c or marble(True)); box(x - s - .012, x + s + .012, y - s - .012, y + s + .012, h, h + .018, gold())
+
+
+def case(x0, x1, y0, y1, h=1.0, top=.3, fill=None, c=None):
+    """прилавок: мраморная тумба с латунным кантом, сверху стеклянный короб с подсветкой"""
+    box(x0, x1, y0, y1, .05, h - .05, c or marble(True)); box(x0 - .01, x1 + .01, y0 - .01, y1 + .01, 0, .05, gold()); box(x0 - .012, x1 + .012, y0 - .012, y1 + .012, h - .05, h - .02, gold()); box(x0, x1, y0, y1, h - .02, h, mat(0xf2ead8, .7)); box(x0, x1, y0, y0 + .012, h + top - .012, h + top, gold()); box(x0, x1, y1 - .012, y1, h + top - .012, h + top, gold())
+    for x in (x0, x1):
+        for y in (y0, y1): rod((x, y, h), (x, y, h + top), .006, gold())
+    box(x0 + .02, x1 - .02, y1 - .03, y1 - .015, h + top - .03, h + top - .015, mat(0xfff0d0, emit=10)); area((x0 + x1) / 2, (y0 + y1) / 2, h + top - .02, x1 - x0, y1 - y0, 5, (1, .92, .8)); fill and fill(x0, x1, (y0 + y1) / 2, h)
+
+
+def bust(x, y, z, c=0x1b1b1e, k=1., stone=0x4fd0a8, rows=2):
+    """подставка для ожерелья: шея и плечи в бархате, на ней золото и камни"""
+    lathe(x, y, z, [(.05 * k, 0), (.06 * k, .02), (.13 * k, .1 * k), (.145 * k, .18 * k), (.12 * k, .27 * k), (.055 * k, .33 * k), (.05 * k, .43 * k), (.055 * k, .44 * k)], mat(c, .95), 24, sy=.62)
+    for j in range(rows):
+        for i in range(-6, 7): t = i / 6; X = x + t * (.072 + .008 * j) * k; Z = z + (.32 - (.07 + .05 * j) * (1 - t * t)) * k; ball(X, y - (.055 + .032 * (1 - abs(t))) * k - .014, Z, (.009 + .005 * (1 - abs(t))) * k, mat(stone if i % 2 == 0 and j else 0xf4f6ff, .05, .3, emit=.5) if j else gold(.12), n=8)
+    ball(x, y - .1 * k, z + .165 * k, .02 * k, mat(stone, .04, .2, emit=.8), .8, .6, 1.3)
+
+
+def rings(x0, x1, y, z):
+    x = x0 + .1
+    while x < x1 - .08:
+        if R.random() < .45: box(x - .05, x + .05, y - .07, y + .07, z, z + .03, mat(0x1b1b1e, .95)); [ball(x + q, y - .02, z + .045, .013, mat(R.choice([0xf4f6ff, 0x2f6fe0, 0xd0203a, 0x20a070]), .05, .2, emit=.9), n=8) for q in (-.025, .025)]
+        else: cyl(x, y, z, z + .09, .012, mat(0x1b1b1e, .9)); lathe(x, y, z + .09, [(.02, 0), (.024, .004), (.024, .012), (.02, .016)], gold(.1), 16); ball(x, y - .02, z + .1, .012, mat(0xf4f6ff, .03, .2, emit=1.2), n=8)
+        x += R.uniform(.12, .2)
+
+
+def ticker(x, y, z, k=1., face=0xf2ead8, strap=0x3a2016, case_=None):
+    """наручные часы на стойке"""
+    lathe(x, y, z, [(.05 * k, 0), (.05 * k, .012), (.018 * k, .02), (.018 * k, .08 * k)], mat(0x1b1b1e, .5), 18); m = case_ or gold(.14); Z = z + .16 * k
+    box(x - .02 * k, x + .02 * k, y - .012, y + .012, z + .05 * k, z + .28 * k, mat(strap, .6)); lathe(x, y - .016, Z, [(.05 * k, 0), (.056 * k, .006), (.056 * k, .016), (.046 * k, .022)], m, 30, (0, -1, 0)); lathe(x, y - .037, Z, [(.045 * k, 0), (.045 * k, .002)], mat(face, .3), 30, (0, -1, 0))
+    [rod((x, y - .042, Z), (x + math.sin(t) * L * k, y - .042, Z + math.cos(t) * L * k), .0022 * k, mat(0x17181b if face > 0x808080 else GOLD, .3)) for t, L in ((-.95, .024), (.95, .034))]; [ball(x + math.sin(t) * .038 * k, y - .04, Z + math.cos(t) * .038 * k, .0026 * k, gold(), n=6) for t in [q * math.tau / 12 for q in range(12)]]
+
+
+def flacon(x, y, z, k=1., c=0xd8983a, kind=0):
+    m = mat(c, .04, clear=1., emit=.35)
+    if kind == 0: box(x - .045 * k, x + .045 * k, y - .022 * k, y + .022 * k, z, z + .11 * k, m); box(x - .03 * k, x + .03 * k, y - .024 * k, y - .022 * k, z + .035 * k, z + .075 * k, gold(.3)); cyl(x, y, z + .11 * k, z + .125 * k, .014 * k, gold(.15)); box(x - .02 * k, x + .02 * k, y - .02 * k, y + .02 * k, z + .125 * k, z + .165 * k, mat(NOIR, .08, clear=1))
+    elif kind == 1: lathe(x, y, z, [(.03 * k, 0), (.055 * k, .03 * k), (.05 * k, .08 * k), (.016 * k, .115 * k), (.016 * k, .13 * k)], m, 20); ball(x, y, z + .155 * k, .026 * k, gold(.1))
+    else: lathe(x, y, z, [(.034 * k, 0), (.034 * k, .16 * k), (.014 * k, .165 * k), (.014 * k, .18 * k)], m, 8); lathe(x, y, z + .18 * k, [(.02 * k, 0), (.02 * k, .05 * k)], gold(.12), 8)
+
+
+def flacons(x0, x1, y, z, k=1.3, pal=(0xd8983a, 0xe6b9a8, 0x7a1f3a, 0x2a5a6a, 0xe9e2d0)):
+    x = x0 + .08; c, t = R.choice(pal), R.randrange(3); i = 0
+    while x < x1 - .07:
+        flacon(x, y, z, k * (1 if i % 3 else 1.25), c, t); x += .14 * k; i += 1
+        if i % 4 == 0: c, t = R.choice(pal), R.randrange(3)
+
+
+def niche(x0, x1, y, z0, z1, n, fill, side=None, dep=.3, glow=0xffc887):
+    """подсвеченная ниша с латунными полками"""
+    S = cnt(); box(x0, x1, y - .02, y, z0, z1, mat(glow, .8, emit=.55)); hh = (z1 - z0) / n
+    [box(x, x + .03, y - dep, y, z0, z1, gold(.3)) for x in (x0 - .015, x1 - .015)]; [box(x0, x1, y - dep, y, z0 + q * hh - .012, z0 + q * hh + .012, gold(.3) if q in (0, n) else mat(0x2a2320, .2, clear=.5)) for q in range(n + 1)]; [box(x0, x1, y - .05, y - .03, z0 + q * hh - .03, z0 + q * hh - .012, mat(0xffe0b0, emit=9)) for q in range(1, n + 1)]
+    for q in range(n): fill(x0 + .04, x1 - .04, y - dep * .55, z0 + q * hh + .012)
+    if side: turn(S, side)
+
+
+def bags(x0, x1, y, z, pal=(0x7a1f1a, 0x1b1b1e, 0xc79a62, 0xe9e2d0, 0x23453a)):
+    x = x0 + .16
+    while x < x1 - .14:
+        c = mat(R.choice(pal), .4, clear=.3); w, h = R.uniform(.12, .16), R.uniform(.16, .22); mesh([(x - w, y - .07, z), (x + w, y - .07, z), (x + w, y + .07, z), (x - w, y + .07, z), (x - w * .8, y - .03, z + h), (x + w * .8, y - .03, z + h), (x + w * .8, y + .03, z + h), (x - w * .8, y + .03, z + h)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], c); box(x - .025, x + .025, y - .062, y - .045, z + h * .55, z + h * .75, gold(.15))
+        P = [(x + math.cos(t) * w * .55, y, z + h + math.sin(t) * .09) for t in [q / 8 * math.pi for q in range(9)]]; [rod(P[q], P[q + 1], .007, c, 6) for q in range(8)]; x += w * 2 + .1
+
+
+def heels(x0, x1, y, z, pal=(0xb3121e, 0x1b1b1e, 0xd8a24a, 0xe9d8c8)):
+    x = x0 + .12
+    while x < x1 - .1:
+        c = mat(R.choice(pal), .15, clear=1)
+        for s in (-.045, .045): V = [(x + s - .028, y - .1, z), (x + s + .028, y - .1, z), (x + s + .024, y - .02, z + .02), (x + s - .024, y - .02, z + .02), (x + s - .026, y + .1, z + .1), (x + s + .026, y + .1, z + .1), (x + s + .026, y + .11, z + .16), (x + s - .026, y + .11, z + .16)]; mesh(V, [(0, 1, 2, 3), (3, 2, 5, 4), (4, 5, 6, 7), (0, 3, 4, 7), (1, 6, 5, 2)], c); ball(x + s, y - .075, z + .025, .03, c, .95, 1.6, .7, 8); rod((x + s, y + .1, z), (x + s, y + .1, z + .1), .005, c, 6)
+        x += .24
+
+
+def gown(x, y, z, c, a=0, skirt=.42, train=.25):
+    """вечернее платье на манекене без головы: корсаж и юбка складками"""
+    S = cnt(); s = mat(0x1b1b1e, .3, clear=.6); m = mat(c, .38, .15); n = 60
+    lathe(0, 0, 0, [(.05, 1.4), (.045, 1.5), (.05, 1.53)], s, 14); ball(0, 0, 1.535, .03, gold(.1)); lathe(0, 0, 0, [(.15, 1.0), (.125, 1.1), (.165, 1.26), (.16, 1.33), (.08, 1.42)], m, 28, sy=.68); V, F = [], []
+    for j in range(13):
+        v = j / 12; r = .15 + (skirt - .15) * v ** 1.5; zz = 1.02 - v * .98
+        for i in range(n): t = i / n * math.tau; q = r * (1 + .1 * v * math.sin(t * 11) + .05 * v * math.sin(t * 5 + 1)); V.append((q * math.cos(t), q * math.sin(t) * .8 + train * max(0, math.sin(t)) * v ** 3, zz))
+    for j in range(12):
+        for i in range(n): F.append((j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))
+    mesh(V, F, m, True); lathe(0, 0, 0, [(.153, .99), (.155, 1.02), (.14, 1.05)], gold(.2), 28, sy=.7); cyl(0, 0, 0, .02, .2, gold(), 24); put(S, x, y, z, a)
+
+
+def suit(x, y, z, c, a=0, shirt=0xf2ede2):
+    S = cnt(); body(0, 0, 0, c, c, 0, skin=0x1b1b1e); mesh([(-.05, -.135, 1.4), (.05, -.135, 1.4), (0, -.135, 1.12)], [(0, 1, 2)], mat(shirt, .8)); mesh([(-.014, -.14, 1.38), (.014, -.14, 1.38), (.02, -.14, 1.18), (0, -.14, 1.14), (-.02, -.14, 1.18)], [(0, 1, 2, 3, 4)], mat(0x7a1f1a, .5)); put(S, x, y, z, a)
+
+
+def flute(x, y, z, k=1.): lathe(x, y, z, [(.032 * k, 0), (.032 * k, .003), (.004 * k, .008), (.004 * k, .09 * k), (.02 * k, .12 * k), (.024 * k, .2 * k)], mat(0xe9b85a, .04, clear=1, emit=.5), 14)
+
+
+def bubbly(x, y, z, k=1.): lathe(x, y, z, [(.043 * k, 0), (.045 * k, .02), (.045 * k, .16 * k), (.016 * k, .25 * k), (.017 * k, .32 * k)], mat(0x10231a, .08, clear=1), 14); lathe(x, y, z + .235 * k, [(.02 * k, 0), (.018 * k, .085 * k), (.02 * k, .1 * k)], gold(.35), 12); box(x - .034 * k, x + .034 * k, y - .047 * k, y - .042 * k, z + .05 * k, z + .13 * k, mat(0xe9dfc4, .6))
+
+
+def bubblies(x0, x1, y, z):
+    x = x0 + .06
+    while x < x1 - .05: bubbly(x, y, z, 1.05); x += R.choice([.11, .11, .16])
+
+
+def armch(x, y, a, c):
+    S = cnt(); m = mat(c, .8); lathe(0, 0, 0, [(.28, .2), (.31, .26), (.31, .42), (.27, .46)], m, 26); V, F, n = [], [], 18
+    for i in range(n + 1):
+        t = math.pi * (-.12 + 1.24 * i / n); V += [(math.cos(t) * r, math.sin(t) * r, z) for r, z in ((.3, .3), (.35, .3), (.36, .8 - .12 * abs(math.cos(t)) ** 2), (.29, .8 - .12 * abs(math.cos(t)) ** 2))]
+    for i in range(n): F += [(i * 4 + j, i * 4 + 4 + j, i * 4 + 4 + (j + 1) % 4, i * 4 + (j + 1) % 4) for j in range(4)]
+    mesh(V, F, m, True); [rod((math.cos(t) * .2, math.sin(t) * .2, .2), (math.cos(t) * .27, math.sin(t) * .27, 0), .012, gold()) for t in (.8, 2.36, 3.93, 5.5)]; put(S, x, y, 0, a)
+
+
+def canvas_(x0, x1, y, z0, z1, pal, side=0):
+    """картина: широкие мазки в тонкой раме"""
+    S = cnt(); box(x0 - .03, x1 + .03, y - .05, y, z0 - .03, z1 + .03, gold(.3)); box(x0, x1, y - .055, y - .05, z0, z1, mat(pal[0], .8)); w, h = x1 - x0, z1 - z0
+    for q in range(9):
+        cx, cz, r = x0 + w * R.uniform(.2, .8), z0 + h * R.uniform(.2, .8), R.uniform(.12, .3) * min(w, h); t = R.uniform(0, 3); V = []
+        for i in range(14): u = i / 14 * math.tau; k = 1 + .25 * math.sin(3 * u + q); V.append((min(x1, max(x0, cx + (math.cos(u) * r * 1.7 * math.cos(t) - math.sin(u) * r * .5 * math.sin(t)) * k)), y - .056 - q * .0006, min(z1, max(z0, cz + (math.cos(u) * r * 1.7 * math.sin(t) + math.sin(u) * r * .5 * math.cos(t)) * k))))
+        mesh(V, [tuple(range(14))], mat(R.choice(pal[1:]), .7))
+    area((x0 + x1) / 2, y - .5, z1 + .35, w, .1, 16, (1, .92, .8), (-.6, 0, 0))
+    if side: turn(S, side)
+
+
+def s_dine():
+    lux(0x1f2a28, 'noir', 0x15211f); niche(-2.0, 2.0, 5.98, 1.15, 2.75, 4, bubblies); counter(-2.1, 2.1, 4.7, 5.2, 1.08, 0x2a1a12, 0x17181b); box(-2.12, 2.12, 4.68, 4.7, .1, .13, gold()); box(-2.12, 2.12, 4.68, 4.7, .9, .93, gold())
+    for x in (-1.5, -.5, .5, 1.5): globe(x, 4.9, 2.15, r=.09, W=18); cyl(x, 4.35, 0, .02, .2, gold()); cyl(x, 4.35, .02, .72, .02, gold()); cyl(x, 4.35, .72, .8, .19, mat(0x7a2a22, .7))
+    for x, y in ((-1.55, 1.3), (1.55, 1.3), (-1.6, 3.0), (1.6, 3.0), (0, 2.2)):
+        cyl(x, y, .7, .735, .4, marble(False), 30); cyl(x, y, .02, .7, .03, gold()); cyl(x, y, 0, .02, .25, gold(), 24); armch(x - .72, y + .05, math.pi / 2, 0x7a2a22); armch(x + .72, y + .05, -math.pi / 2, 0x7a2a22); flute(x - .15, y, .735); flute(x + .17, y + .05, .735); ball(x, y, .78, .03, mat(0xffb860, emit=16)); spot(x, y, .95, 5, (1, .66, .32)); cyl(x - .16, y - .2, .735, .74, .11, mat(WHITE, .1), 24); cyl(x + .16, y - .2, .735, .74, .11, mat(WHITE, .1), 24)
+    ring(0, 2.6, 2.5, .7)
+
+
+def s_jewel():
+    lux(0x211f24, 'white', marble(True), cove=1.15); ST = [0x4fd0a8, 0xd0203a, 0x3f7fe8, 0xf4f6ff]
+    for q in (-1, 1): niche(1.0, 5.2, SW_ / 2, .9, 2.5, 3, lambda a_, b_, y, z: [bust(a_ + .25 + k * .46, y, z, 0x1b1b1e, .82, R.choice(ST), 2) for k in range(int((b_ - a_) / .46))], side=q, dep=.34)
+    case(-1.25, 1.25, 2.1, 2.7, .95, .28, rings); case(-1.25, 1.25, 4.1, 4.7, .95, .28, rings); niche(-1.1, 1.1, 5.98, 1.0, 2.5, 1, lambda a_, b_, y, z: bust(0, y - .05, z, 0x1b1b1e, 1.9, 0x4fd0a8, 3), dep=.42); ring(0, 3.4, 2.45, .75, W=80); [armch(x, 1.4, math.pi, 0x5a4a3a) for x in (-.7, .7)]
+
+
+def s_gallery():
+    lux(0xf1ede4, 0xa88a66, 0xf4f0e8, 0xf4f1ea, .9); canvas_(-1.7, 1.7, 5.98, .85, 2.45, [0xe9dfc8, 0x14284a, 0xc99a3a, 0x8a1f1a, 0x1b1b1e, 0x2f6a6a])
+    canvas_(.9, 2.3, SW_ / 2, .9, 2.3, [0x14181e, 0xd8a24a, 0xe9dfc8, 0xa83a24], 1); canvas_(3.2, 4.9, SW_ / 2, .9, 2.3, [0xc9482a, 0xf2e6cf, 0x1b1b1e, 0xe0a030], 1); canvas_(.9, 2.3, SW_ / 2, .9, 2.3, [0x204a52, 0xe9dfc8, 0xd8a24a, 0x7ab0a8], -1); canvas_(3.2, 4.9, SW_ / 2, .9, 2.3, [0xefe8da, 0x1b1b1e, 0x8a8478, 0xc99a3a], -1)
+    plinth(0, 3.0, .28, .85, marble(True)); P = [(math.sin(t * 1.3) * .24, 3.0 + math.cos(t * 1.7) * .1, .87 + t * .15) for t in [k * .28 for k in range(28)]]; [rod(P[k], P[k + 1], .05 * (1 - k / 40), gold(.08), 14) for k in range(27)]
+    box(-.8, .8, 1.35, 1.75, .38, .45, mat(0x2a1d14, .5)); [box(x - .03, x + .03, 1.4, 1.7, 0, .38, gold()) for x in (-.7, .7)]
+
+
+def s_mode(pal=(0x14151a, 0xe9e2d0, 0x7a1f1a, 0xb08a5a, 0x3a3f4a)):
+    lux(0xe2d6c2, 'white', 0xc9b594, 0xefe8da)
+    for q in (-1, 1): rail(.9, 2.7, SW_ / 2 - .32, 1.75, pal, q); niche(3.1, 5.6, SW_ / 2, .35, 2.5, 4, bags if q > 0 else heels, side=q, glow=0xffe6c4)
+    gown(-1.0, 4.2, .12, 0x7a1424, .2); gown(1.05, 4.3, .12, 0x1b2f4a, -.2); [cyl(x, y, 0, .12, .62, marble(True), 40) for x, y in ((-1.0, 4.2), (1.05, 4.3))]; box(-1.05, 1.05, 5.94, 5.98, .15, 2.6, mat(0xb8c4c8, .04, 1)); [box(x - .02, x + .02, 5.92, 5.98, .1, 2.65, gold()) for x in (-1.07, 1.07)]
+    sofa(0, 2.3, math.pi, 0x8a6a4a, 1.5); ring(0, 2.8, 2.45, .65); box(-1.7, 1.7, 1.3, 3.2, 0, .012, mat(0xb8a488, .95))
+
+
+def s_watch():
+    lux(0x2a1f18, 0x5a3a24, 0x1b1512); FC, ST = [0xf2ead8, 0x14284a, 0x17181b, 0x1f4a3a], [0x3a2016, 0x17181b, 0x7a4a2a]
+    for q in (-1, 1): niche(1.0, 5.4, SW_ / 2, .95, 2.5, 3, lambda a_, b_, y, z: [ticker(a_ + .18 + k * .3, y, z, 1.35, R.choice(FC), R.choice(ST), R.choice([None, mat(STEEL, .12, 1)])) for k in range(int((b_ - a_) / .3))], side=q)
+    case(-1.3, 1.3, 3.9, 4.5, .95, .26, lambda a_, b_, y, z: [ticker(a_ + .2 + k * .27, y, z, 1.05) for k in range(9)], mat(0x3a2416, .3, bump='wood', clear=.4)); lathe(0, 5.95, 1.85, [(.62, 0), (.66, .03), (.66, .06), (.58, .08)], gold(.15), 60, (0, -1, 0)); lathe(0, 5.86, 1.85, [(.57, 0), (.57, .01)], mat(0xf2ead8, .4), 60, (0, -1, 0))
+    [rod((math.sin(t) * .46, 5.84, 1.85 + math.cos(t) * .46), (math.sin(t) * .54, 5.84, 1.85 + math.cos(t) * .54), .012, mat(NOIR)) for t in [k * math.tau / 12 for k in range(12)]]; [rod((0, 5.83, 1.85), (math.sin(t) * L, 5.83, 1.85 + math.cos(t) * L), .012, mat(NOIR)) for t, L in ((-.95, .3), (.95, .42))]; area(0, 5.2, 2.8, 1.4, .2, 24, (1, .86, .62), (-.5, 0, 0))
+    [armch(x, 2.0, a, 0x5a2c1c) for x, a in ((-.95, math.pi / 2), (.95, -math.pi / 2))]; cyl(0, 2.0, .42, .45, .3, marble(True), 30); cyl(0, 2.0, 0, .42, .025, gold()); ring(0, 2.6, 2.45, .6)
+
+
+def s_parfum():
+    lux(0xe9ddd2, 'white', 0xd8c0b0, 0xf2ece2)
+    for q in (-1, 1): niche(.9, 5.4, SW_ / 2, .7, 2.55, 5, flacons, side=q, glow=0xffd9b8)
+    niche(-1.6, 1.6, 5.98, .7, 2.55, 5, flacons, glow=0xffd9b8); case(-.9, .9, 2.4, 3.1, .92, .02, lambda a_, b_, y, z: [flacon(a_ + .18 + k * .24, y, z, 2.0 if k % 2 else 1.5, [0xd8983a, 0xe6b9a8, 0x7a1f3a][k % 3], k % 3) for k in range(7)], marble(False)); flowers(0, 4.5, .9, 0xf2e6d8, 16, .5, .13); plinth(0, 4.5, .22, .88, marble(False)); ring(0, 2.9, 2.4, .7)
+
+
+def s_salon():
+    lux(0xded2c0, 'white', 0x2a3a3a, 0xefe8da)
+    for k in range(3):
+        y = 1.2 + k * 1.6
+        for s in (-1, 1): lathe(s * 2.57, y, 1.5, [(.5, 0), (.5, .02)], mat(0xc4d0d4, .03, 1), 44, (-s, 0, 0)); lathe(s * 2.585, y, 1.5, [(.54, 0), (.54, .02)], mat(0xffe2b4, emit=5), 44, (-s, 0, 0)); box(*sorted((s * 2.6, s * 2.25)), y - .5, y + .5, .74, .78, marble(True)); [flacon(s * 2.42, y - .32 + q * .16, .78, 1., R.choice([0xd8983a, 0xe9e2d0, 0x2a5a6a]), q % 3) for q in range(4)]; cyl(s * 1.55, y, 0, .04, .28, gold(), 26); cyl(s * 1.55, y, .04, .42, .04, gold()); armch(s * 1.55, y, s * math.pi / 2, 0x2f4a44)
+    niche(-1.2, 1.2, 5.98, .9, 2.4, 3, flacons, glow=0xffe0b4); counter(-.9, .9, 4.8, 5.2, 1.0, 0x17181b, 0xe9e2d0); ring(0, 2.8, 2.45, .7)
+
+
+def s_club():
+    lux(0x221019, 'noir', 0x180c12, cove=.55); niche(-2.1, 2.1, 5.98, 1.1, 2.75, 4, bubblies, glow=0xff9a4a); counter(-2.2, 2.2, 4.6, 5.1, 1.1, 0x17181b, 0x17181b); [box(-2.2, 2.2, 4.585, 4.6, z, z + .02, gold()) for z in (.15, .55, .95)]; box(-2.2, 2.2, 4.57, 4.585, 1.0, 1.02, mat(0xffa040, emit=12))
+    for x in (-1.6, -.55, .55, 1.6): cyl(x, 4.2, 0, .02, .19, gold()); cyl(x, 4.2, .02, .74, .02, gold()); cyl(x, 4.2, .74, .82, .19, mat(0x6a1428, .7)); globe(x, 4.8, 2.1, r=.08, W=14)
+    for s in (-1, 1): sofa(s * 2.05, 2.0, -s * math.pi / 2, 0x6a1428, 2.4); cyl(s * 1.05, 2.0, .42, .45, .3, marble(True), 30); cyl(s * 1.05, 2.0, 0, .42, .03, gold()); lathe(s * 1.05, 2.0, .45, [(.09, 0), (.12, .2)], mat(STEEL, .1, 1), 22); bubbly(s * 1.03, 2.0, .5, 1.); [flute(s * 1.05 + a_, 2.0 + b_, .45) for a_, b_ in ((-.2, .1), (.2, .08), (.02, -.2))]; spot(s * 1.05, 2.0, 1.2, 9, (1, .55, .3))
+    for k in range(40): t = k * 2.4; r = .5 * (k / 40) ** .5; ball(math.cos(t) * r, 2.4 + math.sin(t) * r, 2.35 + .25 * math.sin(k * 1.7), .028, mat(0xffd9a0, .1, emit=7), n=8); rod((math.cos(t) * r, 2.4 + math.sin(t) * r, 2.35), (math.cos(t) * r, 2.4 + math.sin(t) * r, 3.1), .0015, gold(), 4)
+    spot(0, 2.4, 2.0, 50, (1, .7, .42), .4)
 
 
 # ---------- комнаты и кабинеты: 3.1 x 2.8 x 4.2
@@ -399,8 +546,9 @@ def office(seed, wall, back, fl, col):
 def r_office1(): office(11, 0xd8dcdc, 0x3f6f86, 0x5a6268, (.9, .96, 1)); shelf(-1.4, .2, RD, .1, 1.5, 3, .3, 0xd8dadc, 'book', pal=[0x2f5b86, 0xe8e4da, 0x8a8d90, 0xb3261e]); plant(1.1, 3.8, 0, 1.2)
 
 
-def r_office2():
-    R.seed(3); room(RW, RH_, RD, 0xd2cabb, 0x8a7a64, 0xf0eee8, 0xb05a34, skirt=0x6a6e72); box(-1.0, 1.0, 1.5, 3.3, .7, .75, mat(WOOD, .3, bump='wood')); [box(q * .6 - .2, q * .6 + .2, 2.2, 2.6, 0, .7, mat(BLACK)) for q in (-1, 1)]; [chair(s * 1.15, 1.8 + k * .65, -s * math.pi / 2, 0x2a2b2e, .46) for s in (-1, 1) for k in range(3)]; screen(-.75, .75, RD - .02, 1.2, 2.05, 0x2f86c8, 2.6); lamp(-.5, 2.4, 1.95, RH_, BLACK, .2, 46); lamp(.5, 2.4, 1.95, RH_, BLACK, .2, 46); [box(-.8 + k * .4, -.6 + k * .4, 2.0, 2.3, .75, .757, mat(WHITE)) for k in range(5)]; plant(-1.25, 3.8, 0, 1.4); area(0, 2, 2.7, 2.4, 3.4, 70, (1, .93, .85)); pic(1.2, 2.6, RW / 2, 1.2, 2.0, 0x23766f, side=1); pic(1.2, 2.6, RW / 2, 1.2, 2.0, 0xd99a1e, side=-1)
+def r_lobby():
+    """вестибюль отеля и банка: стойка из белого мрамора, латунная стена, люстра"""
+    lux(0x2a2320, 'white', marble(True), d=RD, w=RW, h=RH_); [box(x - .015, x + .015, RD - .05, RD, .1, 2.6, gold(.25)) for x in [-1.45 + k * .29 for k in range(11)]]; box(-1.0, 1.0, 2.9, 3.4, .06, 1.0, marble(False)); box(-1.03, 1.03, 2.87, 3.43, 1.0, 1.04, gold()); box(-1.0, 1.0, 2.88, 2.9, .02, .06, mat(0xffd9a0, emit=8)); flowers(.65, 3.1, 1.04, 0xf2e6d8, 14, .5, .12); globe(-.7, 3.1, 1.32, 1.33, .1, 12); cyl(-.7, 3.1, 1.04, 1.24, .012, gold()); ring(0, 1.9, 2.2, .55, RH_, 45); armch(-1.0, 1.3, 2.6, 0x7a5a3a); armch(1.0, 1.3, -2.6, 0x7a5a3a)
 
 
 def r_office3(): office(29, 0xe4e4e0, 0x6a8a5a, 0x8a8a84, (1, .97, .9)); pic(-1.0, .6, RD, 1.2, 2.0, 0xd8622a); box(.8, 1.5, 3.7, 4.2, 0, 2.0, mat(0x9aa0a4, .5))
@@ -410,54 +558,66 @@ def r_hall():
     room(RW, RH_, RD, 0xc9c0ac, 0x8a8478, back=0xb8ae98, fb='tile'); [box(-1.5, .2, 1.3 + k * .28, 1.6 + k * .28, 0 + k * .17, .17 + k * .17, mat(0x9a948a, .6)) for k in range(10)]; [rod((.18, 1.4 + k * .56, .17 + k * .34), (.18, 1.4 + k * .56, 1.05 + k * .34), .012, mat(BLACK)) for k in range(5)]; rod((.18, 1.35, 1.05), (.18, 3.9, 2.6), .025, mat(WOOD)); box(.5, 1.35, RD - .05, RD, 0, 2.05, mat(0x5a3a24, .4, bump='wood')); box(1.2, 1.25, RD - .1, RD - .05, .95, 1.1, mat(0xd8b46a, .2, .9)); ball(.6, 2.2, 2.6, .16, mat(0xffe8c0, emit=7)); spot(.6, 2.2, 2.35, 90); [box(1.5, 1.54, 1.0 + k * .32, 1.28 + k * .32, 1.0, 1.6, mat(0x4a6a86, .4)) for k in range(5)]
 
 
-# ---------- передний слой магазина: то, что стоит у самого стекла (фон прозрачный), 5.2 x 3.1 x .9
-def f_cafe():
-    box(-2.6, 2.6, .55, .8, .98, 1.03, mat(OAK, .4, bump='wood')); [(cyl(x, .1, .0, .03, .18, mat(BLACK)), cyl(x, .1, .03, .7, .02, mat(BLACK)), cyl(x, .1, .7, .76, .17, mat(DARK))) for x in (-1.9, -1.0, .9, 1.8)]; cup(-1.6, .65, 1.03); cup(1.2, .65, 1.03); plant(-2.3, .5, 1.03, .7, 0xd8d0c0, .1); plant(2.3, .5, 1.03, .7, 0xb8653a, .1)
-    for x in (-1.5, 0, 1.5): lamp(x, .5, 2.25, 3.1, 0xc98a2a, .17, 16)
+# ---------- передний слой бутика: то, что стоит у самого стекла (фон прозрачный), 5.2 x 3.1 x .9
+def velvet(c, z1=.55):
+    """подиум витрины: бархатные ступени с латунным кантом"""
+    box(-2.6, 2.6, .1, .9, 0, z1 * .6, mat(c, .95)); box(-2.6, 2.6, .5, .9, z1 * .6, z1, mat(c, .95)); box(-2.6, 2.6, .09, .1, z1 * .6 - .03, z1 * .6, gold()); box(-2.6, 2.6, .49, .5, z1 - .03, z1, gold())
 
 
-def f_bakery():
-    box(-2.5, 2.5, .15, .85, 0, .72, mat(0xe3d3b3, .7)); box(-2.5, 2.5, .3, .85, .72, 1.0, mat(0xe3d3b3, .7))
-    for x in (-1.9, -1.0, -.1, .8, 1.7):
-        c = R.choice([0xb87534, 0xd09a54, 0x8f5528]); [ball(x + R.uniform(-.28, .28), .25 + R.uniform(0, .1), .78 + j * .06, .1, mat(c, .7), 1.4, 1, .7, 10) for j in range(4)]; cyl(x + .3, .6, 1.0, 1.12, .02, mat(WHITE)); cyl(x + .3, .6, 1.12, 1.14, .2, mat(WHITE), 22); cyl(x + .3, .6, 1.14, 1.28, .15, mat(R.choice([0xf0d8c0, 0x5a2f1c, 0xd06a86, 0xf3ead8]), .5), 22); [ball(x + .3 + math.cos(t) * .11, .6 + math.sin(t) * .11, 1.3, .025, mat(0xb3261e, .3), n=8) for t in (0, 1.05, 2.1, 3.14, 4.2, 5.2)]
-    [rod((-2.2 + k * .09, .7, .95), (-2.25 + k * .1, .8, 1.6), .035, mat(0xc98a48, .7)) for k in range(6)]
+def f_dine():
+    for x in (-1.7, 0, 1.7):
+        cyl(x, .5, .72, .755, .42, marble(False), 36); cyl(x, .5, .02, .72, .03, gold()); cyl(x, .5, 0, .02, .26, gold(), 26); [flute(x + a_, .42 + b_, .755, 1.15) for a_, b_ in ((-.2, 0), (.2, .05))]; lathe(x, .55, .755, [(.08, 0), (.11, .19)], mat(STEEL, .1, 1), 24); bubbly(x, .55, .81, 1.1); [cyl(x + s * .26, .3, .755, .76, .1, mat(WHITE, .1), 24) for s in (-1, 1)]; globe(x, .5, 2.3, 3.1, .12, 16)
 
 
-def f_books():
-    box(-2.5, 2.5, .1, .85, 0, .62, mat(0x5a3a24, .6, bump='wood')); box(-2.5, 2.5, .45, .85, .62, .95, mat(0x5a3a24, .6, bump='wood'))
-    for z, y in ((.62, .28), (.95, .65)):
-        x = -2.3
-        while x < 2.3:
-            w, h = R.uniform(.16, .26), R.uniform(.24, .36); c = R.choice(BR); mesh([(x, y, z), (x + w, y, z), (x + w, y + .1, z + h), (x, y + .1, z + h)], [(0, 1, 2, 3)], mat(c, .5)); q = .18; mesh([(x + w * q, y - .003 + .1 * .55, z + h * .55), (x + w * (1 - q), y - .003 + .1 * .55, z + h * .55), (x + w * (1 - q), y - .003 + .1 * .8, z + h * .8), (x + w * q, y - .003 + .1 * .8, z + h * .8)], [(0, 1, 2, 3)], mat(R.choice([WHITE, 0xf2d24a, BLACK]))); x += w + R.uniform(.03, .14)
-    [books(x, x + .5, .8, .95, .3, .2) for x in (-2.4, 1.8)]; plant(0, .65, .95, .5, 0x3b3f44, .09)
+def f_jewel():
+    velvet(0x1b1b1e, .7); ST = [0x4fd0a8, 0xd0203a, 0xf4f6ff, 0x3f7fe8, 0xe0a030, 0x4fd0a8]
+    for i, x in enumerate((-2.0, -1.2, -.4, .4, 1.2, 2.0)): bust(x, .7, .7, 0x23232a if i % 2 else 0xe9e2d0, 2.3 if i in (2, 3) else 1.8, ST[i], 3)
+    rings(-2.4, 2.4, .28, .42); [area(x, .1, 2.6, .5, .2, 10, (1, .93, .82), (.4, 0, 0)) for x in (-1.6, 0, 1.6)]
 
 
-def f_cloth(P=(0x23406b, 0x1c1d20, 0xb3261e, 0xe8e2d4, 0xc7a27a, 0x5c6b4a), k=0):
-    box(-2.55, 2.55, .1, .9, 0, .18, mat(0xd9d2c4)); body(-1.75, .5, .18, P[0], P[1], .25, coat=True, pose=1); body(-.65, .55, .18, P[2], P[3], -.1, dress=True, hat=P[4]); body(.7, .5, .18, P[4], P[1], .1, pose=1); body(1.8, .55, .18, P[5], P[4], -.3, dress=k == 1, coat=k == 0); box(.0, .3, .35, .65, .18, .62, mat(WHITE)); box(.05, .27, .4, .56, .62, .8, mat(P[2], .4))
+def f_gallery():
+    plinth(-1.45, .5, .26, .8); plinth(1.5, .5, .3, .55, marble(False)); P = [(-1.45 + math.sin(t * 1.5) * .3, .5 + math.cos(t * 1.1) * .1, .82 + t * .16) for t in [k * .25 for k in range(30)]]; [rod(P[k], P[k + 1], .055 * (1 - k / 45), gold(.08), 14) for k in range(29)]
+    lathe(1.5, .5, .57, [(.12, 0), (.16, .05), (.32, .35), (.34, .55), (.2, .85), (.12, 1.0), (.15, 1.05)], mat(0x1f3f6a, .06, clear=1.), 44); [lathe(1.5, .5, .57 + z, [(r, 0), (r, .015)], gold(.1), 44) for r, z in ((.335, .44), (.345, .54), (.155, 1.03))]
 
 
-def f_tech():
-    box(-2.5, 2.5, .2, .85, 0, .7, mat(0xf0f2f3, .4)); screen(-2.2, -.7, .8, .95, 1.8, 0x2f7fe0, 3); screen(.7, 2.2, .8, .95, 1.8, 0xe0602a, 3); [box(x - .01, x + .01, .7, .72, .7, .96, mat(BLACK)) for x in (-1.45, 1.45)]
-    for x in (-.45, -.15, .15, .45): box(x - .05, x + .05, .35, .42, .7, .92, mat(BLACK, .2)); box(x - .043, x + .043, .345, .35, .71, .91, mat(R.choice([0x40c090, 0xe0b020, 0xc02a5a, 0x5b8fe0]), .2, emit=2.4))
-    [(cyl(x, .5, .7, .95, .09, mat(BLACK, .4)), cyl(x, .41, .8, .8, .05, mat(STEEL))) for x in (-2.35, 2.35)]
+def f_mode():
+    box(-2.6, 2.6, .05, .95, 0, .16, marble(True)); box(-2.6, 2.6, .04, .05, .13, .16, gold()); gown(-1.75, .55, .16, 0x7a1424, .2, .4); gown(-.55, .5, .16, 0xe9dcc4, -.15, .38); suit(.75, .5, .16, 0x1b1f2a, .1); gown(1.85, .55, .16, 0x14181e, -.2, .42); bags(.05, .45, .3, .16)
 
 
-def f_grocer():
-    for i in range(7):
-        x = -2.2 + i * .73; c = [0xd8262a, 0x6fae3a, 0xf0a01e, 0x7a2f6b, 0xf2d23a, 0xe06a2a, 0x4f8f3a][i]; box(x - .34, x + .34, .1, .9, .0, .55, mat(OAK, .6, bump='wood'))
-        for a in range(4):
-            for b in range(4): ball(x - .23 + a * .15, .2 + b * .17, .6 + b * .06, .078, mat(c, .4), n=8)
-    [rod((x, .7, 1.2), (x + .05, .75, 3.1), .006, mat(DARK)) for x in (-1.5, 0, 1.5)]
+def f_watch():
+    velvet(0x2a1a14, .62); FC, ST = [0xf2ead8, 0x14284a, 0x17181b, 0x1f4a3a], [0x3a2016, 0x17181b, 0x7a4a2a]
+    for i in range(9): ticker(-2.2 + i * .55, .72, .62, 2.6 if i % 4 == 0 else 2.0, FC[i % 4], ST[i % 3], None if i % 3 else mat(STEEL, .1, 1))
+    [ticker(-2.0 + k * .5, .3, .372, 1.4, R.choice(FC[:2]), 0x3a2016) for k in range(9)]; [area(x, .1, 2.6, .5, .2, 9, (1, .92, .8), (.4, 0, 0)) for x in (-1.6, 0, 1.6)]
+
+
+def f_parfum():
+    velvet(0xe0cdbf, .6); [flacon(x, .7, .6, k, c, t) for x, k, c, t in ((-2.1, 2.4, 0xd8983a, 0), (-1.45, 3.4, 0xe6b9a8, 1), (-.7, 2.6, 0x7a1f3a, 2), (0, 4.6, 0xd8983a, 0), (.75, 2.6, 0x2a5a6a, 2), (1.5, 3.4, 0xe9e2d0, 1), (2.1, 2.4, 0xe6b9a8, 0))]; flacons(-2.4, 2.4, .28, .36, 1.5)
 
 
 def f_flower():
-    for x in [-2.3 + k * .42 for k in range(12)]:
-        c = R.choice([0xd8262a, 0xf0a01e, 0xe06a9a, 0xf2e6d8, 0x8a4ab0, 0xf2d23a]); flowers(x, .25 + R.uniform(-.05, .05), 0, c, 12, .5, .13); flowers(x + .2, .62, .5, R.choice([0xd8262a, 0xf0a01e, 0xe06a9a, 0xf2e6d8, 0x8a4ab0]), 12, .5, .13)
-    box(-2.5, 2.5, .45, .85, .0, .5, mat(0x6a5040, .7, bump='wood')); plant(-2.2, .7, .5, 1.6); plant(2.2, .7, .5, 1.5)
+    box(-2.6, 2.6, .1, .9, 0, .3, marble(True)); box(-2.6, 2.6, .09, .1, .27, .3, gold())
+    for i, x in enumerate((-2.0, -1.2, -.4, .45, 1.25, 2.05)):
+        c = [0xf2e6d8, 0xd88a9a, 0xf6f0e4, 0xb8243a, 0xf2e6d8, 0xe0a8b0][i]; h = 1.0 if i % 2 else .55; z = .3
+        if h > .6: plinth(x, .5, .13, .3 + h, marble(False)); z = .32 + h
+        lathe(x, .5, z, [(.08, 0), (.15, .12), (.14, .26), (.1, .32)], mat(0x17181b, .08, clear=1) if i % 2 else gold(.12), 26)
+        for q in range(46): t, p = R.uniform(0, math.tau), math.acos(R.uniform(-.2, 1)); r = .27; ball(x + math.cos(t) * math.sin(p) * r, .5 + math.sin(t) * math.sin(p) * r * .8, z + .42 + math.cos(p) * r * .85, R.uniform(.045, .065), mat(c if R.random() < .85 else 0xe9d2c0, .8), n=9)
 
 
-def f_bike():
-    box(-2.55, 2.55, .1, .9, 0, .12, mat(0x3a3d40)); bike(-1.45, .45, .12, 0xb3261e, .12); bike(.2, .55, .12, 0x1f7a8a, -.1); bike(1.75, .45, .12, 0xe0a020, .08); [box(x - .2, x + .2, .7, .73, 1.7, 2.2, mat(c)) for x, c in ((-.7, 0x23406b), (1.0, 0xd8622a))]
+def f_motor():
+    """машина под шёлковым чехлом на подиуме"""
+    cyl(0, .9, 0, .14, 2.5, marble(True), 80); lathe(0, .9, .0, [(2.52, .1), (2.52, .14)], gold(), 80); n, k = 84, 16; V, F = [], []
+    prof = [(-2.25, .3), (-2.2, .62), (-1.9, .78), (-1.0, .9), (-.45, 1.26), (.25, 1.36), (.9, 1.24), (1.6, .98), (2.1, .92), (2.25, .55), (2.3, .3)]
+
+    def top(x):
+        for (a_, h0), (b_, h1) in zip(prof, prof[1:]):
+            if x <= b_: q = max(0, (x - a_) / (b_ - a_)); q = q * q * (3 - 2 * q); return h0 + (h1 - h0) * q
+        return .3
+    for i in range(n + 1):
+        x = -2.28 + 4.56 * i / n; h = top(x)
+        for j in range(k + 1): v = j / k; y = .12 + .6 * min(1, v * 1.4) ** 1.2; z = .15 + (h - .15) * min(1, v * 1.7) ** .8; fo = (1 - min(1, v * 1.7)) * .05 * math.sin(x * 26 + math.sin(x * 7) * 2); V.append((x, y + fo - .06 * (1 - v), z + .012 * math.sin(x * 9 + v * 5)))
+    for i in range(n):
+        for j in range(k): o = i * (k + 1) + j; F.append((o, o + k + 1, o + k + 2, o + 1))
+    mesh(V, F, mat(0x7a1424, .32, .25), True); [area(x, .0, 2.8, .8, .2, 18, (1, .92, .8), (.5, 0, 0)) for x in (-1.4, 0, 1.4)]
 
 
 # ---------- шторы и подоконник: 3.1 x 2.8, тонкий слой у стекла; просвечивают
@@ -503,8 +663,8 @@ def c_cat():
 def c_vert(): [mesh([(x - .05, .08, .02), (x + .035, .13, .02), (x + .035, .13, 2.8), (x - .05, .08, 2.8)], [(0, 1, 2, 3)], mat(0xd8dcdc, .7)) for x in [-1.5 + k * .1 for k in range(17)]]
 
 
-ROOMS = [s_cafe, s_bakery, s_books, s_cloth, s_tech, s_grocer, s_barber, s_bar, r_living, r_kitchen, r_bed, r_study, r_office1, r_office2, r_office3, r_hall]
-FRONT = [f_cafe, f_bakery, f_books, f_cloth, f_tech, f_grocer, f_flower, f_bike, c_both, c_half, c_lace, c_blind, c_roller, c_plants, c_cat, c_vert]
+ROOMS = [s_dine, s_jewel, s_gallery, s_mode, s_watch, s_parfum, s_salon, s_club, r_living, r_kitchen, r_bed, r_study, r_office1, r_lobby, r_office3, r_hall]
+FRONT = [f_dine, f_jewel, f_gallery, f_mode, f_watch, f_parfum, f_flower, f_motor, c_both, c_half, c_lace, c_blind, c_roller, c_plants, c_cat, c_vert]
 
 
 def clean():

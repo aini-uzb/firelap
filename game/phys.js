@@ -2,7 +2,7 @@
 // Пока вещь летит, её рисует маленькая запасная сетка, а место в общей сетке города пустое. Легла и уснула: возвращается в общую сетку уже лежачей, и больше ничего не стоит
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { fx } from './gfx.js';
+import { fx, LOW } from './gfx.js';
 const G = 9.81,
   ZERO = new T.Matrix4().makeScale(0, 0, 0),
   _m = new T.Matrix4(),
@@ -93,7 +93,8 @@ class Bag {
   }
 }
 // запасная сетка: такая же форма и краска, как у стоящей вещи, но всего на несколько штук
-const POOL = 14;
+const POOL = LOW ? 14 : 24,
+  KEEP = LOW ? 90 : 170; // столько сбитого лежит и ждёт нового удара
 class Spare {
   constructor(root) {
     this.root = root;
@@ -126,7 +127,7 @@ export class Bodies {
     this.H = H;
     this.L = [];
     this.n = 0;
-    this.max = 32;
+    this.max = LOW ? 32 : 64;
     const root = (this.root = new T.Group());
     root.matrixAutoUpdate = false;
     scene.add(root);
@@ -184,13 +185,17 @@ export class Bodies {
     b.P = (o.pts ? o.pts.map(p => [(p[0] - (o.cx || 0)) * kx, (p[1] - (o.y0 || 0) - o.h * c) * ky, p[2] * kz]) : [-1, 1].flatMap(i => [-1, 1].flatMap(j => [lo, hi].map(y => [i * sx, y, j * sz])))).map(p => new T.Vector3(...p));
     b.long = b.R > 1.6;
     b.ax = sy >= Math.max(sx, sz) * 2 ? 1 : sx >= sz ? 0 : 2; // вдоль какой оси оно длинное
+    // чем его задевает машина: отрезок вдоль длинной стороны и толщина. У столба, ствола и рамы свои размеры (len, th)
+    if (o.len == null) {
+      const r = (b.cr = b.ax == 1 ? (sx + sz) / 2 : ((b.ax ? sx : sz) + sy / 2) / 2),
+        [l0, l1] = b.ax == 1 ? [-sy * c, sy * (1 - c)] : b.ax ? [-sz, sz] : [-sx, sx],
+        m = (l0 + l1) / 2;
+      b.c0 = Math.min(l0 + r * 0.6, m);
+      b.c1 = Math.max(l1 - r * 0.6, m);
+    }
     b.vw = o.refs ? this.take(o.refs, M0) : null;
     if (this.n >= this.max) this.calm();
-    if (this.L.length > 90) {
-      // старые обломки, которым негде лежать в общей сетке, исчезают первыми
-      const i = this.L.findIndex(b => b.z && !b.big);
-      if (i >= 0) this.L.splice(i, 1);
-    }
+    if (this.L.length > KEEP) this.shed(P0.x, P0.z);
     this.L.push(b);
     this.n++;
     return b;
@@ -238,6 +243,18 @@ export class Bodies {
       b.bk = 0;
       b.vw = this.take(b.refs, b.O);
     }
+  }
+  // лежачего слишком много: самое дальнее из мелкого остаётся лежать картинкой, но больше не толкается
+  shed(x, z) {
+    let w = -1,
+      d = 400;
+    for (let i = 0; i < this.L.length; i++) {
+      const b = this.L[i];
+      if (!b.z || b.big) continue;
+      const q = (b.p.x - x) ** 2 + (b.p.z - z) ** 2;
+      if (q > d) ((d = q), (w = i));
+    }
+    if (w >= 0) this.L.splice(w, 1);
   }
   // лишние тела засыпают: сначала самые старые из мелких
   calm() {
@@ -294,10 +311,7 @@ export class Bodies {
     if (!this.n) return;
     for (let i = L.length - 1; i >= 0; i--) {
       const b = L[i];
-      if (b.z) {
-        if (!b.big && !b.vw && !b.put) L.splice(i, 1); // мелочь легла в общую сетку и больше не нужна
-        continue;
-      }
+      if (b.z) continue; // лежит и ждёт удара
       b.t += dt;
       if (b.hold) continue;
       b.l -= dt;
@@ -452,7 +466,7 @@ export class Bodies {
     if (wl > wm) w.multiplyScalar(wm / wl);
     if (b.sq0) b.sq = Math.max(b.sq0, b.sq - (on ? dt * 1.3 : 0));
     if (!b.nw) {
-      const o = H.wall(p.x, p.z, 0.3);
+      const o = H.wall(p.x, p.z, 0.3, p.y);
       if (o) {
         const s = v.x * o[0] + v.z * o[1];
         p.x += o[0] * o[2];
@@ -487,7 +501,6 @@ export class Bodies {
       if (b.put) {
         if (!b.z || !b.pz) b.put(this.mat(b, _m));
         b.pz = b.z;
-        if (b.z) this.L.splice(i, 1); // дорисовано в последний раз
         continue;
       }
       if (!b.vw) continue;
