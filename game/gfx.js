@@ -43,6 +43,8 @@ export const U = {
   cb: { value: Array.from({ length: 6 }, () => new T.Vector4()) },
   cn: { value: 0 },
   hl: { value: new T.Vector4() }, // откуда светят свои фары; w: сила
+  lA: { value: Array.from({ length: 8 }, () => new T.Vector4()) }, // ближайшие горящие фонари: место от камеры и сила (ставит city.js); их ореол считается в воздухе, см. Post.air
+  lK: 0, // сила этого света, 0: фонарей нет, проход выключен
   rs: { value: null }, // что закрыто сверху: мосты, тоннель, навесы, кроны
   rm: { value: new T.Matrix4() },
 };
@@ -128,6 +130,14 @@ export const [LITE, LOW] = (() => {
 // нет хотя бы одного из общих файлов: игра идёт на прежних материалах и ничего не ждёт. Для проверок (setmap.js): dbg_tex = none картинок будто нет, nobc без сжатия
 const DBG = localStorage.getItem('dbg_tex');
 if (DBG == 'nobc') window.__nobc = 1;
+// ULTRA: выбрана «Ультра» и видеокарта её тянет. Сюда всё дорогое: дальше настоящие деревья, длиннее и чётче отражения, плотнее тени в углах и лучи
+export const ULTRA = (() => {
+  try {
+    return !LITE && JSON.parse(localStorage.getItem('pk_opt2') || '{}').q === 3;
+  } catch {
+    return false;
+  }
+})();
 export const RICH =
   !LITE &&
   DBG != 'none' &&
@@ -357,11 +367,11 @@ export class Post {
       vec3 r=vp(v+vec2(px.x,0.))-P,l=P-vp(v-vec2(px.x,0.)),u=vp(v+vec2(0.,px.y))-P,b=P-vp(v-vec2(0.,px.y));vec3 N=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(u.z)<abs(b.z)?u:b)),V=normalize(-P);
       ivec2 g=ivec2(gl_FragCoord.xy)&3;float n1=float((g.x*4+g.y*7+((g.x^g.y)&1)*8)&15)/16.,n2=float((g.x*11+g.y*5)&15)/16.;
       float W=R*(1.+z*.035),sr=clamp(W*.5/(ts.y*z),px.y*4.,.30),A=0.;
-      for(int i=0;i<2;i++){float f=(float(i)+n1)*1.5707963;vec2 d=vec2(cos(f),sin(f));vec3 dv=vec3(d,0.),o=dv-dot(dv,V)*V,ax=normalize(cross(dv,V)),pn=N-ax*dot(N,ax);float pl=length(pn),cn=clamp(dot(pn,V)/max(pl,1e-4),-1.,1.),n=sign(dot(o,pn))*acos(cn);
+      for(int i=0;i<${ULTRA ? 3 : 2};i++){float f=(float(i)+n1)*${ULTRA ? '1.0471976' : '1.5707963'};vec2 d=vec2(cos(f),sin(f));vec3 dv=vec3(d,0.),o=dv-dot(dv,V)*V,ax=normalize(cross(dv,V)),pn=N-ax*dot(N,ax);float pl=length(pn),cn=clamp(dot(pn,V)/max(pl,1e-4),-1.,1.),n=sign(dot(o,pn))*acos(cn);
        vec2 lo=vec2(cos(n+1.5707963),cos(n-1.5707963)),h=lo;d.x*=ts.y/ts.x;
-       for(int k=0;k<${LITE ? 3 : 4};k++){float s=(float(k)+.25+.75*n2)/${LITE ? '3.' : '4.'};s*=s;vec2 q=d*(sr*s+px.y);vec3 a=vp(v+q)-P,c=vp(v-q)-P;vec2 L=vec2(length(a),length(c)),w=clamp(1.-L*L/(W*W),0.,1.);vec2 H=vec2(dot(a,V),dot(c,V))/L;h=max(h,mix(lo,H,w));}
+       for(int k=0;k<${LITE ? 3 : ULTRA ? 6 : 4};k++){float s=(float(k)+.25+.75*n2)/${LITE ? '3.' : ULTRA ? '6.' : '4.'};s*=s;vec2 q=d*(sr*s+px.y);vec3 a=vp(v+q)-P,c=vp(v-q)-P;vec2 L=vec2(length(a),length(c)),w=clamp(1.-L*L/(W*W),0.,1.);vec2 H=vec2(dot(a,V),dot(c,V))/L;h=max(h,mix(lo,H,w));}
        float h0=-acos(clamp(h.y,-1.,1.)),h1=acos(clamp(h.x,-1.,1.));A+=pl*.25*((cn+2.*h0*sin(n)-cos(2.*h0-n))+(cn+2.*h1*sin(n)-cos(2.*h1-n)));}
-      A=clamp(A*.5,0.,1.);A=mix(A,1.,smoothstep(80.,130.,z));
+      A=clamp(A*${ULTRA ? '.3333' : '.5'},0.,1.);A=mix(A,1.,smoothstep(80.,130.,z));
       float C=1.;if(${LITE ? 'false' : 'cs>0.'}&&z<75.){float nl=dot(N,sv);if(nl>.02){float L=.16+.018*z,j=n2;vec3 p0=P+N*(.004+.0016*z);for(int k=0;k<8;k++){float s=(float(k)+.3+.7*j)*.125;vec3 q=p0+sv*L*s;vec2 e=q.xy/(-q.z*ts)*.5+.5;float dz=-q.z-ld(e);if(dz>.004+.0012*z&&dz<.10+.02*z){C=smoothstep(.55,1.,s);break;}}C=mix(1.,C,smoothstep(.02,.18,nl)*smoothstep(75.,45.,z));}}
       gl_FragColor=vec4(A,z,C,1.);}`,
       {
@@ -388,14 +398,24 @@ export class Post {
     this.vol = mk(
       `uniform sampler2D dep;uniform highp sampler2DShadow uSM,uSB;uniform mat4 iVP,mA,mB;uniform vec4 uMs;uniform vec3 uMo,cp,sd,cl;uniform float gy;
      void main(){vec4 w=iVP*vec4(vec3(v,textureLod(dep,v,0.).x)*2.-1.,1.);vec3 p=w.xyz/w.w-cp;float L=length(p),M=min(L,180.),s=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 r=p/L;
-      for(int i=0;i<14;i++){float u=(float(i)+j)/14.,t=M*u*u;vec3 P=cp+r*t,q=(mA*vec4(P,1.)).xyz*uMs.xyz+uMo;vec2 n=abs(q.xy-.5);float S=1.;if(max(n.x,n.y)<.49&&q.z>0.&&q.z<1.)S=textureLod(uSM,vec3(q.xy,q.z-.0004),0.);else{q=(mB*vec4(P,1.)).xyz;n=abs(q.xy-.5);if(max(n.x,n.y)<.5&&q.z<1.)S=textureLod(uSB,vec3(q.xy,q.z-.0003),0.);}
+      for(int i=0;i<${ULTRA ? 24 : 14};i++){float u=(float(i)+j)/${ULTRA ? '24.' : '14.'},t=M*u*u;vec3 P=cp+r*t,q=(mA*vec4(P,1.)).xyz*uMs.xyz+uMo;vec2 n=abs(q.xy-.5);float S=1.;if(max(n.x,n.y)<.49&&q.z>0.&&q.z<1.)S=textureLod(uSM,vec3(q.xy,q.z-.0004),0.);else{q=(mB*vec4(P,1.)).xyz;n=abs(q.xy-.5);if(max(n.x,n.y)<.5&&q.z<1.)S=textureLod(uSB,vec3(q.xy,q.z-.0003),0.);}
        s+=S*u*exp(-clamp(P.y-gy,0.,200.)*.028-t*.007);}
-      float m=dot(r,sd),h=.30*.4375/pow(1.5625-1.5*m,1.5)+.12;gl_FragColor=vec4(min(cl*s*M*h*.00012,vec3(3.)),1.);}`,
+      float m=dot(r,sd),h=.30*.4375/pow(1.5625-1.5*m,1.5)+.12;gl_FragColor=vec4(min(cl*s*M*h*${ULTRA ? '.00007' : '.00012'},vec3(3.)),1.);}`,
       { dep: { value: null }, uSM: U.sM, uSB: U.sB, iVP: { value: new T.Matrix4() }, mA: U.smA, mB: U.smB, uMs: U.mS, uMo: U.mO, cp: { value: new T.Vector3() }, sd: U.sun, cl: { value: new T.Vector3() }, gy: { value: 0 } },
     );
     this.vlb = mk(
       `uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 s=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=textureLod(t,v+vec2(i,j)*px*1.33,0.).rgb*((i==0?2.:1.)*(j==0?2.:1.));gl_FragColor=vec4(s*.0625+textureLod(b,v,0.).rgb*k,1.);}`,
       { t: { value: null }, b: { value: null }, px: { value: new T.Vector2() }, k: { value: 1 } },
+    );
+    // Ночью в воздухе светятся фонари: для каждого из восьми ближайших свет, рассеянный вдоль луча взгляда, считается готовой формулой (интеграл точечного источника),
+    // и обрывается там, где взгляд упёрся в дом или машину. Поэтому ореол глубокий, не просвечивает сквозь стены и не требует шагов по лучу
+    this.air = mk(
+      `uniform sampler2D dep;uniform mat4 iVP;uniform vec4 L[8];uniform vec3 cp;uniform float k;
+     void main(){vec4 w=iVP*vec4(vec3(v,textureLod(dep,v,0.).x)*2.-1.,1.);vec3 p=w.xyz/w.w-cp;float T=length(p);vec3 r=p/T;T=min(T,220.);float s=0.;
+      for(int i=0;i<8;i++){vec4 l=L[i];if(l.w<=0.)continue;float b=dot(l.xyz,r),h2=max(dot(l.xyz,l.xyz)-b*b,0.),h=sqrt(h2+.55),D=length(l.xyz);float a=(atan((T-b)/h)+atan(b/h))/h;
+       /* плафон светит вниз: над лампой воздух почти тёмный */float y=r.y*clamp(b,0.,T)-l.y;s+=a*l.w*mix(1.,.22,smoothstep(-.3,1.6,y))*exp(-D*.013)*smoothstep(1.5,7.,D);}
+      gl_FragColor=vec4(min(vec3(1.,.70,.40)*s*k,vec3(3.)),1.);}`,
+      { dep: { value: null }, iVP: { value: new T.Matrix4() }, L: U.lA, cp: { value: new T.Vector3() }, k: { value: 0 } },
     );
     this.vl = new T.Vector3(); // цвет и сила света в воздухе, 0 выключен (main.js, todSet)
     // отражения на дороге: луч идёт по кадру от мокрого места, пока не упрётся в дом, машину или фонарь. Какая дорога блестит, сказано в прозрачности кадра
@@ -406,7 +426,7 @@ export class Post {
      void main(){float rf=1.-textureLod(t,v,0.).a;gl_FragColor=vec4(0.);if(rf<.03)return;bool wa=rf>1.05;/* море, река, озеро */rf=min(rf,1.);vec3 P=vp(v),e=normalize(P);float fr=wa?460.:160.;if(P.z<-fr)return;vec3 w=(iV*vec4(P,1.)).xyz;
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));float rg=mix(.030,.010,wet),pu=uRn.y>0.?smoothstep(.80,.97,rf):0.;vec3 dN=vec3(0.);if(uRn.y>0.){rg=mix(.024,.0015,pu);float D_=length(P);vec2 q_=rip(w.xz,D_*pxa*sqrt(1./clamp(-dot(e,up),.03,1.)))*mix(.05,.30,pu);dN=vec3(q_.x,0.,q_.y)*mat3(iV);}if(wa){rg=.004;vec2 q_=vec2(n2(w.xz*.55+time*.5)+.6*n2(w.xz*1.7-time*.9),n2(w.xz*.55+7.-time*.45)+.6*n2(w.xz*1.7+3.+time*.8))-.8;dN=vec3(q_.x,0.,q_.y)*mat3(iV)*.085;}vec3 N=normalize(up+dN+vec3(n2(w.xz*3.1)-.5,0.,n2(w.xz*3.1+9.)-.5)*rg*1.2+vec3(0.,(j-.5)*rg,0.));vec3 R=reflect(e,N);
       float F=mix(.05,1.,pow(clamp(1.+dot(e,N),0.,1.),mix(5.,3.4,wet)));if(F*rf<.012)return;
-      float s=.28*(1.+.5*j),d=s,hit=0.;vec3 a=P,b=P;vec2 u=v;for(int i=0;i<${LITE ? 17 : 30};i++){a=b;b=P+R*d;if(b.z>-.2)break;vec4 c=Pm*vec4(b,1.);u=c.xy/c.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)break;float z=vp(u).z,q=z-b.z;if(q>0.&&q<.5+s*1.6){hit=1.;break;}s*=${LITE ? '1.4' : '1.2'};d+=s;if(d>260.)break;}
+      float s=.28*(1.+.5*j),d=s,hit=0.;vec3 a=P,b=P;vec2 u=v;for(int i=0;i<${LITE ? 17 : ULTRA ? 46 : 30};i++){a=b;b=P+R*d;if(b.z>-.2)break;vec4 c=Pm*vec4(b,1.);u=c.xy/c.w*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)break;float z=vp(u).z,q=z-b.z;if(q>0.&&q<.5+s*1.6){hit=1.;break;}s*=${LITE ? '1.4' : ULTRA ? '1.125' : '1.2'};d+=s;if(d>260.)break;}
       if(hit<.5)return;for(int i=0;i<5;i++){vec3 m=(a+b)*.5;vec4 c=Pm*vec4(m,1.);vec2 q=c.xy/c.w*.5+.5;if(vp(q).z-m.z>0.){b=m;u=q;}else a=m;}
       vec4 c=textureLod(t,u,0.);vec2 k=smoothstep(vec2(0.),vec2(.10,.06),u)*smoothstep(vec2(0.),vec2(.10,.02),1.-u);float o=F*rf*k.x*k.y*smoothstep(fr,fr*.56,-P.z);if(c.a<.97&&c.a>0.&&b.z>-40.)o*=.4;gl_FragColor=vec4(min(c.rgb,vec3(9.))*o,o);}`,
       {
@@ -557,7 +577,8 @@ export class Post {
     this.vlR?.forEach(q => q.dispose());
     this.vlR = LITE ? null : [0, 1].map(() => new T.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), { depthBuffer: false, type: T.HalfFloatType }));
     this.srRT?.dispose();
-    this.srRT = new T.WebGLRenderTarget(Math.max(2, w >> 1), Math.max(2, h >> 1), { depthBuffer: false, type: T.HalfFloatType });
+    const sk = ULTRA ? 0.72 : 0.5; // «Ультра»: отражения чётче
+    this.srRT = new T.WebGLRenderTarget(Math.max(2, (w * sk) | 0), Math.max(2, (h * sk) | 0), { depthBuffer: false, type: T.HalfFloatType });
     for (const k of ['ao2', 'sr2']) {
       this[k]?.dispose();
       this[k] = (k == 'ao2' ? this.aoRT : this.srRT).clone();
@@ -685,16 +706,21 @@ export class Post {
       k.k.value = kk;
       f.shT.value = this.mips[i2][0].texture;
     }
-    if (this.vlR && this.vl.x > 0) {
-      const u = this.vol.uniforms,
+    const la = this.vl.x > 0 ? 0 : U.lK * U.night.value; // солнце и фонари вместе не бывают: проход один
+    if (this.vlR && (this.vl.x > 0 || la > 0.01)) {
+      const m = la ? this.air : this.vol,
+        u = m.uniforms,
         b = this.vlb.uniforms,
         [a, c] = this.vlR;
       u.dep.value = this.rt.depthTexture;
       u.iVP.value.copy(f.iVP.value);
       u.cp.value.setFromMatrixPosition(cam.matrixWorld);
-      u.gy.value = U.rdP.value.y;
-      u.cl.value.copy(this.vl);
-      this.pass(this.vol, a);
+      if (la) u.k.value = la * (0.032 + 0.03 * U.rn.value.x);
+      else {
+        u.gy.value = U.rdP.value.y;
+        u.cl.value.copy(this.vl);
+      }
+      this.pass(m, a);
       b.t.value = a.texture;
       b.b.value = f.sp.value.z > 0 ? f.shT.value : this.black;
       b.k.value = f.sp.value.z;

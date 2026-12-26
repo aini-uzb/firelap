@@ -83,7 +83,7 @@ const SHOTS = [[], [[0, 0, 0.98]], [[-0.2, 0.05, 0.8], [0.2, -0.05, 0.8]], [[-0.
 // Важность: 5 опасность прямо сейчас, 4 куда ехать, 3 ход гонки, 2 что с машиной, 1 награда. Мелкое не перебивает важное, а ждёт или пропадает.
 // Второе число: сколько секунд готово ждать очереди
 const RANK = [
-  [/^(Впереди|Тебя берут|Берут в коробку|Шипы|Воронка!|Масло!|Мотор заглох|Кузов на исходе)/, 5, 0, 'bad'],
+  [/^(Впереди|Перехватчик|Тебя берут|Берут в коробку|Шипы|Воронка!|Масло!|Мотор заглох|Кузов на исходе)/, 5, 0, 'bad'],
   [/^(Разворачивайся|Стрелка ведёт|Застрял|Возврат|Тормози)/, 4, 0, 'warn'],
   [/^(Последний круг|Личный рекорд|Все на финише|Три звезды|\d+$|.* вылетел$)/, 3, 3, 'gold'],
   [/^(Поехали|Идеальный старт|Круг |\d+:\d)/, 3, 1.5, ''],
@@ -982,6 +982,8 @@ export class Hud {
           set(this.ln, c.name || 'Соперник');
         }
         this.life(this.lh, this.ls, c);
+        cls(this.lf, 'fr', c.isNet);
+        if (c.isNet) set(this.ln, c.nm || c.name);
       } else {
         L.snap = 1;
         L.t = 0;
@@ -1015,7 +1017,7 @@ export class Hud {
     }
     if (L.fl < 0.3) L.sp = 0;
     show(this.lf, L.a > 0);
-    prop(this.lf, 'opacity', (L.a * (L.ok || !vis ? 1 : 0.4)).toFixed(2));
+    prop(this.lf, 'opacity', (L.a * (L.ok || !vis || L.c?.isNet ? 1 : 0.4)).toFixed(2));
     if (L.a > 0) this.lf.style.transform = `translate(${L.x.toFixed(1)}px,${(L.y - L.sy - 1.5 * u).toFixed(1)}px) translate(-50%,-100%)`;
   }
   // шаг пружины: точное решение, устойчиво при любом шаге времени
@@ -1049,16 +1051,25 @@ export class Hud {
     const { P, riv, KC } = this.g,
       N = this.nr || (this.nr = []);
     N.length = 0;
-    if (on && this.g.AR?.on && !KC)
+    if (on && !KC)
       for (const c of riv) {
         if (c.wr || c.out || c.hid || c.hunt || c === (this.L.a > 0 ? this.L.c : null)) continue;
         const D = Math.hypot(c.x - P.x, c.z - P.z);
-        if (D < 38 || (D < 150 && c.dmg > 0.02)) N.push([D, c]);
+        // друга из комнаты видно издалека и всегда, остальных рядом или когда они побиты
+        if (c.isNet ? D < 420 : this.g.AR?.on && (D < 38 || (D < 150 && c.dmg > 0.02))) N.push([c.isNet ? D - 1000 : D, c]);
       }
     N.sort((a, b) => a[0] - b[0]);
     const u = this.u,
-      put = this.tp || (this.tp = []);
+      put = this.tp || (this.tp = []),
+      // половина ширины надписи: имена разной длины расходятся по высоте, только если правда налезают
+      half = (c, z) => Math.max(3, (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) * u * z;
     let m = 0;
+    if (this.L.a > 0 && this.L.c) {
+      put[0] = this.L.x;
+      put[1] = this.L.y - this.L.sy - 1.5 * u;
+      put[2] = half(this.L.c, 1.1);
+      m = 1;
+    }
     for (let i = 0; i < 5; i++) {
       const q = N[i],
         T = this.tg[i];
@@ -1075,11 +1086,14 @@ export class Hud {
       }
       const X = this.px,
         Y = this.py,
-        z = Math.round(cl(15 / this.pw, 0.5, 1) * 25) / 25;
+        z = Math.round(cl(15 / this.pw, c.isNet ? 0.84 : 0.5, 1) * 25) / 25;
       let y = Y;
-      for (let j = 0; j < m; j++) if (Math.abs(put[j * 2] - X) < 6 * u && Math.abs(put[j * 2 + 1] - y) < 2.1 * u) y = put[j * 2 + 1] - 2.2 * u;
-      put[m * 2] = X;
-      put[m * 2 + 1] = y;
+      const hw = half(c, z),
+        hh = (c.isNet ? 3.1 : 2.5) * u;
+      for (let n = 0; n < 2; n++) for (let j = 0; j < m; j++) if (Math.abs(put[j * 3] - X) < hw + put[j * 3 + 2] && Math.abs(put[j * 3 + 1] - y) < hh) y = put[j * 3 + 1] - hh - 0.1 * u;
+      put[m * 3] = X;
+      put[m * 3 + 1] = y;
+      put[m * 3 + 2] = hw;
       m++;
       const dy = y - Y;
       // на другого соперника метка садится сразу, у того же отходит плавно
@@ -1088,7 +1102,8 @@ export class Hud {
         T.dy = dy;
       } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 12));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
-      set(T.n, c.isNet ? '' : c.name);
+      set(T.n, c.nm || c.name);
+      cls(T.e, 'fr', c.isNet);
       cls(T.e, 'bs', this.g.boss?.(c));
       this.life(T.i, T.s, c);
       show(T.e, true);
@@ -1554,7 +1569,8 @@ export class Hud {
     }
     const L = this.NL,
       old = s && L.find(n => n.s === s && n.c === c),
-      p = s ? ({ r: 3, g: 2, t: 1 }[c] ?? 2) : t.matches('.my, .die') ? 4 : 0;
+      p = s ? (c == 't' && /: \D/.test(s) ? 2 : ({ r: 3, g: 2, t: 1 }[c] ?? 2)) : // слова друга и что делает способность важнее «впритирку»
+         t.matches('.my, .die') ? 4 : 0;
     if (old) {
       old.t = 2.3;
       old.n++;

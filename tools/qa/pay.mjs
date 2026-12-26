@@ -1,5 +1,6 @@
 // Перевод денег другу в комнате: сколько бы ни рвалась связь и кто бы ни вышел, денег на двоих столько же, сколько было.
 // node --import ./tools/phys/reg.mjs tools/qa/pay.mjs
+import './clock.mjs'; // часы на перемотке: занятый компьютер проверку не сбивает
 import { player, wait, till, is, end, WIRE } from './netlab.mjs';
 const node = t => ({ t, k: [], textContent: '', append(...a) { this.k.push(...a); }, replaceChildren(...a) { this.k = a; }, setAttribute() {}, all() { return [this, ...this.k.flatMap(q => q.all?.() || [])]; } });
 const B = {};

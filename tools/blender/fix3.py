@@ -183,6 +183,32 @@ def pillow(P, key, box, zf, b, side=-1, k=(12, 6), p=5, **kw):
     """выпуклая секция фонаря: по краям глубина zf, в середине на b выпуклее"""
     x0, x1, y0, y1 = box; e = lambda a, c, n: a + (c - a) * (.5 - .5 * np.sign(np.linspace(1, -1, n + 1)) * np.abs(np.linspace(1, -1, n + 1)) ** .55); xs, ys = e(x0, x1, k[0]), e(y0, y1, k[1])
     return pane(P, key, xs, ys, lambda x, y: zf(x, y) + side * b * (1 - abs(2 * (x - x0) / (x1 - x0) - 1) ** (p * (x1 - x0) / (y1 - y0) if x1 - x0 > y1 - y0 else p)) * (1 - abs(2 * (y - y0) / (y1 - y0) - 1) ** p), side=side, **kw)
+LIN = np.array((.020, .021, .022))
+def liner(P, d=.012):
+    """изнанка панелей (чёрная, её видно, только если панель оторвалась) большими гранями протыкала изогнутую краску чёрными чертами: уводим её внутрь на d"""
+    n = 0
+    for k in parts(P, r'[a-z]*_trim', '012'):
+        q = P[k]
+        if 'col' not in q: continue
+        f = np.abs(q['col'] - LIN).max(1) < .0016; q['P'] = q['P'].copy(); q['P'][f] += (q['N'][f] / np.maximum(np.linalg.norm(q['N'][f], axis=1, keepdims=True), 1e-9) * d).astype('f4'); n += int(f.sum())
+    return n
+def renorm(P, m, ang=35, box=None, lod='0', keep=.0):
+    """гладкие нормали заново: средние по граням, сходящимся в точке (в пределах своей панели, чтобы щели капота и дверей остались чёткими), острее ang градусов ребро остаётся. Убирает зубья бликов вдоль кромок"""
+    ks = parts(P, m, lod); VP, FN, off, PN = [], [], [], []; o = 0; t = 0
+    for k in ks: q = P[k]; PN.append(np.full(len(q['I']) * 3, len({x.rsplit('_', 1)[0] for x in ks[:ks.index(k) + 1]}))); f = tris(q).astype('f8'); c = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); VP.append(f.reshape(-1, 3)); FN.append(np.repeat(c, 3, 0)); off.append(o); o += len(f) * 3
+    if not ks: return 0
+    V = np.concatenate(VP); F = np.concatenate(FN); key = np.c_[np.round(V / .0004).astype('i8'), np.concatenate(PN)]; _, g = np.unique(key, axis=0, return_inverse=True); g = g.ravel(); od = np.argsort(g, kind='stable'); gs = g[od]; st = np.flatnonzero(np.r_[True, gs[1:] != gs[:-1]]); en = np.r_[st[1:], len(gs)]
+    U = F / np.maximum(np.linalg.norm(F, axis=1, keepdims=True), 1e-14); out = np.zeros_like(F); co = np.cos(np.radians(ang))
+    for a, b in zip(st, en):
+        ix = od[a:b]; w = (U[ix] @ U[ix].T) > co; out[ix] = w @ F[ix]
+    L = np.linalg.norm(out, axis=1, keepdims=True); out = np.where(L > 1e-12, out / np.maximum(L, 1e-14), U)
+    for k, o in zip(ks, off):
+        q = P[k]; I = q['I']; nf = len(I); W = out[o:o + nf * 3]; ix = I.reshape(-1)
+        if box is not None: p = np.repeat(mid(q), 3, 0); on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]); W = np.where(on[:, None], W, q['N'][ix])
+        if not len(ix): continue
+        z = np.concatenate([ix[:, None].astype('i8'), np.round(W * 60).astype('i8')], 1); _, first, inv = np.unique(z, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); Q = {x: q[x][ix[first]] for x in q if x != 'I'}
+        nn = np.zeros((len(first), 3)); np.add.at(nn, inv, W); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12); Q['N'] = nn.astype('f4'); Q['I'] = inv.reshape(-1, 3).astype('i4'); P[k] = Q; t += nf
+    return t
 def count(P): return [sum(len(q['I']) for k, q in P.items() if k[1] == l and '_Zk' not in k) for l in '012']
 FIX = {}
 def fix(f): FIX[f.__name__] = f; return f
@@ -190,7 +216,7 @@ def fix(f): FIX[f.__name__] = f; return f
 def run(i):
     os.makedirs(B, exist_ok=True); s = f'{B}/{i}.glb'
     if not os.path.exists(s): open(s, 'wb').write(_r(['git', 'show', f'{BASE}:game/assets/cars/{i}.glb'], capture_output=True, cwd=HERE, check=True).stdout)
-    P, info, im = cario.load(s); a = count(P); log = []; FIX[i](P, info, log); p = cario.path(i)
+    P, info, im = cario.load(s); a = count(P); log = []; FIX[i](P, info, log); log.append(f'изнанка уведена от краски: {liner(P)} точек, нормали краски и дисков сглажены: {renorm(P, "[a-z]*_paint[12]") + renorm(P, "sp._rim", 30)}'); p = cario.path(i)
     if os.path.exists(p): os.remove(p)
     cario.save(i, P, info, im); b = count(P); return f'{i}: граней {a} -> {b}, файл {os.path.getsize(s) / 1e6:.2f} -> {os.path.getsize(p) / 1e6:.2f} МБ' + ''.join('\n   ' + str(l) for l in log)
 if __name__ == '__main__':
