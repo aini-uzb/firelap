@@ -82,6 +82,12 @@
 | Nissan Silvia S14 | [Silvia TOKYO™️](https://sketchfab.com/3d-models/dfd2d5191b444f8789df3df18c6134c5) | SDC PERFORMANCE™️ | CC BY 4.0 |
 | Nissan GT-R Liberty Walk | [Nissan GTR Liberty Walk 2019](https://sketchfab.com/3d-models/nissan-gtr-liberty-walk-2019-c13c252fe1204eb7be06afc703c3e678) | David_Holiday | CC BY 4.0 |
 | Lamborghini Huracan Falcon | [Huracan Falcon™️](https://sketchfab.com/3d-models/ac4bfe9c5e8d42fda5691f78e8931b95) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Mercedes-AMG GT | [Mercedes Benz AMG GT](https://sketchfab.com/3d-models/mercedes-benz-amg-gt-661dcab94455463784651a3ebc63cfb9) | Yan Carvalho | CC BY 4.0 |
+| Dodge Charger Widebody | [Dodge Charger Scatpack Widebody](https://sketchfab.com/3d-models/dodge-charger-scatpack-widebody-1c24796a8a0f4e5baa8e9e349e9a2f6b) | fvrenbld | CC BY 4.0 |
+| Land Rover Defender 110 | [Land Rover Defender 110](https://sketchfab.com/3d-models/5773ec04488b46148816b5f7a9f3f44f) | meeww | CC BY 4.0 |
+| Dodge Challenger SRT Demon | [Dodge Challenger SRT DEMON SDC](https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Ford Capri Zakspeed | [Ford Capri Group B](https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9) | Tiaan.Pretorius | CC BY 4.0 |
+| Chevrolet Camaro Widebody | [Camaro LS-DC™️](https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386) | SDC PERFORMANCE™️ | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

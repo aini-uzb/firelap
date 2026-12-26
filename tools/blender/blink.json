@@ -2156,6 +2156,11 @@
    0.36,
    0.745,
    0.73
+  ],
+  "tl": [
+   0.66,
+   0.71,
+   -2.12
   ]
  },
  "r32": {
@@ -2206,6 +2211,11 @@
    "Lexyc16",
    "CC BY 4.0",
    "https://sketchfab.com/3d-models/8810e677eca543a6b840cf67dd064aa4"
+  ],
+  "tl": [
+   0.68,
+   0.76,
+   -2.26
   ]
  },
  "rwb": {
@@ -2685,6 +2695,11 @@
    0.386,
    1.03,
    -0.21
+  ],
+  "tl": [
+   0.71,
+   0.6,
+   -2.35
   ]
  },
  "cent": {
@@ -2989,6 +3004,591 @@
   "eye": [
    0.36,
    1.0,
+   0.12
+  ]
+ },
+ "amggt": {
+  "file": "Mercedes-AMG GT",
+  "wb": 2.63,
+  "mat": {
+   "Material.001": "paint1",
+   "Material.004": "trim",
+   "Material.006": "trim",
+   "Material.008": "chrome",
+   "Material.013": "brake",
+   "Material.025": "brake",
+   "Material.026": "head"
+  },
+  "wheel": {
+   "Material.023": "tyre",
+   "Material.008": "trim"
+  },
+  "fix": [
+   {
+    "m": "Material",
+    "box": [
+     0,
+     1.2,
+     0.5,
+     1.0,
+     -2.7,
+     -1.6
+    ],
+    "to": "lensr"
+   }
+  ],
+  "name": "Mercedes-AMG GT",
+  "brand": "Mercedes",
+  "kind": "Спорткар",
+  "sub": "Длинный капот, короткая корма. Любит прямые и красивые повороты боком",
+  "st": [
+   85,
+   86,
+   80,
+   72,
+   52
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.3,
+   "drag": 0.86,
+   "gripK": 1.07,
+   "off": 0.85,
+   "turnK": 0.74,
+   "driftK": 1.06,
+   "driftA": 1.0,
+   "tough": 1.0,
+   "ram": 1.05
+  },
+  "snd": "v8t",
+  "pr": 21000,
+  "pl": "М 063 ГТ",
+  "cols": [
+   13421772,
+   15909376,
+   1513499,
+   9310228,
+   2050614
+  ],
+  "by": [
+   "Mercedes Benz AMG GT",
+   "Yan Carvalho",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/mercedes-benz-amg-gt-661dcab94455463784651a3ebc63cfb9"
+  ],
+  "col": 13421772,
+  "eye": [
+   0.4,
+   1.08,
+   -0.3
+  ],
+  "plate": 0.45,
+  "ps": 0.8,
+  "pp": -2.312,
+  "pipes": [
+   [
+    0.58,
+    0.35,
+    -2.28
+   ],
+   [
+    -0.58,
+    0.35,
+    -2.28
+   ]
+  ],
+  "tint": {
+   "Material.004": "26272b",
+   "Material.006": "2a2b2f"
+  }
+ },
+ "charger": {
+  "file": "Dodge Charger Widebody",
+  "wb": 3.05,
+  "mat": {
+   "Meshpart40Mtl": "glass",
+   "Meshpart9Mtl": "glass",
+   "Meshpart136Mtl": "x",
+   "F1Mtl": "x",
+   "LightGlass1Mtl": "lens/lensr",
+   "Glass4Mtl": "lens/lensr",
+   "ReverseMisc1Mtl": "brake",
+   "Color1Mtl": "trim",
+   "Diffuser1Mtl": "trim",
+   "Meshpart20Mtl": "glass"
+  },
+  "tint": {
+   "Diffuser1Mtl": "1b1c1f",
+   "Text2Mtl": "1b1c1f",
+   "Meshescinterior1Mtl": "26272b",
+   "Meshescinterior0021Mtl": "26272b",
+   "Meshescinterior0041Mtl": "26272b",
+   "Meshescinterior0101Mtl": "26272b",
+   "Meshescinterior0111Mtl": "26272b",
+   "Meshescinterior0061Mtl": "26272b",
+   "Meshescinterior0071Mtl": "26272b",
+   "Meshescinteriore0011Mtl": "26272b",
+   "Seat2Mtl": "26272b",
+   "Meshessteer100111Mtl": "26272b"
+  },
+  "flip": 1,
+  "name": "Dodge Charger Widebody",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Четыре двери, а зла на целую улицу. Тяжёлая, широкая, рвёт с места",
+  "st": [
+   86,
+   88,
+   60,
+   80,
+   70
+  ],
+  "ph": {
+   "power": 1.3,
+   "aero": 1.05,
+   "drag": 1.0,
+   "gripK": 1.0,
+   "off": 0.95,
+   "turnK": 0.64,
+   "driftK": 1.12,
+   "driftA": 1.08,
+   "tough": 0.82,
+   "ram": 1.25
+  },
+  "snd": "v8s",
+  "pr": 19500,
+  "pl": "Д 717 ЧР",
+  "cols": [
+   9310228,
+   14869218,
+   1513499,
+   2050614,
+   14176000
+  ],
+  "by": [
+   "Dodge Charger Scatpack Widebody",
+   "fvrenbld",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/dodge-charger-scatpack-widebody-1c24796a8a0f4e5baa8e9e349e9a2f6b"
+  ],
+  "col": 9310228,
+  "lift": 0.045,
+  "tuck": [
+   0.03,
+   0.02
+  ],
+  "eye": [
+   0.4,
+   1.34,
+   0.1
+  ],
+  "pipes": [
+   [
+    0.558,
+    0.313,
+    -2.713
+   ],
+   [
+    -0.558,
+    0.313,
+    -2.713
+   ]
+  ],
+  "plate": 0.605,
+  "ps": 0.8,
+  "pp": -2.765,
+  "fix": [
+   {
+    "c": "lens",
+    "face": [
+     0,
+     0.6,
+     1.0,
+     1.2,
+     1.0,
+     1.95
+    ],
+    "to": "trim"
+   }
+  ]
+ },
+ "defender": {
+  "file": "Land Rover Defender 110",
+  "wb": 2.794,
+  "mat": {
+   "glass": "glass",
+   "Material.006": "lens/lensr",
+   "black_chrome": "trim",
+   "Material.007": "brake",
+   "Material.009": "head",
+   "Material.012": "x"
+  },
+  "tint": {
+   "black_chrome": "1b1c1f",
+   "Material.001": "2a2b2f"
+  },
+  "flip": 1,
+  "eng": "нет",
+  "name": "Land Rover Defender 110",
+  "brand": "Land Rover",
+  "kind": "Внедорожник",
+  "sub": "Дуги, запаска на двери и лестница на крышу. Едет там, где дороги ещё не построили",
+  "st": [
+   58,
+   60,
+   55,
+   100,
+   58
+  ],
+  "ph": {
+   "power": 1.06,
+   "aero": 0.7,
+   "drag": 1.3,
+   "gripK": 0.95,
+   "off": 1.55,
+   "turnK": 0.66,
+   "driftK": 1.0,
+   "driftA": 1.0,
+   "tough": 0.6,
+   "ram": 1.45
+  },
+  "snd": "v8",
+  "pr": 14500,
+  "pl": "О 110 АД",
+  "cols": [
+   5133135,
+   13421772,
+   9072200,
+   1513499,
+   9310228
+  ],
+  "by": [
+   "Land Rover Defender 110",
+   "meeww",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/5773ec04488b46148816b5f7a9f3f44f"
+  ],
+  "col": 5133135,
+  "plate": 0.7,
+  "ps": 0.75,
+  "pp": -2.122,
+  "pipes": [
+   [
+    0.5,
+    0.37,
+    -2.12
+   ],
+   [
+    -0.5,
+    0.37,
+    -2.12
+   ]
+  ],
+  "eye": [
+   -0.48,
+   1.66,
+   0.4
+  ],
+  "fix": [
+   {
+    "c": "brake",
+    "face": [
+     0,
+     1.3,
+     0,
+     3,
+     0,
+     3
+    ],
+    "to": "lens"
+   },
+   {
+    "c": "head",
+    "face": [
+     0,
+     1.3,
+     0,
+     3,
+     -3,
+     0.5
+    ],
+    "to": "lens"
+   }
+  ],
+  "stw": 0,
+  "drv": [
+   -0.49,
+   1.0,
+   0.22
+  ],
+  "tl": [
+   0.75,
+   0.83,
+   -2.15
+  ]
+ },
+ "demon": {
+  "file": "Dodge Challenger SRT Demon",
+  "wb": 2.95,
+  "name": "Dodge Challenger SRT Demon",
+  "brand": "Dodge",
+  "kind": "Маслкар",
+  "sub": "Для драг-рейсинга. На старте задирает нос, в поворотах просит пощады",
+  "st": [
+   90,
+   97,
+   48,
+   82,
+   72
+  ],
+  "ph": {
+   "power": 1.42,
+   "aero": 0.95,
+   "drag": 1.0,
+   "gripK": 0.98,
+   "off": 0.9,
+   "turnK": 0.54,
+   "driftK": 1.14,
+   "driftA": 1.14,
+   "tough": 0.8,
+   "ram": 1.25
+  },
+  "snd": "v8s",
+  "pr": 23000,
+  "pl": "Д 840 ЕМ",
+  "cols": [
+   12060940,
+   14869218,
+   1513499,
+   14176000,
+   5905542
+  ],
+  "by": [
+   "Dodge Challenger SRT DEMON SDC",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c"
+  ],
+  "col": 12060940,
+  "lift": 0.015,
+  "tuck": [
+   0.015,
+   0.01
+  ],
+  "plate": 0.455,
+  "ps": 0.75,
+  "pp": -2.572,
+  "pipes": [
+   [
+    0.6,
+    0.3,
+    -2.5
+   ],
+   [
+    -0.6,
+    0.3,
+    -2.5
+   ]
+  ],
+  "mat": {
+   "lightglass": "head",
+   "mattemetal": "chrome"
+  },
+  "tint": {
+   "black": "1b1c1f",
+   "interior": "26272b"
+  },
+  "eye": [
+   0.36,
+   1.2,
+   0.05
+  ],
+  "own": 0,
+  "tl": [
+   0.66,
+   0.92,
+   -2.48
+  ]
+ },
+ "capri": {
+  "file": "Ford Capri Group B",
+  "wb": 2.56,
+  "livery": 1,
+  "mat": {
+   "PAINT#*": "paint1",
+   "PAINT_FLAT*": "trim",
+   "FIBERGLASS*": "trim",
+   "BADGES*": "trim",
+   "LIGHTSGLASS": "lens/lensr",
+   "LIGHTS#0": "head",
+   "LIGHTS#13": "head"
+  },
+  "wheel": {
+   "TREAD*": "tyre",
+   "TIRE*": "tyre",
+   "WHEEL*": "rim"
+  },
+  "flip": 1,
+  "eng": "нет",
+  "name": "Ford Capri Zakspeed",
+  "brand": "Ford",
+  "kind": "Гоночная",
+  "sub": "Гоночная легенда восьмидесятых: бока как чемоданы, крыло как парта, турбина свистит",
+  "st": [
+   89,
+   88,
+   86,
+   64,
+   56
+  ],
+  "ph": {
+   "power": 1.35,
+   "aero": 1.6,
+   "drag": 0.94,
+   "gripK": 1.1,
+   "off": 0.68,
+   "turnK": 0.76,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 1.18,
+   "ram": 0.94
+  },
+  "snd": "i4t",
+  "pr": 26500,
+  "pl": "К 080 ПР",
+  "cols": [
+   11456724
+  ],
+  "col": 11456724,
+  "by": [
+   "Ford Capri Group B",
+   "Tiaan.Pretorius",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9"
+  ],
+  "plate": 0.45,
+  "ps": 0.6,
+  "pp": -2.156,
+  "pipes": [
+   [
+    0.86,
+    0.2,
+    -0.6
+   ],
+   [
+    -0.86,
+    0.2,
+    -0.6
+   ]
+  ],
+  "lipr": 0.04,
+  "eye": [
+   0.36,
+   1.05,
+   -0.05
+  ],
+  "fix": [
+   {
+    "face": [
+     0.69,
+     0.76,
+     0.59,
+     0.67,
+     -1.0,
+     -0.9
+    ],
+    "to": "x"
+   },
+   {
+    "face": [
+     0.5,
+     0.7,
+     0.23,
+     0.37,
+     1.5,
+     1.68
+    ],
+    "to": "x"
+   }
+  ]
+ },
+ "camls": {
+  "file": "Chevrolet Camaro SDC",
+  "wb": 2.811,
+  "mat": {
+   "Material": "glass",
+   "Material.002": "gloss",
+   "mattemetal": "chrome",
+   "Material.007*": "x"
+  },
+  "name": "Chevrolet Camaro Widebody",
+  "brand": "Chevrolet",
+  "kind": "Маслкар",
+  "sub": "Накладки шире кузова, голос громче сирены. Едет боком охотнее, чем прямо",
+  "st": [
+   85,
+   86,
+   72,
+   84,
+   62
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.4,
+   "drag": 0.94,
+   "gripK": 1.04,
+   "off": 0.8,
+   "turnK": 0.72,
+   "driftK": 1.14,
+   "driftA": 1.1,
+   "tough": 0.9,
+   "ram": 1.12
+  },
+  "snd": "v8s",
+  "pr": 20500,
+  "pl": "К 454 ЛС",
+  "cols": [
+   14869218,
+   15909376,
+   9310228,
+   1846404,
+   1513499
+  ],
+  "by": [
+   "Camaro LS-DC™️",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386"
+  ],
+  "col": 14869218,
+  "fix": [
+   {
+    "c": "glass",
+    "face": [
+     0,
+     0.7,
+     0.7,
+     1.01,
+     0.98,
+     2.3
+    ],
+    "to": "gloss"
+   }
+  ],
+  "lift": 0.05,
+  "tuck": [
+   0.02,
+   0.01
+  ],
+  "tint": {
+   "Material.002": "1b1c1f"
+  },
+  "plate": 0.575,
+  "ps": 0.8,
+  "pp": -2.524,
+  "eye": [
+   0.36,
+   1.13,
    0.12
   ]
  }
