@@ -2813,7 +2813,7 @@ export class CarView {
         x.font = '800 58px ' + FNT;
         x.fillText('95', 452, 48);
         x.font = '700 24px ' + FNT;
-        x.fillText('ГОРОД', 452, 86);
+        x.fillText('CITY', 452, 86);
         const t = new T.CanvasTexture(c);
         t.colorSpace = T.SRGBColorSpace;
         t.anisotropy = 8;
