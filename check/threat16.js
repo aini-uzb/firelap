@@ -8,7 +8,7 @@
     const P = g.P, AR = g.AR, hk = AR.hk, W = new Map(), hits = []; let t = 0, cost = 0, peak = 0, fr = 0;
     const near = (o, k, q) => { // какая тревога была об этом ударе
       let b = null; for (const [j, a] of W) if ((q && j === q) || (!q && a.k == k && (a.live || t - a.t1 < 0.25))) if (!b || a.t1 > b.t1) b = a; return b; };
-    const ev = (c, k, q) => { if (c !== P) return; const a = near(c, k, W.has(q) ? q : null); hits.push({ k, t, lead: a ? t - a.t0 : 0, a, d: q && q.x != null ? Math.hypot(q.x - P.x, q.z - P.z) : 0 }); if (a) a.hit = t; };
+    const ev = (c, k, q) => { if (c !== P) return; const a = near(c, k, W.has(q?.qj) ? q.qj : W.has(q) ? q : null); hits.push({ k, t, lead: a ? t - a.t0 : 0, a, d: q && q.x != null ? Math.hypot(q.x - P.x, q.z - P.z) : 0 }); if (a) a.hit = t; };
     const O = { hit: hk.hit, wave: hk.wave, holeHit: hk.holeHit, block: hk.block }; hk.hit = function (c, k, by, p) { ev(c, p?.vk ?? k, p); return O.hit.call(this, c, k, by, p); }; hk.wave = function (c, ...a) { ev(c, 6); return O.wave.call(this, c, ...a); }; hk.holeHit = function (c, z) { ev(c, 8, z); return O.holeHit.call(this, c, z); };
     const st0 = AR.wn.step; AR.wn.step = function (...a) { const x = performance.now(), r = st0.apply(this, a), d = performance.now() - x; cost += d; peak = Math.max(peak, d); fr++; return r; };
     const err = []; let shown = 0;

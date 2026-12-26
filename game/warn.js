@@ -233,8 +233,14 @@ export class Warn {
       if (p.c === P || !reach(p.x, p.z, (Math.max(p.v, p.fr ? 520 : 0) + v) * N * H)) continue;
       // не по тебе и летит прочь: не заденет
       if (p.tg !== P && (P.x - p.x) * Math.sin(p.h) + (P.z - p.z) * Math.cos(p.h) < -4 && !p.fr) continue;
-      see(p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars));
+      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars));
     }
+    // ствол уже горит, снаряд вылетит через миг
+    for (const q of A.q)
+      if (q.soon && q.tg === P && !q.c.wr) {
+        const D = Math.hypot(P.x - q.c.x, P.z - q.c.z);
+        see(q, q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || Math.abs(hk.y(P) - hk.y(q.c)) > 2.6 ? 0 : Math.max(0, q.t) + Math.max(0.03, (D - 5) / 115)), 1);
+      }
     for (const d of A.drg) if (d.c !== P && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
     // луч: пока накаляется, уже держит на прицеле

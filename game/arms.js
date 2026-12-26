@@ -273,7 +273,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     } else c.arm.splice(j, 1);
     if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
     let z = null;
-    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: i * 0.13, c, k, tg, back });
+    // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
+    const soon = k < 3 && !c.me && tg?.me && Math.hypot(tg.x - c.x, tg.z - c.z) < 48 ? 0.26 : 0;
+    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: soon + i * 0.13, c, k, tg, back, soon });
+    else if (soon) this.q.push({ t: soon, c, k, tg, back, soon, vol: 1 });
     else if (k < 3) this.volley(c, k, tg, back);
     else if (k == 7) z = this.storm(c, back);
     else this.use(c, k, back, tg);
@@ -812,6 +815,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         rx: new Map(),
       };
     if (c.dmK) p_.dm = c.dmK; // у полиции очереди слабее: её много
+    if (this.qj) {
+      p_.qj = this.qj;
+      this.qj = null;
+    }
     this.shots.push(p_);
     return p_;
   }
@@ -1628,7 +1635,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if ((q.t -= dt) <= 0) {
         this.q.splice(i, 1);
         if (!q.c.wr) {
-          const p = this.launch(q.c, q.k, q.tg, q.back, q.vis);
+          this.qj = q.soon ? q : null; // тревога о выстреле и о самом снаряде одна и та же
+          const p = q.vol ? this.volley(q.c, q.k, q.tg, q.back) : this.launch(q.c, q.k, q.tg, q.back, q.vis);
+          this.qj = null;
           if (q.o) {
             const { dh, ...o } = q.o;
             Object.assign(p, o);

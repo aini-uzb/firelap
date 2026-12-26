@@ -230,6 +230,8 @@ export class Net {
   // часы: берём самую быструю доставку за последнее время
   take(f, p) {
     f.fp = p;
+    // хозяин поставил то, о чём просили: дальше снова показываем, как у него
+    if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
     if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(Math.max(0, Math.min(3, p.set.map | 0)), this.code);
     this.cb.pay?.(f, p);
@@ -417,6 +419,7 @@ export class Net {
     this.eq = (this.eq || []).slice(-5);
     this.eq.push([(this.en = (this.en || 0) + 1), k, v]);
     this.mine = { ...this.mine, [k]: [v, now() + 2500] };
+    setTimeout(() => this.cb.ui?.(), 2600); // хозяин не ответил: возвращаем, как было
     this.R?.presence({ ed: this.eq }).catch(() => {});
   }
   want() {

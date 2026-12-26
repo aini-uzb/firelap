@@ -1592,15 +1592,15 @@ export class Rival {
     let v0 = v1,
       side = 0;
     for (const c of cars) {
-      if (c === this || c.wr || c.ghost > 0 || Math.abs((c.alt || 0) - this.alt) > 2.5) continue;
+      if (c === this || c.wr || (Math.abs((c.alt || 0) - this.alt) > 2.5 && c.rf?.D !== r.D)) continue; // тот, кто ниже на том же пути, важен: на него и приземлишься
       const dx = c.x - this.x,
         dz = c.z - this.z,
         g = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw),
         l = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw);
       if (g < -4 || g > 7 + this.v * 0.5 || Math.abs(l) > 3.4) continue;
-      if (Math.abs(l) < 2.3) side = l > 0 || (l == 0 && this.ph > 5) ? -1 : 1;
+      if (Math.abs(l) < 2.3 && Math.abs((c.alt || 0) - this.alt) < 2.5) side = l > 0 || (l == 0 && this.ph > 5) ? -1 : 1;
       // во второй половине все съезжаются к выходу: там идут уже друг за другом
-      if (g > 0 && g < 9 && Math.abs(l) < (r.u > r.D.L * 0.45 ? 3.4 : 2)) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) - 0.5 + (g - 6) * 1.2);
+      if (g > 0 && Math.abs(l) < (r.u > r.D.L * 0.45 ? 3.4 : 2)) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) + (g < 7 ? g - 8 : Math.sqrt(20 * (g - 7)) - 0.5));
     }
     r.o += clamp((side ? clamp(r.o + side * 2.6, -3, 3) : clamp(r.o, -3, 3)) - r.o, -(Math.abs(r.o) > 3 ? 8.5 : 3.4) * dt, (Math.abs(r.o) > 3 ? 8.5 : 3.4) * dt);
     this.v = Math.max(0, this.v + clamp(v0 - this.v, -14 * dt, 7 * this.edge ** 2 * dt));
@@ -1641,10 +1641,18 @@ export class Rival {
     f.tx = Math.sin(yaw);
     f.tz = Math.cos(yaw);
     this.s = ((this.dist % T.L) + T.L) % T.L;
+    this.d = 0;
+    // у въезда и у выезда его видят те, кто едет по дороге: место поперёк настоящее
+    if (r.u < 45 || r.u > r.D.L - 80) {
+      const l = locate(T, this.x, this.z, r.u < 45 ? r.D.s0 : r.D.s1);
+      if (Math.abs(l.d) < HALF + 4) {
+        this.s = l.s;
+        this.d = l.d;
+      }
+    }
     f.s = this.s;
     f.i = Math.floor(this.s / T.ds) % T.N;
     f.ty = f.bank = 0;
-    this.d = 0;
     this.speed = this.v;
     this.vx = f.tx * this.v;
     this.vz = f.tz * this.v;
@@ -1953,6 +1961,13 @@ export class Rival {
         if (j && (turn < 1e9 || (j.i * 7 + ((this.ph * 13) | 0)) % 10 > 1) && Math.abs(want - j.d) < j.w + (T.free ? 3 : 1.25)) want = j.d - Math.sign(j.d) * (j.w + (T.free ? 3.2 : 1.3));
       }
       if (ramming) want = me.d;
+      // к съезду в чужом ряду: пропускает того, кто уже там, и встаёт за ним
+      if (turn < 60 + this.v * 2 && Math.abs(this.d - this.cut.D.d0) > 2.6)
+        for (const c of cars) {
+          if (c === this || c.ghost > 0 || (c.d - this.d) * Math.sign(this.cut.D.d0) < 0.8 || Math.abs(c.d - this.d) > 6) continue;
+          const g = wr(c.s - this.s);
+          if (g > -5 && g < 9) cap = Math.min(cap, Math.max(12, (c.speed ?? c.v ?? 0) - (g > -1 || this.ph > 5 ? 5 : 0)));
+        }
       want = clamp(want, -HALF + 1.1 - (ramming ? 2 : 0), HALF - 1.1 + (ramming ? 2 : 0));
       if (Math.abs(this.d) > HALF) cap *= 0.8;
       // тот же мотор, тот же воздух и то же нитро, что у машины игрока (Car.step)

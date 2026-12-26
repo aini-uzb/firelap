@@ -2895,15 +2895,16 @@ function legends(dt) {
     if (riv.some(q => q !== c && !q.out && Math.abs(q.dist - at) < 12)) return 1;
     const s = ((at % trk.L) + trk.L) % trk.L,
       near = (q, m) => Math.abs(((q - s + trk.L * 1.5) % trk.L) - trk.L / 2) < m;
-    // не у самого съезда на короткий путь: до него ещё надо перестроиться
-    return PL.cars.some(q => near(q.s, 20)) || trk.ramps.some(r => near(r.s + 5, 14)) || trk.dia?.some(D => near(D.s0 - 80, 90));
+    return PL.cars.some(q => near(q.s, 20)) || trk.ramps.some(r => near(r.s + 5, 14)) || trk.dia?.some(D => near(D.s0, 14));
   };
   let at = P.dist - LEG.back,
     n = 0;
   while (n++ < 20 && busy(at)) at -= 13;
   if (at < 0 || busy(at) || at <= c.dist) return;
   const i = Math.floor((((at % trk.L) + trk.L) % trk.L) / trk.ds) % trk.N;
-  c.place(at, trk.line[i]);
+  // впереди съезд на короткий путь: сразу в его ряду, иначе не успеет перестроиться
+  const D = trk.dia?.find(D => (D.s0 - (at % trk.L) + trk.L) % trk.L < 380);
+  c.place(at, D ? D.d0 * 0.9 : trk.line[i]);
   c.v = c.speed = Math.max(P.speed * 1.05 + 1.5, trk.v[i] * 0.85);
   c.rush = 7;
   c.nosT = 2;

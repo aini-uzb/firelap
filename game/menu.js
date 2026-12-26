@@ -928,7 +928,7 @@ export function initMenu(g) {
     rs.append(el('h3', '', 'Настройки гонки'));
     {
       const by = N.host ? g.nby() : h?.fp.set?.by;
-      rs.append(el('p', 'x-text', 'Менять может каждый в комнате' + (by ? '. Последним менял ' + String(by).slice(0, 12) : '')));
+      rs.append(el('p', 'x-text', 'Меняет каждый' + (by ? '. Последним менял ' + String(by).slice(0, 12) : ', кто в комнате')));
     }
     const rw = (n, k, L) => {
       const d = el('div', 'x-row');
