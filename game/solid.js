@@ -601,7 +601,8 @@ export class Solids {
     if (q.bt > this.t) return;
     q.bt = this.t + 0.3;
     this.shake(q, dx, dz, vn / K.v);
-    this.ev.push({ t: 'bend', q, c, sp: Math.hypot(c.vx, c.vz), vn, x: q.x - dx * 0.3, y: q.y + 0.6, z: q.z - dz * 0.3 });
+    this.ev.push({ t: 'bend', q, c, sp: c ? Math.hypot(c.vx, c.vz) : vn, vn, // c нет: задела сбитая машина
+      x: q.x - dx * 0.3, y: q.y + 0.6, z: q.z - dz * 0.3 });
   }
   // качать стоящее: f сила 0..1. Столб после этого остаётся наклонённым
   shake(q, dx, dz, f) {
