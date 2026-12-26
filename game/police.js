@@ -245,7 +245,12 @@ export class Police {
     }
     this.sl -= dt;
     this.pit -= dt;
-    const slam = this.sl < 0 && !calm;
+    // ты встал: берут в кольцо, одна сторона открыта, уехать ещё можно
+    if (P.speed < 6 && !calm && !gt) this.held = Math.min(1.5, (this.held || 0) + dt);
+    else this.held = Math.max(0, (this.held || 0) - dt * 3);
+    const hold = this.held > 0.6;
+    if (hold && !(this.box > 0)) this.door = pd > 0 ? -1 : 1;
+    const slam = this.sl < 0 && !calm && !hold;
     for (const c of A) {
       const o = (c.ord ||= {}),
         g = c.rl_;
@@ -313,6 +318,17 @@ export class Police {
         if (slam && !gt && Math.abs(g) < 4 && Math.abs(c.d - P.d) < 4) {
           o.ram = 1;
           this.sl_ = 1;
+        }
+      }
+      if (hold) {
+        o.ram = 0;
+        o.v = null;
+        o.g = { F: 6.4, B: -6.2, L: 0.6, R: 0.6 }[c.role] ?? -13;
+        if (c.role == 'F' || c.role == 'B') o.d = pd;
+        else if (c.role != 'X') {
+          const s = c.role == 'L' ? 1 : -1;
+          o.d = pd + s * 2.9;
+          if (s == this.door || Math.abs(o.d) > this.hw - 0.9) o.g = -13;
         }
       }
       if (c.oth_) {

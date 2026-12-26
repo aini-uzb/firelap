@@ -2828,10 +2828,17 @@ function modeStep(dt) {
     RUN.on2 = 0;
   }
   if (M.id == 'hunt') PO?.step(dt);
-  // стоять и пятиться в погоне нельзя: патруль рядом задерживает за три секунды. Иначе три звезды давали за езду на месте
+  // стоять и пятиться в погоне нельзя: патруль рядом задерживает. Иначе три звезды давали за езду на месте.
+  // Полным ходом счёт идёт, когда экипаж вплотную и ты стоишь; выбираешься от стены или патруль ещё далеко: втрое медленнее
   if (M.id == 'hunt' && !P.wr) {
-    const c = P.speed < 8 && tRace > 4 && riv.find(c => !c.wr && Math.hypot(c.x - P.x, c.z - P.z) < 18);
-    RUN.bust = c ? (RUN.bust || 0) + dt : Math.max(0, (RUN.bust || 0) - dt * 2);
+    let c = null,
+      near = 18;
+    if (P.speed < 8 && tRace > 4)
+      for (const q of riv) {
+        const r = Math.hypot(q.x - P.x, q.z - P.z);
+        if (!q.wr && r < near && !(Math.abs(q.y - P.y) > 3)) ((near = r), (c = q));
+      }
+    RUN.bust = c ? (RUN.bust || 0) + dt * (near < 8 ? 1 : 0.6) * (P.speed < 3 ? 1 : 0.55) : Math.max(0, (RUN.bust || 0) - dt * 2);
     if (RUN.bust > 0.8 && !(RUN.bw > U.time.value)) {
       RUN.bw = U.time.value + 2.4;
       msg('Тебя берут!', 'Жми газ', 1.4);
