@@ -4,6 +4,7 @@ import { dress, RIM2 } from './kit.js';
 import { CarView, CARS } from './car.js';
 import { el as D, key, seg, range, group, cl, rub } from './glass.js';
 import { BY } from './civ.js';
+import { PARTS } from './parts.js';
 import { keyPage, stop as keyStop, listening } from './keyui.js';
 export const DEF = {
   col: null,
@@ -40,6 +41,13 @@ export const DEF = {
   td: 0,
   tg: 0,
   tk: 0,
+  // рисунок: масштаб, сдвиг вдоль, высота, поворот, одинаков ли с обеих сторон; lw: вместо заводской раскраски своя
+  ls: 1,
+  lz: 0,
+  ly: 0,
+  la: 0,
+  lm: 1,
+  lw: 0,
 };
 export const COL = [
   0xb30b10, 0xff3b1f, 0xd9480f, 0xd98d06, 0xf2c200, 0x8ad000, 0x0c4a2c, 0x00a89a, 0x1e9be0, 0x0b2f86, 0x12305c, 0x4a0fb0, 0xff1470,
@@ -154,6 +162,13 @@ export const packSty = s => [
   s.fl,
   s.smc ?? -1,
   +(s.num || -1),
+  // с 26.12.2026; прежняя игра лишние числа не читает
+  s.ls,
+  s.lz,
+  s.ly,
+  s.la,
+  s.lm,
+  s.lw,
 ];
 // уличный вид по умолчанию: без гоночных антикрыльев
 export const KDF = {
@@ -168,7 +183,8 @@ export const KDF = {
 for (const c of CARS) if (c.ext) KDF[c.id] = { low: 0, lt: 5 };
 export function unpackSty(a) {
   if (!Array.isArray(a) || a.length < 14 || !a.every(v => typeof v == 'number' && isFinite(v))) return null;
-  const c = v => (v < 0 ? null : cl(v | 0, 0, 0xffffff));
+  const c = v => (v < 0 ? null : cl(v | 0, 0, 0xffffff)),
+    p = (i, k) => cl(a[i] | 0, 0, PARTS.find(q => q.key == k).items.length - 1); // столько вариантов, сколько есть в мастерской
   return {
     ...DEF,
     col: c(a[0]),
@@ -189,14 +205,14 @@ export function unpackSty(a) {
     low: cl(a[13], 0, 1),
     ...(a.length > 27
       ? {
-          sp: cl(a[14] | 0, 0, 15),
-          sl: cl(a[15] | 0, 0, 6),
-          sk: cl(a[16] | 0, 0, 5),
-          df: cl(a[17] | 0, 0, 5),
-          hd: cl(a[18] | 0, 0, 8),
-          rf: cl(a[19] | 0, 0, 10),
-          ar: cl(a[20] | 0, 0, 3),
-          ex: cl(a[21] | 0, 0, 5),
+          sp: p(14, 'sp'),
+          sl: p(15, 'sl'),
+          sk: p(16, 'sk'),
+          df: p(17, 'df'),
+          hd: p(18, 'hd'),
+          rf: p(19, 'rf'),
+          ar: p(20, 'ar'),
+          ex: p(21, 'ex'),
           xm: cl(a[22] | 0, 0, 3),
           xc: c(a[23]) ?? 0,
           lt: cl(a[24] | 0, 0, 5),
@@ -204,6 +220,9 @@ export function unpackSty(a) {
           smc: c(a[26]),
         }
       : {}),
+    num: a[27] >= 0 ? String(cl(a[27] | 0, 0, 999)) : null,
+    // друг со старой игрой этих чисел не пришлёт: рисунок как с завода
+    ...(a.length > 33 ? { ls: cl(a[28], 0.5, 2), lz: cl(a[29], -0.8, 0.8), ly: cl(a[30], -0.2, 0.2), la: cl(a[31], -45, 45), lm: a[32] ? 1 : 0, lw: a[33] ? 1 : 0 } : {}),
   };
 }
 // Запекание тени занимает полсекунды. В меню оно не нужно: пока wait() отвечает «да», машина бросает тень по частям, и смена машин не дёргается
@@ -248,10 +267,12 @@ export function wear(v, k, s) {
       m.needsUpdate = true;
     }
   }
-  if (s.lk >= 0) v.livery(s.lk, s.lc);
+  v.bare(s.lw || s.lk > 0); // рисунок игрока ложится на чистую краску, а не поверх заводской раскраски
+  if (s.num !== undefined) v.setNum(s.num);
+  if (s.lk >= 0) v.livery(s.lk, s.lc, s);
   else {
     const l = k.liv || [0, 0];
-    v.livery(l[0], l[1]);
+    v.livery(l[0], l[1], s);
   }
   const rc = s.rc ?? k.rim;
   v.rim.color.setHex(rc);

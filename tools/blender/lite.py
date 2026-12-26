@@ -1,5 +1,5 @@
 """Держит новые машины в норме по граням: 150 тысяч вблизи, 35 у соперника, 6 вдалеке. Лишнее снимается с самой густой мелочи (шланги, проволока, салон, изнанка),
-краска и стёкла не трогаются, блики и цвет берутся с исходной поверхности. Затем в видах соперника и издалека снимаются шипы (calm). Запускать после polish.py и до kit_put.py:
+краска и стёкла не трогаются, блики и цвет берутся с исходной поверхности. Затем в видах соперника и издалека снимаются шипы (calm) и закрываются дыры (fill). Запускать после polish.py и до kit_put.py:
 bash tools/blender/run.sh tools/blender/lite.py "delor charger" [папка]   (без папки пишет в game/assets/cars)"""
 import os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cario
@@ -18,9 +18,9 @@ def carry(o, q):
     for p, n in zip(o['P'], o['N']): c = kd.find_n(p, 6); idx.append(max(c, key=lambda h: float(np.dot(q['N'][h[1]], n)) - h[2] * 30)[1])
     return {**o, **{a: q[a][idx] for a in ks}}
 
-def lumps(q, n):
+def lumps(q, n, top=.09):
     """гофра и рваная сетка обычному упрощению не поддаются: вершины собираются в ячейки, ячейка растёт, пока граней не станет столько, сколько надо"""
-    lo, hi, best = .002, .09, None
+    lo, hi, best = .002, top, None
     for _ in range(11):
         g = (lo * hi) ** .5; _, u, r = np.unique(np.round(q['P'] / g).astype('i8'), axis=0, return_index=True, return_inverse=True); r = r.ravel(); c = np.bincount(r); V = np.stack([np.bincount(r, weights=q['P'][:, a]) / c for a in range(3)], 1); T = clean(r[q['I']].astype('i4')); T = T[np.unique(np.sort(T, 1), axis=0, return_index=True)[1]]
         if len(T) > n: lo = g
@@ -57,7 +57,7 @@ def calm(P, log):
             if bad < .008: continue
             hard = re.search('paint|glass|lens', k); r = None; g = re.fullmatch(r'L2_Z_(\w+)', k); src = [P[u] for u in P if (re.fullmatch('L1_Z[bhtmnuwy]?_' + g[1], u) if g else u == up + k[2:])] # издалека двери, капот и бамперы слиты с кузовом
             if src and bad > (.04 if l == 'L2' else .08): 
-                a = np.cumsum([0] + [len(s['P']) for s in src]); src = {**{e: np.concatenate([s[e] for s in src]) for e in src[0] if e != 'I' and all(e in s and len(s[e]) == len(s['P']) for s in src)}, 'I': np.concatenate([s['I'] + b for s, b in zip(src, a)])}; r = lumps(src, max(60, len(q['I'])))
+                a = np.cumsum([0] + [len(s['P']) for s in src]); src = {**{e: np.concatenate([s[e] for s in src]) for e in src[0] if e != 'I' and all(e in s and len(s[e]) == len(s['P']) for s in src)}, 'I': np.concatenate([s['I'] + b for s, b in zip(src, a)])}; r = lumps(src, max(150, len(q['I'])), .3)
             if r:
                 r = {a: (b.astype('f4') if a != 'I' else b) for a, b in carry(r, src).items()}; d1, ar1 = prick(r, B); b1 = ar1[d1 > .06].sum()
                 if b1 < bad * .6: q, d, b0, bad = r, d1, bad, b1
@@ -65,10 +65,60 @@ def calm(P, log):
             if not hard and (d > .07).any(): q = {**q, 'I': q['I'][d <= .07]}; q = drop(q)
             elif not r: continue
             log.append(f'{l} {k[3:]} шипы {(b0 if r else bad) * 1e4:.0f}>{bad * 1e4 if hard else 0:.0f}см2{"" if r else " снято"}'); P[k] = q
+    # нити обогрева и дворники в общих видах становились краской и ложились полосами на стекло
+    tree = lambda pat: (lambda S: BVHTree.FromPolygons(np.concatenate([q['P'] for q in S]).tolist(), np.concatenate([q['I'] + a for q, a in zip(S, np.cumsum([0] + [len(q['P']) for q in S]))]).tolist()) if S else None)([q for k, q in P.items() if re.match(pat, k) and '_Zk' not in k])
+    G, C = tree('L0_.*_glass$'), tree('L0_.*_paint'); far = lambda B, p: (B.find_nearest(p)[3] if B else None) or 0
+    for k in [k for k in P if re.match('L[12]_Z[a-z]?_paint', k)]:
+        q = P[k]; m = np.array([far(G, p) < .03 and far(C, p) > .03 for p in cario.mid(q).tolist()])
+        if G and m.any(): a = cario.area(q)[m].sum(); P[k] = drop({**q, 'I': q['I'][~m]}); log.append(f'{k[:2]} {k[3:]} краска на стекле {a * 1e4:.0f}см2 снята')
 def drop(q):
     u, r = np.unique(q['I'], return_inverse=True); n = len(q['P'])
     return {**{a: (b[u] if a != 'I' and len(b) == n else b) for a, b in q.items()}, 'I': r.reshape(-1, 3).astype(q['I'].dtype)}
 
+LOOK = [((0, 2, 1), 1, (-1.2, 1.2, -2.9, 2.9)), ((2, 1, 0), 1, (-2.9, 2.9, -.1, 1.8)), ((2, 1, 0), -1, (-2.9, 2.9, -.1, 1.8)), ((0, 1, 2), -1, (-1.2, 1.2, -.1, 1.8)), ((0, 1, 2), 1, (-1.2, 1.2, -.1, 1.8))]
+def fill(P, log, d=.02):
+    """упрощение теряло целые куски кузова: крышу, крышку багажника, середину решётки. Дыра это место, где издалека поверхность на 12 см глубже, чем вблизи: туда кладётся кусок из подробного вида"""
+    def see(l):
+        Q = {k[3:]: q for k, q in P.items() if k.startswith(l + '_') and '_Zk' not in k and not re.search('_Zst|_Zin|_Zf_|_Zy_', k)}; ks = list(Q)
+        return ks, [cario.raster(Q, ks, ax=a, sg=g, x0=b[0], x1=b[1], y0=b[2], y1=b[3], d=d, near=-9) for a, g, b in LOOK]
+    def wide(m, n): # расширить маску на n клеток
+        for _ in range(n): m = m | np.pad(m, 1)[2:, 1:-1] | np.pad(m, 1)[:-2, 1:-1] | np.pad(m, 1)[1:-1, 2:] | np.pad(m, 1)[1:-1, :-2]
+        return m
+    ks, A = see('L0')
+    for l, lim, cell in (('L1', .02, .03), ('L2', .025, .05)):
+        F = {}
+        for (z, w, f), (z1, _, _) in zip(A, see(l)[1]):
+            m = (z > -5) & (z - z1 > .12); m &= wide(~wide(~m, 1), 1)
+            for j in np.unique(w[m]):
+                if re.search('_(paint1|paint2|accent|gloss|trim|carbon|chrome|metal)$', ks[j]) and not re.match('Z(sp|ty|dc|cl)', ks[j]): e = m & (w == j); F.setdefault(j, []).append((e.sum() * d * d, np.unique(f[e])))
+        for j, L in F.items():
+            a = sum(x for x, _ in L)
+            if a < lim: continue
+            q = P['L0_' + ks[j]]; on = np.zeros(len(q['I']), bool); on[np.concatenate([x for _, x in L])] = 1
+            for _ in range(2): v = np.zeros(len(q['P']), bool); v[q['I'][on]] = 1; on |= v[q['I']].any(1)
+            s = cario.sub(q, on); n = int(max(16, cario.area(s).sum() / cell ** 2)); r = s
+            if len(s["I"]) > n * 1.2: r = lumps(s, n, .2); r = r and {e: (b.astype('f4') if e != 'I' else b) for e, b in carry(r, s).items()}
+            if not r: continue
+            k = f"{l}_Z_{ks[j].split('_')[1]}" if l == 'L2' else 'L1_' + ks[j]; t = P.get(k)
+            if t is not None:
+                for e in {*t, *r} - {'P', 'N', 'I'}:
+                    for c, o in ((t, r), (r, t)):
+                        if e not in c: c[e] = np.full((len(c['P']),) + o[e].shape[1:], {'ao': .8, 'col': .02}.get(e, 0), 'f4')
+                t = {**{e: np.concatenate([t[e], r[e]]) for e in t if e != 'I'}, 'I': np.concatenate([t['I'], r['I'] + len(t['P'])]).astype(t['I'].dtype)}
+            P[k] = t if t is not None else r; log.append(f'{l} {ks[j]} дыра {a * 1e4:.0f}см2 закрыта, {len(r["I"])} гр')
+def thin(P, log, lim=6000):
+    """после закрытых дыр дальний вид снова толще нормы: густые тёмные детали собираются ячейками покрупнее, краска трогается последней"""
+    n = {k: len(q['I']) for k, q in P.items() if k.startswith('L2_') and '_Zk' not in k}; t0 = sum(n.values())
+    for pat, fl in (('trim|inner|gloss|carbon|accent|metal|chrome', .16), ('paint', .6)):
+        n = {k: len(q['I']) for k, q in P.items() if k in n}; tot = sum(n.values()); F = {k: v for k, v in n.items() if re.search(pat, k) and v > 200}
+        if tot <= lim or not F: continue
+        lo, hi = 0., max(F.values())
+        for _ in range(40): m = (lo + hi) / 2; s = sum(v - max(min(v, m), fl * v) for v in F.values()); lo, hi = (m, hi) if s > tot - lim * .98 else (lo, m)
+        for k, v in F.items():
+            t = int(max(min(v, lo), fl * v))
+            if t < v - 20: q = P[k]; r = lumps(q, t, .35 if 'paint' not in k else .12); P[k] = {a: (b.astype('f4') if a != 'I' else b) for a, b in carry(r, q).items()} if r else q
+    t1 = sum(len(P[k]['I']) for k in n)
+    if t1 != t0: log.append(f'L2 после дыр: {t0} > {t1}')
 def lite(i, out=None):
     P, info, im = cario.load(i); log = []
     for l, lim in LIM.items():
@@ -93,11 +143,14 @@ def lite(i, out=None):
                 P[k] = {a: (b.astype('f4') if a != 'I' else b) for a, b in carry(r, q).items()}
         log += [f"{k[3:]} {v}>{len(P[k]['I'])}" for k, v in C.items() if len(P[k]['I']) != v]
         log.append(f'{l}: {tot} > {sum(len(q["I"]) for k, q in P.items() if k.startswith(l + "_") and "_Zk" not in k)}')
-    calm(P, log)
+    calm(P, log); fill(P, log); thin(P, log)
     if log: cario.save(f'{out}/{i}.glb' if out else i, P, info, im)
     print(i, '; '.join(log) or 'в норме', flush=True)
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]; out = a[1] if len(a) > 1 else None
+    if a[0] == 'far': # только дальний вид готовых файлов: -- far "коды" папка
+        for i in a[1].split(): P, info, im = cario.load(f'{a[2]}/{i}.glb'); log = []; thin(P, log); cario.save(f'{a[2]}/{i}.glb', P, info, im); print(i, log, flush=True)
+        sys.exit()
     if out: os.makedirs(out, exist_ok=True)
     for i in a[0].split(): lite(i, out)

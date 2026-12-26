@@ -1,5 +1,5 @@
 // Снимок готовой машины без видеокарты: читает game/assets/cars/<код>.glb и рисует её процессором.
-// node tools/blender/peek.mjs код out.raw ширина высота "виды через |" [kit=sp5,sl2] [col=c81018] [hide=w,sp] [lod=0] [flat=1] [ss=2]
+// node tools/blender/peek.mjs код out.raw ширина высота "виды через |" [kit=sp5,sl2] [col=c81018] [hide=w,sp] [lod=0] [pod=1] [flat=1] [ss=2]
 // вид: угол,расстояние,высота камеры,z,высота цели,обзор,вбок (как в check/carzoom.js). Пишет сырые точки RGB друг под другом, в картинку их кладёт peek.py
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -21,6 +21,10 @@ for (const nd of J.nodes) {
   const z = m[2], c = m[3], kk = /^k([a-z]{2}\d+)$/.exec(z); if (kk ? !kit.includes(kk[1]) : hide.has(z) || z == 'y') continue; if (only && !only.has(z) && !kk) continue;
   const p = J.meshes[nd.mesh].primitives[0], P = acc(p.attributes.POSITION), N = acc(p.attributes.NORMAL), A = acc(p.attributes._AO), I = acc(p.indices), K = p.attributes.COLOR_0 != null ? acc(p.attributes.COLOR_0) : null, s = nd.scale[0], t = nd.translation;
   for (let i = 0; i < P.length; i++) P[i] = P[i] * s + t[i % 3];
+  if (z == 'q' || z == 'p') { // подъёмные фары: pod=0..1 насколько открыты
+    const [y0, z0, th] = C.pod, r = th * +(O.pod || 0), c1 = Math.cos(r), s1 = Math.sin(r); if (!r) continue;
+    if (z == 'p') for (let i = 0; i < P.length; i += 3) { const y = P[i + 1] - y0, q = P[i + 2] - z0, a = N[i + 1], e = N[i + 2]; P[i + 1] = y0 + y * c1 + q * s1; P[i + 2] = z0 + q * c1 - y * s1; N[i + 1] = a * c1 + e * s1; N[i + 2] = e * c1 - a * s1; }
+  }
   const w = old && z == 'ty' ? [0, 0, 'a'] : /^(sp|ty|dc|cl)(\d)$/.exec(z), mt = M[c] || M.trim;
   if (w) { const ax = +w[2]; C.hubs.forEach(([hx, hz], j) => { if (w[2] != 'a' && (j > 1 ? 1 : 0) != ax) return; const R = C.RA[w[2] == 'a' ? +(j > 1) : ax], g = [C.W[w[2] == 'a' ? +(j > 1) : ax], R / 0.362, R / 0.362], sx = hx < 0 ? -1 : 1, Q = new Float64Array(P.length), Z = new Float64Array(N.length); for (let i = 0; i < P.length; i += 3) { Q[i] = P[i] * g[0] * sx + hx; Q[i + 1] = P[i + 1] * g[1] + R; Q[i + 2] = P[i + 2] * g[2] * sx + hz; Z[i] = N[i] * sx; Z[i + 1] = N[i + 1]; Z[i + 2] = N[i + 2] * sx; } L.push([Q, Z, A, I, null, mt]); }); }
   else L.push([P, N, A, I, K && /^(trim|gloss|chrome|accent|metal)$/.test(c) ? K : null, mt]);

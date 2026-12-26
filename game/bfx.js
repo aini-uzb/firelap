@@ -857,10 +857,11 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
               (c === P ? (inn ? 0 : Math.max(0, this.U.night.value - 0.45)) : nt) *
               (rear ? 1 : Math.min(1, 0.3 + D * 0.028)); // вблизи фары не слепят и не закрывают кузов
           if (w < 0.05) continue;
-          const q = this.lp(V);
+          const q = this.lp(V),
+            hl = V.podK > 0.5 ? V.g.pod.slice(3) : V.g.hl; // открыты подъёмные фары: светят они
           for (let s = 1; s > -2; s -= 2) {
             this.e
-              .set(s * (rear ? q[0] : (V.g.hl?.[0] ?? 0.64)), rear ? q[1] : (V.g.hl?.[1] ?? V.g.H * 0.53), rear ? (V.g.tl ? V.g.tl[2] - 0.05 : V.g.L[1]) : V.g.hl ? V.g.hl[2] + 0.08 : V.g.L[0] - 0.12)
+              .set(s * (rear ? q[0] : (hl?.[0] ?? 0.64)), rear ? q[1] : (hl?.[1] ?? V.g.H * 0.53), rear ? (V.g.tl ? V.g.tl[2] - 0.05 : V.g.L[1]) : hl ? hl[2] + 0.08 : V.g.L[0] - 0.12)
               .applyMatrix4(V.root.matrixWorld)
               .toArray(this.fp, k * 4);
             const br = c.brk > 0.1;
