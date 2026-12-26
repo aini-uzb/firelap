@@ -210,17 +210,17 @@ export class Warn {
   soon(q, cars) {
     const i = Math.max(0, Math.round(q.t / H)),
       o = this.ghost(q.c),
-      m = this.ghost(this.P);
+      m = q.tg && this.ghost(q.tg);
     this.put(o, i);
-    this.put(m, i);
-    const p = this.A.shell(o.c, q.k, m.c, q.back, 0, q.ct?.er || 0);
+    if (m) this.put(m, i);
+    const p = this.A.shell(o.c, q.k, m?.c, q.back, 0, q.ct?.er || 0);
     if (q.o) {
       Object.assign(p, q.o);
       p.h += q.o.dh;
       p.y += 0.4;
     }
     p.c = q.c;
-    p.tg = this.P;
+    p.tg = q.tg;
     return this.shot(p, cars, N, i);
   }
   // чужие для снаряда p целые сетки, до которых он может долететь
@@ -287,7 +287,7 @@ export class Warn {
       fr = (c.x - this.P.x) * Math.sin(this.P.yaw) + (c.z - this.P.z) * Math.cos(this.P.yaw) > 0,
       n = Math.min(fr ? 24 : 54, Math.floor(c.com / H));
     if (this.apart(c, this.P, 2)) return 0;
-    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return i * H;
+    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return Math.max(i * H, (c.comW || 0) - this.A.t);
     return 0;
   }
   wave(w) {
@@ -395,7 +395,7 @@ export class Warn {
     }
     // ствол уже горит, снаряд вылетит через миг
     for (const q of A.q)
-      if (q.soon && q.tg === P && !q.c.wr && !q.ct?.er) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : this.soon(q, cars)));
+      if (q.soon && !q.c.wr) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : this.soon(q, cars)));
     for (const d of A.drg) if (d.c !== P && d.hp > 0 && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
     this.shield(out); // сетка за спиной погасит первых: о них молчим

@@ -315,7 +315,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
     let z = null;
     // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
-    const soon = k < 3 && !c.me && tg?.me ? cl(0.26 - (Math.hypot(tg.x - c.x, tg.z - c.z) - 48) * 0.006, 0, 0.26) : 0; // полсекунды на ответ есть всегда
+    const me = this.hk.cars()[0],
+      soon = k < 3 && !c.me && this.inWay(c, me, tg) ? cl(0.26 - (Math.hypot(me.x - c.x, me.z - c.z) - 48) * 0.006, 0, 0.26) : 0; // полсекунды на ответ есть всегда
     const ct = this.cast(c, () => {
       if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.wait({ t: soon + i * 0.13, c, k, tg, back, soon });
       else if (soon) this.wait({ t: soon, c, k, tg, back, soon, vol: 1 });
@@ -442,6 +443,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     if (k == 12) {
       c.com = c.me ? 4 : 3.4;
+      c.comW = this.t + (c.me || c.isNet ? 0 : 0.35); // разгорается: тебя соперник сносит не раньше
       c.comT = null;
       if (c.me) {
         const v = Math.sin(c.yaw) * c.vx + Math.cos(c.yaw) * c.vz,
@@ -961,6 +963,19 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (!t) return m;
     return g * [1, 0.55, 0.3, 0.12][lv] < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
   }
+  // c стреляет в o и заденет m: это он сам или он на линии выстрела, перед целью или сразу за ней
+  inWay(c, m, o) {
+    if (!m?.me || m.wr || !o) return false;
+    if (o === m) return true;
+    const t = Math.min(0.6, Math.hypot(o.x - c.x, o.z - c.z) / 160), // снаряд ведёт с упреждением
+      x = o.x - c.x + ((o.vx || 0) - c.vx) * t,
+      z = o.z - c.z + ((o.vz || 0) - c.vz) * t,
+      D = Math.hypot(x, z) || 1,
+      a = m.x - c.x,
+      b = m.z - c.z,
+      f = (a * x + b * z) / D;
+    return f > 0 && f < 60 && Math.abs(a * z - b * x) / D < 6;
+  }
   // ты ближе стольких метров
   nearMe(c, D) {
     const m = this.hk.cars()[0];
@@ -1339,7 +1354,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         const dx = o.x - c.x,
           dz = o.z - c.z,
           D = Math.hypot(dx, dz);
-        if (D < 5.8 && Math.abs(hk.y(o) - hk.y(c)) < 2) {
+        if (D < 5.8 && Math.abs(hk.y(o) - hk.y(c)) < 2 && !(o.me && this.t < c.comW)) {
           c.comD.add(o);
           if (o.sh > 0) {
             this.blockd(o, 12, o.x, hk.y(o) + 0.7, o.z);
