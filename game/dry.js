@@ -4,7 +4,7 @@ import { K } from './block.js';
 import { U, fx } from './gfx.js';
 import { frame, clamp } from './sim.js';
 import { viaduct } from './tash.js';
-const { MAT, MET, PNT, GLS, LMP, NEO, PIC, CON, WIN, HOR, ROOF } = K;
+const { MAT, MET, PNT, GLS, LMP, NEO, PIC, INK, CON, WIN, HOR, ROOF } = K;
 const PAL = [0xa8321f, 0x2a5d8a, 0x3b7a4a, 0xd08a1c, 0x8f9497, 0x7a3b2c, 0xd8d4ca, 0x1f7f86],
   LC = 12.19, // контейнер: длина, ширина, высота
   WC = 2.44,
@@ -275,7 +275,7 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       const x = e * (WC / 2 + 0.012),
         l = 2.6 * e;
       if (far) {
-        b.quad(x, y + 0.7, l, x, y + 0.7, -l, x, y + 2.05, -l, x, y + 2.05, l, c, PIC, 'c' + lab);
+        b.quad(x, y + 0.7, l, x, y + 0.7, -l, x, y + 2.05, -l, x, y + 2.05, l, c, INK, 'c' + lab);
         continue;
       }
       for (let i = 0; i < 13; i++) {
@@ -284,7 +284,7 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       }
       for (const z of [-LC / 2 + 0.1, LC / 2 - 0.1]) b.box((e * WC) / 2 - 0.1, (e * WC) / 2 + 0.02, y, y + HC, z - 0.1, z + 0.1, c, PNT, 63);
       b.box(-0.05 + e * 0.35, 0.05 + e * 0.35, y + 0.1, y + HC - 0.1, LC / 2 - 0.05, LC / 2 + 0.02, 0x9aa1a4, MET, 19);
-      b.quad(x, y + 0.7, l, x, y + 0.7, -l, x, y + 2.05, -l, x, y + 2.05, l, c, PIC, 'c' + lab);
+      b.quad(x, y + 0.7, l, x, y + 0.7, -l, x, y + 2.05, -l, x, y + 2.05, l, c, INK, 'c' + lab);
     }
   };
   // форма белая, цвет у каждого контейнера свой; в клетке 130 м стоят две компании из четырёх: вместо шестнадцати списков на клетку не больше четырёх

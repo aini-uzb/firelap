@@ -39,6 +39,7 @@ K.PERF = 1 + 4 / 16; // лист в дырочку
 K.NET = 1 + 5 / 16; // сетка-рабица
 K.GLC = 3 + 1 / 16; // стекло жилого окна: за ним тёмная комната и штора
 K.XBR = 1 + 6 / 16; // косая решётка
+K.INK = 6 + 1 / 16; // надпись краской по железу: картинка улицы, но доска ночью сама не светится
 K.WIRE = 1 + 7 / 16; // провод: лента, которую шейдер поворачивает к камере и держит не тоньше точки кадра, вдали она тает, а не рябит
 const S16 = 65535;
 class Buf {
@@ -472,7 +473,7 @@ export function blockMat(A, lamps = 1, rich = 0, uDl = null) {
         '#include <color_fragment>',
         `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
        ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)==15){bA=min(1.,vBu.y);if(bA<.06)discard;bR=.6;bM=.3;}else if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
-       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
+       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'if((int(vColor.a*255.+.5)&15)<9)bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
        else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
        else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}
        else if(k==5){bE=c*(.9+4.6*uNight);bR=.4;}
