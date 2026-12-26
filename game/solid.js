@@ -362,6 +362,7 @@ export class Solids {
       const w = this.home(e, c.x, c.z);
       if (w != null) ((o = w), (nx = -this._h.ox), (nz = -this._h.oz));
     }
+    const city = T_.gr && this.E.H && (e.cut > 1e8 || e.cut >= e.a - e.w);
     const fly = c.ovr;
     c.ovr = 0;
     if (o < -9 || (s && !fly && this.floor(c) < s.y + s.h - 0.05)) return;
@@ -372,8 +373,30 @@ export class Solids {
         K = Math.cos(c.yaw);
       for (const [a, b, r] of c.hull()) ex = Math.max(ex, r - (S * b + K * a) * nx - (K * b - S * a) * nz);
     }
-    const q = -o - ex - 0.12, // сколько ещё свободно до борта
-      vo = -(c.vx * nx + c.vz * nz),
+    let q = -o - ex - 0.12; // сколько ещё свободно до борта
+    if (city && o > -7 && c.hull) {
+      // улица: соседние два метра это уже другой дом или решётка, поэтому каждый угол машины меряет свою стену
+      const S = Math.sin(c.yaw),
+        K = Math.cos(c.yaw),
+        top = this.floor(c);
+      for (const [a, b, r] of c.hull()) {
+        const X = c.x + S * b + K * a,
+          Z = c.z + K * b - S * a,
+          k = this.edge(X, Z);
+        if (!k || k.a > 1e7 || k.cut < k.a - k.w) continue;
+        const g = this.sx(k),
+          w = g ? null : this.home(k, X, Z);
+        if (g ? g.g0 == null || (!fly && top < g.y + g.h - 0.05) : w == null) continue;
+        const d = -(g ? (X - g.x) * g.ox + (Z - g.z) * g.oz - g.fx - g.of : w) - r - 0.12;
+        if (d < q) {
+          const n = g || this._h;
+          q = d;
+          nx = -n.ox;
+          nz = -n.oz;
+        }
+      }
+    }
+    const vo = -(c.vx * nx + c.vz * nz),
       vm = q > 0 ? Math.sqrt(110 * q) : 0;
     if (q < 0) {
       const p = Math.min(-q, 0.25);
@@ -391,7 +414,7 @@ export class Solids {
     c.vz = tz * g * vt - nz * vm;
     let a = Math.atan2(c.vx, c.vz) - h0;
     a = Math.atan2(Math.sin(a), Math.cos(a));
-    if (Math.abs(a) < 1.4) c.yaw += a * 0.9;
+    if (Math.abs(a) < 1.4) c.yaw += cl(a * 0.9, -0.11, 0.11); // доворачивается за несколько шагов, иначе хвост на миг входит в стену
     c.r *= 0.98;
   }
   floor(c) {
