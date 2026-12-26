@@ -717,7 +717,7 @@ export function initMenu(g) {
     if (now >= 0 && now != chap) ((chap = now), layRoad());
     chapBar.replaceChildren(
       seg(
-        CH.map((L, k) => [k, (CM.length > 5 ? CM[k].sn : CM[k].n) + '  ' + L.filter(i => g.career()[i]).length + '/' + L.length]),
+        CH.map((L, k) => [k, CM.length > 5 ? CM[k].sn : CM[k].n]),
         chap,
         k => {
           // новая глава: выбрана первая непройденная открытая ступень
@@ -732,6 +732,12 @@ export function initMenu(g) {
         },
       ),
     );
+    // под названием главы сколько пройдено, полоска снизу показывает то же самое
+    [...chapBar.querySelectorAll('.x-opt')].forEach((b, k) => {
+      const n = CH[k].filter(i => g.career()[i]).length;
+      b.append(el('i', '', n + ' из ' + CH[k].length));
+      b.style.setProperty('--done', n / CH[k].length);
+    });
     Dway.set(
       CH[chap].map((i, k) => {
         const s = CAREER[i],
