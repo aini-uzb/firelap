@@ -129,24 +129,48 @@ export function plan(c) {
       const y = hAt(x, z);
       for (let q = 0; q < n; q++) o.box.push([x, y + 0.06 + q * HC, z, ry + (R() - 0.5) * 0.012, (R() * PAL.length) | 0, far]);
     }, // far: дальний ряд, гофры на нём не видно
+    // стопки не входят друг в друга: перекрытие повёрнутых прямоугольников с соседями по клеткам
+    grid = new Map(),
+    meet = (x, z, r) => {
+      const a = Math.floor(x / 13),
+        b = Math.floor(z / 13);
+      for (let i = a - 1; i < a + 2; i++)
+        for (let j = b - 1; j < b + 2; j++)
+          for (const [p, q, e] of grid.get(i + ',' + j) || []) {
+            const dx = p - x,
+              dz = q - z,
+              s = Math.abs(Math.sin(e - r)),
+              c = Math.abs(Math.cos(e - r)),
+              w = WC / 2 + (WC / 2) * c + (LC / 2) * s,
+              l = LC / 2 + (LC / 2) * c + (WC / 2) * s,
+              out = t => Math.abs(dx * Math.cos(t) - dz * Math.sin(t)) > w || Math.abs(dx * Math.sin(t) + dz * Math.cos(t)) > l;
+            if (!out(r) && !out(e)) return 1;
+          }
+      const k = a + ',' + b;
+      (grid.get(k) || grid.set(k, []).get(k)).push([x, z, r]);
+      return 0;
+    },
     // пятно под стопку: углы не заходят ни на дорогу, ни на соседей
     ok = (x, z, ry) => {
       const s = Math.sin(ry),
         q = Math.cos(ry);
       if (!free(x, z, 1.4)) return 0;
       for (const u of [-1, 0, 1]) for (const v of [-1, 1]) if (!off(x + s * u * 6.3 + q * v * 1.4, z + q * u * 6.3 - s * v * 1.4, 2.6)) return 0;
-      return 1;
+      return meet(x, z, ry) ? 0 : 1;
     },
     rows = (z, sd, a, b, base, hi) => {
-      for (let s = z.s0 + a; s < end(z) - b; s += LC + 0.5) {
-        const tall = 1 + ((R() * hi) | 0);
-        for (const e of base) {
+      // ряды по три стоят вровень; на повороте шаг берётся по внутреннему ряду, чтобы углы соседних контейнеров не входили друг в друга
+      for (const far of [0, 1]) {
+        const G = base.filter(e => e - base[0] > 4 == far);
+        let last = null;
+        for (let s = z.s0 + a; G.length && s < end(z) - b; s += 0.5) {
           const f = fr(s),
-            d = sd * (wd(f, sd) + e),
-            x = f.x + f.tz * d,
-            q = f.z - f.tx * d,
-            ry = Math.atan2(f.tx, f.tz);
-          if (ok(x, q, ry)) pile(x, q, ry, clamp(tall + ((R() * 3) | 0) - 1, 1, hi), e - base[0] > 4 ? 1 : 0);
+            ry = Math.atan2(f.tx, f.tz),
+            at = G.map(e => ((e = sd * (wd(f, sd) + e)), [f.x + f.tz * e, f.z - f.tx * e]));
+          if (last && at.some(([x, q], i) => Math.hypot(x - last.at[i][0], q - last.at[i][1]) < LC + 0.45 + Math.abs(Math.sin(ry - last.ry)) * 1.5)) continue;
+          last = { at, ry };
+          const tall = 1 + ((R() * hi) | 0);
+          for (const [x, q] of at) if (ok(x, q, ry)) pile(x, q, ry, clamp(tall + ((R() * 3) | 0) - 1, 1, hi), far);
         }
       }
     };
@@ -156,7 +180,7 @@ export function plan(c) {
   if (Z.sheds) for (const sd of [1, -1]) rows(Z.sheds, sd, 30, 30, [66, 68.7, 71.4], 4);
   if (Z.rail) rows(Z.rail, 1, 40, 40, [18, 20.7], 3);
   // за путями у прямой
-  for (let z = -1100; z < 1500; z += LC + 0.5) for (const x of [-112, -114.7, -117.4, -120.1]) if (R() < 0.9 && off(x, z, 6)) pile(x, z, 0, 1 + ((R() * 5) | 0), 1);
+  for (let z = -1100; z < 1500; z += LC + 0.5) for (const x of [-112, -114.7, -117.4, -120.1]) if (R() < 0.9 && off(x, z, 6) && !meet(x, z, 0)) pile(x, z, 0, 1 + ((R() * 5) | 0), 1);
   // ---------- краны над рядами
   for (const [id, u, sd] of [
     ['box', 0.22, 1],
@@ -263,14 +287,20 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       b.quad(x, y + 0.7, l, x, y + 0.7, -l, x, y + 2.05, -l, x, y + 2.05, l, c, PIC, 'c' + lab);
     }
   };
-  for (let c = 0; c < PAL.length; c++)
-    for (const far of [0, 1])
+  // форма белая, цвет у каждого контейнера свой; в клетке 130 м стоят две компании из четырёх: вместо шестнадцати списков на клетку не больше четырёх
+  const TINT = PAL.map(h => new T.Color().setRGB(((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255)),
+    firm = ([x, , z, , c]) => (Math.abs(Math.floor(x / 130) * 7 + Math.floor(z / 130) * 3) + (c & 1)) % 4;
+  for (let c = 0; c < 4; c++)
+    for (const far of [0, 1]) {
+      const Q = X.box.filter(q => firm(q) == c && q[5] == far);
       list(
-        form(b => can(b, PAL[c], 0, c % 4, far)),
-        X.box.filter(q => q[4] == c && q[5] == far).map(([x, y, z, ry]) => M4(x, y, z, ry)),
+        form(b => can(b, 0xffffff, 0, c, far)),
+        Q.map(([x, y, z, ry]) => M4(x, y, z, ry)),
         null,
         760,
+        Q.map(q => TINT[q[4]]),
       );
+    }
   // ---------- железная дорога: рельсы, шпалы, составы с контейнерами
   for (const r of X.rail)
     for (let z = r.z0; z < r.z1; z += 25) {

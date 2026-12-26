@@ -30,7 +30,7 @@ let bad = 0;
 for (const e of P.S) { if (e.t == '-') continue; for (let u = -1; u <= 1; u += 0.25) for (let v = -1; v <= 1; v += 0.25) { const s = Math.sin(e.ry), c = Math.cos(e.ry), x = e.x + c * e.a * u + s * e.b * v, z = e.z - s * e.a * u + c * e.b * v, d = dAt(x, z), n = Math.abs(G.near(x, z)) - 1; if (n >= 0 && d < Math.max(trk.wl[n], trk.wr[n]) + 0.5) { const lf = (x - trk.x[n]) * trk.tz[n] - (z - trk.z[n]) * trk.tx[n] > 0; if (d < (lf ? trk.wl[n] : trk.wr[n]) + 0.5) { bad++; console.log('НА ДОРОГЕ', e.t, Math.round(n * ds), d.toFixed(1)); u = v = 9; } } } }
 const SPL = []; let tri = 0, inst = 0, m = 0; const solid = [], cells = [], geo = [];
 const add = o => { o.updateMatrix(); const g = o.geometry; geo.push(o); return o; };
-const split = (g, mat, M) => { for (const q of M) SPL.push([g, q]); inst += (g.index.count / 3) * M.length; m++; return M.map(() => ({})); };
+const split = (g, mat, M, far, cs, cols) => { M.forEach((q, i) => SPL.push([g, q, cols?.[i]])); inst += (g.index.count / 3) * M.length; m++; return M.map(() => ({})); };
 const t1 = performance.now();
 hamlet({ S: new T.Group(), add, inst: split, split, cells, trk, F, G, A: { street: null, noise: null, trees: [] }, Q: {}, D, MT: new Proxy({}, { get: (t, k) => (k == 'ground' || k == 'grass' ? () => new T.MeshStandardMaterial() : new T.MeshStandardMaterial()) }), at: () => {}, solid, hAt, dAt, farD, upAt, BR: [], plan: P, zone: trk.zone, K, kc, conc: new T.MeshStandardMaterial() });
 for (const o of geo) { const q = o.geometry.index?.count / 3 || 2; tri += q; if (o.userData.lod != null) (cnt['слой' + o.userData.lod] = (cnt['слой' + o.userData.lod] || 0) + q); let b = 0; for (const v of o.geometry.attributes.position.array) if (!(Math.abs(v) < 1e5)) b++; if (b) console.log('КРИВЫЕ ЧИСЛА', b); }
@@ -43,7 +43,7 @@ if (process.argv[4]) {
   const { execFileSync } = await import('child_process'), W = 1280, H = 720, base = process.argv[5] || 'look';
   const tris = []; // куски: позиции, номера, цвета
   for (const o of geo) { if (o.userData.lod > 1) continue; const g = o.geometry; tris.push([g.attributes.position.array, g.index?.array, g.attributes.color?.array, o.geometry.attributes.color ? 4 : 0, null]); }
-  for (const [g, q] of SPL) tris.push([g.attributes.position.array, g.index.array, g.attributes.color?.array, 4, q.elements]);
+  for (const [g, q, tn] of SPL) tris.push([g.attributes.position.array, g.index.array, g.attributes.color?.array, 4, q.elements, tn]);
   const shots = process.argv[4].split(';');
   shots.forEach((q, n) => {
     const [s, d, h, yaw = 0, pit = 0, near = 1400] = q.split(',').map(Number), f = frame(trk, s, {}), a = Math.atan2(f.tx, f.tz) + yaw * 0.01745, X = f.x + f.tz * d, Z = f.z - f.tx * d, Y = f.y + (f.fH && d * f.fg > f.fb ? f.fH : 0) + h, sa = Math.sin(a), ca = Math.cos(a), sp = Math.sin(pit * 0.01745), cp = Math.cos(pit * 0.01745), F = H / 2 / Math.tan(0.52);
@@ -67,7 +67,7 @@ if (process.argv[4]) {
       qd(-7.5, 7.5, -7.5, 7.5, 0.04, 0.04, i % 8 < 4 ? [66, 66, 70] : [74, 74, 78]); for (const sg of [1, -1]) { const w = sg > 0 ? [A.wl, B.wl] : [A.wr, B.wr]; qd(w[0] * sg, w[0] * sg, w[1] * sg, w[1] * sg, 0, 0.9, [210, 205, 190]); }
       const Fk = trk.fk?.[i] && trk.forks[trk.fk[i] - 1]; if (Fk) { const k0 = Fk.C[i], k1 = Fk.C[(i + 1) % N] || k0; qd(k0 - Fk.w, k0 + Fk.w, k1 - Fk.w, k1 + Fk.w, 0.05, 0.05, [90, 80, 74]); }
     }
-    const SK = near > 1400 ? near : 700; for (const [Pa, I, C, w, M] of tris) { const cnt = I ? I.length : Pa.length / 3; if (M && Math.hypot(M[12] - X, M[14] - Z) > SK) continue; for (let i = 0; i < cnt; i += 3) { const v = j => { const a = (I ? I[i + j] : i + j) * 3, x = Pa[a], y = Pa[a + 1], z = Pa[a + 2]; return M ? [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]] : [x, y, z]; }, A = v(0); if (Math.abs(A[0] - X) > SK || Math.abs(A[2] - Z) > SK) continue; const c0 = (I ? I[i] : i) * w, c = C ? [C[c0], C[c0 + 1], C[c0 + 2]].map(q => 255 * Math.pow(q / 255, 0.62)) : [255, 90, 220]; draw(A, v(1), v(2), c); } }
+    const SK = near > 1400 ? near : 700; for (const [Pa, I, C, w, M, tn] of tris) { const cnt = I ? I.length : Pa.length / 3; if (M && Math.hypot(M[12] - X, M[14] - Z) > SK) continue; for (let i = 0; i < cnt; i += 3) { const v = j => { const a = (I ? I[i + j] : i + j) * 3, x = Pa[a], y = Pa[a + 1], z = Pa[a + 2]; return M ? [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]] : [x, y, z]; }, A = v(0); if (Math.abs(A[0] - X) > SK || Math.abs(A[2] - Z) > SK) continue; const c0 = (I ? I[i] : i) * w, c = C ? [C[c0] * (tn ? tn.r : 1), C[c0 + 1] * (tn ? tn.g : 1), C[c0 + 2] * (tn ? tn.b : 1)].map(q => 255 * Math.pow(q / 255, 0.62)) : [255, 90, 220]; draw(A, v(1), v(2), c); } }
     writeFileSync(base + n + '.ppm', Buffer.concat([Buffer.from(`P6\n${W} ${H}\n255\n`), Buffer.from(px.buffer)]));
   });
   execFileSync('python', ['-c', 'import sys;from PIL import Image\nfor i in range(int(sys.argv[2])):\n  p=sys.argv[1]+str(i);Image.open(p+".ppm").save(p+".jpg",quality=88)', base, String(shots.length)]);

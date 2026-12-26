@@ -546,9 +546,9 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
       b.finish(o => (g = o.geometry), [], mat, [1, 1]);
       return g;
     },
-    list = (g, M, kind, far) => {
+    list = (g, M, kind, far, cols) => {
       if (!M.length) return;
-      const r = split(g, mat, M, far);
+      const r = split(g, mat, M, far, 1, cols); // cols: свой цвет у каждой штуки, форма тогда белая
       if (kind) M.forEach((m, i) => solid.push({ k: kind, m, ref: r[i] }));
     };
   // своё у карты: побережье или каньон
