@@ -73,4 +73,51 @@ for (const [n, t] of [['пустая строка', ''], ['обрезанный 
   }
   is('не хватило места: всё как было', [/места/.test(e), L.all()], [true, was]);
 }
+{
+  const L = new LS({ pk_best_tash: '"быстро"', pk_ghost_tash: '5', pk_best_solt: '88.4', pk_ghost_solt: '[1,2]' });
+  is('рекорды новых карт проверяются так же', [heal(L).sort(), L.all().pk_best_solt, L.all().pk_ghost_solt], [['pk_best_tash', 'pk_ghost_tash'], '88.4', '[1,2]']);
+}
+// две тысячи случайно испорченных сохранений: после починки всё нужного вида, второй раз чинить нечего, здоровое не задето
+{
+  let s = 7,
+    worse = 0,
+    twice = 0,
+    lost = 0,
+    first = '';
+  const R = () => ((s = (s * 16807) % 2147483647) / 2147483647),
+    pick = L => L[(R() * L.length) | 0],
+    junk = () => pick(['', '{', 'null', 'undefined', '0', '-1', '1e999', '"x"', '[]', '{}', '[null]', '{"a":null}', 'NaN', '{"0":{"0":{}}}', 'true', '[[[[1]]]]', '"' + 'ы'.repeat(300) + '"', '{"__proto__":{"x":1}}']),
+    kind = v => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v),
+    G = good();
+  for (let i = 0; i < 2000; i++) {
+    const b = { ...G },
+      hit = new Set();
+    for (let n = 1 + R() * 4; n > 0; n--) {
+      const k = pick(Object.keys(G).filter(k => !/pk_(acc|me|lt)$/.test(k))),
+        v = b[k];
+      hit.add(k);
+      b[k] = R() < 0.4 ? junk() : R() < 0.5 ? v.slice(0, (R() * v.length) | 0) : v.replace(/\d+/g, d => (R() < 0.4 ? pick(['-5', '1e9', '"a"', 'null', '[]', '{}', '7.7']) : d));
+    }
+    const L = new LS(b);
+    heal(L);
+    const A = L.all();
+    for (const k in A) {
+      let v;
+      try {
+        v = JSON.parse(A[k]);
+      } catch {
+        worse++;
+        first ||= k + ' ' + A[k];
+        continue;
+      }
+      if (G[k] && !/pk_(day|bestG|v\d+|keys|bad)$/.test(k) && kind(v) != kind(JSON.parse(G[k]))) {
+        worse++;
+        first ||= k + ' ' + A[k];
+      }
+    }
+    if (JSON.parse(A.pk_cash ?? '0') < 0 || heal(L).length) twice++;
+    for (const k in G) if (!hit.has(k) && A[k] !== G[k]) lost++;
+  }
+  is('две тысячи испорченных сохранений: негодного не осталось, со второго раза чинить нечего, здоровое не задето', [worse, twice, lost, first], [0, 0, 0, '']);
+}
 end();

@@ -29,7 +29,7 @@ import { initUI2, wear, settle, bake, packSty, unpackSty, KDF } from './ui2.js';
 import { initMenu } from './menu.js';
 import { makeDriver, ROW } from './driver.js';
 import { glowLine } from './glow.js';
-import { initShop } from './shop.js';
+import { initShop, sellOff } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
 import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
@@ -65,6 +65,9 @@ import { heal } from './saves.js'; // починка испорченного с
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
 heal(); // до первого чтения: битая запись не должна мешать игре открыться
+try {
+  Acc.mend(); // смена игрока оборвалась посередине
+} catch {}
 const store = {
   get(k, d) {
     try {
@@ -2139,7 +2142,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
     netUI();
   };
 const NET = new Net({
-  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty() }),
+  me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty(), pgs: PAY?.got() }),
   set: () => ({ map: OPT.map, ...nset(), by: nBy, wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
@@ -4274,8 +4277,11 @@ function etaOf(c) {
     v = left < 700 && !c.wr ? c.v ?? c.speed : (c.dist + 10) / Math.max(tRace, 1);
   return left / clamp(v || 0, 30, 95) + (c.wr ? Math.max(0, 4 - c.wrT) : 0);
 }
+// друзья пришли тысячная в тысячную: выше тот, кто стоял на старте ближе к черте. Это у всех в комнате одно и то же, а пробег после финиша у каждого свой
+const seat = c => (c.net ? NET.orderOf(c.net) : NET.order()),
+  tie = (a, b) => (CUR?.net && a.fin != null && b.fin != null ? seat(a) - seat(b) : 0);
 function ranking() {
-  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.dist - a.dist);
+  return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || tie(a, b) || b.dist - a.dist);
 }
 let acc = 0;
 const H = 1 / 240,
@@ -7556,6 +7562,12 @@ function ui() {
   MENU = initMenu(UX);
   SC.bind(MENU);
   SHOP = initShop(UX, MENU);
+  const back = sellOff(OPT, UPG, CARS);
+  if (back) {
+    store.set('ups', UPG);
+    save();
+    pay(-back);
+  }
   MENU.bind(SHOP);
   TUT = initTut(TG);
   BOOK = initBook({ calm, UIS: () => SC.UIS });
@@ -7571,8 +7583,14 @@ function ui() {
     try {
       c = sessionStorage.getItem('pk_join');
       h = sessionStorage.getItem('pk_host');
-      sessionStorage.removeItem('pk_join');
-      sessionStorage.removeItem('pk_host');
+      // игра вылетела посреди комнаты и открылась заново: тоже возвращаемся. Второй раз за две минуты сами не идём, вдруг падает из-за неё
+      const x = sessionStorage.getItem('pk_in'),
+        t = +sessionStorage.getItem('pk_inT') || 0;
+      if (!h && !c && /^[hj]\d{4}$/.test(x) && Date.now() - t > 12e4) {
+        x[0] == 'h' ? (h = x.slice(1)) : (c = x.slice(1));
+        sessionStorage.setItem('pk_inT', Date.now());
+      }
+      for (const k of ['pk_join', 'pk_host', 'pk_in']) sessionStorage.removeItem(k);
     } catch {}
     if (h || c) {
       tabTo('net');
@@ -8154,6 +8172,7 @@ const purse = {
 let PAY = null;
 function gift() {
   PAY = initPay({ ...purse, NET });
+  NET.R?.presence({ pgs: PAY.got() }).catch(() => {}); // после перезапуска вернулись в комнату раньше, чем открылся кошелёк
   initGift(purse).catch(() => {});
 }
 boot()
