@@ -1846,13 +1846,13 @@ export class Rival {
         this.hold_ = 0;
         this.pace_ ??= 50;
         if (!me.wr && me.speed > 8) this.pace_ += (me.speed - this.pace_) * Math.min(1, dt / 12); // обычный темп игрока, а не то, что он делает сию секунду
+        // какую долю лучшей скорости берёт игрок на своём месте трассы: по ней и в поворотах, и на прямых видно, как держаться рядом
+        if ((this.held == 4 || this.near) && !me.wr && me.speed > 8) this.rt_ = (this.rt_ ??= 0.8) + (clamp(me.speed / Math.max(20, A.V[l][Math.floor(me.s / T.ds) % T.N]), 0.35, 1.3) - this.rt_) * Math.min(1, dt / 5);
         if (this.held == 4) {
           // босс: до последнего километра дуэль идёт рядом, дальше он уезжает во всю силу
           const E = this.end || 1e9,
             at = (ch.at ?? 60) + (ch.wave ? ch.wave * Math.sin(t * 0.13) : 0), // у каждого босса своё место в дуэли: кто дверь в дверь, кто впереди, кто в мешке за кормой
             x = -pg - at;
-          // какую долю своей лучшей скорости берёт игрок: босс едет тем же ходом и в поворотах, и на прямых, поэтому отрыв держится, а не гуляет
-          if (!me.wr && me.speed > 8) this.rt_ = (this.rt_ ??= 0.8) + (clamp(me.speed / Math.max(20, A.V[l][Math.floor(me.s / T.ds) % T.N]), 0.35, 1.3) - this.rt_) * Math.min(1, dt / 5);
           if (this.dist < Math.max(E * 0.7, E - 750 - Math.max(0, 60 - at) * 3)) {
             if (x > -60) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * (1 - clamp(x / 260, -0.22, 0.24) - 0.14 * sstep(60, 240, x)), cap * 0.52));
             this.hold_ = x > -20 ? 1 : 0;
@@ -1870,6 +1870,8 @@ export class Rival {
           cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * (Q > 1 ? 1.02 : 0.97), cap * (lerp(h[0], h[1], sstep(180, 520, -pg)) - nr)), q));
           this.hold_ = q > 0.25 ? 1 : 0;
         }
+        // карьера: и на последних километрах вырваться вперёд могут, а уехать на полминуты нет: на прямых соляной равнины это решало всё
+        if (this.near && this.held != 4 && pg < -8) cap = Math.min(cap, Math.max(A.V[l][i] * (this.rt_ ?? 0.8) * [1.03, 1.05, 1.08, 1.11][l], cap * 0.6));
         if (pg > 14 && !this.fair) cap *= 1 + (0.035 + 0.05 * this.leg) * sstep(14, 90, pg); // отстал: едет на пределе. Легенда ещё и быстрее своей машины: так велел владелец
         this.cool -= dt;
         this.fight(dt, cars, me, go, l, ch, i);

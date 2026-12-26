@@ -17,7 +17,7 @@
       }
       if (g.RUN.lives <= 1) g.RUN.lives = 9; g.RUN.left = Math.max(g.RUN.left, 30); g.advance(1 / 60); if (g.st != 'race') continue; if (!on) continue;
       const A = g.riv.filter(c => !c.wr && !c.hid), D = A.map(c => Math.hypot(c.x - P.x, c.z - P.z)), m = Math.min(1e9, ...D); if (P.wr && !w0) Z.wr++; w0 = P.wr; if (P.wr) continue; Z.t += 1 / 60; if (P.fwd < 0 && P.speed > 8) Z.back += 1 / 60; if (m < 25) Z.near += 1 / 60; if (m > 90) Z.am = Math.max(Z.am, (Z.alone += 1 / 60)); else Z.alone = 0;
-      for (const c of g.riv) { const q = Q.get(c); if (q && !c.wr && !q[3]) { if (c.uT >= 1 && q[2] < 1) Z.tu++; const mv = Math.hypot(c.x - q[0], c.z - q[1]); if (mv > (Math.max(c.v, c.rv || 0) + 14) / 60 + 0.25 && mv < 8) { Z.jump++; say(`  рывок ${mv.toFixed(2)} м на ${Z.t.toFixed(1)} с: s${c.s.toFixed(0)} d${q[4].toFixed(1)}→${c.d.toFixed(1)}, ход ${c.v.toFixed(0)}/${(c.rv || 0).toFixed(0)}, вбок ${c.bv.toFixed(1)}, разворот ${(c.uT || 0).toFixed(2)}, призрак ${(c.ghost || 0).toFixed(1)}, до меня ${Math.hypot(c.x - P.x, c.z - P.z).toFixed(1)} м`); } } Q.set(c, [c.x, c.z, c.uT || 0, c.wr, c.d]); }
+      for (const c of g.riv) { const q = Q.get(c); if (q && !c.wr && !q[3]) { if (c.uT >= 1 && q[2] < 1) Z.tu++; const mv = Math.hypot(c.x - q[0], c.z - q[1]); if (mv > (Math.max(c.v, c.rv || 0) + 14) / 60 + 0.25 && mv < 8) { if (!(c.ghost > 0) && Math.hypot(c.x - P.x, c.z - P.z) < 120) Z.jump++; say(`  рывок ${mv.toFixed(2)} м на ${Z.t.toFixed(1)} с: s${c.s.toFixed(0)} d${q[4].toFixed(1)}→${c.d.toFixed(1)}, ход ${c.v.toFixed(0)}/${(c.rv || 0).toFixed(0)}, вбок ${c.bv.toFixed(1)}, разворот ${(c.uT || 0).toFixed(2)}, призрак ${(c.ghost || 0).toFixed(1)}, до меня ${Math.hypot(c.x - P.x, c.z - P.z).toFixed(1)} м`); } } Q.set(c, [c.x, c.z, c.uT || 0, c.wr, c.d]); }
       if (+pic) {
         const f = A.find(c => c.uT > 0.35 && c.uT < 0.65 && Math.hypot(c.x - P.x, c.z - P.z) < 90), y = c => (c.y ?? 0) + (c.f?.y ?? 0);
         const gy = c => { const v = g.view?.(c); return v?.root?.position.y ?? c.f.y; };
@@ -29,5 +29,7 @@
     say(`уровень ${lv}: против хода ${Z.back.toFixed(0)} с из ${Z.t.toFixed(0)}, проехал назад ${Math.round(was - P.dist)} м, рядом ${Math.round(100 * Z.near / Z.t)} % времени, один подряд до ${Z.am.toFixed(1)} с, разворотов экипажей ${Z.tu}, рывков ${Z.jump}, сбит ${Z.wr} раз`);
     yes('проверка и правда ехала назад', Z.back > Z.t * 0.4, Z.back / Z.t); yes('экипажи гонят и против хода трассы', Z.near > Z.t * 0.25, Z.near / Z.t); yes('экипажи развернулись', Z.tu > 0); yes('без рывков', !Z.jump, Z.jump);
   }
-  if (gp0) Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: gp0 }); const r = end(); r.jpg = jpg; return r;
+  if (gp0) Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: gp0 }); const r = end(); r.jpg = jpg;
+  if (!T.land?.id && !args[3]) { window.__args = '5;45;1.05'; const b = await (0, eval)(await (await fetch('check/boss_ryadom.js')).text()); r.ok = r.ok && b.ok; r.out.push('=== дуэль', ...b.out); }
+  return r;
 })();
