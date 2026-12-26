@@ -283,6 +283,8 @@ def lace(q):
         for d in (.0005, .001, .002, .003):
             L.append(plain(P[u], r.reshape(-1, 3), d))
             if len(L[-1][1]) < 7000: break
+        L = [o for o in L if len(o[1]) > 40] # от сетки ничего не осталось: пусть упрощается обычным путём
+        if not L: continue
         p, t = min(L, key=lambda o: len(o[1]))
         if len(t) > .5 * len(f): continue
         out.append(normals(p, t, q, c == j)); m |= c == j
@@ -366,8 +368,8 @@ def normals(p, t, q, m):
     X = (f + (f.mean(1, keepdims=True) - f) * .12).reshape(-1, 3)
     near = b.find_nearest
     H = [near(x, .05) for x in X.tolist()]
-    k = np.array([-1 if h[2] is None else h[2] for h in H])
-    Y = np.array([(0, 0, 0) if h[0] is None else h[0][:] for h in H], 'f8')
+    k = np.array([-1 if h[2] is None else h[2] for h in H], 'i8')
+    Y = np.array([(0, 0, 0) if h[0] is None else h[0][:] for h in H], 'f8').reshape(-1, 3)
     T = I[np.maximum(k, 0)]
     A, B, C = (q['P'][T[:, j]].astype('f8') for j in range(3))
     v0, v1, v2 = B - A, C - A, Y - A
@@ -513,9 +515,9 @@ def rims(s, res, cfg):
 
 
 # ---------- колёсные ниши (по образцу real.py)
-def arches(P, H4, cfg):
+def arches(P, H4, cfg, drawn=()):
     """убирает то, что задевает колесо, ставит чистый подкрылок, находит предельный угол руля. P: (панель, вид, оттенок) -> сетка"""
-    skin = np.concatenate([q['P'] for (k, m, _), q in P.items() if m.startswith('paint')])
+    skin = np.concatenate([q['P'] for (k, m, _), q in P.items() if m.startswith('paint')] + list(drawn)) # drawn: кузов с раскраской картинкой
     stv = .16
     for a in np.arange(.42, .15, -.02):
         n = 0
@@ -1141,7 +1143,7 @@ def build(i):
     ZM = s.L[1], s.L[0]
     cfg['L'], cfg['H'] = [round(s.L[0], 3), round(s.L[1], 3)], round(s.Ht, 3)
     main = {k: v for k, v in G.items() if k[0] not in ('y', 'st')}
-    liner = arches(main, H4, cfg)
+    liner = arches(main, H4, cfg, [o['P'] for (c, m), v in TX.items() if m == 'paint1' for o in v])
     G.update(main)
     fl, pr, yb = floor(main, H4, *ZM)
     # салон: свой, если водителю есть на что смотреть

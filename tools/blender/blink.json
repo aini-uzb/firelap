@@ -3511,5 +3511,85 @@
     "to": "x"
    }
   ]
+ },
+ "camls": {
+  "file": "Chevrolet Camaro SDC",
+  "wb": 2.811,
+  "mat": {
+   "Material": "glass",
+   "Material.002": "gloss",
+   "mattemetal": "chrome",
+   "Material.007*": "x"
+  },
+  "name": "Chevrolet Camaro Widebody",
+  "brand": "Chevrolet",
+  "kind": "Маслкар",
+  "sub": "Накладки шире кузова, голос громче сирены. Едет боком охотнее, чем прямо",
+  "st": [
+   85,
+   86,
+   72,
+   84,
+   62
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.4,
+   "drag": 0.94,
+   "gripK": 1.04,
+   "off": 0.8,
+   "turnK": 0.72,
+   "driftK": 1.14,
+   "driftA": 1.1,
+   "tough": 0.9,
+   "ram": 1.12
+  },
+  "snd": "v8s",
+  "pr": 20500,
+  "pl": "К 454 ЛС",
+  "cols": [
+   14869218,
+   15909376,
+   9310228,
+   1846404,
+   1513499
+  ],
+  "by": [
+   "Camaro LS-DC™️",
+   "SDC PERFORMANCE™️",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/e9c677d1c6a3454ebb4746a160129386"
+  ],
+  "col": 14869218,
+  "fix": [
+   {
+    "c": "glass",
+    "face": [
+     0,
+     0.7,
+     0.7,
+     1.01,
+     0.98,
+     2.3
+    ],
+    "to": "gloss"
+   }
+  ],
+  "lift": 0.05,
+  "tuck": [
+   0.02,
+   0.01
+  ],
+  "tint": {
+   "Material.002": "1b1c1f"
+  },
+  "plate": 0.575,
+  "ps": 0.8,
+  "pp": -2.524,
+  "eye": [
+   0.36,
+   1.13,
+   0.12
+  ]
  }
 }
