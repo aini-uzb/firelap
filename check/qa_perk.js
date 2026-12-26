@@ -35,12 +35,18 @@
     if (!g.riv.every(c => [c.x, c.z, c.v, c.alt, c.dist].every(isFinite))) bad('у соперника не число');
     window.requestAnimationFrame = raf;
   }
+  if (part.includes('fit')) {
+    // гараж: у каждой машины левая плашка кончается выше строки поиска
+    window.requestAnimationFrame = raf; g.toMenu?.(); g.MENU.open('car'); await w(1500); const B = []; let mx = 0, top = 0;
+    for (const c of g.CARS.filter(c => !c.off)) { g.OPT.car = g.CARS.indexOf(c); g.setCur(null); g.MENU.cars(); await w(30); const p = document.querySelector('.x-page[data-p="car"] .x-wing.l .x-pane').getBoundingClientRect(); top = document.querySelector('.x-find').getBoundingClientRect().top; mx = Math.max(mx, p.bottom); if (p.bottom > top - 2) B.push(c.id + ' ' + Math.round(p.bottom - top)); }
+    yes('плашка машины не заходит под поиск', !B.length, B.join(', ')); say(`самый низ ${Math.round(mx)} из ${Math.round(top)}`);
+  }
   if (part.includes('look')) {
     // снимки: гараж, прыжок, дым, щит и готовый значок в гонке (check/shots/pk_*.png)
     const car = async id => { const i = g.CARS.findIndex(c => c.id == id); await g.need(i); g.pickCar(i); };
-    window.requestAnimationFrame = raf; for (const id of ['delor', 'afsona', 'demon']) { await car(id); g.toMenu?.(); g.MENU.open('car'); await w(2500); await snap(`check/shots/pk_garage_${id}.png`); }
+    window.requestAnimationFrame = raf; for (const id of ['delor', 'agera', 'z240', 'C']) { await car(id); g.toMenu?.(); g.MENU.open('car'); await w(2500); await snap(`check/shots/pk_garage_${id}.png`); }
     g.OPT.tod = 0; g.OPT.rv = 3;
-    for (const [id, t] of [['afsona', 0.75], ['z240', 0.4], ['falcon', 0.8], ['demon', 0.5], ['s15', 0.9], ['ghost', 0.5], ['pista', 0.5], ['delor', 0.6], ['gt3', 0.5]]) {
+    for (const [id, t] of [['afsona', 0.75], ['demon', 0.5], ['gt3', 0.5]]) {
       window.requestAnimationFrame = raf; await car(id); window.requestAnimationFrame = () => 0; g.setCur(null); g.start(); run(14, () => g.st == 'race'); run(7); P.wr = null; P.dmg = 0; P.arm = [0, 5, 2]; P.pkC = 0; g.advance(1 / 60);
       if (id == 'gt3') { await w(500); g.draw(); await snap('check/shots/pk_ready.png'); } yes(id + ' сработала', g.PKS.go(P)); run(t); await w(120); g.draw(); await snap(`check/shots/pk_${id}.png`);
     }

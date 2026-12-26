@@ -188,11 +188,11 @@ body.t #hud#hud #feed { top: 17.5rem; }
 .vz-pk svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .vz-pk circle { stroke: rgba(160, 140, 255, 0.28); stroke-width: 2.6; }
 .vz-pk .r { stroke: #a45cff; stroke-width: 3.2; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 50% 50%; }
-.vz-pk.ok { color: #fff; box-shadow: 0 0 1.8rem rgba(196, 70, 255, 0.75); }
-.vz-pk.ok .r { stroke: #ff5cf0; }
-.vz-pk.on { color: #fff; box-shadow: 0 0 2.6rem rgba(255, 120, 60, 0.9); }
-.vz-pk.on .r { stroke: #ffb03c; }
-.vz-pk.full svg { animation: pkfull 0.45s var(--go); }
-.vz-pk.go svg { animation: pkgo 0.35s var(--go); }
+.vz-pk.pk-ok { color: #fff; box-shadow: 0 0 1.8rem rgba(196, 70, 255, 0.75); }
+.vz-pk.pk-ok .r { stroke: #ff5cf0; }
+.vz-pk.pk-on { color: #fff; box-shadow: 0 0 2.6rem rgba(255, 120, 60, 0.9); }
+.vz-pk.pk-on .r { stroke: #ffb03c; }
+.vz-pk.pk-full svg { animation: pkfull 0.45s var(--go); }
+.vz-pk.pk-go svg { animation: pkgo 0.35s var(--go); }
 @keyframes pkfull { 0% { transform: scale(0.8); } 55% { transform: scale(1.22); } 100% { transform: none; } }
 @keyframes pkgo { 0% { transform: scale(1.45); } 100% { transform: none; } }

@@ -293,7 +293,14 @@ export function initMenu(g) {
     w: 21,
     side: 0,
     on: i => g.pick(CARS.indexOf(VIS[i])),
-    act: () => $('xgo').click(),
+    // второе нажатие только подтверждает выбор. Гонка и покупка бывают лишь по своей кнопке
+    act: () => {
+      const i = g.want(),
+        c = CARS[i];
+      if (!g.has(i)) return M.note('«' + c.name + '» ещё не куплена: кнопка с ценой внизу слева');
+      SC.flash(0.12);
+      M.note(c.name + ': выбрана на гонку');
+    },
     see: b => faceOf(b),
   });
   // портреты прежних машин лежат одной лентой assets/cards.jpg, у новых свой файл рядом с машиной
@@ -438,12 +445,13 @@ export function initMenu(g) {
     });
     $('xgo').classList.toggle('poor', p > 0);
   };
+  const STFAV = { w: 0, e: 1, k: 1, m: 1, n: 1, t: 2, h: 2, b: 2, d: 3, a: 4 }; // какой полоске помогает улучшение
   M.stBars = (c, up = g.upOf) => {
     // пять характеристик: заводские числа и купленные улучшения. До сотни дорастает только конёк машины,
     // остальное упирается в её характер: на полной прокачке машины остаются разными
     const f = PERK[c.id]?.u,
       u = k => up(k) / UPM,
-      top = { w: 0, e: 1, k: 1, m: 1, n: 1, t: 2, h: 2, b: 2, d: 3, a: 4 }[f];
+      top = STFAV[f];
     return [
       u('w') * 0.65 + u('e') * 0.35,
       u('e') * 0.45 + u('k') * 0.3 + u('m') * 0.25,
@@ -465,7 +473,8 @@ export function initMenu(g) {
       carP.hidden = !k;
       if (k) {
         carP.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICON[kindOf(k)]}"/></svg>`;
-        carP.append(el('b', '', k.n), el('span', '', k.t[0].toUpperCase() + k.t.slice(1) + '. Клавиша V'), el('i', '', 'Конёк: ' + UPS.find(u => u[0] == k.u)[1].toLowerCase() + ', прокачка сильнее в полтора раза'));
+        carP.append(el('b', '', k.n), el('kbd', '', 'V'), el('span', '', k.t[0].toUpperCase() + k.t.slice(1)));
+        carS.hidden = true;
       }
     }
     carBy.replaceChildren();
@@ -477,7 +486,9 @@ export function initMenu(g) {
       carBy.append('Модель: ', a, ', ' + c.by[1]);
     }
     $('xcarn').textContent = c.name;
+    const fav = STFAV[PERK[c.id]?.u];
     M.stBars(c).forEach((v, i) => {
+      bars[i].d.classList.toggle('fav', i == fav); // конёк машины: растёт до сотни
       bars[i].c.put(v / 100);
       bars[i].v.textContent = Math.round(v);
     });

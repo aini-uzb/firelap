@@ -682,9 +682,9 @@ export class Hud {
   perk(w) {
     const e = this.pk;
     if (this.g.calm || !e) return;
-    e.classList.remove('full', 'go');
+    e.classList.remove('pk-full', 'pk-go');
     void e.offsetWidth;
-    e.classList.add(w);
+    e.classList.add('pk-' + w);
   }
   // значок изюминки едет вместе с плитками
   perkStep(X0, Y0) {
@@ -700,7 +700,7 @@ export class Hud {
       this.pkR = e.querySelector('.r');
       this.pkV = -1;
     }
-    e.style.transform = `translate(${(X0 - 16.8 * this.u).toFixed(1)}px,${(Y0 - 2.7 * this.u).toFixed(1)}px)`;
+    e.style.transform = `translate(${(X0 - 19.2 * this.u).toFixed(1)}px,${(Y0 - 2.7 * this.u).toFixed(1)}px)`;
     const r = PK.ready(P),
       v = Math.round(r * 50) * 2,
       l = PK.live(P);
@@ -708,8 +708,8 @@ export class Hud {
       this.pkV = v;
       this.pkR.style.strokeDashoffset = 100 - v;
     }
-    cls(e, 'ok', r >= 1);
-    cls(e, 'on', l);
+    cls(e, 'pk-ok', r >= 1);
+    cls(e, 'pk-on', l);
   }
   arrange(a) {
     const I = this.it,
