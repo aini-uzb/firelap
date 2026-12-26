@@ -125,6 +125,8 @@
       });
       window.__noin = 1; window.__auto = 0.95;
     },
+    // имена друзей из комнаты над машинами: рядом, вдали, со словами и на прицеле
+    async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(3); await see('26_druzya', 1); g.P.arm = [1, 5]; step(20, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
     // учебный заезд: каждый шаг по очереди
     async urok() {
       await SCENE(async () => { g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); } step(20); await w(300); }); window.__noin = 1; window.__auto = 0.95; $('over').hidden = true;

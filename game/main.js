@@ -2341,36 +2341,21 @@ function lobby(dt) {
   if (me.parentNode !== box) box.append(me);
   tag(me, P, pv.g.H, myName() || 'Ты', NET.rdy);
 }
-// имена друзей над машинами в гонке: сколько до них метров и что они сказали
+// имена друзей над машинами в гонке: сколько до них метров и что они сказали. Рисуют их приборы (Hud.tags), здесь только слова
 function raceTags() {
   if (!CUR?.net || st == 'menu') return;
-  const box = $('names');
   if (cc.lb?.parentNode) cc.lb.remove();
   let lead = P.dist;
   for (const f of NET.F) {
     const c = f.car;
     if (!c) continue;
-    if (!f.lb) {
-      f.lb = document.createElement('div');
-    }
-    if (f.lb.parentNode !== box) box.append(f.lb);
-    if (c.hid || c.out || st == 'finish') {
-      f.lb.style.display = 'none';
-      continue;
-    }
+    if (f.lb?.parentNode) f.lb.remove();
+    if (c.hid || c.out || st == 'finish') continue;
     lead = Math.max(lead, c.dist);
     const g = c.dist - P.dist,
       D = Math.hypot(c.x - P.x, c.z - P.z),
       say = f.sy && f.sy[1] > U.time.value ? f.sy[0] : null;
-    tag(
-      f.lb,
-      c,
-      CARS[clamp(f.fp?.car | 0, 0, CARS.length - 1)].g.H,
-      say ? NET.name(f) + ': ' + say : NET.name(f) + (D > 18 ? '  ' + (g > 0 ? '+' : '−') + Math.round(Math.abs(g)) + ' м' : ''),
-      0,
-    );
-    f.lb.className = 'rt';
-    if (D > 420) f.lb.style.display = 'none';
+    c.nm = say ? NET.name(f) + ': ' + say : NET.name(f) + (D > 18 ? '  ' + (g > 0 ? '+' : '−') + Math.round(Math.abs(g)) + ' м' : '');
   }
   // отставшему немного помогает мотор, чтобы ехать рядом, а не в разных концах города
   {

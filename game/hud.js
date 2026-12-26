@@ -982,6 +982,8 @@ export class Hud {
           set(this.ln, c.name || 'Соперник');
         }
         this.life(this.lh, this.ls, c);
+        cls(this.lf, 'fr', c.isNet);
+        if (c.isNet) set(this.ln, c.nm || c.name);
       } else {
         L.snap = 1;
         L.t = 0;
@@ -1015,7 +1017,7 @@ export class Hud {
     }
     if (L.fl < 0.3) L.sp = 0;
     show(this.lf, L.a > 0);
-    prop(this.lf, 'opacity', (L.a * (L.ok || !vis ? 1 : 0.4)).toFixed(2));
+    prop(this.lf, 'opacity', (L.a * (L.ok || !vis || L.c?.isNet ? 1 : 0.4)).toFixed(2));
     if (L.a > 0) this.lf.style.transform = `translate(${L.x.toFixed(1)}px,${(L.y - L.sy - 1.5 * u).toFixed(1)}px) translate(-50%,-100%)`;
   }
   // шаг пружины: точное решение, устойчиво при любом шаге времени
@@ -1049,11 +1051,12 @@ export class Hud {
     const { P, riv, KC } = this.g,
       N = this.nr || (this.nr = []);
     N.length = 0;
-    if (on && this.g.AR?.on && !KC)
+    if (on && !KC)
       for (const c of riv) {
         if (c.wr || c.out || c.hid || c.hunt || c === (this.L.a > 0 ? this.L.c : null)) continue;
         const D = Math.hypot(c.x - P.x, c.z - P.z);
-        if (D < 38 || (D < 150 && c.dmg > 0.02)) N.push([D, c]);
+        // друга из комнаты видно издалека и всегда, остальных рядом или когда они побиты
+        if (c.isNet ? D < 420 : this.g.AR?.on && (D < 38 || (D < 150 && c.dmg > 0.02))) N.push([c.isNet ? D - 1000 : D, c]);
       }
     N.sort((a, b) => a[0] - b[0]);
     const u = this.u,
@@ -1075,7 +1078,7 @@ export class Hud {
       }
       const X = this.px,
         Y = this.py,
-        z = Math.round(cl(15 / this.pw, 0.5, 1) * 25) / 25;
+        z = Math.round(cl(15 / this.pw, c.isNet ? 0.84 : 0.5, 1) * 25) / 25;
       let y = Y;
       for (let j = 0; j < m; j++) if (Math.abs(put[j * 2] - X) < 6 * u && Math.abs(put[j * 2 + 1] - y) < 2.1 * u) y = put[j * 2 + 1] - 2.2 * u;
       put[m * 2] = X;
@@ -1088,7 +1091,8 @@ export class Hud {
         T.dy = dy;
       } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 12));
       T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
-      set(T.n, c.isNet ? '' : c.name);
+      set(T.n, c.nm || c.name);
+      cls(T.e, 'fr', c.isNet);
       cls(T.e, 'bs', this.g.boss?.(c));
       this.life(T.i, T.s, c);
       show(T.e, true);
