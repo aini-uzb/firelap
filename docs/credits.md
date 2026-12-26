@@ -86,6 +86,7 @@
 | Dodge Charger Widebody | [Dodge Charger Scatpack Widebody](https://sketchfab.com/3d-models/dodge-charger-scatpack-widebody-1c24796a8a0f4e5baa8e9e349e9a2f6b) | fvrenbld | CC BY 4.0 |
 | Land Rover Defender 110 | [Land Rover Defender 110](https://sketchfab.com/3d-models/5773ec04488b46148816b5f7a9f3f44f) | meeww | CC BY 4.0 |
 | Dodge Challenger SRT Demon | [Dodge Challenger SRT DEMON SDC](https://sketchfab.com/3d-models/54d229c2c0ff4eac8bc872f50b25e36c) | SDC PERFORMANCE™️ | CC BY 4.0 |
+| Ford Capri Zakspeed | [Ford Capri Group B](https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9) | Tiaan.Pretorius | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.

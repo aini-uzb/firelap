@@ -3409,5 +3409,107 @@
    0.92,
    -2.48
   ]
+ },
+ "capri": {
+  "file": "Ford Capri Group B",
+  "wb": 2.56,
+  "livery": 1,
+  "mat": {
+   "PAINT#*": "paint1",
+   "PAINT_FLAT*": "trim",
+   "FIBERGLASS*": "trim",
+   "BADGES*": "trim",
+   "LIGHTSGLASS": "lens/lensr",
+   "LIGHTS#0": "head",
+   "LIGHTS#13": "head"
+  },
+  "wheel": {
+   "TREAD*": "tyre",
+   "TIRE*": "tyre",
+   "WHEEL*": "rim"
+  },
+  "flip": 1,
+  "eng": "нет",
+  "name": "Ford Capri Zakspeed",
+  "brand": "Ford",
+  "kind": "Гоночная",
+  "sub": "Гоночная легенда восьмидесятых: бока как чемоданы, крыло как парта, турбина свистит",
+  "st": [
+   89,
+   88,
+   86,
+   64,
+   56
+  ],
+  "ph": {
+   "power": 1.35,
+   "aero": 1.6,
+   "drag": 0.94,
+   "gripK": 1.1,
+   "off": 0.68,
+   "turnK": 0.76,
+   "driftK": 1.08,
+   "driftA": 1.02,
+   "tough": 1.18,
+   "ram": 0.94
+  },
+  "snd": "i4t",
+  "pr": 26500,
+  "pl": "К 080 ПР",
+  "cols": [
+   11456724
+  ],
+  "col": 11456724,
+  "by": [
+   "Ford Capri Group B",
+   "Tiaan.Pretorius",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/a8821371a98a4ccbad0beee12fd4f3e9"
+  ],
+  "plate": 0.45,
+  "ps": 0.6,
+  "pp": -2.156,
+  "pipes": [
+   [
+    0.86,
+    0.2,
+    -0.6
+   ],
+   [
+    -0.86,
+    0.2,
+    -0.6
+   ]
+  ],
+  "lipr": 0.04,
+  "eye": [
+   0.36,
+   1.05,
+   -0.05
+  ],
+  "fix": [
+   {
+    "face": [
+     0.69,
+     0.76,
+     0.59,
+     0.67,
+     -1.0,
+     -0.9
+    ],
+    "to": "x"
+   },
+   {
+    "face": [
+     0.5,
+     0.7,
+     0.23,
+     0.37,
+     1.5,
+     1.68
+    ],
+    "to": "x"
+   }
+  ]
  }
 }
