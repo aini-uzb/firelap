@@ -41,8 +41,8 @@
     await K('Escape'); await w(80); is('Esc закрыл только настройки', [vis('sets'), vis('over'), paused()], [false, true, true]); await K('Escape'); is('Esc: снова едем', [vis('over'), paused()], [false, false]);
     // итоги: Esc ведёт в меню, Enter повторяет
     g.OPT.mode = 4; g.start(); run(14, () => g.st == 'race'); g.RUN.left = 0.02; run(5); await w(200); is('итоги', [g.st, vis('over')], ['finish', true]); say('на итогах выбрано: ' + A()); await K('ArrowDown'); say('вниз: ' + A()); await K('Escape'); await w(300); is('Esc на итогах ведёт в меню', g.st, 'menu');
-    // меню: Enter на главной запускает гонку
-    if (g.st != 'menu') { $('tomenu').click(); await w(200); } g.tabTo('home'); document.activeElement?.blur?.(); await K('Enter'); await w(200); is('Enter на главной: на старт', g.st, 'grid'); await K('Escape'); $('tomenu').click(); await w(200);
+    // меню: первый Enter на главной только выделяет «Гонку», второй запускает: случайное нажатие заезд не начинает
+    if (g.st != 'menu') { $('tomenu').click(); await w(200); } g.tabTo('home'); document.activeElement?.blur?.(); await K('Enter'); await w(300); is('первый Enter на главной только выделяет', g.st + ' ' + document.activeElement?.id, 'menu xgo'); await K('Enter'); await w(200); is('второй Enter: на старт', g.st, 'grid'); await K('Escape'); $('tomenu').click(); await w(200);
     // ввод имени не запускает ничего лишнего
     g.tabTo('net'); await w(200); const nm = document.querySelector('.x-page[data-p=net] input'); nm.focus(); nm.select(); for (const c of ['KeyQ', 'KeyE', 'KeyW']) await K(c); await w(100); is('имя набирается, машина не меняется', nm.value, 'qew'); nm.focus(); nm.value = ''; nm.oninput(); g.tabTo('home');
   }

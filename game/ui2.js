@@ -5,6 +5,7 @@ import { CarView, CARS } from './car.js';
 import { el as D, key, seg, range, group, cl, rub } from './glass.js';
 import { BY } from './civ.js';
 import { PARTS } from './parts.js';
+import { TRACKS } from './tracks.js';
 import { keyPage, stop as keyStop, listening } from './keyui.js';
 export const DEF = {
   col: null,
@@ -378,13 +379,9 @@ export function initUI2(g) {
           ],
         ],
         [
-          'map',
-          'Карта',
-          [
-            [0, 'Город'],
-            [1, 'Лес'],
-          ],
-          1,
+          'dmap',
+          'Трасса',
+          TRACKS.map(t => [t.id, t.n]),
         ],
       ],
     ],
