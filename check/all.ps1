@@ -27,7 +27,7 @@ function Get-Slot {
 function Stop-Hung { foreach ($r in $script:run) { if (-not $r.p.HasExited -and ((Get-Date) - $r.t).TotalSeconds -gt $Limit) { try { $r.p.Kill() } catch {}; $r.hung = $true } } }
 foreach ($j in $Jobs) {
   $n, $js, $a = $j -split '\|', 3
-  $mp = ''; if ($n -match '^(.+)@(\d)$') { $n = $Matches[1] + '_' + $Matches[2]; $mp = '--map=' + $Matches[2] } # имя@2: на карте 2
+  $mp = ''; if ($n -match '^(.+)@(\d+)$') { $n = $Matches[1] + '_' + $Matches[2]; $mp = '--map=' + $Matches[2] } # имя@2: на карте 2
   $s = Get-Slot
   Remove-Item "check\$n.txt" -ErrorAction SilentlyContinue
   $pr = Start-Process windows\PolnyyKrug.exe -PassThru -ArgumentList "--js=check/$js", "--out=$n", "--size=$Size", "--shot=check/shots/$n.png", "`"--args=$a`"", "--check $mp"

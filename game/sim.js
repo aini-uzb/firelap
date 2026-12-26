@@ -1,5 +1,6 @@
 import { buildCityMap, base as gridBase, ROUTE, HW } from './grid.js';
 import { LANDS, pathOf, profile, within, zones } from './lands.js';
+import { makeForks, forkSpeeds, forkStep, forkWall, forkAt, midAt, onFork, mouth, level, put, isle, forkTy } from './forks.js';
 import { noise, rng } from './noise.js';
 import { plan, vAt, decide, WIT } from './brain.js';
 // Трасса, физика и соперники. Без зависимостей от графики.
@@ -208,6 +209,7 @@ export function buildTrack(map = 'les') {
     T.zones = E.zones;
     T.zone = E.zone;
     T.solidAt = s => within(T.L, T.bridges, s) < 0 && within(T.L, T.tunnels, s) < 0; // дорога лежит на земле
+    makeForks(D, T, T.wl, T.wr); // развилки: forks.js
   }
   if (map) {
     T.gr = GR;
@@ -327,6 +329,7 @@ export function buildTrack(map = 'les') {
         b[i] = Math.min(b[i], Math.sqrt(u * u + 2 * Math.sqrt(Math.max(0, g * g - al * al)) * 0.86 * ds));
       }
     T.vb = b;
+    forkSpeeds(T, MASS, DOWN);
   }
   // с какой скоростью ещё успеешь затормозить перед поворотом
   if (map) {
@@ -341,7 +344,7 @@ export function buildTrack(map = 'les') {
   // трамплины: длинные прямые участки, где есть куда лететь
   const zone = i => {
     if (!map) {
-      for (let q = -10; q < 90; q += 5) if (!T.solidAt(((i + q + N) % N) * ds)) return false;
+      for (let q = -10; q < 90; q += 5) if (!T.solidAt(((i + q + N) % N) * ds) || (T.fk && q < 60 && mouth(T, (i + q + N) % N))) return false;
       return i * ds > 90 && i * ds < N * ds - 260;
     }
     const s = i * ds;
@@ -365,7 +368,7 @@ export function buildTrack(map = 'les') {
       for (let u = 0; u < 260; u += 6) {
         const j = Wi(j0 + Math.round(u / ds)),
           e = (x0 + tx[j0] * u - x[j]) * tz[j] - (z0 + tz[j0] * u - z[j]) * tx[j],
-          w = (e > 0 ? T.wl[j] : T.wr[j]) - (map ? 2.2 : 1.7);
+          w = Math.min(e > 0 ? T.wl[j] : T.wr[j], T.fk?.[j] ? HALF + 4 : 1e9) - (map ? 2.2 : 1.7);
         if (Math.abs(e) > w) return u;
       }
       return 260;
@@ -458,6 +461,7 @@ export function frame(T, s, out = {}) {
   out.tz /= l;
   out.i = i;
   out.s = s;
+  if (T.fk) level(T, out, i, j, t);
   return out;
 }
 export function locate(T, x, z, hint) {
@@ -485,16 +489,18 @@ export function surface(T, f, d) {
   if (a < HALF + 0.15) return 0;
   const w = d > 0 ? f.wl : f.wr;
   if (T.city) return a < HALF + 0.5 ? 1 : 0;
+  if (T.fk && onFork(T, f.i, d)) return 0;
   if (a < HALF + 1.25 && kerbAt(T, f.i, d > 0 ? 1 : -1)) return 1;
   if (w > 17 && a > HALF + 3 && a < w - 1.5) return 3;
   return 2;
 }
 export function kerbAt(T, i, side) {
+  if (T.fk && mouth(T, i, side)) return false;
   return T.k[i] * side > 0.0042 || T.k[(i - 22 + T.N) % T.N] * -side > 0.0062 || T.k[(i + 22) % T.N] * -side > 0.0062;
 }
 export function groundY(f, d) {
   if (CITY) return GR.gy(f.x + f.tz * d, f.z - f.tx * d);
-  const y = f.y + f.bank * clamp(d, -9, 9),
+  const y = f.y + f.bank * clamp(d, -9, 9) + (f.fH && d * f.fg > f.fb ? f.fH : 0), // вторая дорога развилки бывает ниже или выше главной
     w = d > 0 ? f.wl : f.wr,
     a = Math.abs(d);
   // за оградой леса дорога плавно переходит в склон, как и нарисованная обочина
@@ -1342,6 +1348,7 @@ export class Car {
     T.box?.(this);
   }
   walls() {
+    if (this.T.fk) forkWall(this);
     if (this.T.free || this.T.rim) return this.solids(); // край знает solid.js: ровно там, где стоит ограда
     const f = this.f;
     const w = this.d > 0 ? f.wl : f.wr,
@@ -1421,7 +1428,8 @@ export function pilot(c, I = {}, pace = 0.96, off = 0) {
   const T = c.T,
     la = 7 + c.speed * 0.42,
     f = frame(T, c.s + la, pilot.f || (pilot.f = {})),
-    o = clamp(f.line + off, -HALF + 1.6, HALF - 1.6),
+    F2 = c.fkP && T.forks ? forkAt(T, c.s + la) : null, // автопилот проверки едет по второй дороге развилки
+    o = F2 ? midAt(T, F2, c.s + la) + F2.line[f.i] : clamp(f.line + off, -HALF + 1.6, HALF - 1.6),
     dx = f.x + f.tz * o - c.x,
     dz = f.z - f.tx * o - c.z;
   let e = Math.atan2(dx, dz) - c.yaw;
@@ -1433,7 +1441,7 @@ export function pilot(c, I = {}, pace = 0.96, off = 0) {
   I.st = clamp((need * 1.3 - c.r * 0.02) / mx, -1, 1);
   I.fast = 1;
   const i = Math.floor((c.s + c.speed * 0.1) / T.ds) % T.N,
-    v = T.v[i] * pace;
+    v = (F2 ? F2.v : T.v)[i] * pace;
   const er = v - c.speed;
   I.th = er > 0 ? clamp(er * 0.6, 0, 1) : 0;
   I.br = er < -0.6 ? clamp(-er * 0.35, 0, 1) : 0;
@@ -1571,7 +1579,7 @@ export class Rival {
       this.fixed = true;
       this.ghost = 2;
       const i = Math.floor(this.s / T.ds) % T.N;
-      this.place(this.dist, T.line[i]);
+      put(this, this.dist, this.d, T.line[i]);
       this.alt = this.air = this.va = this.rp = 0;
       this.v = T.v[i] * 0.5 * this.edge ** 2;
     }
@@ -1670,6 +1678,7 @@ export class Rival {
     }
   }
   step(dt, go, cars, t) {
+    if (this.T.forks && !this.fkIn) return forkStep(this, dt, go, cars, t, frame);
     if (this.wr) {
       this.rf = null;
       return this.stepWreck(dt);
@@ -2434,7 +2443,7 @@ export class Tumble {
           z = this.p[2] + r[2],
           d = (x - f.x) * f.tz - (z - f.z) * f.tx,
           al = (x - f.x) * f.tx + (z - f.z) * f.tz,
-          gy = f.y + al * f.ty + f.bank * clamp(d, -9, 9),
+          gy = f.y + al * (f.ty + forkTy(f, d)) + f.bank * clamp(d, -9, 9) + (f.fH && d * f.fg > f.fb ? f.fH : 0),
           pen = gy - y;
         if (pen > 0) {
           rest++;
@@ -2450,6 +2459,18 @@ export class Tumble {
             const i = this.hitP(r, [P[0], 0, P[1]], P[2], 0.3, 0.3);
             if (i > 2.2) this.ev.push([x, y, z, i, 1]);
           }
+          continue;
+        }
+        // ограда острова между двумя дорогами держит кузов на любой высоте: он остаётся на своей дороге
+        const is = this.T.fk && isle(this.T, f.i, d, 0.05);
+        if (is) {
+          const g = (is > 0 ? -1 : 1) * this.T.forks[this.T.fk[f.i] - 1].sg,
+            n = [f.tz * g, 0, -f.tx * g],
+            q = Math.min(Math.abs(is), 1.2);
+          this.p[0] += n[0] * q * 0.5;
+          this.p[2] += n[2] * q * 0.5;
+          const i = this.hitP(r, n, q, 0.35, 0.3);
+          if (i > 2.2) this.ev.push([x, y, z, i, 1]);
           continue;
         }
         const W = d > 0 ? f.wl : f.wr,

@@ -1214,6 +1214,12 @@ export class Hud {
         for (let k = 0; k <= b.n; k += 4) p[k ? 'lineTo' : 'moveTo'](b.pts[k][0], b.pts[k][1]);
         M.br.push({ p, b, c: b.roof ? SKY : AMBER });
       }
+    // развилки открытых карт
+    for (const b of t.forks || []) {
+      const p = new Path2D();
+      b.pts.forEach((q, k) => k % 4 == 0 && p[k ? 'lineTo' : 'moveTo'](q[0], q[1]));
+      M.br.push({ p, b, c: AMBER });
+    }
     for (const r of t.ramps) {
       const f = this.g.frame(t, r.s, {}),
         q = this.g.frame(t, r.s + r.L + 7, {}),

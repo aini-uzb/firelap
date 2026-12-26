@@ -3,6 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fx } from './gfx.js';
 import { HALF, frame, groundY, rampH } from './sim.js';
+import { forkSide } from './forks.js';
 // at(номер точки дороги, вбок, вверх, поворот) даёт матрицу места; SEC ограда по секциям; BR метры дороги, где висят баннеры
 export function stage({ A, S, add, inst, trk, F, at, SEC, solid, straight, conc, R, BR }) {
   const o_ = HALF - 6,
@@ -29,7 +30,7 @@ export function stage({ A, S, add, inst, trk, F, at, SEC, solid, straight, conc,
     for (let i = 0; i < trk.N; i++)
       for (const sd of [1, -1]) {
         const W = sd > 0 ? F[i].wl : F[i].wr;
-        if (!straight(i) && W > HALF + 17 && i % 2 == 0 && trk.solidAt(i * trk.ds)) {
+        if (!straight(i) && !trk.fk?.[i] && W > HALF + 17 && i % 2 == 0 && trk.solidAt(i * trk.ds)) {
           // щит за отбойником отдельной сеткой: вылетает вместе со своей секцией
           put(i, sd, ((i / 12) | 0) + (sd > 0 ? 1 : 4), -0.45, 1.35, 4.02 * (1 + Math.abs(F[i].k) * W), 1.0);
           const o = add(new T.Mesh(L.pop(), adM), 1, 1),
@@ -70,6 +71,7 @@ export function stage({ A, S, add, inst, trk, F, at, SEC, solid, straight, conc,
         [150, 100, 50].forEach((m, k) => {
           const j = e - Math.round((m * 0.62 + 10) / trk.ds);
           for (const sd of [1, -1]) {
+            if (forkSide(trk, (j + trk.N) % trk.N, sd)) continue;
             const W = Math.min(sd > 0 ? F[(j + trk.N) % trk.N].wl : F[(j + trk.N) % trk.N].wr, HALF + 6);
             const g = new T.PlaneGeometry(1, 1.1);
             const u = g.attributes.uv;

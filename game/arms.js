@@ -1,6 +1,7 @@
 // Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
+import { along, midAt, hidden } from './forks.js';
 import { glyphs } from './tile.js';
 import { Warn } from './warn.js';
 import { balls, hull, ballNet, ballRing, rayNet, posAt } from './contact.js';
@@ -146,6 +147,18 @@ export class Arms {
         }
       }
     }
+    // вторая дорога развилки: тоже два ряда
+    for (const F of trk.forks || [])
+      for (const u of [0.32, 0.68]) {
+        const q = (F.s0 + F.len * u) % L,
+          f = frame(trk, q, {}),
+          c = midAt(trk, F, q);
+        n++;
+        for (const e of [-1, 1]) {
+          const d = c + e * 2.4;
+          this.items.push({ x: f.x + f.tz * d, z: f.z - f.tx * d, y: groundY(f, d) + 1.35, s: q, d, k: -1, t: 0, off: 0, p: n * 1.7 + e, g: n, ox: 0, oz: 0 });
+        }
+      }
     const NI = 48,
       g = new T.InstancedBufferGeometry(),
       b = new T.PlaneGeometry(1, 1);
@@ -244,7 +257,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       sx = Math.sin(h),
       sz = Math.cos(h);
     for (const o of this.hk.cars()) {
-      if (o === c || o.wr || o.out || o.hid || o.ghost > 0 || o.smk > 0) continue;
+      if (o === c || o.wr || o.out || o.hid || o.ghost > 0 || o.smk > 0 || hidden(this.T, c, o)) continue;
       const dx = o.x - c.x,
         dz = o.z - c.z,
         D = Math.hypot(dx, dz);
@@ -454,7 +467,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         s = (((c.s + far) % T_.L) + T_.L) % T_.L,
         f = frame(T_, s, {}),
         cut = this.onCut(c.x, c.z);
-      let d = cl(tg ? tg.d || 0 : c.d || 0, -HALF + 5, HALF - 5),
+      let d = along(T_, (tg || c).s, (tg || c).d || 0, s, 5),
         w = this.tag({ c, vis, bk: back, t: -t0, t0, L: FOREVER, s, d, w: 6.8, hp: HP.wall, own: OWN, did: new Set(), x: f.x + f.tz * d, z: f.z - f.tx * d, tx: f.tx, tz: f.tz });
       if (cut) {
         const q = cut.b,
@@ -503,7 +516,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         s0: c.s,
         s: c.s,
         d0: c.d,
-        d1: cl(tg && tg !== c ? tg.d || 0 : c.d, -HALF + 4, HALF - 4),
+        d1: tg && tg !== c ? along(T_, tg.s, tg.d || 0, tg.s, 4) : along(T_, c.s, c.d, (((c.s + rng) % T_.L) + T_.L) % T_.L, 4),
         d: c.d,
         rng,
         t0,
@@ -542,7 +555,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       for (let i = 0; i < 4; i++) {
         const s = (((c.s + far + i * 11) % T_.L) + T_.L) % T_.L,
           f = frame(T_, s, {}),
-          d = cl(d0 * (1 - i * 0.2) + (i % 2 ? 1.6 : -1.6), -HALF + 3, HALF - 3);
+          d = g > 4 ? along(T_, tg.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6) : along(T_, c.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6);
         this.ice.push({
           c,
           x: f.x + f.tz * d,
@@ -641,7 +654,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     for (let i = 0; i < 3; i++) {
       const s = self ? L0.s - 20 - i * 20 : L.s + Math.max(38, (L.speed || 0) * 1.5) + i * (16 + (L.speed || 0) * 0.34),
         f = frame(T_, ((s % T_.L) + T_.L) % T_.L, {}),
-        d = cl((self ? 0 : Ld * [1, 0.7, 0.4][i]) + [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2, -HALF + 3, HALF - 3);
+        d = along(T_, L0.s, self ? (T_.forks ? L0.d || 0 : 0) : Ld, f.s, 3, 0, self ? 0 : [1, 0.7, 0.4][i], [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2);
       z.push(f.x + f.tz * d, f.z - f.tx * d, f.s, d);
     }
     this.addZones(c, z);
@@ -860,7 +873,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const f = frame(this.T, p.s, f0),
       s = f.tx * dx + f.tz * dz >= 0 ? 1 : -1,
       o = frame(this.T, (((p.s + s * look) % this.T.L) + this.T.L) % this.T.L, f0),
-      d = p.to ? 6 * (p.to.sg || 0) : cl(p.ld * 0.7 + (tg ? tg.d || 0 : p.ld) * 0.3, -HALF + 2, HALF - 2);
+      d = p.to ? 6 * (p.to.sg || 0) : this.T.forks ? along(this.T, p.s, p.ld, o.s, 2, tg) : cl(p.ld * 0.7 + (tg ? tg.d || 0 : p.ld) * 0.3, -HALF + 2, HALF - 2);
     return [o.x + o.tz * d, o.z - o.tx * d];
   }
   launch(c, k, tg, back, vis = 0) {
@@ -2016,7 +2029,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (d > 62 && g > 20 && !p.bq && !p.ov && !(p.to && p.tg_ < 70)) {
         rail = 1;
         const f = frame(T_, (((p.s + p.v * dt * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L, {}),
-          q = cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
+          q = T_.forks ? along(T_, l.s, l.d, f.s, 1.5, tg) : cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
         p.x = f.x + f.tz * q;
         p.z = f.z - f.tx * q;
         p.s = f.s;

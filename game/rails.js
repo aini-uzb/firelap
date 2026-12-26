@@ -147,7 +147,7 @@ export function rails(SEC, put) {
       conc: vf({ roughness: 0.9, metalness: 0 }, { key: 'c', bare: 0, col: FCOL.conc, bump: 1 }),
     };
   for (const k in SHAPE) {
-    const L = SEC.flat().filter(s => s && s.k == k);
+    const L = SEC.flat().filter(s => s && s.k == k && !s.no); // no: твёрдая, но не видна, на её месте стена
     if (!L.length) continue;
     const refs = put(mergeGeometries(SHAPE[k]()), mat[k], L.map(s => s.m), k == 'stone' ? 520 : 460);
     L.forEach((s, i) => (s.ref = refs[i]));

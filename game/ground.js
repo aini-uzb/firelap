@@ -5,6 +5,14 @@ const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x)),
   mix = (a, b, t) => a + (b - a) * t;
 export const FS = 2.5; // метров в клетке
+// вторая дорога развилки на своей высоте: земля под ней опускается ещё на острове, а поднимается уже под самой дорогой, чтобы не вылезать у стенки
+const step = (T, i, d, lf) => {
+  const F = T.forks[T.fk[i] - 1],
+    h = F.H[i];
+  if (!h || F.sg > 0 != lf) return 0;
+  const b = F.C[i] * F.sg - F.w - 1.82;
+  return h * (h < 0 ? ss(b - 3.4, b - 0.7, d) : ss(b + 0.4, b + 2.9, d));
+};
 // мягкий упор: рост до t, но не выше m
 const lim = (t, m) => (m <= 0 ? 0 : (t * m) / Math.cbrt(t * t * t + m * m * m));
 export function field(trk) {
@@ -98,7 +106,7 @@ export function field(trk) {
     }
     if (!onG[i] || !Wg[o]) continue;
     const w = lf ? trk.wl[i] : trk.wr[i],
-      yr = Yg[o] / Wg[o] + trk.bank[i] * cl(lf ? d : -d, -9, 9) * ss(REACH, 20, d),
+      yr = Yg[o] / Wg[o] + trk.bank[i] * cl(lf ? d : -d, -9, 9) * ss(REACH, 20, d) + (trk.fk?.[i] ? step(trk, i, d, lf) : 0),
       e = d - w - 2.5 - (D.apron?.(i * trk.ds, trk.L, trk.zone(i * trk.ds), lf) || 0),
       t = H[o] - yr,
       [up, dn] = D.cut(trk.zone(i * trk.ds));

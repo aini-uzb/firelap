@@ -7,6 +7,11 @@ import { kit } from './cottage.js';
 import { tunnel, truss } from './tunnel.js';
 import * as coast from './coast.js';
 import * as desert from './desert.js';
+import * as tash from './tash.js';
+import * as fan from './fan.js';
+import * as dry from './dry.js';
+import * as salt from './salt.js';
+import { forkWalls } from './forkroad.js';
 import { HALF, frame, rng, clamp, lerp } from './sim.js';
 const { MAT, MET, PNT, CLO, LMP, NEO, WOOD, STN, CON } = K;
 const WALL = [0xefe6d2, 0xe8d9b8, 0xf0ece2, 0xe2c69a, 0xd9b9a0, 0xc9d0bd, 0xe6cfc0],
@@ -160,7 +165,7 @@ function plan(c) {
     return put('tent', p, 1.6, 2, { m: 1.1, out: 1.6, gap: 0.5, h: P([0xd8622a, 0x2f7a8a, 0xd9a520, 0x4a7a3a, 0xb5383a]) });
   });
   const cab = (s, sd) => put('cabin', spot(s, sd, 14 + R() * 14), 4.8, 5.6, { yard: 3, gap: 60, h: { c: P([0x7c5838, 0x6a4a30]), roof: P([0x4b5a4a, 0x5b4636]), sh: P(SHUT) } });
-  const own = OWN[c.D.id],
+  const own = whose(c.D),
     X = own?.plan({ ...c, S, Z, P, fr, wd, spot, foot, put, house, few, lamps, poles });
   if (!own) few(Z.pine, 4, cab);
   few(Z.birch, 3, cab);
@@ -174,7 +179,7 @@ function plan(c) {
   few(Z.pinia || Z.pine, 1, (s, sd) => put('tower', spot(s, sd, 30), 3, 3, { m: 3, out: 6 }));
   few(Z.heath, 1, (s, sd) => put('tower', spot(s, sd, 18), 3, 3, { m: 4, out: 8 }));
   // мачта на самом высоком месте карты, подальше от дороги
-  if (c.D.id != 'red') {
+  if (c.D.kin != 'red' && !c.D.lamp) {
     const [mx, mz] = trk.land.mid,
       [ex, ez] = trk.land.size.map(v => v / 2 - 200);
     let b = null;
@@ -236,7 +241,7 @@ function plan(c) {
         sail.push([x, z, R() * 6.28, R() < 0.62 ? 1 : 2]);
       }
   // маяк на отмели у моста, фонари на мосту
-  const br = c.D.id != 'red' && trk.bridges[0];
+  const br = c.D.kin != 'red' && trk.bridges[0];
   if (br) {
     let b = null;
     for (let s = br.s0 - 120; s < br.s1 + 160; s += 10)
@@ -313,7 +318,8 @@ function plan(c) {
   return { S, poles, lamps, bales, quay, sail, hit, X, trees: X?.trees };
 }
 // что своё у карты: побережье и каньон
-const OWN = { sea: coast, red: desert };
+const OWN = { sea: coast, red: desert, tash, fan, dry, salt },
+  whose = D => OWN[D.own ?? D.kin]; // у новой локации свои постройки, у короткого кольца постройки его карты
 const cell = (x, z) => Math.floor(x / 150) + ',' + Math.floor(z / 150);
 // каменный мост арками: q участок дороги от s0 длиной len
 function viaduct(B, trk, q, hAt, SEA) {
@@ -426,7 +432,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
     R = rng(4711),
     k = kit(B, R),
     L = trk.L,
-    mat = blockMat(A, 0, RICH),
+    mat = blockMat(A, D.lamp ? 1 : 0, RICH),
     M4 = (x, y, z, ry = 0) => new T.Matrix4().makeRotationY(ry).setPosition(x, y, z);
   for (const e of PL.S) {
     if (!k[e.t]) continue; // это поставит своя часть карты
@@ -463,7 +469,8 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
   }
   for (const [x, z, a, t] of PL.sail) k.boat(x, SEA + 0.08, z, a, t, k.pick([0xf0ede4, 0x24425f, 0xf0ede4, 0x8a2c22]));
   for (const q of trk.bridges) q.steel ? truss(B, trk, q, hAt, SEA) : viaduct(B, trk, q, hAt, SEA);
-  for (const q of trk.tunnels) tunnel(B, trk, q, D.id == 'red' ? { face: 0xa8694a, trim: 0xc08a64, wall: 0xb08c70, vault: 0x7a5c4a, band: 0xe0a040 } : {});
+  for (const q of trk.tunnels) tunnel(B, trk, q, D.kin == 'red' ? { face: 0xa8694a, trim: 0xc08a64, wall: 0xb08c70, vault: 0x7a5c4a, band: 0xe0a040 } : {});
+  if (trk.forks) forkWalls(B, trk, D);
   // ---------- столбы и провода
   for (const run of PL.poles) {
     const tip = run.map((p, i) => {
@@ -500,7 +507,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
     };
   for (let s = 330, n = 0; s < L - 230; s += 290, n++) {
     const sd = n % 2 ? 1 : -1;
-    if (/village|port|town|ghost/.test(zone(s).id)) continue;
+    if (/village|port|town|ghost|alley|modern/.test(zone(s).id)) continue;
     let p = go(s, sd, 1.9);
     if (trk.solidAt(s) && Math.abs(p.y - p.f.y) < 1.6 && p.y > SEA + 0.6 && !PL.hit(p.x, p.z)) huts.push(M4(p.x, p.y, p.z, p.ry));
     if (n % 3 != 1) continue;
@@ -545,7 +552,7 @@ export function hamlet({ add, split, cells, trk, D, MT, solid, hAt, plan: PL, zo
       if (kind) M.forEach((m, i) => solid.push({ k: kind, m, ref: r[i] }));
     };
   // своё у карты: побережье или каньон
-  const live = OWN[D.id]?.build({ B, k, PL, X: PL.X, form, list, M4, hAt, SEA, R, add, mat, trk, MT });
+  const live = whose(D)?.build({ B, k, PL, X: PL.X, form, list, M4, hAt, SEA, R, add, mat, trk, MT, solid });
   B.finish(add, cells, mat, [LITE ? 700 : 1500, LITE ? 90 : 190]);
   // чугунный столб с фонарём
   const lamp = form(b => {
