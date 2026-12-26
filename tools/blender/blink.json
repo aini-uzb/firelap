@@ -3006,5 +3006,100 @@
    1.0,
    0.12
   ]
+ },
+ "amggt": {
+  "file": "Mercedes-AMG GT",
+  "wb": 2.63,
+  "mat": {
+   "Material.001": "paint1",
+   "Material.004": "trim",
+   "Material.006": "trim",
+   "Material.008": "chrome",
+   "Material.013": "brake",
+   "Material.025": "brake",
+   "Material.026": "head"
+  },
+  "wheel": {
+   "Material.023": "tyre",
+   "Material.008": "trim"
+  },
+  "fix": [
+   {
+    "m": "Material",
+    "box": [
+     0,
+     1.2,
+     0.5,
+     1.0,
+     -2.7,
+     -1.6
+    ],
+    "to": "lensr"
+   }
+  ],
+  "name": "Mercedes-AMG GT",
+  "brand": "Mercedes",
+  "kind": "Спорткар",
+  "sub": "Длинный капот, короткая корма. Любит прямые и красивые повороты боком",
+  "st": [
+   85,
+   86,
+   80,
+   72,
+   52
+  ],
+  "ph": {
+   "power": 1.28,
+   "aero": 1.3,
+   "drag": 0.86,
+   "gripK": 1.07,
+   "off": 0.85,
+   "turnK": 0.74,
+   "driftK": 1.06,
+   "driftA": 1.0,
+   "tough": 1.0,
+   "ram": 1.05
+  },
+  "snd": "v8t",
+  "pr": 21000,
+  "pl": "М 063 ГТ",
+  "cols": [
+   13421772,
+   15909376,
+   1513499,
+   9310228,
+   2050614
+  ],
+  "by": [
+   "Mercedes Benz AMG GT",
+   "Yan Carvalho",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/mercedes-benz-amg-gt-661dcab94455463784651a3ebc63cfb9"
+  ],
+  "col": 13421772,
+  "eye": [
+   0.4,
+   1.08,
+   -0.3
+  ],
+  "plate": 0.45,
+  "ps": 0.8,
+  "pp": -2.312,
+  "pipes": [
+   [
+    0.58,
+    0.35,
+    -2.28
+   ],
+   [
+    -0.58,
+    0.35,
+    -2.28
+   ]
+  ],
+  "tint": {
+   "Material.004": "26272b",
+   "Material.006": "2a2b2f"
+  }
  }
 }
