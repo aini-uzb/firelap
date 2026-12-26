@@ -239,7 +239,7 @@ export function initMenu(g) {
         way: [next < 0 ? 'Пройдена целиком' : 'Пройдено ' + k + ' из ' + CAREER.length + ', дальше «' + CAREER[next].n + '»', k / CAREER.length],
         mode: [(MODES[OPT.mode] || MODES[0]).n, 0],
         day: [rd ? 'Забери награду' : dn == 3 ? 'На сегодня всё' : 'Сделано ' + dn + ' из 3', dn / 3],
-        map: [trackOf(OPT.dmap).n + ', ' + TOD[OPT.tod], 0],
+        map: [trackOf(OPT.dmap).n + (trackOf(OPT.dmap).n.length > 12 ? '' : ', ' + TOD[OPT.tod]), 0], // длинное имя стоит одно, иначе строка не помещается
         rec: [lap ? 'Быстрый круг ' + g.time(lap.v) : 'Пока пусто', 0],
       };
     for (const b of root.querySelectorAll('.x-key.big[data-to]')) {
@@ -961,7 +961,7 @@ export function initMenu(g) {
     }
     o.map ??= OPT.map;
     if (N.host) o.map = OPT.map;
-    rw('Карта', 'map', MAPS.filter(m => m.net !== 0).map(m => [m.id, m.n]));
+    rw('Карта', 'map', MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]));
     rw('Время', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]);
     rw('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]);
     rw('Машины города', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]);

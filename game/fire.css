@@ -459,10 +459,10 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-crew i { grid-row: 1; grid-column: 2; font: 650 1.3rem/1.2 var(--c); font-style: normal; color: var(--dim); }
 .x-crew .r i { color: var(--good); }
 .x-crew .em b { color: rgba(255, 255, 255, 0.45); }
-.x-rules { display: grid; gap: 0.32rem; padding: 1.5rem 2rem 1.6rem; }
+.x-rules { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.32rem; padding: 1.5rem 2rem 1.6rem; }
 .x-rules .x-text { margin: 0 0 0.2rem; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .x-rules h3 { margin: 0 !important; }
-.x-rules .x-row { display: grid; grid-template-columns: 8.6rem 1fr; align-items: center; gap: 1rem; min-height: 2.8rem; font: 550 1.3rem/1.05 var(--c); }
+.x-rules .x-row { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr); align-items: center; gap: 1rem; min-height: 2.8rem; font: 550 1.3rem/1.05 var(--c); }
 .x-rules .x-row > span { color: var(--dim); }
 .x-rules .x-seg { gap: 0.3rem; flex-wrap: nowrap; }
 .x-rules .x-seg:not(.step) .x-opt { flex: 1 1 auto; padding: 0 0.6rem; font-size: 1.22rem; min-height: 2.75rem; }
