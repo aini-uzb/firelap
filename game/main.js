@@ -4,6 +4,7 @@ import { Crash, treeKinds } from './crash.js';
 import { FxLayer } from './fxl.js';
 import { Vfx, Jolt } from './vfx.js';
 import { Signs } from './signs.js';
+import { RampLight } from './ramplight.js';
 import { Perf, GpuClock, LV, LVL, gpuKind, gpuName, gpuStart } from './perf.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
@@ -13,6 +14,7 @@ import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, le
 import { locate } from './sim.js';
 import { LANDN } from './lands.js';
 import { Arms, ARMS } from './arms.js';
+import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
 import { BFX, WAVE0 } from './bfx.js';
 import { Air } from './air.js';
@@ -53,6 +55,8 @@ import { initScene } from './scene.js';
 import { TASKIC, icon } from './icons.js';
 import { Acc, initAccount, RICH } from './account.js';
 import { initBook } from './book.js';
+import { Faces } from './faces.js';
+import { KB as KY } from './keys.js';
 import { nicks } from './names.js';
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
@@ -238,6 +242,7 @@ const RV = [
   RC = RV.map(v => v[1]),
   RV0 = RV.map(v => [...v]); // прежний состав: на его места в свободном заезде встают новые машины (garage.js)
 let PKS = null, // изюминки машин: perk.js
+  PO = null, // погоня: police.js
   GAR = null,
   WANT = null, // какую машину везём к витрине
   BRW = null; // сборщик шейдеров: нужен и после загрузки, когда привозят новую машину
@@ -711,6 +716,7 @@ async function boot() {
   };
   AR = new Arms(scene, trk, U, ARH);
   PKS = new Perks(PKH);
+  PO = new Police(scene, POH);
   if (trk.free) {
     const G_ = trk.gr;
     CarView.gv = (x, z, y) => {
@@ -763,6 +769,7 @@ async function boot() {
     roof: trk.gr?.ceil && ((x, z) => (trk.gr.ceil(x, z) > 15 ? 1e9 : trk.gr.ceil(x, z))),
     busy: (x, z, r) => (trk.gr ? !!trk.gr.push(x, z, r, 0) : false) || !!SO?.at(x, z, r, 1.7),
   });
+  new RampLight(scene, trk);
   VX = new Vfx(FXL, U, {
     get P() {
       return P;
@@ -1167,6 +1174,16 @@ function fire2(dt) {
   if (bl.intensity < 1) bl.intensity = 0;
 }
 const vOf = c => (c === P ? views[0] : views[c.vi + 1]);
+// портреты машин заезда для ленты и окон «Ты сбил», «Тебя сбил»
+const FCS = new Faces({
+  r,
+  scene,
+  U,
+  cam,
+  exp: () => post.fin.uniforms.exp0.value,
+  view: vOf,
+  key: c => (c === P ? 'я' + OPT.car + JSON.stringify(OPT.sty?.[CARS[OPT.car].id] || 0) + myCol() : c.vi + '|' + (views[c.vi + 1]?.root.uuid || '') + RC[c.vi] + (c.net ? JSON.stringify(c.net.fp?.sty || 0) : '')),
+});
 // у улетевшей детали краска и надписи остаются на своих местах
 const vOwner = g =>
   views.find(
@@ -1796,7 +1813,7 @@ function grid() {
   M = MODES[CF('mode')] || MODES[0];
   const lv = CF('lvl'),
     L = [0.86, 0.93, 0.985, 1.02][lv] * PACE[RN ? RN.pick(CF('wet')) : 0], // в дождь осторожнее и соперники
-    n = M.id == 'hunt' && CF('cops') && CITY ? CF('cops') : CUR?.train ? 1 : M.n7;
+    n = M.id == 'hunt' ? (CITY ? CF('cops') || HUNT.n[lv] : M.n7) : CUR?.train ? 1 : M.n7;
   if (!CUR?.net)
     RV.forEach((v, i) => {
       if (RC[i] != v[1]) {
@@ -1840,6 +1857,7 @@ function grid() {
         });
   P.me = 1;
   UI2?.smoke();
+  FCS.ask([P, ...riv]);
   P.tc = !!OPT.tc;
   P.hlp = [0, 0.3, 1][OPT.tc] ?? 0.3;
   if (RN) {
@@ -1849,12 +1867,14 @@ function grid() {
   }
   todSet();
   tune();
-  PL.O = CUR?.net ? { ...OPT, pk: CF('pk') } : OPT;
+  PL.O = CUR?.net ? { ...OPT, pk: CF('pk'), obs: CF('obs') } : OPT;
+  if (SO) SO.OPT = PL.O;
   SO?.reset();
   CSH?.reset();
-  if (trk.hzA) trk.hzS = OPT.obs ? trk.hzA : []; // заграждения выключены: соперникам тоже нечего объезжать
+  if (trk.hzA) trk.hzS = CF('obs') ? trk.hzA : []; // заграждения выключены: соперникам тоже нечего объезжать
   SF?.reset();
   PL.reset(CUR?.net || CUR?.train ? 0 : M.id == 'smash' ? Math.max(9, ([0, 3, 6, 10][OPT.tr] * 1.6) | 0) : [0, 3, 6, 10][OPT.tr]);
+  if (CUR?.net && CUR.tr) PL.flowOn(CUR.tr, () => NET.since()); // в комнате поток у всех один и тот же
   P.fin = null;
   P.name = 'Ты';
   P.place(-(8.2 + 9 * (n && !riv[0].hunt ? n : 0) + 2.55), n == 1 ? -2.5 : n ? -2.5 : 0);
@@ -1884,7 +1904,6 @@ function grid() {
     onc: 0,
     on2: 0,
     cash: 0,
-    blk: 20,
     sl: 0,
     kill: 0,
     wrecks: 0,
@@ -1913,9 +1932,10 @@ function grid() {
     AR.dn = CUR?.net && CUR.dn ? 2.6 : 1;
     P.arm = [];
   }
+  PO?.reset(M.id == 'hunt');
   PKS?.reset();
   HU?.reset();
-  P.emp = P.sh = P.shH = P.fan = P.icy = 0;
+  P.emp = P.sh = P.shH = P.fan = P.icy = P.flat = 0;
   if (KC) kcEnd();
   if (!CUR?.net) {
     const sw = !calm;
@@ -1992,7 +2012,7 @@ function rivalTune(c, lv, i) {
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
   c.up = {};
-  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
+  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
   // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
   const mine = CARS[OPT.car].ph,
     ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
@@ -2007,7 +2027,9 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
-  c.edge = c.hunt ? 1 : edgeOf(lv);
+  c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
+  c.leg = c.hunt || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
+  c.cutP = [0.3, 0.42, 0.65, 1][lv] ?? 0.4;
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
@@ -2036,20 +2058,45 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 // ---------- гонка с друзьями
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
-const nset = () => ({ laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, ...store.get('nset', {}) }),
-  nsetTo = (k, v) => {
+const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
+  NCAN = { map: [0, 1, 2, 3], laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+let nBy = ''; // кто менял последним
+const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
+  // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
+  nsetTo = (k, v, by) => {
+    if (!NCAN[k]?.includes(v)) return;
+    if (NET.R && NET.code && !NET.host) {
+      NET.edit(k, v);
+      return netUI();
+    }
+    nBy = by || myName() || '';
+    if (k == 'map') {
+      // другая карта это перезагрузка: хозяин открывает комнату с тем же кодом, друзья приезжают следом сами
+      if (v === OPT.map || nsetTo.go) return;
+      nsetTo.go = 1;
+      NET.R.presence({ set: { ...nset(), by: nBy, map: v } }).catch(() => {});
+      hint('Меняем карту у всех. Комната останется');
+      return void setTimeout(() => {
+        try {
+          sessionStorage.setItem('pk_host', NET.code);
+        } catch {}
+        OPT.map = v;
+        save();
+        location.reload();
+      }, 1200);
+    }
     store.set('nset', { ...nset(), [k]: v });
     if (k == 'tod' || k == 'wet') {
       OPT[k] = v;
       save();
       if (st == 'menu') wetSet();
     }
-    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset() } }).catch(() => {});
+    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset(), by: nBy } }).catch(() => {});
     netUI();
   };
 const NET = new Net({
   me: () => ({ nm: myName(), car: OPT.car, col: myCol(), sty: mySty() }),
-  set: () => ({ map: OPT.map, ...nset(), wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
+  set: () => ({ map: OPT.map, ...nset(), by: nBy, wx: RN ? RN.pick(nset().wet) : 0 }), // wx: погода уже выпала, у всех в комнате она как у хозяина
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
   ui: () => netUI(),
@@ -2086,6 +2133,8 @@ const NET = new Net({
       pk: pick(o.pk, [0, 1, 2], 1),
       dmg: pick(o.dmg, [0, 1, 2, 3], 2),
       dn: pick(o.dn, [0, 1], 0),
+      tr: pick(o.tr, [0, 1, 2, 3], 0),
+      obs: pick(o.obs, [0, 1], 1),
       lvl: 1,
     };
     paused = false;
@@ -2111,6 +2160,10 @@ const NET = new Net({
     f.sy = [SAY[i], U.time.value + 3];
   },
   broke: L => SO?.far(L),
+  tossed: e => PL?.flowHit(e),
+  edited(f, k, v) {
+    nsetTo(k, v, NET.name(f));
+  },
   kicked(vx, vz, big, f, kk, dm = 1) {
     if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
     if (big > 1) {
@@ -2517,7 +2570,7 @@ function turnCue() {
     } else if (k && bd < 230 && k.k > 1 / 145 && P.off < 14 && P.alt < 2) {
       t = (k.sg > 0 ? '←' : '→') + ' ' + Math.round(bd / 10) * 10 + ' м';
       if (P.speed > Math.sqrt(27 / k.k) && bd < 120) {
-        t = (k.sg > 0 ? '←' : '→') + ' Пробел и занос';
+        t = (k.sg > 0 ? '←' : '→') + ' ' + KY.show('hb') + ' и занос';
         c = 'hot';
       }
     }
@@ -2612,7 +2665,7 @@ function feed(t, c = '') {
     while (f.children.length > 3) f.firstChild.remove();
   }
   clearTimeout(e.off_);
-  e.off_ = setTimeout(() => e.remove(), 2300);
+  e.off_ = setTimeout(() => e.remove(), e.ms || 2300);
 }
 function cash(n) {
   RUN.cash += n;
@@ -2737,19 +2790,16 @@ function modeStep(dt) {
     }
     RUN.on2 = 0;
   }
-  if (M.id == 'hunt' && CITY && (RUN.blk -= dt) < 0) {
-    RUN.blk = PL.block(P) ? 17 + Math.random() * 9 : 2;
-    if (RUN.blk > 5) feed('Впереди заслон', 'r');
-  }
+  if (M.id == 'hunt') PO?.step(dt);
   // стоять и пятиться в погоне нельзя: патруль рядом задерживает за три секунды. Иначе три звезды давали за езду на месте
   if (M.id == 'hunt' && !P.wr) {
     const c = P.speed < 8 && tRace > 4 && riv.find(c => !c.wr && Math.hypot(c.x - P.x, c.z - P.z) < 18);
     RUN.bust = c ? (RUN.bust || 0) + dt : Math.max(0, (RUN.bust || 0) - dt * 2);
-    if (RUN.bust > 0.9 && !(RUN.bw > U.time.value)) {
+    if (RUN.bust > 0.8 && !(RUN.bw > U.time.value)) {
       RUN.bw = U.time.value + 2.4;
       msg('Тебя берут!', 'Жми газ', 1.4);
     }
-    if (RUN.bust > 3) {
+    if (RUN.bust > HUNT.bust[CF('lvl') | 0]) {
       RUN.bust = 0;
       crashMe(0, 0, 1, c.name);
     }
@@ -2816,15 +2866,52 @@ function modeStep(dt) {
       if (g > trk.L / 2) g -= trk.L;
       if (g < -trk.L / 2) g += trk.L;
       const hu = c.hunt;
-      if (c.rj || g < -(hu ? 170 : 70) || g > (hu ? 60 : 330)) {
-        c.rj = 0;
-        const at = P.dist + (hu ? -42 - c.vi * 9 : 90 + Math.random() * 130 + c.vi * 14),
+      // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
+      if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
+      else c.stk = 0;
+      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
+        c.rj = c.stk = 0;
+        const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
+          at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         c.place(at, trk.line[i]);
-        c.v = hu ? Math.max(P.speed, 22) : trk.v[i] * 0.55;
+        c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
+        if (hu) appear(c);
       }
     }
+}
+// Уехал от легенд далеко: они появляются в двухстах метрах позади и едут чуть быстрее тебя. Так велел владелец 26.12.2026
+const LEG = { far: 340, back: 200, wait: 14 };
+function legends(dt) {
+  if (P.wr || P.speed < 15 || CUR?.net || !/^(race|elim|duel)$/.test(M.id) || (RUN.lgT = (RUN.lgT || 0) - dt) > 0) return;
+  RUN.lgT = 0.4; // по одному, чтобы не вышли из воздуха кучей
+  if (LAPS() && LAPS() * trk.L - P.dist < 260) return;
+  let c = null;
+  for (const q of riv)
+    if (q.leg && !q.wr && !q.out && !q.rf && q.fin == null && P.dist - q.dist > LEG.far && !(q.tpT > tRace) && (!c || q.dist > c.dist)) c = q;
+  if (!c) return;
+  const busy = at => {
+    if (riv.some(q => q !== c && !q.out && Math.abs(q.dist - at) < 12)) return 1;
+    const s = ((at % trk.L) + trk.L) % trk.L,
+      near = (q, m) => Math.abs(((q - s + trk.L * 1.5) % trk.L) - trk.L / 2) < m;
+    return PL.cars.some(q => near(q.s, 20)) || trk.ramps.some(r => near(r.s + 5, 14)) || trk.dia?.some(D => near(D.s0, 14));
+  };
+  let at = P.dist - LEG.back,
+    n = 0;
+  while (n++ < 20 && busy(at)) at -= 13;
+  if (at < 0 || busy(at) || at <= c.dist) return;
+  const i = Math.floor((((at % trk.L) + trk.L) % trk.L) / trk.ds) % trk.N;
+  // впереди съезд на короткий путь: сразу в его ряду, иначе не успеет перестроиться
+  const D = trk.dia?.find(D => (D.s0 - (at % trk.L) + trk.L) % trk.L < 380);
+  c.place(at, D ? D.d0 * 0.9 : trk.line[i]);
+  c.v = c.speed = Math.max(P.speed * 1.05 + 1.5, trk.v[i] * 0.85);
+  c.rush = 7;
+  c.nosT = 2;
+  c.tpT = tRace + LEG.wait;
+  c.ghost = 0.6;
+  appear(c);
+  RUN.leg = (RUN.leg || 0) + 1;
 }
 // ---------- итог режима
 function endMode() {
@@ -2978,39 +3065,69 @@ const xDown = () => {
     fireArm(1);
     xOn = false;
   },
-  lookB = () => !!key.KeyB || (xOn && performance.now() - xT > 170),
+  lookB = () => KY.held('look', key) || !!gpB.look || (xOn && performance.now() - xT > 170),
   halt = () => paused && !CUR?.net; // в комнате мир идёт и под окном паузы
 let lkB = false;
-addEventListener('keydown', e => {
-  // на паузе, на итогах и в фото стрелки и пробел нужны кнопкам и ползункам
-  if (/^(Arrow|Space|Tab)/.test(e.code) && st != 'menu' && $('over').hidden && !UI2?.ph.on) e.preventDefault();
-  // буквы, которые печатают в поле, игрой не управляют
-  if (e.code != 'Escape' && e.target.matches?.('textarea,input:not([type=range],[type=color])')) return;
-  if (e.repeat) return;
-  key[e.code] = 1;
+// действие по клавише: какая что делает, решает игрок (keys.js, раздел «Клавиши» в настройках)
+const ACT = {
+  nos: () => nosTap(),
+  cam: () => nextCam(),
+  fire: () => fireArm(),
+  back: () => xDown(),
+  swap: () => swapArm(),
+  drop: () => dropArm(),
+  perk: () => perkGo(),
+  photo: () => !CUR?.net && st == 'race' && UI2.photo(UI2.ph.on ? 0 : 1),
+  pause: () => UI2?.setsOpen() || pause(), // под открытыми настройками пауза не снимается
+  reset: () => st == 'race' && !P.wr && reset(),
+  mute: () => snd.mute(snd.on),
+};
+for (let i = 0; i < 6; i++) ACT['s' + (i + 1)] = () => sayQ(i);
+function press(c) {
+  key[c] = 1;
   if (st == 'menu') return;
-  if ((halt() || UI2?.ph.on) && !/^(Escape|Key[PMF])$/.test(e.code)) return; // мир стоит: не стрелять и не возвращать машину
-  if (/^Shift|^KeyN$/.test(e.code)) nosTap();
-  if (e.code == 'KeyC') nextCam();
-  if (e.code == 'KeyE' || e.code == 'ControlRight') fireArm();
-  if (e.code == 'KeyX') xDown();
-  if (KC && KC.t > 0.35 && /^(Enter|Space)$/.test(e.code)) kcEnd();
-  if (e.code == 'KeyQ') swapArm();
-  if (e.code == 'KeyZ') dropArm();
-  if (e.code == 'KeyV') perkGo();
-  if (e.code == 'KeyF' && !CUR?.net && st == 'race') UI2.photo(UI2.ph.on ? 0 : 1);
-  {
-    const m = /^Digit([1-6])$/.exec(e.code);
-    if (m) sayQ(m[1] - 1);
-  }
-  if ((e.code == 'Escape' || e.code == 'KeyP') && !UI2?.setsOpen()) pause(); // под открытыми настройками пауза не снимается
-  if (e.code == 'KeyR' && st == 'race' && !P.wr) reset();
-  if (e.code == 'KeyM') snd.mute(snd.on);
+  const a = c == 'Escape' ? 'pause' : KY.act(c);
+  if ((halt() || UI2?.ph.on) && !/^(pause|mute|photo)$/.test(a)) return; // мир стоит: не стрелять и не возвращать машину
+  if (KC && KC.t > 0.35 && /^(Enter|Space)$/.test(c)) kcEnd();
+  ACT[a]?.();
+}
+function release(c) {
+  key[c] = 0;
+  if (KY.act(c) == 'back') xUp();
+}
+addEventListener('keydown', e => {
+  const c = KY.code(e),
+    typing = e.target.matches?.('textarea,input:not([type=range],[type=color])');
+  // на паузе, на итогах и в фото стрелки и пробел нужны кнопкам и ползункам
+  if ((/^(Arrow|Space|Tab)/.test(c) || (KY.act(c) && !typing)) && st != 'menu' && $('over').hidden && !UI2?.ph.on && !UI2?.setsOpen()) e.preventDefault();
+  // буквы, которые печатают в поле, игрой не управляют
+  if (c != 'Escape' && typing) return;
+  if (e.repeat || KY.wait) return;
+  press(c);
 });
-addEventListener('keyup', e => {
-  key[e.code] = 0;
-  if (e.code == 'KeyX') xUp();
+addEventListener('keyup', e => release(KY.code(e)));
+// мышь и колесо тоже бывают клавишами, если игрок их так назначил
+const mFree = e => st != 'menu' && !KY.wait && !halt() && !UI2?.ph.on && !UI2?.setsOpen() && !e.target.closest?.('button,a,input,textarea,.x-modal,.x-pane');
+addEventListener('pointerdown', e => {
+  const c = 'Mouse' + e.button;
+  if (e.pointerType == 'mouse' && KY.act(c) && mFree(e)) press(c);
 });
+addEventListener('pointerup', e => e.pointerType == 'mouse' && key['Mouse' + e.button] && release('Mouse' + e.button));
+addEventListener('mousedown', e => e.button && KY.act('Mouse' + e.button) && mFree(e) && e.preventDefault());
+addEventListener('contextmenu', e => st != 'menu' && e.preventDefault());
+let whT = 0;
+addEventListener(
+  'wheel',
+  e => {
+    const c = e.deltaY < 0 ? 'WheelUp' : 'WheelDown',
+      t = performance.now();
+    if (!KY.act(c) || !mFree(e) || t - whT < 140) return;
+    whT = t;
+    press(c);
+    release(c);
+  },
+  { passive: true },
+);
 addEventListener('blur', () => {
   for (const k in key) key[k] = 0;
   xOn = false; // «назад» отпустят уже в другом окне
@@ -3068,7 +3185,7 @@ function unstick(dt) {
   }
   if (stuT > 2.2 && !stuH) {
     stuH = 1;
-    msg('Застрял?', touch ? 'Сейчас вернём на трассу' : 'R вернёт на трассу', 1.6);
+    msg('Застрял?', touch || !KY.keys('reset').length ? 'Сейчас вернём на трассу' : KY.show('reset') + ' вернёт на трассу', 1.6);
   }
   if (stuT > 4.2) {
     stuT = stuH = 0;
@@ -3122,12 +3239,12 @@ $('tP').onclick = () => pause();
 let gpB = {};
 function input() {
   const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
-  const k = c => (key[c] ? 1 : 0);
-  let s = (k('ArrowLeft') || k('KeyA') || tb.l ? 1 : 0) - (k('ArrowRight') || k('KeyD') || tb.r ? 1 : 0),
-    th = k('ArrowUp') || k('KeyW') || tb.g ? 1 : 0,
-    br = k('ArrowDown') || k('KeyS') || tb.b ? 1 : 0,
-    hb = k('Space'),
-    ns = k('ShiftLeft') || k('ShiftRight') || k('KeyN') || tb.n ? 1 : 0;
+  const k = a => (KY.held(a, key) ? 1 : 0);
+  let s = (k('lf') || tb.l ? 1 : 0) - (k('rt') || tb.r ? 1 : 0),
+    th = k('gas') || tb.g ? 1 : 0,
+    br = k('brk') || tb.b ? 1 : 0,
+    hb = k('hb'),
+    ns = k('nos') || tb.n ? 1 : 0;
   I.fast = 0;
   if (g) {
     const x = g.axes[0] || 0;
@@ -3135,33 +3252,24 @@ function input() {
       s = -Math.sign(x) * Math.pow((Math.abs(x) - 0.08) / 0.92, 1.5);
       I.fast = 1;
     }
-    th = Math.max(th, g.buttons[7]?.value || 0);
-    br = Math.max(br, g.buttons[6]?.value || 0);
-    hb = hb || g.buttons[0]?.pressed;
-    ns = g.buttons[5]?.pressed ? 1 : ns || (g.buttons[1]?.pressed ? 1 : 0);
-    const ed = (i, f) => {
-      const b = g.buttons[i]?.pressed;
-      if (b && !gpB[i]) f();
-      gpB[i] = b;
+    const v = a => KY.padv(a, g);
+    if (v('lf') > 0.3 || v('rt') > 0.3) s = v('lf') - v('rt');
+    th = Math.max(th, v('gas'));
+    br = Math.max(br, v('brk'));
+    hb = hb || v('hb') > 0.4;
+    ns = ns || v('nos') > 0.4 ? 1 : 0;
+    const ed = (a, f, up) => {
+      const b = v(a) > 0.4;
+      if (b && !gpB[a]) f();
+      else if (!b && gpB[a]) up?.();
+      gpB[a] = b;
     };
-    if (st == 'race') {
-      ed(5, nosTap);
-      ed(1, nosTap);
-      ed(3, nextCam);
-      ed(2, () => fireArm());
-      {
-        const b = !!g.buttons[4]?.pressed;
-        if (b != !!gpB[4]) {
-          gpB[4] = b;
-          b ? xDown() : xUp();
-        }
-      }
-      ed(12, swapArm);
-      ed(13, () => dropArm());
-      ed(8, () => P.wr || reset());
-      ed(10, perkGo);
+    gpB.look = v('look') > 0.4;
+    if (st == 'race' && !KY.wait) {
+      for (const a of ['nos', 'cam', 'fire', 'swap', 'drop', 'perk', 'reset', 'photo', 'mute']) ed(a, ACT[a]);
+      ed('back', xDown, xUp);
     }
-    if (st == 'race' || st == 'grid') ed(9, () => pause());
+    if ((st == 'race' || st == 'grid') && !KY.wait) ed('pause', () => pause());
   }
   if (st == 'grid' && !CUR?.auto) {
     if (th > 0.4 && !(I.t0 > 0.4)) RUN.gs = cd;
@@ -3175,7 +3283,7 @@ function input() {
   }
   // двойной тормоз: два быстрых нажатия тормоза (или пробела без руля) крутят машину на 360 градусов
   {
-    const b = Math.max(br, k('ArrowDown'), k('KeyS'), tb.b ? 1 : 0) > 0.5 || (hb && Math.abs(s) < 0.3 && !P.ds),
+    const b = Math.max(br, k('brk'), tb.b ? 1 : 0) > 0.5 || (hb && Math.abs(s) < 0.3 && !P.ds),
       t = U.time.value * 1000; // время игры: на паузе не идёт
     if (b && !I.b0) {
       if (t - (I.bT || -1e9) < 360) spin360(P);
@@ -3940,11 +4048,12 @@ function impact(e) {
   } else if (c.hunt && !(me && e.rear) && !P.nosOn) {
     if (!(c.bite > U.time.value)) {
       c.bite = U.time.value + 0.9;
-      c.cool = 2.2 + Math.random() * 2;
       const wk = P.dmg >= 0.9;
-      P.dmg = Math.min(1, P.dmg + [0.035, 0.045, 0.06, 0.07][CF('lvl')] + rv * 0.005);
+      P.dmg = Math.min(1, P.dmg + (HUNT.bite[CF('lvl')] + rv * 0.005) * (P.sh > 0 ? 0.2 : 1) * (P.tough || 1));
       P.vx += nx * (2 + rv * 0.2);
       P.vz += nz * (2 + rv * 0.2);
+      // удар в заднее крыло разворачивает
+      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -1.5, 1.5);
       shake = Math.min(1, shake + 0.35);
       if (P.dmg >= 1 || wk) crashMe(0, 0, 1, c.name);
     }
@@ -4034,13 +4143,19 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k) {
     tint3(P, [q.r * 2.2, q.g * 2.2, q.b * 2.2], null);
   }
   const w = k != null && ARMS[k];
+  // кто сбил: машина соперника или друга по имени; шипы и автобус машиной не считаются
+  const foe = who ? riv.find(c => c.name === who) || null : null;
+  if (foe) HU?.kill(foe, P, w ? k : null);
+  D.style.setProperty('--wc', P.fxc); // взрыв и края цвета оружия, надпись всегда красная
   HU?.card(
     D,
-    P.fxc,
-    who ? 'Тебя сбили' : big ? 'Взрыв' : 'Авария',
-    who || 'Сам врезался',
+    who ? '#ff2b3d' : '#ff9a1f',
+    foe ? 'Тебя сбил' : who ? 'Ты разбит' : big ? 'Взрыв' : 'Авария',
+    who ? who[0].toUpperCase() + who.slice(1) : 'Сам врезался',
     w ? k : null,
     (w ? w.n : who ? 'Удар кузовом' : 'Возвращаем на дорогу') + (M.id == 'hunt' ? ', попыток осталось ' + Math.max(0, RUN.lives - 1) : ''),
+    foe,
+    P,
   );
 }
 function respawn() {
@@ -4051,7 +4166,7 @@ function respawn() {
   P.wr = null;
   P.dmg = 0;
   P.emp = 0;
-  P.icy = P.fan = 0;
+  P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
   P.place(P.dist, clamp(trk.line[i], -4, 4));
@@ -4113,6 +4228,7 @@ const ARH = {
     VX.later(WAVE0 + 0.07, () => !w.c.wr && blast(w.c.x, yOf(w.c), w.c.z, 16, 0.95, { ch: 1, me: w.c === P, sw: 1 }));
   },
   civAt: (x, z, r, y) => PL.at(x, z, r, y),
+  belts: () => PO?.belts, // цепи с шипами тоже попадают в предупреждение
   civZone(z) {
     for (const c of PL.cars) {
       if (z.did.has(c) || Math.hypot(c.x - z.x, c.z - z.z) > z.r) continue;
@@ -4556,7 +4672,7 @@ function killOf(c, k) {
   if (!killCam(c, ARMS[k ?? 1].n, '+80 ₽', k ?? 1)) {
     slow = 0.6;
     slowK = 0.45;
-    msg('Сбил!', c.name + ' разбит', 1.8);
+    msg('Ты сбил', c.name + ', +80 ₽', 1.8);
   }
 }
 // замедленный показ: камера уходит к разбитой машине, твою в это время ведёт автопилот и её нельзя задеть
@@ -4604,7 +4720,7 @@ function killCam(c, by, pr, k) {
   P.ghost = Math.max(P.ghost, 1.7);
   msgT = 0;
   $('msg').style.opacity = 0;
-  HU?.card($('kcT'), k != null ? ARMS[k].h : '#ffb414', 'Сбил', c.name, k, by + ', ' + pr);
+  HU?.card($('kcT'), '#2fe07f', 'Ты сбил', c.name, k, by + ', ' + pr, P, c);
   document.body.classList.add('kc');
   snd.sink(620, 1.2, 0.5, 0.8); // показ сбитого: мир глуше, взрыв и печать слышны
   snd.mz?.sink(0.55, 1.4);
@@ -4840,6 +4956,51 @@ function doubleNos(f) {
 const perkGo = () => {
   if (st != 'race' || P.wr || !PKS || KC || halt()) return;
   if (!PKS.go(P)) snd.UIS.empty();
+};
+// погоня: что police.js берёт у игры
+const POH = {
+  get P() {
+    return P;
+  },
+  get riv() {
+    return riv;
+  },
+  get AR() {
+    return AR;
+  },
+  get PL() {
+    return PL;
+  },
+  get trk() {
+    return trk;
+  },
+  city: CITY,
+  lvl: () => CF('lvl'),
+  feed: (t, c) => feed(t, c),
+  // наехал на цепь: колёса пробиты, машину тянет и носит
+  pierce(b, dmg, t) {
+    const y = yOf(P);
+    sparks(P.x, y + 0.1, P.z, P.vx * 0.6, P.vz * 0.6, 60, 9);
+    snd.car(14, null);
+    shake = Math.min(1, shake + 0.6);
+    rumble(0.9, 0.7, 260);
+    if (P.sh > 0) {
+      P.shH = 1;
+      return feed('Щит спас колёса', 'g');
+    }
+    P.flat = t;
+    P.vx *= 0.84;
+    P.vz *= 0.84;
+    P.r += (Math.random() < 0.5 ? -1 : 1) * 0.5;
+    P.dmg = Math.min(1, P.dmg + dmg * (P.tough || 1));
+    HU?.hit(null, null, 0.6, 'Шипы');
+    msg('Шипы!', 'Колёса пробиты', 1.4);
+    if (P.dmg >= 1) crashMe(0, 0, 1, 'Шипы');
+  },
+  missed(over) {
+    P.nos = Math.min(1, P.nos + 0.12);
+    feed(over ? 'Перелетел шипы, нитро +12%' : 'Объехал шипы, нитро +12%', 'g');
+  },
 };
 const PKH = {
   cars: () => [P, ...riv],
@@ -5167,6 +5328,7 @@ function step(dt) {
     RUN.ht = (RUN.ht || 0) + dt; // само здоровье не растёт ни у кого: чинит только аптечка на дороге
   }
   if (go && st == 'race') modeStep(dt);
+  if (go && st == 'race') legends(dt);
   if (go && st == 'race') {
     const on = P.dist >= (P.lapN - 1) * trk.L;
     if (on || P.lapN > 1) {
@@ -5241,9 +5403,13 @@ function step(dt) {
       msg('Разворачивайся', '', 0.4);
     else if (!(P.fwd < -0.35)) RUN.bk = 0;
   }
-  if (go || PL.max) {
+  if (go || PL.max || PL.flow) {
     PL.update(dt, P, riv, cam, st == 'race' || st == 'finish');
     for (const e of PL.ev) street(e);
+    if (PL.flow?.out.length) {
+      if (CUR?.net) NET.toss(PL.flow.out);
+      PL.flow.out.length = 0;
+    }
   }
   if (SO) {
     SO.rivals(dt, riv);
@@ -5268,6 +5434,13 @@ function step(dt) {
   airStep(dt);
   spinStep(dt);
   PKS?.step(dt, st == 'race');
+  PO?.draw(U.time.value);
+  // обод скребёт по дороге
+  if (P.flat > 0 && P.speed > 7 && P.air < 0.05 && !P.wr) {
+    const s = Math.random() < 0.5 ? 1 : -1,
+      l = Math.random() < 0.5 ? 1.3 : -1.35;
+    sparks(P.x + Math.cos(P.yaw) * s * 0.85 + Math.sin(P.yaw) * l, yOf(P) + 0.06, P.z - Math.sin(P.yaw) * s * 0.85 + Math.cos(P.yaw) * l, P.vx * 0.35, P.vz * 0.35, 3, 3.5);
+  }
   effects(dt);
   vfxStep(dt);
 }
@@ -6639,6 +6812,7 @@ function draw() {
   const sT = dd ? 0.94 : CITY ? 1.03 : 1.04;
   u.sat.value += (sT - u.sat.value) * 0.08;
   post.render(scene, cam);
+  if (st == 'grid' || st == 'race') FCS.step();
   lowS = 0;
   HU?.draw();
 }
@@ -6672,6 +6846,7 @@ function driveStage(i) {
   location.reload();
 }
 function headUI() {
+  if (st != 'menu' && CUR?.net) return; // гонка с друзьями уже идёт: меню её настройки не трогает
   CUR = tab == 'way' ? CAREER[OPT.stage] : null;
   M = MODES[CF('mode')];
   MENU?.head();
@@ -6903,6 +7078,7 @@ function ui() {
     },
     nset,
     nsetTo,
+    nby: () => nBy,
     myName,
     wayOpen,
     tabTo,
@@ -7123,7 +7299,7 @@ function ui() {
       if (k == 'tc') P.tc = !!OPT.tc;
       P.hlp = [0, 0.3, 1][OPT.tc] ?? 0.3;
       if (k == 'sens') tune();
-      if (NET.host && NET.R && /^(laps|tod|wet|arm|pk|dmg)$/.test(k)) nsetTo(k, OPT[k]);
+      if (NET.R && NET.code && st == 'menu' && NCAN[k] && k != 'dn') nsetTo(k, OPT[k]);
     },
   };
   UX_ = UX;
@@ -7148,14 +7324,17 @@ function ui() {
   store.set('seen2', 1);
   tabTo('home');
   {
-    let c = null;
+    let c = null,
+      h = null;
     try {
       c = sessionStorage.getItem('pk_join');
+      h = sessionStorage.getItem('pk_host');
       sessionStorage.removeItem('pk_join');
+      sessionStorage.removeItem('pk_host');
     } catch {}
-    if (c) {
+    if (h || c) {
       tabTo('net');
-      NET.join(c);
+      h ? NET.create(h) : NET.join(c, 120);
     }
   }
   makeHud();
@@ -7251,6 +7430,7 @@ function makeHud() {
     PK: () => PKS,
     trk: () => trk,
     st: () => st,
+    face: () => c => FCS.pic(c),
     KC: () => KC,
     M: () => M,
     RUN: () => RUN,
@@ -7514,6 +7694,9 @@ window.__g = {
     return VO;
   },
   ride,
+  get PO() {
+    return PO;
+  },
   get SG() {
     return SG;
   },
@@ -7556,6 +7739,10 @@ window.__g = {
     return PKS;
   },
   perkGo,
+  KY,
+  get TUT() {
+    return TUT;
+  },
   fireArm,
   get loose() {
     return loose;

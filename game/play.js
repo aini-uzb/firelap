@@ -36,6 +36,13 @@ export const KD = {
   B: { hw: 1.25, hl: 5.95, m: 6, h: 2.95 }, // автобус
 };
 const kind = u => (u < 0.25 ? 'S' : u < 0.42 ? 'R' : u < 0.57 ? 'M' : u < 0.73 ? 'T' : u < 0.83 ? 'P' : u < 0.93 ? 'V' : 'K');
+// случайное число от 0 до 1, которое у всех в комнате одно и то же: зависит только от номеров
+const mix_ = (a, b) => {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35);
+  h ^= h >>> 13;
+  return ((Math.imul(h, 0x27d4eb2f) ^ (h >>> 16)) >>> 0) / 4294967296;
+};
 const COL = [0xaab2b8, 0xe9e8e4, 0x121417, 0x8f1219, 0x17386f, 0x1c4a38, 0xb9ab8c, 0x9a4a1c, 0x39424d, 0x5b6670, 0x2f6f8c, 0x4f1a2c];
 const q2 = new T.Quaternion(),
   Zx = new T.Vector3(0, 0, 1);
@@ -690,6 +697,7 @@ export class Play {
   }
   reset(n) {
     this.max = n;
+    this.flow = null;
     this.cars.length = 0;
     this.blocks.length = 0;
     this.fly.length = 0;
@@ -1253,6 +1261,7 @@ export class Play {
       this.pend.length = 0;
     }
     this.t += dt;
+    if (this.flow) this.flowStep(dt, P);
     if (T_.free) {
       this.freeUpd(dt, P, riv, ev, go, cam);
       this.props(dt, P, riv, ev, go);
@@ -1270,7 +1279,7 @@ export class Play {
     for (let n = this.cars.length - 1; n >= 0; n--) {
       const c = this.cars[n];
       if (c.wr) continue; // сбитые считает crash()
-      if (!c.still) {
+      if (!c.still && c.ni == null) {
         let tgt = (c.onc ? -14 : 13) * (c.fast || 1),
           gp = 1e9;
         for (const o of this.cars)
@@ -1304,7 +1313,7 @@ export class Play {
       let g = c.s - P.s;
       if (g > T_.L / 2) g -= T_.L;
       if (g < -T_.L / 2) g += T_.L;
-      if (g < -90 || g > 460) {
+      if (c.ni == null && (g < -90 || g > 460)) {
         this.cars.splice(n, 1);
         continue;
       }
@@ -1707,6 +1716,137 @@ export class Play {
     if (this.onRamp(c) || s > T_.L - 90 || s < 30) return;
     this.cars.push(c);
   }
+  // ---------- поток в комнате друзей. Место каждой машины это точная функция общих часов заезда, поэтому у всех в комнате
+  // она в одном и том же месте, и слать её по сети не нужно. По сети идёт только «эту сбили». n: густота 1..3, now: секунд от старта
+  flowOn(n, now) {
+    const T_ = this.T,
+      two = !T_.free, // за городом поток встречный и попутный, в городе весь попутный
+      N = Math.max(4, Math.floor(T_.L / ([0, 150, 78, 47][n] * (two ? 2 : 1))));
+    this.flow = { now, N, st: T_.L / N, v: T_.land ? 25 : 16, gone: new Map(), on: new Map(), out: [], ways: two ? [-1, 1] : [1] };
+  }
+  // место машины i встречного (w = -1) или попутного потока в секунду t: [s, вбок, скорость, скорость вбок]
+  flowAt(w, i, t, o) {
+    const Q = this.flow,
+      T_ = this.T,
+      L = T_.L,
+      k = i * 2 + (w > 0 ? 0 : 1),
+      a = mix_(k, 2) * 6.283,
+      LN = T_.free ? [-7.4, -2.5, 2.5, 7.4] : w > 0 ? [1.5 - HALF, 4.5 - HALF] : [HALF - 1.5, HALF - 4.5],
+      s0 = i * Q.st + (mix_(k, 1) - 0.5) * Q.st * 0.35 + w * Q.v * t + 5 * Math.sin(t * 0.13 + a),
+      s = ((s0 % L) + L) % L,
+      side = q => {
+        // время от времени перестраивается: в какую полосу, решает тоже номер машины
+        const P_ = 11 + mix_(k, 3) * 8,
+          u = (q + 900) / P_ + mix_(k, 4),
+          n = Math.floor(u),
+          l0 = LN[(mix_(k, n + 9) * LN.length) | 0],
+          l1 = LN[(mix_(k, n + 10) * LN.length) | 0],
+          m = clamp(((u - n) * P_) / 2.8, 0, 1);
+        let d = l0 + (l1 - l0) * m * m * (3 - 2 * m);
+        const at = s + w * Q.v * (q - t);
+        // трамплин впереди: объезжает заранее и возвращается после
+        for (const r of T_.ramps) {
+          let g = (((r.s + r.L / 2 - at) % L) + L * 1.5) % L - L / 2;
+          g = Math.abs(g) - r.L / 2;
+          if (g > 70) continue;
+          const alt = LN.reduce((b, x) => (Math.abs(x - r.d) > Math.abs(b - r.d) ? x : b), LN[0]),
+            e = clamp((70 - g) / 40, 0, 1),
+            c = clamp((r.w + 2.6 - Math.abs(d - r.d)) / 1.4, 0, 1);
+          d += (alt - d) * e * e * (3 - 2 * e) * c;
+        }
+        return d;
+      };
+    const d = side(t);
+    o[0] = s;
+    o[1] = d;
+    o[2] = w * Q.v + 0.65 * Math.cos(t * 0.13 + a);
+    o[3] = (side(t + 0.1) - d) * 10;
+    return o;
+  }
+  flowStep(dt, P) {
+    const Q = this.flow,
+      T_ = this.T,
+      L = T_.L,
+      t = Q.now(),
+      o = this.fo || (this.fo = [0, 0, 0, 0]);
+    this.flowTick = (this.flowTick || 0) + 1;
+    for (const w of Q.ways) {
+      const u = w * Q.v * t,
+        i0 = Math.ceil((P.s - 105 - u) / Q.st),
+        i1 = Math.floor((P.s + 340 - u) / Q.st);
+      for (let q = i0; q <= i1; q++) {
+        const i = ((q % Q.N) + Q.N) % Q.N,
+          id = i * 2 + (w > 0 ? 0 : 1),
+          s0 = i * Q.st;
+        // на решётке и сразу за ней на старте пусто
+        if (s0 < 150 || s0 > L - 60) continue;
+        let c = Q.on.get(id);
+        if (c?.wr) {
+          Q.on.delete(id);
+          Q.gone.set(id, t);
+          if (!c.rx) Q.out.push([id, ...c.b.v, c.b.w[1]]); // сбили у нас: у друзей она тоже отлетит
+          continue;
+        }
+        const g = Q.gone.get(id);
+        if (g != null && t - g < 45) continue;
+        this.flowAt(w, i, t, o);
+        if (!c) {
+          // сбитая возвращается в поток только там, где её появления не видно
+          const e = (((o[0] - P.s) % L) + L * 1.5) % L - L / 2;
+          if (g != null && Math.abs(e) < 260) continue;
+          Q.gone.delete(id);
+          const r = mix_(id, 5),
+            k = T_.free || T_.land ? kind(r) : r < 0.7 ? 'S' : r < 0.93 ? 'V' : 'B',
+            tax = !T_.land && k == 'S' && mix_(id, 6) < 0.24,
+            B = [0xc98a10, 0x2a6d8a, 0xb3261e];
+          c = { tr: 1, k, onc: w < 0, ni: id, s: 0, d: 0, ln: 0, off: 0, lo: 0, v: 0, tv: 0, lc: 99, fast: 1, col: tax ? 0xf2b20c : k == 'B' ? B[(mix_(id, 7) * 3) | 0] : COL[(mix_(id, 7) * COL.length) | 0], tax, ...KD[k], ghost: 0, alt: 0, yaw: 0, pas: 0, ph: 0, bk: 0 };
+          Q.on.set(id, c);
+          this.cars.push(c);
+        }
+        c.see = this.flowTick;
+        c.s = o[0];
+        c.off = c.lo = c.d = c.ln = o[1];
+        c.v = o[2];
+        c.ax = 0;
+        c.ph = (c.ph + (Math.abs(c.v) * dt) / 0.34) % 6.2832;
+        c.rpm = 1150 + (Math.abs(c.v) % 7.5) * 210 + Math.abs(c.v) * 45;
+        const e = Math.atan2(o[3], Math.abs(c.v));
+        if (T_.free) {
+          c.sw = e;
+          this.along(c);
+          c.y = T_.gy(c.x, c.z);
+        } else {
+          c.sw = e * w;
+          this.pose(c);
+        }
+      }
+    }
+    for (let n = this.cars.length - 1; n >= 0; n--) {
+      const c = this.cars[n];
+      if (c.ni == null || c.wr || c.see === this.flowTick) continue;
+      Q.on.delete(c.ni);
+      this.cars.splice(n, 1);
+    }
+  }
+  // друг сбил машину потока: у нас она отлетает так же
+  flowHit([id, vx, vy, vz, wy]) {
+    const Q = this.flow;
+    if (!Q || Q.gone.has(id)) return;
+    const c = Q.on.get(id);
+    Q.gone.set(id, Q.now());
+    if (!c || c.wr) return;
+    Q.on.delete(id);
+    c.rx = 1;
+    const b = this.wreck(c),
+      v = Math.hypot(vx, vz) || 1;
+    b.v[0] = vx;
+    b.v[1] = vy;
+    b.v[2] = vz;
+    b.w[1] = wy;
+    b.p[1] += 0.03;
+    this.hurt(c, c.x - (vx / v) * c.hl * 0.9, b.p[1], c.z - (vz / v) * c.hl * 0.9, Math.min(24, v), vx / v, vz / v);
+    (this.pend || (this.pend = [])).push(['far', c, c]);
+  }
   // поставить одну машину в нужное место: для проверок и снимков
   civ1(k, s, d = 0, col = COL[0]) {
     const c = { tr: 1, k, onc: false, s, off: d, lo: d, d, ln: d, v: 0, tv: 0, lc: 99, fast: 1, col, tax: false, ...KD[k], ghost: 0, alt: 0, yaw: 0, pas: 0, ph: 0, bk: 0, still: 1 };
@@ -1787,13 +1927,15 @@ export class Play {
     for (let n = this.cars.length - 1; n >= 0; n--) {
       const c = this.cars[n];
       if (c.wr) continue; // сбитые считает crash()
-      if (!c.still) this.drive(c, dt, P, riv);
-      if (!c.still) c.y = T_.gy(c.x, c.z);
+      if (!c.still && c.ni == null) {
+        this.drive(c, dt, P, riv);
+        c.y = T_.gy(c.x, c.z);
+      }
       const dx = c.x - P.x,
         dz = c.z - P.z,
         D = Math.hypot(dx, dz),
         a = dx * fx_ + dz * fz;
-      if (D > 345 || a < -115 || (c.gone && D > 70)) {
+      if (c.ni == null && (D > 345 || a < -115 || (c.gone && D > 70))) {
         this.cars.splice(n, 1);
         continue;
       }

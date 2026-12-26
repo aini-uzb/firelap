@@ -215,7 +215,7 @@ export function initPay(g) {
     b.onclick = send;
     const r = el('div', 'x-send');
     r.append(i, b);
-    box.replaceChildren(el('h3', '', 'Дать денег из своих'), w, s, r);
+    box.replaceChildren(el('h3', '', 'Дать денег'), w, s, r);
   }
   return {
     draw,

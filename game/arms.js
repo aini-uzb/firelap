@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
 import { glyphs } from './tile.js';
+import { Warn } from './warn.js';
 export const ARMS = [
   { n: 'Очередь', t: 'три выстрела вперёд, X бьёт веером назад', c: [2.6, 0.95, 0.1], h: '#ff9a1a' },
   { n: 'Таран', t: 'сносит машину, X катит широкое ядро назад', c: [2.9, 0.2, 0.85], h: '#ff2e7e' },
@@ -53,6 +54,8 @@ export class Arms {
     this.hk = hk;
     this.items = [];
     this.shots = [];
+    this.wn = new Warn(this);
+    this.threats = []; // что сейчас летит в тебя и точно попадёт: считает warn.js, показывают hud.js и main.js
     this.mines = [];
     this.waves = [];
     this.zones = [];
@@ -177,6 +180,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       this.drg.length =
         0;
     this.T.haz.length = 0;
+    this.wn.reset();
+    this.threats = [];
     for (const e of this.items) {
       e.off = 0;
       e.on = 9;
@@ -268,7 +273,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     } else c.arm.splice(j, 1);
     if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
     let z = null;
-    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: i * 0.13, c, k, tg, back });
+    // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
+    const soon = k < 3 && !c.me && tg?.me && Math.hypot(tg.x - c.x, tg.z - c.z) < 48 ? 0.26 : 0;
+    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: soon + i * 0.13, c, k, tg, back, soon });
+    else if (soon) this.q.push({ t: soon, c, k, tg, back, soon, vol: 1 });
     else if (k < 3) this.volley(c, k, tg, back);
     else if (k == 7) z = this.storm(c, back);
     else this.use(c, k, back, tg);
@@ -294,14 +302,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           .sort((a, b) => a[1] * (a[0] === tg ? 0 : a[0].me ? 0.6 : 1) - b[1] * (b[0] === tg ? 0 : b[0].me ? 0.6 : 1))
           .slice(0, 3)
           .map(q => q[0]);
+      const m = c.me || vis ? null : L.find(o => o.me),
+        soon = m && Math.hypot(m.x - c.x, m.z - c.z) < 60 ? 0.3 : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
         this.q.push({
-          t: i * 0.07,
+          t: soon + i * 0.07,
           c,
           k: 0,
           tg: L.length ? L[i % L.length] : null,
           back,
           vis,
+          soon: L.length && L[i % L.length] === m ? soon : 0,
           o: {
             vk: 11,
             hm: 1.7,
@@ -358,7 +369,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       return;
     }
     if (k == 13) {
-      this.beams.push({ c, t: 0, L: 1.15, back, vis, tk: 0, len: 80 });
+      this.beams.push({ c, t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, len: 80 }); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
       return;
     }
     if (k == 14) {
@@ -806,6 +817,11 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         hp: k == 1 ? 2 : 1,
         rx: new Map(),
       };
+    if (c.dmK) p_.dm = c.dmK; // у полиции очереди слабее: её много
+    if (this.qj) {
+      p_.qj = this.qj;
+      this.qj = null;
+    }
     this.shots.push(p_);
     return p_;
   }
@@ -1118,9 +1134,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       b.x = x0;
       b.z = z0;
       b.y = hk.y(c) + (b.back ? 1 : 0.7);
-      b.len = L;
-      b.tk -= dt;
-      const go = !b.vis && b.tk <= 0;
+      b.len = b.wl = L;
+      if (b.t >= 0) b.tk -= dt;
+      const go = !b.vis && b.t >= 0 && b.tk <= 0;
       if (go) {
         b.tk = 0.2;
         for (let q = 4; q < L; q += 5) hk.civBeam?.(x0 + sx * q, z0 + sz * q, 1.4, c);
@@ -1151,38 +1167,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (!d.tr.length) this.drg.splice(i, 1);
         continue;
       }
-      const l = locate(T_, d.x, d.z, d.s);
-      d.s = l.s;
-      d.ld = l.d;
-      const sx = Math.sin(d.h),
-        sz = Math.cos(d.h);
-      let b = null,
-        bg = 150;
-      for (const o of cars) {
-        if (o === d.c || d.did.has(o) || !free(o)) continue;
-        const dx = o.x - d.x,
-          dz = o.z - d.z,
-          D = Math.hypot(dx, dz) || 1;
-        if (D < bg && (dx * sx + dz * sz) / D > 0.25) {
-          bg = D;
-          b = o;
-        }
-      }
-      d.tg = b;
-      this.chase(d, b);
-      const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1),
-        // упреждение по скорости сближения: встречного иначе пролетает мимо
-        ld = b ? bg / Math.max(55, d.v - (b.vx || 0) * sx - (b.vz || 0) * sz) : 0,
-        w = see ? [b.x + (b.vx || 0) * ld, b.z + (b.vz || 0) * ld] : this.way(d, 24, b, F),
-        e = wrap(Math.atan2(w[0] - d.x, w[1] - d.z) - d.h);
-      const tr = (see && bg < 45 ? 7.5 : 5.2) * dt;
-      d.h += cl(e, -tr, tr);
-      d.v += ((b ? Math.max(d.vt, (b.speed || 0) + 58) : d.vt) - d.v) * Math.min(1, dt * 3.2);
-      d.x += Math.sin(d.h) * d.v * dt;
-      d.z += Math.cos(d.h) * d.v * dt;
-      const g = T_.gy ? T_.gy(d.x, d.z) + (T_.plat ? T_.plat(d.x, d.z) : 0) : groundY(frame(T_, d.s, F), d.ld),
-        yt = b && bg < 26 ? hk.y(b) + 0.9 : g + 2.1 + Math.sin(d.t * 5 + d.ph) * 0.7;
-      d.y += (yt - d.y) * Math.min(1, dt * 7);
+      const { b, bg } = this.drg1(d, dt, cars);
       // голова виляет, тело повторяет её путь: точки хвоста через каждые 0,55 м
       const sw = Math.sin(d.t * 8.5 + d.ph) * 1.15 * Math.min(1, d.t * 2) * (b && bg < 14 ? 0.25 : 1),
         hx = d.x + Math.cos(d.h) * sw,
@@ -1487,8 +1472,160 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
     }
   }
+  // шаг полёта дракона: ищет ближайшего по ходу и доворачивает. Тоже общий с предупреждением
+  drg1(d, dt, cars) {
+    const T_ = this.T,
+      hk = this.hk;
+    const l = locate(T_, d.x, d.z, d.s);
+    d.s = l.s;
+    d.ld = l.d;
+    const sx = Math.sin(d.h),
+      sz = Math.cos(d.h);
+    let b = null,
+      bg = 150;
+    for (const o of cars) {
+      if (o === d.c || d.did.has(o) || o.wr || o.out || o.hid || o.ghost > 0) continue;
+      const dx = o.x - d.x,
+        dz = o.z - d.z,
+        D = Math.hypot(dx, dz) || 1;
+      if (D < bg && (dx * sx + dz * sz) / D > 0.25) {
+        bg = D;
+        b = o;
+      }
+    }
+    d.tg = b;
+    this.chase(d, b);
+    const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1),
+      // упреждение по скорости сближения: встречного иначе пролетает мимо
+      ld = b ? bg / Math.max(55, d.v - (b.vx || 0) * sx - (b.vz || 0) * sz) : 0,
+      w = see ? [b.x + (b.vx || 0) * ld, b.z + (b.vz || 0) * ld] : this.way(d, 24, b, F),
+      e = wrap(Math.atan2(w[0] - d.x, w[1] - d.z) - d.h);
+    const tr = (see && bg < 45 ? 7.5 : 5.2) * dt;
+    d.h += cl(e, -tr, tr);
+    d.v += ((b ? Math.max(d.vt, (b.speed || 0) + 58) : d.vt) - d.v) * Math.min(1, dt * 3.2);
+    d.x += Math.sin(d.h) * d.v * dt;
+    d.z += Math.cos(d.h) * d.v * dt;
+    const g = T_.gy ? T_.gy(d.x, d.z) + (T_.plat ? T_.plat(d.x, d.z) : 0) : groundY(frame(T_, d.s, F), d.ld),
+      yt = b && bg < 26 ? hk.y(b) + 0.9 : g + 2.1 + Math.sin(d.t * 5 + d.ph) * 0.7;
+    d.y += (yt - d.y) * Math.min(1, dt * 7);
+    return { b, bg };
+  }
   boomFx(x, y, z, k, n = 1, c = null) {
     this.hk.pop?.(x, y, z, k, n, c);
+  }
+  // Один шаг полёта. Возвращает 0, пока летит, потом 'wall', машину, в которую попал, или 1, если просто кончился.
+  // Предупреждение (warn.js) гоняет через эту же функцию копию снаряда и копии машин, поэтому оно не врёт. sim: сколько снаряд уже летит
+  fly1(p, dt, cars, sim) {
+    const T_ = this.T,
+      hk = this.hk;
+    const D = DM[p.k];
+    p.l -= dt;
+    p.t0 = (p.t0 || 0) + dt;
+    let hx = null;
+    const tg = p.tg && !p.tg.wr && !p.tg.out && !(p.tg.ghost > 0) ? p.tg : null;
+    let ax, az;
+    const l = locate(T_, p.x, p.z, p.s);
+    p.s = l.s;
+    p.ld = l.d;
+    let rail = 0;
+    this.chase(p, tg);
+    const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
+      blk = tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1,
+      wy_ = !tg || dT > 70 || blk || p.bq || p.to || p.ov ? this.way(p, blk ? 18 : 26, tg, F) : null;
+    if (p.fr && !tg) {
+      p.fr = 0;
+      p.l = Math.min(p.l, 0.8);
+    }
+    if (p.fr && tg) {
+      const dx = tg.x - p.x,
+        dz = tg.z - p.z,
+        d = Math.hypot(dx, dz);
+      let g = ((((tg.s - p.s) * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L;
+      p.v += (Math.abs(tg.speed || 0) + 95 + Math.min(420, d * 0.3) - p.v) * Math.min(1, dt * 3);
+      if (d > 62 && g > 20 && !p.bq && !p.ov && !(p.to && p.tg_ < 70)) {
+        rail = 1;
+        const f = frame(T_, (((p.s + p.v * dt * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L, {}),
+          q = cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
+        p.x = f.x + f.tz * q;
+        p.z = f.z - f.tx * q;
+        p.s = f.s;
+        p.h = Math.atan2(f.tx, f.tz) + (p.back ? Math.PI : 0);
+      } else if (!p.win && d < 13) {
+        p.fr = 0;
+        p.tg = null;
+        p.l = 0.55;
+      }
+    }
+    if (p.fr && !rail && tg) {
+      let dx = tg.x - p.x,
+        dz = tg.z - p.z;
+      if ((p.bq || p.to) && !p.ov && wy_ && dx * dx + dz * dz > 1600) {
+        dx = wy_[0] - p.x;
+        dz = wy_[1] - p.z;
+      }
+      const d = Math.hypot(dx, dz) || 1,
+        o = p.win ? 0 : 5.6 * p.mz,
+        h = Math.atan2(dx + (dz / d) * o, dz - (dx / d) * o);
+      p.h += cl(wrap(h - p.h), -9 * dt, 9 * dt);
+    } else if (rail) {
+    } else if (tg) {
+      const dx = tg.x - p.x,
+        dz = tg.z - p.z,
+        d = Math.hypot(dx, dz),
+        tt = Math.min(0.6, d / Math.max(p.v, 1));
+      ax = tg.x + (tg.vx || 0) * tt;
+      az = tg.z + (tg.vz || 0) * tt;
+      if (!p.ov && (d > 70 || blk || ((p.bq || p.to) && d > 40))) {
+        const w = wy_ || this.way(p, 26, tg, F);
+        ax = w[0];
+        az = w[1];
+      }
+    } else if (wy_ && (p.k || p.t0 > 0.25)) {
+      ax = wy_[0];
+      az = wy_[1];
+    }
+    if (ax != null) {
+      const e = wrap(Math.atan2(ax - p.x, az - p.z) - p.h),
+        w =
+          D.h *
+          (p.hm || 1) *
+          (tg && tg.ds ? 0.7 : 1) * // в заносе увернуться легче
+          (tg && tg.me && !p.c?.me ? (p.c?.isNet ? 0.85 : AIM[hk.lvl?.() ?? 1]) : 1) *
+          Math.min(1, 0.35 + (p.t0 || 0) * (p.hm ? 2.2 : 4)) *
+          (p.bq || p.to || p.ov ? 1.9 : 1);
+      p.h += cl(e, -w * dt, w * dt);
+    }
+    const n = Math.max(1, Math.ceil((p.v * dt) / 2.2));
+    let dead = p.l <= 0;
+    for (let q = 0; q < n && !dead && !rail; q++) {
+      p.x += (Math.sin(p.h) * p.v * dt) / n;
+      p.z += (Math.cos(p.h) * p.v * dt) / n;
+      for (const c of cars) {
+        if (c === p.c || c.wr || c.out || c.hid || c.ghost > 0) continue;
+        if (p.fr && p.win && p.tg?.me && !p.c?.me && !c.me) continue; // точный выстрел по тебе обходит чужие машины
+        const dx = c.x - p.x,
+          dz = c.z - p.z,
+          a = Math.abs(this.hk.y(c) + 0.55 - p.y);
+        if (dx * dx + dz * dz < (p.rr || D.r) ** 2 && a < 2.3) {
+          hx = c;
+          dead = true;
+          break;
+        }
+      }
+      if (!dead && !p.ov && !(p.fr && p.win) && (sim ? !p.k && p.t0 - sim < 0.3 && hk.civAt?.(p.x, p.z, 0.7, p.y) : hk.civ?.(p))) {
+        dead = true;
+        hx = 'wall';
+      }
+      if (!dead && !p.ov && !(p.bq && tg) && !(p.fr && p.win) && T_.push && T_.push(p.x, p.z, 0.25, 0)) {
+        dead = true;
+        hx = 'wall';
+      }
+    }
+    const gy = (T_.gy ? T_.gy(p.x, p.z) + (T_.plat ? T_.plat(p.x, p.z) : 0) + (p.up || 0) : groundY(frame(T_, p.s, F), l.d)) + 0.72,
+      dY = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
+      ty = dY < 34 ? hk.y(tg) + 0.6 : p.ov ? gy + Math.min(24, (dY - 34) * 0.5) : gy; // напрямую: взлетает над домами и падает на цель
+    p.y += (ty - p.y) * Math.min(1, dt * 9);
+    return dead ? hx || 1 : 0;
   }
   update(dt, P, go) {
     if (!this.on) return;
@@ -1501,7 +1638,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if ((q.t -= dt) <= 0) {
         this.q.splice(i, 1);
         if (!q.c.wr) {
-          const p = this.launch(q.c, q.k, q.tg, q.back, q.vis);
+          this.qj = q.soon ? q : null; // тревога о выстреле и о самом снаряде одна и та же
+          const p = q.vol ? this.volley(q.c, q.k, q.tg, q.back) : this.launch(q.c, q.k, q.tg, q.back, q.vis);
+          this.qj = null;
           if (q.o) {
             const { dh, ...o } = q.o;
             Object.assign(p, o);
@@ -1601,118 +1740,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.shH = Math.max(0, (c.shH || 0) - dt * 2.6);
     }
     this.rest(dt, cars);
-    let warn = 0;
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const p = this.shots[i];
       if (!p) continue;
-      const D = DM[p.k];
-      p.l -= dt;
-      p.t0 = (p.t0 || 0) + dt;
-      let hx = null;
-      const tg = p.tg && !p.tg.wr && !p.tg.out && !(p.tg.ghost > 0) ? p.tg : null;
-      let ax, az;
-      const l = locate(T_, p.x, p.z, p.s);
-      p.s = l.s;
-      p.ld = l.d;
-      let rail = 0;
-      if (tg?.me && p.k) warn = Math.max(warn, 1 - Math.hypot(tg.x - p.x, tg.z - p.z) / 220);
-      this.chase(p, tg);
-      const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
-        blk = tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1,
-        wy_ = !tg || dT > 70 || blk || p.bq || p.to || p.ov ? this.way(p, blk ? 18 : 26, tg, F) : null;
-      if (p.fr && !tg) {
-        p.fr = 0;
-        p.l = Math.min(p.l, 0.8);
-      }
-      if (p.fr && tg) {
-        const dx = tg.x - p.x,
-          dz = tg.z - p.z,
-          d = Math.hypot(dx, dz);
-        let g = ((((tg.s - p.s) * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L;
-        p.v += (Math.abs(tg.speed || 0) + 95 + Math.min(420, d * 0.3) - p.v) * Math.min(1, dt * 3);
-        if (d > 62 && g > 20 && !p.bq && !p.ov && !(p.to && p.tg_ < 70)) {
-          rail = 1;
-          const f = frame(T_, (((p.s + p.v * dt * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L, {}),
-            q = cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
-          p.x = f.x + f.tz * q;
-          p.z = f.z - f.tx * q;
-          p.s = f.s;
-          p.h = Math.atan2(f.tx, f.tz) + (p.back ? Math.PI : 0);
-        } else if (!p.win && d < 13) {
-          p.fr = 0;
-          p.tg = null;
-          p.l = 0.55;
-        }
-      }
-      if (p.fr && !rail && tg) {
-        let dx = tg.x - p.x,
-          dz = tg.z - p.z;
-        if ((p.bq || p.to) && !p.ov && wy_ && dx * dx + dz * dz > 1600) {
-          dx = wy_[0] - p.x;
-          dz = wy_[1] - p.z;
-        }
-        const d = Math.hypot(dx, dz) || 1,
-          o = p.win ? 0 : 5.6 * p.mz,
-          h = Math.atan2(dx + (dz / d) * o, dz - (dx / d) * o);
-        p.h += cl(wrap(h - p.h), -9 * dt, 9 * dt);
-      } else if (rail) {
-      } else if (tg) {
-        const dx = tg.x - p.x,
-          dz = tg.z - p.z,
-          d = Math.hypot(dx, dz),
-          tt = Math.min(0.6, d / Math.max(p.v, 1));
-        ax = tg.x + (tg.vx || 0) * tt;
-        az = tg.z + (tg.vz || 0) * tt;
-        if (!p.ov && (d > 70 || blk || ((p.bq || p.to) && d > 40))) {
-          const w = wy_ || this.way(p, 26, tg, F);
-          ax = w[0];
-          az = w[1];
-        }
-      } else if (wy_ && (p.k || p.t0 > 0.25)) {
-        ax = wy_[0];
-        az = wy_[1];
-      }
-      if (ax != null) {
-        const e = wrap(Math.atan2(ax - p.x, az - p.z) - p.h),
-          w =
-            D.h *
-            (p.hm || 1) *
-            (tg && tg.ds ? 0.7 : 1) * // в заносе увернуться легче
-            (tg && tg.me && !p.c?.me ? (p.c?.isNet ? 0.85 : AIM[hk.lvl?.() ?? 1]) : 1) *
-            Math.min(1, 0.35 + (p.t0 || 0) * (p.hm ? 2.2 : 4)) *
-            (p.bq || p.to || p.ov ? 1.9 : 1);
-        p.h += cl(e, -w * dt, w * dt);
-      }
-      const n = Math.max(1, Math.ceil((p.v * dt) / 2.2));
-      let dead = p.l <= 0;
-      for (let q = 0; q < n && !dead && !rail; q++) {
-        p.x += (Math.sin(p.h) * p.v * dt) / n;
-        p.z += (Math.cos(p.h) * p.v * dt) / n;
-        for (const c of cars) {
-          if (c === p.c || c.wr || c.out || c.hid || c.ghost > 0) continue;
-          if (p.fr && p.win && p.tg?.me && !p.c?.me && !c.me) continue; // точный выстрел по тебе обходит чужие машины
-          const dx = c.x - p.x,
-            dz = c.z - p.z,
-            a = Math.abs(this.hk.y(c) + 0.55 - p.y);
-          if (dx * dx + dz * dz < (p.rr || D.r) ** 2 && a < 2.3) {
-            hx = c;
-            dead = true;
-            break;
-          }
-        }
-        if (!dead && !p.ov && !(p.fr && p.win) && hk.civ?.(p)) {
-          dead = true;
-          hx = 'wall';
-        }
-        if (!dead && !p.ov && !(p.bq && tg) && !(p.fr && p.win) && T_.push && T_.push(p.x, p.z, 0.25, 0)) {
-          dead = true;
-          hx = 'wall';
-        }
-      }
-      const gy = (T_.gy ? T_.gy(p.x, p.z) + (T_.plat ? T_.plat(p.x, p.z) : 0) + (p.up || 0) : groundY(frame(T_, p.s, F), l.d)) + 0.72,
-        dY = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
-        ty = dY < 34 ? hk.y(tg) + 0.6 : p.ov ? gy + Math.min(24, (dY - 34) * 0.5) : gy; // напрямую: взлетает над домами и падает на цель
-      p.y += (ty - p.y) * Math.min(1, dt * 9);
+      const r = this.fly1(p, dt, cars);
+      let dead = !!r,
+        hx = r === 1 ? null : r;
       // снаряд гасит чужой снаряд и подрывает мину
       if (!dead)
         for (const o of this.shots)
@@ -1736,7 +1769,20 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       p.tr.unshift([p.x, p.y, p.z]);
       if (p.tr.length > (p.k ? 12 : 7)) p.tr.pop();
       if (dead) {
-
+        // удар приходится в кузов, а не в воздух перед ним
+        if (hx && hx !== 'wall') {
+          const s = Math.sin(hx.yaw),
+            c = Math.cos(hx.yaw),
+            dx = p.x - hx.x,
+            dz = p.z - hx.z,
+            a = cl(dx * s + dz * c, -2.15, 2.15),
+            b = cl(dx * c - dz * s, -0.9, 0.9),
+            y = hk.y(hx);
+          p.x = hx.x + s * a + c * b;
+          p.z = hx.z + c * a - s * b;
+          p.y = cl(p.y, y + 0.35, y + 1.05);
+          if (p.tr[0]) p.tr[0] = [p.x, p.y, p.z];
+        }
         this.shots.splice(i, 1);
         this.boomFx(p.x, p.y, p.z, p.vk ?? p.k, hx ? 1 : 0.5);
         if (hx && hx !== 'wall') {
@@ -1745,7 +1791,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         } else hk.miss(p);
       }
     }
-    this.warn = warn;
+    this.threats = this.wn.step(dt, P, cars, go && !P.wr && !P.out);
     for (const e of this.items) if (e.on < 1) e.on += dt;
     for (let i = this.fly.length - 1; i >= 0; i--) if ((this.fly[i].l -= dt) <= 0) this.fly.splice(i, 1);
     this.lock = P.wr

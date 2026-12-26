@@ -1,0 +1,294 @@
+// Датчик «в тебя летит». Не гадает по расстоянию, а заранее проживает полёт: берёт копию снаряда и копии машин и гонит их
+// вперёд той же функцией, по которой снаряд летит на самом деле (arms.js, fly1 и drg1). Попадёт в тебя: предупреждает и знает,
+// через сколько секунд. Пролетит мимо, врежется в стену или в другого, упрётся в щит: молчит.
+import { frame, HALF } from './sim.js';
+
+const H = 1 / 30, // шаг предсказания, с
+  N = 66, // на сколько шагов вперёд смотрим: 2,2 секунды
+  NEAR = 1, // то, что лежит на дороге, тревожит только в последнюю секунду
+  LIM = 4, // не больше стольких полётов за кадр, остальные в следующем
+  cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+export const LOOK = N * H;
+
+export class Warn {
+  constructor(ar) {
+    this.A = ar;
+    this.list = []; // { x, z, k, t }: где сейчас, чем бьёт, через сколько секунд ударит
+    this.W = new Map(); // угроза → что о ней известно
+    this.G = new Map(); // машина → её путь на две секунды вперёд
+    this.at = 0;
+    this.v = 0;
+    this.acc = 0;
+  }
+  reset() {
+    this.W.clear();
+    this.G.clear();
+    this.list.length = 0;
+  }
+  // двойник машины: всё как у неё, но место берётся из предсказания
+  ghost(c) {
+    let o = this.G.get(c);
+    if (!o) {
+      o = { c: Object.create(c), L: Array.from({ length: N + 1 }, () => ({ x: 0, z: 0, s: 0, d: 0, vx: 0, vz: 0, f: {} })), at: -1 };
+      this.G.set(c, o);
+    }
+    if (o.at !== this.at) {
+      o.at = this.at;
+      this.road(c, o.L);
+    }
+    return o;
+  }
+  put(o, i) {
+    const g = o.c,
+      q = o.L[i];
+    g.x = q.x;
+    g.z = q.z;
+    g.s = q.s;
+    g.d = q.d;
+    g.f = q.f;
+    g.vx = q.vx;
+    g.vz = q.vz;
+  }
+  // куда приедет машина, если поедет как едет: по дороге, по срезке или прямо
+  road(c, L) {
+    const T = this.A.T,
+      f0 = frame(T, c.s, {}),
+      vx = c.vx || 0,
+      vz = c.vz || 0,
+      va = vx * f0.tx + vz * f0.tz,
+      vd = vx * f0.tz - vz * f0.tx,
+      ac = c === this.P ? this.acc : 0,
+      sp = Math.hypot(vx, vz),
+      cut = this.A.onCut(c.x, c.z),
+      free = !cut && Math.abs(c.d) > HALF + 3;
+    for (let i = 0; i <= N; i++) {
+      const t = i * H,
+        q = L[i],
+        u = Math.min(t, 0.6),
+        go = va * t + ac * u * (t - u / 2); // разгон держится недолго
+      if (cut) {
+        const b = cut.b,
+          p0 = b.pts[Math.min(b.n, Math.max(0, cut.k))],
+          s = vx * p0.t[0] + vz * p0.t[1] >= 0 ? 1 : -1,
+          k = cut.k + (s * sp * t) / b.st;
+        if (k >= 0 && k <= b.n) {
+          const j = Math.min(b.n - 1, Math.floor(k)),
+            m = k - j,
+            a = b.pts[j],
+            z = b.pts[j + 1];
+          q.x = a[0] + (z[0] - a[0]) * m + a.t[1] * cut.e;
+          q.z = a[1] + (z[1] - a[1]) * m - a.t[0] * cut.e;
+          q.s = (((b.s0 + (b.len * k) / b.n) % T.L) + T.L) % T.L;
+          frame(T, q.s, q.f);
+          q.d = (q.x - q.f.x) * q.f.tz - (q.z - q.f.z) * q.f.tx;
+          q.vx = a.t[0] * s * sp;
+          q.vz = a.t[1] * s * sp;
+          continue;
+        }
+        // срезка кончилась: дальше по большой дороге
+        const over = (s > 0 ? k - b.n : -k) * b.st;
+        q.s = (((s > 0 ? b.s0 + b.len + over : b.s0 - over) % T.L) + T.L) % T.L;
+        q.d = 0;
+        frame(T, q.s, q.f);
+        q.vx = q.f.tx * s * sp;
+        q.vz = q.f.tz * s * sp;
+      } else if (free) {
+        q.x = c.x + vx * t;
+        q.z = c.z + vz * t;
+        q.s = (((c.s + va * t) % T.L) + T.L) % T.L;
+        frame(T, q.s, q.f);
+        q.d = (q.x - q.f.x) * q.f.tz - (q.z - q.f.z) * q.f.tx;
+        q.vx = vx;
+        q.vz = vz;
+        continue;
+      } else {
+        q.s = (((c.s + go) % T.L) + T.L) % T.L;
+        q.d = cl(c.d + (vd * (1 - Math.exp(-2 * t))) / 2, -HALF - 3, HALF + 3); // вбок машина уходит недолго: водитель выравнивает
+        frame(T, q.s, q.f);
+        const v = va + ac * u,
+          w = vd * Math.exp(-2 * t);
+        q.vx = q.f.tx * v + q.f.tz * w;
+        q.vz = q.f.tz * v - q.f.tx * w;
+      }
+      q.x = q.f.x + q.f.tz * q.d;
+      q.z = q.f.z - q.f.tx * q.d;
+    }
+  }
+  // полёт снаряда вперёд: через сколько секунд ударит в тебя, или 0
+  shot(p, cars) {
+    const A = this.A,
+      me = this.ghost(this.P),
+      own = p.c && this.ghost(p.c),
+      // точный выстрел обходит чужие машины, остальным они могут помешать
+      all = p.fr && p.win && p.tg === this.P,
+      L = all ? [me] : cars.filter(c => !c.wr && !c.out && !c.hid).map(c => this.ghost(c)),
+      C = L.map(o => o.c),
+      q = { ...p, c: own?.c || p.c, tg: p.tg ? this.ghost(p.tg).c : null, tr: null, cv: null },
+      T_ = p.tg ? this.ghost(p.tg) : null,
+      t0 = (p.t0 || 0) + 1e-6;
+    for (let i = 1; i <= N; i++) {
+      for (const o of L) this.put(o, i);
+      if (T_) this.put(T_, i);
+      const r = A.fly1(q, H, C, t0);
+      if (r) return r === me.c ? i * H : 0;
+    }
+    return 0;
+  }
+  dragon(d, cars) {
+    const me = this.ghost(this.P),
+      L = cars.filter(c => !c.wr && !c.out && !c.hid).map(c => this.ghost(c)),
+      C = L.map(o => o.c),
+      q = { ...d, c: d.c && this.ghost(d.c).c, did: new Set([...d.did].map(c => this.ghost(c).c)), tr: null };
+    for (let i = 1; i <= N; i++) {
+      q.t += H;
+      if (q.t > q.L || q.did.size >= 4) return 0;
+      for (const o of L) this.put(o, i);
+      this.A.drg1(q, H, C);
+      for (const o of C) {
+        if (o === q.c || q.did.has(o) || o.ghost > 0) continue;
+        if ((o.x - q.x) ** 2 + (o.z - q.z) ** 2 > 13 || Math.abs(this.A.hk.y(o) + 0.9 - q.y) > 3) continue;
+        if (o === me.c) return i * H;
+        if (o.sh > 0) return 0;
+        q.did.add(o);
+      }
+    }
+    return 0;
+  }
+  // соперник-комета: догонит ли, пока горит
+  comet(c) {
+    const a = this.ghost(this.P).L,
+      b = this.ghost(c).L,
+      n = Math.min(N, Math.floor(c.com / H));
+    if (Math.abs(this.A.hk.y(c) - this.A.hk.y(this.P)) > 2) return 0;
+    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 28) return i * H;
+    return 0;
+  }
+  wave(w) {
+    const a = this.ghost(this.P).L,
+      b = this.ghost(w.c).L,
+      s = Math.sin(w.c.yaw),
+      k = Math.cos(w.c.yaw);
+    if (Math.abs(this.A.hk.y(this.P) - this.A.hk.y(w.c)) > 3.5) return 0;
+    for (let i = 1; i < 18; i++) {
+      const t = w.t + i * H;
+      if (t > 0.44) return 0;
+      const r = t < 0 ? 0 : w.R * Math.min(1, 1 - Math.pow(1 - Math.min(1, t / 0.42), 2.4)),
+        o = w.bk ? r : 0;
+      if (Math.hypot(a[i].x - b[i].x + s * o, a[i].z - b[i].z + k * o) < r) return i * H;
+    }
+    return 0;
+  }
+  // то, что лежит или вот-вот упадёт на дорогу: f(точка пути, время) отвечает, заденет ли
+  spot(f, lim = NEAR) {
+    const a = this.ghost(this.P).L,
+      n = Math.min(N, Math.round(lim / H));
+    for (let i = 1; i <= n; i++) if (f(a[i], i * H)) return i * H;
+    return 0;
+  }
+  step(dt, P, cars, on) {
+    const A = this.A,
+      W = this.W,
+      out = this.list,
+      hk = A.hk;
+    out.length = 0;
+    this.P = P;
+    this.at++;
+    // разгон и торможение твоей машины: от них зависит, где встретит снаряд
+    const v = Math.hypot(P.vx, P.vz);
+    if (dt > 0) this.acc += (cl((v - this.v) / dt, -30, 30) - this.acc) * Math.min(1, dt * 8);
+    this.v = v;
+    if (!on) {
+      if (W.size) W.clear();
+      return out;
+    }
+    let left = LIM;
+    // j угроза, как считать, номер способности. Ответ живёт до следующей проверки, время до удара тикает
+    const see = (j, k, x, z, f, now) => {
+      let w = W.get(j);
+      if (!w) W.set(j, (w = { t: 0, n: 0, m: 0, on: 0, a: 9 }));
+      w.see = this.at;
+      w.a += dt;
+      if (w.t) w.t = Math.max(0.001, w.t - dt);
+      if (now || (left > 0 && w.a > (w.t && w.t < 0.8 ? 0.04 : 0.08))) {
+        if (!now) left--;
+        w.a = 0;
+        const t = f();
+        // щит или фантом переживут удар: бояться нечего
+        const r = t && !((P.sh || 0) > t + 0.03) && !((P.ghost || 0) > t) ? t : 0;
+        if (r) {
+          w.t = r;
+          w.m = 0;
+          w.n++;
+          if (w.n > 1 || r < 0.4) w.on = 1; // два ответа подряд: точно в тебя
+        } else {
+          w.n = 0;
+          w.m++;
+          if (w.m > 1 || !w.on) w.on = w.t = 0;
+        }
+      }
+      if (w.on) out.push({ x, z, k, t: w.t, j });
+    };
+    const reach = (x, z, u) => (x - P.x) ** 2 + (z - P.z) ** 2 < u * u;
+    for (const p of A.shots) {
+      if (p.c === P || !reach(p.x, p.z, (Math.max(p.v, p.fr ? 520 : 0) + v) * N * H)) continue;
+      // не по тебе и летит прочь: не заденет
+      if (p.tg !== P && (P.x - p.x) * Math.sin(p.h) + (P.z - p.z) * Math.cos(p.h) < -4 && !p.fr) continue;
+      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars));
+    }
+    // ствол уже горит, снаряд вылетит через миг
+    for (const q of A.q)
+      if (q.soon && q.tg === P && !q.c.wr) {
+        const D = Math.hypot(P.x - q.c.x, P.z - q.c.z);
+        see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || Math.abs(hk.y(P) - hk.y(q.c)) > 2.6 ? 0 : Math.max(0, q.t) + Math.max(0.03, (D - 5) / 115)), 1);
+      }
+    for (const d of A.drg) if (d.c !== P && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
+    for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
+    // луч: пока накаляется, уже держит на прицеле
+    for (const b of A.beams)
+      if (b.c !== P && !b.c.wr && b.x != null && reach(b.c.x, b.c.z, 150))
+        see(b, 13, b.c.x, b.c.z, () => {
+          const s = Math.sin(b.h),
+            k = Math.cos(b.h),
+            x = P.x - b.x,
+            z = P.z - b.z,
+            t = Math.max(0.02, -b.t, b.tk),
+            f = x * s + z * k;
+          return f > 0 && f < b.wl + 1 && b.t + t < b.L && Math.abs(x * k - z * s) < 2.6 && Math.abs(hk.y(P) - hk.y(b.c)) < 2.8 ? t : 0;
+        }, 1);
+    for (const w of A.waves) if (w.c !== P && !w.did.has(P) && !w.c.wr && w.t < 0.44) see(w, 6, w.c.x, w.c.z, () => this.wave(w), 1);
+    const y = hk.y(P),
+      R = 30 + v * NEAR;
+    for (const m of A.mines) {
+      if ((m.c === P && m.own > 0) || !reach(m.x, m.z, R + 30) || Math.abs(y + 0.3 - m.y) > (m.fl ? 8 : 1.5)) continue;
+      see(m, 4, m.x, m.z, () =>
+        this.spot((q, t) => {
+          if (m.a > t || (m.fl && t > 0.7)) return false;
+          const f = m.fl ? t : 0,
+            dx = q.x - m.x - (m.vx || 0) * f,
+            dz = q.z - m.z - (m.vz || 0) * f,
+            l = Math.hypot(q.vx, q.vz) || 1,
+            a = cl((dx * q.vx + dz * q.vz) / l, -1.9, 1.9);
+          return (dx - (q.vx / l) * a) ** 2 + (dz - (q.vz / l) * a) ** 2 < 4.4;
+        }), 1);
+    }
+    for (const z of A.zones)
+      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - z.y) < 6) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r, z.t < 0 ? 1.6 : NEAR), 1);
+    for (const w of A.walls)
+      if (!(w.c === P && w.own > 0) && !w.did.has(P) && w.L >= 1e9 && reach(w.x, w.z, R) && Math.abs(y - w.y) < 2.6)
+        see(w, 14, w.x, w.z, () => this.spot((q, t) => w.t + t > 0.25 && Math.abs((q.x - w.x) * w.tx + (q.z - w.z) * w.tz) < 2.4 && Math.abs((q.x - w.x) * w.tz - (q.z - w.z) * w.tx) < w.w + 0.7), 1);
+    for (const z of A.holes) if (z.c !== P && z.on && !z.did.has(P) && reach(z.x, z.z, R + 20) && Math.abs(y - z.y) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => z.t + t < z.L && Math.hypot(q.x - z.x, q.z - z.z) < 4.6), 1);
+    for (const b of hk.belts?.() || []) {
+      if (b.hit || P.br || (P.alt || 0) > 0.5) continue;
+      const T = A.T,
+        g = ((((b.s - P.s) % T.L) + T.L * 1.5) % T.L) - T.L / 2;
+      if (g < 0 || g > R) continue;
+      const f = frame(T, b.s, (b.f_ ||= {})),
+        d = cl(P.d, b.d0, b.d1);
+      see(b, 4, f.x + f.tz * d, f.z - f.tx * d, () => this.spot(q => q.d > b.d0 - 0.75 && q.d < b.d1 + 0.75 && Math.abs(((((b.s - q.s) % T.L) + T.L * 1.5) % T.L) - T.L / 2) < 2.5), 1);
+    }
+    for (const [j, w] of W) if (w.see !== this.at) W.delete(j);
+    if (this.G.size > 24) this.G.clear(); // соперники сменились: старых двойников не держим
+    out.sort((a, b) => a.t - b.t);
+    return out;
+  }
+}

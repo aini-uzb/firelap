@@ -38,8 +38,8 @@
   if (part.includes('fit')) {
     // гараж: у каждой машины левая плашка кончается выше строки поиска
     window.requestAnimationFrame = raf; g.toMenu?.(); g.MENU.open('car'); await w(1500); const B = []; let mx = 0, top = 0;
-    for (const c of g.CARS.filter(c => !c.off)) { g.OPT.car = g.CARS.indexOf(c); g.setCur(null); g.MENU.cars(); await w(30); const p = document.querySelector('.x-page[data-p="car"] .x-wing.l .x-pane').getBoundingClientRect(); top = document.querySelector('.x-find').getBoundingClientRect().top; mx = Math.max(mx, p.bottom); if (p.bottom > top - 2) B.push(c.id + ' ' + Math.round(p.bottom - top)); }
-    yes('плашка машины не заходит под поиск', !B.length, B.join(', ')); say(`самый низ ${Math.round(mx)} из ${Math.round(top)}`);
+    for (const c of g.CARS.filter(c => !c.off)) { g.OPT.car = g.CARS.indexOf(c); g.setCur(null); g.MENU.cars(); await w(30); const p = document.querySelector('.x-page[data-p="car"] .g-id').getBoundingClientRect(); top = document.querySelector('.g-band .x-stats').getBoundingClientRect().top; mx = Math.max(mx, p.bottom); if (p.bottom > top - 2) B.push(c.id + ' ' + Math.round(p.bottom - top)); }
+    yes('имя и изюминка не заходят на полоски', !B.length, B.join(', ')); say(`самый низ ${Math.round(mx)} из ${Math.round(top)}`);
   }
   if (part.includes('look')) {
     // снимки: гараж, прыжок, дым, щит и готовый значок в гонке (check/shots/pk_*.png)

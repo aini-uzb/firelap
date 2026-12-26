@@ -4,6 +4,7 @@ import { dress, RIM2 } from './kit.js';
 import { CarView, CARS } from './car.js';
 import { el as D, key, seg, range, group, cl, rub } from './glass.js';
 import { BY } from './civ.js';
+import { keyPage, stop as keyStop, listening } from './keyui.js';
 export const DEF = {
   col: null,
   fin: -1,
@@ -522,7 +523,9 @@ export function initUI2(g) {
       ],
     ],
     ['Сохранение', []],
+    ['Клавиши', []],
   ];
+  const ORD = [0, 1, 2, 4, 5, 6, 3]; // где раздел стоит в списке: «Клавиши» сразу под «Управлением»
   // весь прогресс одной строкой: деньги, машины, обвес, задания, карьера, рекорды, настройки
   const pack = () => {
     const o = {};
@@ -622,6 +625,7 @@ export function initUI2(g) {
     dlg.querySelector('.x-key[aria-pressed=true]')?.focus();
   }
   function closeSets() {
+    keyStop();
     if (!dlg.hidden) g.snd.UIS.close();
     dlg.hidden = true;
     save();
@@ -640,11 +644,13 @@ export function initUI2(g) {
         sec = i;
         dlg.querySelector('.x-rows').scrollTop = 0;
         dset(2);
-      }, '', ['race', 'city', 'h', 'scr', 'snd', 'sav'][i]);
+      }, '', ['race', 'city', 'h', 'scr', 'snd', 'sav', 'keys'][i]);
       q.setAttribute('aria-pressed', i == sec);
+      q.style.order = ORD[i];
       l.append(q);
     });
     l.append(key('Готово', closeSets, 'main x-done'));
+    l.lastChild.style.order = 9;
     for (const [k, n, o, re] of SETS[sec][1]) {
       const w = D('div', 'x-row');
       if (k == '_in') {
@@ -708,6 +714,12 @@ export function initUI2(g) {
       r.append(w);
     }
     if (SETS[sec][0] == 'Сохранение') savUI(r);
+    else if (SETS[sec][0] == 'Клавиши')
+      keyPage(r, k => {
+        if (dlg.hidden) return;
+        dset();
+        if (k) dlg.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
+      });
     else
       r.append(
         key('Сбросить эту страницу', () => {
@@ -749,7 +761,7 @@ export function initUI2(g) {
   addEventListener(
     'keydown',
     e => {
-      if (e.code != 'Escape') return;
+      if (e.code != 'Escape' || listening()) return;
       if (!dlg.hidden) {
         e.stopImmediatePropagation();
         closeSets();

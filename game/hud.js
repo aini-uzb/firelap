@@ -2,6 +2,7 @@
 // Правила скорости: страница меняется только когда изменилось значение, движение только через transform,
 // рисунки (canvas) перерисовываются по ключу, пустой рисунок не трогается совсем.
 import { ARMS } from './arms.js';
+import { LOOK } from './warn.js';
 import { ICON, kindOf } from './perk.js';
 import { ART, GLYPH, mark as emblem, markURL, rgb } from './tile.js';
 import { FPS, FR, SZ } from './arm_map.js';
@@ -460,39 +461,28 @@ export class Hud {
     I.length = 0;
     let near = null;
     if (st == 'race' && AR?.on && !P.wr && !(P.ghost > 0) && !this.g.KC) {
-      const add = (x, z, k) => {
-        const dx = x - P.x,
-          dz = z - P.z,
-          D = Math.hypot(dx, dz);
-        if (D > 260) return;
-        const a = this.ang(dx, dz),
-          o = I.find(q => q.k === k && Math.abs(wrap(q.a - a)) < 0.4);
-        // рой летит кучей: одна плитка на всех, по ближнему
+      // список точный: в нём только то, что попадёт, и время до удара (warn.js)
+      for (const q of AR.threats) {
+        const dx = q.x - P.x,
+          dz = q.z - P.z,
+          a = this.ang(dx, dz),
+          o = I.find(w => w.k === q.k && Math.abs(wrap(w.a - a)) < 0.4);
+        // рой летит кучей: одна тревога на всех, по ближнему
         if (o) {
-          if (D < o.D) Object.assign(o, { D, a, w: Math.atan2(dx, dz) });
-          return;
+          if (q.t < o.t) Object.assign(o, { t: q.t, a, w: Math.atan2(dx, dz) });
+          continue;
         }
-        const w = { a, D, k, w: Math.atan2(dx, dz) };
+        const w = { a, t: q.t, k: q.k, w: Math.atan2(dx, dz) };
         I.push(w);
-        if (!near || D < near.D) near = w;
-      };
-      for (const p of AR.shots) if (p.tg === P && p.c !== P) add(p.x, p.z, p.vk ?? p.k);
-      for (const d of AR.drg || []) if (d.tg === P && d.c !== P) add(d.x, d.z, 15);
-      // комета: соперник сам несётся на тебя огнём
-      for (const c of this.g.riv) {
-        if (!(c.com > 0) || c.wr || c.out || c.hid) continue;
-        const dx = P.x - c.x,
-          dz = P.z - c.z,
-          D = Math.hypot(dx, dz) || 1;
-        if (D < 120 && dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) > D * 0.6) add(c.x, c.z, 12);
+        if (!near || q.t < near.t) near = w;
       }
     }
     const T_ = this.wt || (this.wt = []); // память: плитка появляется и гаснет плавно, угол не прыгает
     for (const q of I) {
       let m = T_.find(w => w.k === q.k && Math.abs(wrap(w.a - q.a)) < 1.2);
-      if (!m) T_.push((m = { k: q.k, a: q.a, o: 0, D: q.D, ph: 0 }));
+      if (!m) T_.push((m = { k: q.k, a: q.a, o: 0, t: q.t, ph: 0 }));
       m.a += wrap(q.a - m.a) * (1 - Math.exp(-dt * 14));
-      m.D = q.D;
+      m.t = q.t;
       m.w = q.w; // сторона в мире: по ней main.js кладёт дуги на дорогу
       m.on = 1;
     }
@@ -503,10 +493,11 @@ export class Hud {
         T_.splice(i, 1);
         continue;
       }
+      if (!m.on) m.t = Math.max(0, m.t - dt);
       m.on = 0;
-      m.n = cl(1 - m.D / 190, 0, 1); // сам снаряд на экране не показываем: по этому числу main.js красит корму красным
+      m.n = cl(1 - m.t / LOOK, 0, 1); // сам снаряд на экране не показываем: по этому числу main.js красит корму красным
     }
-    if (near) this.g.snd.warn(1 - near.D / 220, Math.sin(near.a)); // тревога нарастает сама
+    if (near) this.g.snd.warn(1 - near.t / LOOK, Math.sin(near.a)); // тревога нарастает сама
     this.danger(dt);
   }
   // тебя взяли на прицел: красные уголки сходятся к твоей машине, пока снаряд летит (сошлись, значит удар: щит или рывок сейчас),
@@ -1411,21 +1402,35 @@ export class Hud {
     set(this.tc, this.left != null ? this.left.toFixed(1).replace('.', ',') : this.g.fmt(this.g.lapT));
   }
 
-  // ---------- лента: кто кого чем сбил
-  kill(by, c, k) {
-    const e = mk('div', 'kl'),
-      nm = q => {
-        const s = mk('span', q === this.g.P ? 'me' : '', e, q === this.g.P ? 'Ты' : q.name);
-        return s;
+  // ---------- кто кого сбил. Всегда слева направо: целая машина того, кто сбил, чем, и перевёрнутая машина того, кого сбили.
+  // Зелёное: сбил ты. Красное: сбили тебя. Серое: соперники между собой
+  duel(by, c, k, par) {
+    const d = mk('span', 'duel', par),
+      pic = (q, w) => {
+        const e = q && this.g.face(q);
+        if (e) ((e.className = w), d.append(e));
+        return !!e;
       };
+    pic(by, 'a');
+    const i = mk('i', k != null && ARMS[k] ? 'w' : '', d);
+    if (k != null && ARMS[k]) mk('s', '', i).style.backgroundImage = `url(${markURL(k, ARMS[k].h)})`;
+    pic(c, 'z');
+    return d;
+  }
+  kill(by, c, k) {
+    const P = this.g.P,
+      my = by === P,
+      me = c === P,
+      e = mk('div', 'kl ' + (my ? 'my' : me ? 'die' : 'oth')),
+      nm = q => mk('b', '', e, q === P ? 'Ты' : q.name);
     nm(by);
-    if (k != null && ARMS[k]) mk('i', '', e).style.backgroundImage = `url(${markURL(k, ARMS[k].h)})`;
-    else mk('u', '', e);
+    this.duel(my || me ? by : null, my || me ? c : null, k, e);
     nm(c);
+    e.ms = my ? 3800 : me ? 6500 : 2300;
     this.g.feed(e);
   }
-  // «Тебя сбили» и «Сбил»: одна раскладка слева снизу
-  card(e, col, title, name, k, line) {
+  // «Ты сбил» слева снизу зелёным, «Тебя сбил» справа снизу красным. by и c: кто и кого, если это поединок
+  card(e, col, title, name, k, line, by, c) {
     e.style.setProperty('--fx', col);
     const [em, b, sm] = e.querySelectorAll(':scope > :is(em, b, small)');
     set(em, title);
@@ -1433,6 +1438,9 @@ export class Hud {
     cls(e, 'ic', k != null && ARMS[k]);
     if (k != null && ARMS[k]) e.style.setProperty('--ic', `url(${markURL(k, ARMS[k].h)})`);
     set(sm, line);
+    e.querySelector('.duel')?.remove();
+    cls(e, 'solo', !by);
+    if (by) this.duel(by, c, k, e);
   }
 }
 const pts = n => many(n, 'очко', 'очка', 'очков');

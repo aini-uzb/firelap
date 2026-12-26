@@ -29,7 +29,7 @@
       yes(`${i + 1}: на карточке имя, режим и награда`, left.includes(s.n) && left.includes(m.n) && pay.replace(/\D/g, '') == s.pay, left.slice(0, 80) + ' ' + pay); cut('карьера ' + (i + 1), $('menu'));
       $('xgo').click(); await w(20);
       is(`${i + 1}: заезд тот самый`, [g.st, g.M.id, g.U.tod.value.x.toFixed(3)], ['grid', m.id, ['0.940', '1.060', '0.022', '0.105'][s.tod]]);
-      const n = m.id == 'hunt' ? s.cops || 3 : m.n7; is(`${i + 1}: соперников`, g.riv.length, n);
+      const n = m.id == 'hunt' ? s.cops || (g.trk.gr ? [3, 3, 4, 4][s.lvl | 0] : 3) : m.n7; is(`${i + 1}: соперников`, g.riv.length, n);
       if (s.boss) is(`${i + 1}: босс на месте`, g.riv[0].name, s.boss);
       const c0 = g.CASH;
       if (k0 % 5 == 0 && i < last) { await win(0); is(`${i + 1}: без звёзд дальше не пускает`, [g.fin?.s, (get('career', {}))[i] ?? 0, g.UX.wayOpen(i + 1)], [0, 0, false]); yes(`${i + 1}: сказано, что нужна звезда`, $('over').textContent.includes('Нужна хотя бы одна звезда')); $('again').click(); await w(30); is(`${i + 1}: «Ещё раз» снова тот же заезд`, [g.st, g.M.id], ['grid', m.id]); }
