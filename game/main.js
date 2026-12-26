@@ -7557,8 +7557,14 @@ function ui() {
     try {
       c = sessionStorage.getItem('pk_join');
       h = sessionStorage.getItem('pk_host');
-      sessionStorage.removeItem('pk_join');
-      sessionStorage.removeItem('pk_host');
+      // игра вылетела посреди комнаты и открылась заново: тоже возвращаемся. Второй раз за две минуты сами не идём, вдруг падает из-за неё
+      const x = sessionStorage.getItem('pk_in'),
+        t = +sessionStorage.getItem('pk_inT') || 0;
+      if (!h && !c && /^[hj]\d{4}$/.test(x) && Date.now() - t > 12e4) {
+        x[0] == 'h' ? (h = x.slice(1)) : (c = x.slice(1));
+        sessionStorage.setItem('pk_inT', Date.now());
+      }
+      for (const k of ['pk_join', 'pk_host', 'pk_in']) sessionStorage.removeItem(k);
     } catch {}
     if (h || c) {
       tabTo('net');

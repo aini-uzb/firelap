@@ -23,6 +23,9 @@
       });
     }).then(p => { p.__ok = 1; return p; });
 
+  // «я в комнате»: запись снимается при любом выходе. Осталась после загрузки игры: значит, игра вылетела посреди комнаты и туда надо вернуться (main.js)
+  const mark = v => { try { v ? sessionStorage.setItem('pk_in', v) : sessionStorage.removeItem('pk_in'); } catch {} };
+
   class Room {
     constructor(peer, hub) {
       this.p = peer;
@@ -102,6 +105,7 @@
     async leave(now) {
       if (this.dead) return;
       this.dead = true;
+      if (cur === this) mark('');
       for (const c of this.C.values()) try { if (c.open) c.send({ bye: now === 2 ? 2 : 1 }); } catch {}
       const p = this.p;
       if (this.C.size && !now) await new Promise(q => setTimeout(q, 60));
@@ -137,6 +141,7 @@
       R.add(c);
     }
     cur = R;
+    mark((hub ? 'h' : 'j') + name.slice(-4));
     return R;
   }
   addEventListener('pagehide', () => cur?.leave(window.__again ? 2 : 1));
