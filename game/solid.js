@@ -38,19 +38,20 @@ export const KIND = {
   twig: { v: 6, w: 0.1, d: 0.8, m: 0.3, mt: 'wood', c: 0x7a5c3c, how: 'tree' },
   tree: { v: 13, w: 0.2, d: 1.5, m: 0.8, mt: 'wood', c: 0x6e5236, how: 'tree' },
   oak: { v: 21, w: 0.42, d: 2.6, m: 2.4, mt: 'wood', c: 0x5e4630, how: 'tree' },
-  // ---- ограда секциями по четыре метра. cut: на сколько кусков рвётся секция, brk: рассыпается на куски стены, досок, щитов
-  hedge: { a: 0.27, b: 2, h: 1.05, v: 7, w: 0.07, d: 0.3, m: 0.15, mt: 'leaf', c: 0x46602a, cut: 3 },
-  wood: { a: 0.12, b: 2, h: 1.42, v: 7.5, w: 0.05, d: 0.6, m: 0.1, mt: 'wood', c: 0x86603a, brk: 5 },
-  hoard: { a: 0.16, b: 2, h: 2.66, v: 9, w: 0.08, d: 0.9, m: 0.16, mt: 'sheet', c: 0x3f6f98, cut: 2 },
-  noise: { a: 0.25, b: 2, h: 4, v: 14, w: 0.24, d: 1.7, m: 0.7, mt: 'sheet', c: 0x515e58, brk: 4 },
-  wall: { a: 0.23, b: 2, h: 2.64, v: 14, w: 0.3, d: 2, m: 1.2, mt: 'brick', c: 0x8d5a42, brk: 13 },
-  guard: { a: 0.15, b: 2, h: 0.88, v: 16, w: 0.24, d: 1.6, m: 0.2, mt: 'iron', c: 0xb9bfc4 },
-  steel: { a: 0.16, b: 2, h: 1.2, v: 1e9, w: 0, d: 1, m: 0.4, mt: 'iron', c: 0xb9bfc4, how: 'hard' },
-  par: { a: 0.26, b: 2, h: 1.14, v: 1e9, w: 0, d: 1.2, m: 1.6, mt: 'conc', c: 0xd9cdb8, how: 'slab', mv: 0.3 },
-  block: { a: 0.27, b: 2, h: 1.07, v: 1e9, w: 0, d: 1.2, m: 1.4, mt: 'conc', c: 0xa9a59c, how: 'slab', mv: 1.2 },
-  stone: { a: 0.28, b: 2, h: 1.08, v: 17, w: 0.3, d: 2, m: 1.1, mt: 'conc', c: 0x8f887a, brk: 9 }, // сухая кладка из камня
-  conc: { a: 0.2, b: 2, h: 1.02, v: 1e9, w: 0, d: 1.2, m: 9, mt: 'conc', c: 0x8f8c86, how: 'hard' },
-  blk: { a: 0.28, b: 2, h: 1.1, v: 1e9, w: 0, d: 1.2, m: 1.4, mt: 'conc', c: 0xb9b6ae, s: 4, how: 'slab', mv: 0.45 },
+  // ---- ограда секциями по четыре метра. Держит любую машину на любой скорости: сквозь неё и над ней не проехать.
+  // mv: на сколько метров её может сдвинуть, ln: насколько наклонить (дальше край стоит уже там), fx: где лицо секции относительно её середины
+  hedge: { a: 0.27, b: 2, h: 1.05, v: 1e9, w: 0, d: 0.5, m: 0.9, mt: 'leaf', c: 0x46602a, how: 'slab', mv: 0.1, ln: 0.05, fx: -0.26 },
+  wood: { a: 0.16, b: 2, h: 1.02, v: 1e9, w: 0, d: 0.9, m: 0.9, mt: 'wood', c: 0x86603a, how: 'slab', mv: 0.2, ln: 0.14, fx: -0.13 },
+  hoard: { a: 0.16, b: 2, h: 2.4, v: 1e9, w: 0, d: 0.9, m: 0.9, mt: 'sheet', c: 0x3f6f98, how: 'slab', mv: 0.12, ln: 0.09, fx: 0.03 },
+  noise: { a: 0.25, b: 2, h: 4, v: 1e9, w: 0, d: 1.2, m: 1.6, mt: 'sheet', c: 0x515e58, how: 'slab', mv: 0.1, ln: 0.04, fx: -0.11 },
+  wall: { a: 0.23, b: 2, h: 2.64, v: 1e9, w: 0, d: 1.4, m: 2.4, mt: 'brick', c: 0x8d5a42, how: 'slab', mv: 0.06, ln: 0.02, fx: -0.08 },
+  guard: { a: 0.15, b: 2, h: 0.88, v: 1e9, w: 0, d: 1, m: 0.6, mt: 'iron', c: 0xb9bfc4, how: 'slab', mv: 0.3, ln: 0.2, fx: -0.088 },
+  steel: { a: 0.16, b: 2, h: 1.2, v: 1e9, w: 0, d: 1, m: 0.9, mt: 'iron', c: 0xb9bfc4, how: 'slab', mv: 0.1, ln: 0.08, fx: -0.03 },
+  par: { a: 0.26, b: 2, h: 1.14, v: 1e9, w: 0, d: 1.2, m: 1.6, mt: 'conc', c: 0xd9cdb8, how: 'slab', mv: 0.12, ln: 0.02, fx: -0.16 },
+  block: { a: 0.27, b: 2, h: 1.07, v: 1e9, w: 0, d: 1.2, m: 1.4, mt: 'conc', c: 0xa9a59c, how: 'slab', mv: 0.4, ln: 0.04, fx: -0.12 },
+  stone: { a: 0.28, b: 2, h: 1.08, v: 1e9, w: 0, d: 1.4, m: 1.8, mt: 'conc', c: 0x8f887a, how: 'slab', mv: 0.1, ln: 0.03, fx: -0.13 }, // сухая кладка из камня
+  conc: { a: 0.2, b: 2, h: 1.02, v: 1e9, w: 0, d: 1.2, m: 9, mt: 'conc', c: 0x8f8c86, how: 'slab', mv: 0.04, ln: 0.01, fx: -0.12 },
+  lux: { a: 0.2, b: 2, h: 1.28, v: 1e9, w: 0, d: 1.1, m: 1.6, mt: 'conc', c: 0x23252a, how: 'slab', mv: 0.07, ln: 0.03, fx: -0.15 }, // чёрный гранит, латунь и стекло: центр города и короткие пути
 };
 // урны, конусы, столы, коробки, заграждения, ящики, гидранты, щиты: их рисует play.js
 const PROP = [
@@ -73,7 +74,6 @@ export const TREE = [
   [0.48, 26, 8, 10],
 ];
 const C = 6,
-  OPEN = 2.3, // столько места нужно за оградой, чтобы машина могла туда вылететь
   key = (x, z) => Math.floor(x / C) * 8192 + Math.floor(z / C),
   cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   sm = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x)),
@@ -84,6 +84,7 @@ const C = 6,
     [0, -1.4, 0.95],
   ],
   _m = new T.Matrix4(),
+  _n = new T.Matrix4(),
   _q = new T.Quaternion(),
   _v = new T.Vector3(),
   _u = new T.Vector3(),
@@ -105,7 +106,7 @@ export class Solids {
     this.t = 0;
     this.n = 0; // сколько всего сломано за заезд
     this.ct = { p: 0, x: 0, z: 0, o: 0 };
-    this.B = new Bodies(hk.scene, { gnd: (x, z) => this.gnd(x, z), wall: (x, z, r) => this.wall(x, z, r) });
+    this.B = new Bodies(hk.scene, { gnd: (x, z) => this.gnd(x, z), wall: (x, z, r, y) => this.wall(x, z, r, y) });
     for (const s of W.solid || []) {
       const k = KIND[s.k],
         e = s.m.elements,
@@ -118,17 +119,20 @@ export class Solids {
     (PL.PL || []).forEach((L, t) => {
       for (const e of L) this.add({ k: PROP[t], e, x: e.x, y: e.y, z: e.z, c: Math.cos(e.a), n: Math.sin(e.a), a: PROP[t].a, b: PROP[t].b, h: PROP[t].h, st: 0 });
     });
-    // ограда: секции по индексу дороги, за ней место, куда можно вылететь
-    const F = W.fence;
-    this.E = F && { S: F.sec, R: F.room.map(r => this.funnel(r)) };
-    if (F)
-      F.sec.forEach((L, sd) =>
-        L.forEach((s, n) => {
-          const k = KIND[s.k],
-            e = s.m.elements;
-          Object.assign(s, { id: s.k, k, sd, n, x: e[12], y: e[13], z: e[14], a: k.a, b: k.b, h: k.h, st: 0, of: 0, ok: this.E.R[sd][s.i] > OPEN });
-        }),
-      );
+    // ограда: секции по индексу дороги (S), вдоль коротких путей (C: путь, сторона, номер), за ней место для обломков (R)
+    const F = W.fence,
+      sec = (s, sd, n, L) => {
+        const k = KIND[s.k],
+          e = s.m.elements,
+          l = Math.hypot(e[0], e[2]) || 1;
+        // ox, oz: наружу; fx: на сколько лицо секции ближе к дороге, чем её середина. Край для машины ровно там, где видно ограду
+        Object.assign(s, { id: s.k, k, sd, n, L, x: e[12], y: e[13], z: e[14], ox: e[0] / l, oz: e[2] / l, fx: s.fx ?? k.fx ?? 0, a: k.a, b: k.b, h: k.h, st: 0, of: 0 });
+      };
+    this.E = F && { S: F.sec, R: F.room, C: F.cut || [] };
+    if (F) {
+      F.sec.forEach((L, sd) => L.forEach((s, n) => sec(s, sd, n, L)));
+      for (const b of this.E.C) for (const L of b) L.forEach((s, n) => sec(s, 0, n, L));
+    }
     // деревья: те, до которых машина может доехать
     for (const t of W.trees || []) {
       const e = this.edge(t.x, t.z);
@@ -146,11 +150,7 @@ export class Solids {
     if (this.E) {
       trk.rim = (c, x, z, r) => this.rim(c, x, z, r);
       trk.rimR = (c, v) => this.rival(c, v);
-      trk.rimT = (x, z) => {
-        const e = this.edge(x, z),
-          p = e ? e.a - e.w - Math.max(this.E.R[e.sd][e.i], 0.2) - 1 : 0;
-        return p > 0 ? [e.nx, e.nz, Math.min(p, 2)] : null;
-      };
+      trk.fend = c => this.fend(c);
     }
   }
   // запасные сетки для всего, что ломается: их показывают видеокарте на загрузке
@@ -159,7 +159,6 @@ export class Solids {
     const L = new Set(),
       put = r => r && [r, ...(r.more || [])].forEach(([o]) => o.isInstancedMesh && L.add(o));
     for (const s of this.W.solid || []) if (KIND[s.k].how != 'hard') put(s.ref);
-    for (const S of this.E?.S || []) S.forEach(s => s.k.how != 'hard' && put(s.ref));
     for (const [o] of this.W.treeRefs?.() || []) L.add(o);
     for (const o of this.W.spare || []) L.add(o);
     // одна форма и одна краска: одна запасная сетка
@@ -184,17 +183,6 @@ export class Solids {
     return null;
   }
   // ---------- край трассы
-  // место за оградой у препятствия не обрывается, а плавно сходит на нет: машину отжимает к дороге
-  funnel(r) {
-    const n = r.length,
-      o = Float32Array.from(r),
-      k = this.T.ds * 0.2;
-    for (let p = 0; p < 2; p++) {
-      for (let i = 0; i < n; i++) o[i] = Math.min(o[i], o[(i + n - 1) % n] + k);
-      for (let i = n - 1; i >= 0; i--) o[i] = Math.min(o[i], o[(i + 1) % n] + k);
-    }
-    return o;
-  }
   // где точка относительно дороги: a от середины, w где край, i номер, sd сторона, nx nz к дороге
   edge(x, z, f) {
     const T_ = this.T,
@@ -202,7 +190,15 @@ export class Solids {
     if (T_.gr) {
       const G = T_.gr,
         e = G.loc(x, z);
-      if (e.a > 1e7) return null;
+      if (e.a > 1e7) {
+        // короткий путь ушёл далеко от главной дороги: край есть только у него
+        const q = G.locB(x, z);
+        if (!q.b || q.a > 1e7) return null;
+        o.a = 1e8;
+        o.i = o.w = o.sd = o.nx = o.nz = 0;
+        o.cut = q.a - q.b.w;
+        return o;
+      }
       const s = e.d > 0 ? -1 : 1;
       o.a = e.a;
       o.i = e.i;
@@ -251,11 +247,17 @@ export class Solids {
     return o;
   }
   // куда не залетают обломки: дома и всё, что стоит за оградой вплотную
-  wall(x, z, r) {
+  wall(x, z, r, y) {
     const e = this.edge(x, z);
-    if (!e || e.cut + r < 0) return null;
+    if (!e || e.a > 1e7 || e.cut + r < 0) return null;
+    // низко летящее отскакивает от ограды, а не проходит сквозь неё
+    const s = y != null && this.E && (e.cut < e.a - e.w ? null : this.E.S[e.sd][e.i >> 1]);
+    if (s && y < s.y + s.h) {
+      const q = (x - s.x) * s.ox + (z - s.z) * s.oz - s.fx - s.of + r * 0.5;
+      if (q > 0 && q < 0.8) return [-s.ox, -s.oz, q];
+    }
     const m = this.E ? this.E.R[e.sd][e.i] : 0,
-      p = e.a + r - (e.w + (m > OPEN ? m + 6 : m > 0.6 ? 1.2 : 0.1));
+      p = e.a + r - (e.w + (m > 2.3 ? m + 6 : m > 0.6 ? 1.2 : 0.1));
     return p > 0 ? [e.nx, e.nz, Math.min(p, 2)] : null;
   }
   // одна точка борта машины у края. null: здесь пусто; иначе [nx, nz, насколько зашёл]
@@ -265,38 +267,102 @@ export class Solids {
     if (!e) return T_.push ? T_.push(x, z, r, c.alt) : null;
     if (e.cut < 1e8 && e.cut < e.a - e.w) {
       // у срезки свой край
-      const p = T_.push(x, z, r, c.alt);
-      if (p && p[2] > 0.5) p[2] = 0.05;
-      return p;
+      const p = T_.push(x, z, r, c.alt),
+        s = p && this.cutAt(x, z);
+      return p ? this.hold(c, s, p[0], p[1], s ? p[2] - s.of : p[2]) : null;
     }
-    const pm = e.a + r - e.w,
-      s = this.E.S[e.sd][e.i >> 1],
-      room = this.E.R[e.sd][e.i],
-      { nx, nz } = e;
-    if (c.oS === e.sd + 1) {
-      // машина уже за оградой: назад она проходит легко, а дальше её мягко держит склон
-      if (s && !s.st && this.low(c, s)) {
-        const p = e.w + 0.25 - (e.a - r);
-        if (p > 0) {
-          if (this.strike(c, s, c.vx * nx + c.vz * nz, -nx, -nz, 1, p > 0.5)) return null;
-          return [-nx, -nz, p > 0.5 ? 0.05 : p];
-        }
-      }
-      const o = e.a + r - e.w - Math.max(room, 0.2);
-      if (o > 0) this.soft(c, nx, nz, o);
-      return o > 1.4 ? [nx, nz, Math.min(o - 1.4, 0.3)] : null;
-    }
-    if (pm <= 0) return null;
-    if (!s) return [nx, nz, pm > 0.5 ? 0.05 : pm];
-    if (s.st) return null;
-    if (!this.low(c, s)) return s.ok ? null : [nx, nz, Math.min(pm, 3)]; // пролетел выше
-    if (this.strike(c, s, -(c.vx * nx + c.vz * nz), nx, nz, 0, pm - s.of > 0.5)) return null;
-    const p = pm - s.of;
-    // за один шаг глубже ладони не войти: значит, борт въехал сбоку из соседней дыры, такого выталкиваем плавно
-    return p > 0 ? [nx, nz, p > 0.5 ? 0.05 : p] : null;
+    const s = this.E.S[e.sd][e.i >> 1];
+    if (!s) return e.a + r > e.w ? this.hold(c, null, e.nx, e.nz, e.a + r - e.w) : null; // стена дома, тоннеля
+    const p = (x - s.x) * s.ox + (z - s.z) * s.oz + r - s.fx + 0.02 - s.of;
+    return p > 0 ? this.hold(c, s, -s.ox, -s.oz, p) : null;
   }
-  low(c, s) {
-    return this.floor(c) < s.y + s.h - 0.1;
+  // край для сбитой машины и кувыркающегося кузова: ровно там, где видно ограду, стену дома или опору. [nx, nz, насколько зашла, секция]
+  bord(x, z, r, h) {
+    const T_ = this.T,
+      e = this.edge(x, z);
+    if (!e) return T_.push ? T_.push(x, z, r, h) : null;
+    if (e.cut < 1e8 && e.cut < e.a - e.w) {
+      const p = T_.push(x, z, r, h);
+      if (!p) return null;
+      const s = this.cutAt(x, z),
+        d = s ? p[2] - s.of : p[2];
+      return d > 0 ? [p[0], p[1], d, s] : null;
+    }
+    const s = this.E?.S[e.sd][e.i >> 1];
+    if (!s) return e.a + r > e.w ? [e.nx, e.nz, e.a + r - e.w, null] : null;
+    const p = (x - s.x) * s.ox + (z - s.z) * s.oz + r - s.fx - s.of;
+    return p > 0 ? [-s.ox, -s.oz, p, s] : null;
+  }
+  // секция ограды короткого пути рядом с точкой
+  cutAt(x, z) {
+    const G = this.T.gr,
+      q = G.locB(x, z),
+      L = q.b && this.E.C[G.BR.indexOf(q.b)]?.[q.e > 0 ? 0 : 1];
+    if (L) for (const s of L) if (q.u >= s.u0 - 0.1 && q.u < s.u1 + 0.1) return s;
+    return null;
+  }
+  // ограда держит. Колёса выше её верха: удара нет, наружу не пускает воздух (fend)
+  hold(c, s, nx, nz, p) {
+    if (s) {
+      if (this.floor(c) > s.y + s.h - 0.05) {
+        c.ovr = 1; // угол уже над оградой: дальше держит fend, даже если середина напротив соседней, более высокой секции
+        return null;
+      }
+      const vn = -(c.vx * nx + c.vz * nz);
+      if (vn > 5) this.strike(c, s, vn, -nx, -nz);
+      this.lq = s;
+    }
+    // за один шаг глубже ладони не войти: значит, борт опустился на ограду сверху, такого отжимаем плавно
+    return p > 0 ? [nx, nz, p > 0.55 ? 0.1 : p] : null;
+  }
+  // машина подпрыгнула выше ограды: чем ближе борт к краю, тем сильнее воздух разворачивает её вдоль дороги. Скорость не теряется, наружу не вылететь ни с какой высоты
+  fend(c) {
+    const T_ = this.T,
+      e = this.edge(c.x, c.z, T_.gr ? null : c.f);
+    if (!e) return;
+    let { nx, nz } = e,
+      o = e.a - e.w,
+      s = null;
+    if (e.cut < 1e8 && e.cut < o) {
+      const q = T_.gr.locB(c.x, c.z),
+        t = q.b.pts[q.k].t,
+        g = q.e > 0 ? -1 : 1;
+      o = e.cut;
+      nx = t[1] * g;
+      nz = -t[0] * g;
+      if (o > -9) s = this.cutAt(c.x, c.z);
+    } else if (o > -9) s = this.E.S[e.sd][e.i >> 1];
+    const fly = c.ovr;
+    c.ovr = 0;
+    if (o < -9 || (s && !fly && this.floor(c) < s.y + s.h - 0.05)) return;
+    // нос и углы повёрнутой машины достают до ограды раньше, чем борт
+    let ex = c.hw || 1.05;
+    if (c.hull) {
+      const S = Math.sin(c.yaw),
+        K = Math.cos(c.yaw);
+      for (const [a, b, r] of c.hull()) ex = Math.max(ex, r - (S * b + K * a) * nx - (K * b - S * a) * nz);
+    }
+    const q = -o - ex - 0.12, // сколько ещё свободно до борта
+      vo = -(c.vx * nx + c.vz * nz),
+      vm = q > 0 ? Math.sqrt(110 * q) : 0;
+    if (q < 0) {
+      const p = Math.min(-q, 0.25);
+      c.x += nx * p;
+      c.z += nz * p;
+    }
+    if (vo <= vm) return;
+    const v = Math.hypot(c.vx, c.vz),
+      tx = -nz,
+      tz = nx,
+      g = c.vx * tx + c.vz * tz < 0 ? -1 : 1,
+      vt = Math.sqrt(Math.max(0, v * v - vm * vm)) * 0.9985,
+      h0 = Math.atan2(c.vx, c.vz);
+    c.vx = tx * g * vt - nx * vm;
+    c.vz = tz * g * vt - nz * vm;
+    let a = Math.atan2(c.vx, c.vz) - h0;
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(a) < 1.4) c.yaw += a * 0.9;
+    c.r *= 0.98;
   }
   floor(c) {
     return (this.T.gy ? this.T.gy(c.x, c.z) : groundY(c.f, c.d)) + (c.alt || 0);
@@ -318,80 +384,23 @@ export class Solids {
       y = T_.y[e.i] + T_.bank[e.i] * d;
     return y + (h - y) * sm(e.w, e.w + 9, e.a);
   }
-  // удар в секцию ограды: сломалась она или нет
-  strike(c, s, vn, nx, nz, back, deep) {
-    const k = s.k,
-      sp = Math.hypot(c.vx, c.vz),
-      over = this.floor(c) - s.y,
-      up = over > 0.5 && s.h > 1.3;
-    let v = s.ok || back ? k.v : 1e9;
-    if (back) {
-      // снаружи ограда почти не держит: упёрся на полсекунды, и она ложится, а сквозь бетон машину просто пропускает
-      c.psh = (this.t - c.pst < 0.1 ? c.psh : 0) + 1 / 240;
-      c.pst = this.t;
-      if (v > 1e8 && c.psh > 0.5) return true;
-      if (v < 1e8) v = c.psh > 0.5 ? -1e9 : Math.min(v * 0.25, 1.8);
+  // удар в секцию: она сдвигается и наклоняется, соседние слабее, летят крошки, щепки, листья
+  strike(c, s, vn, dx, dz) {
+    if (s.bt > this.t) return;
+    s.bt = this.t + 0.22;
+    for (const [d, w] of [[0, 1], [-1, 0.5], [1, 0.5]]) {
+      const p = s.L[s.n + d];
+      if (p && Math.hypot(p.x - s.x, p.z - s.z) < 7) this.shove(p, vn * w, dx, dz, null);
     }
-    if (v < 1e8) {
-      if (up) v *= 0.6;
-      if (this.t < c.brT) v *= 0.4; // соседняя секция уже вылетела, эта держится на честном слове
-      if (deep) v = -1e9;
-    }
-    if (vn < v || sp < 0.5) {
-      if (k.how == 'slab' && vn > 6 && !s.sl) this.shove(s, vn, -nx, -nz, c);
-      this.lq = s;
-      if (s.tilt && vn > 7 && !(s.bt > this.t)) {
-        // сетка над бетоном: столбик гнётся наружу, соседние слабее
-        s.bt = this.t + 0.25;
-        for (const [d, w] of [[0, 1], [-1, 0.5], [1, 0.5]]) {
-          const p = this.E.S[s.sd][s.n + d];
-          if (!p?.tilt) continue;
-          p.tilt((p.ln = Math.min(0.62, (p.ln || 0) + (vn - 5) * 0.022 * w)));
-          if (!this.moved.includes(p)) this.moved.push(p);
-        }
-        this.ev.push({ t: 'net', q: s, c, sp, vn, x: s.x, y: s.y + 1.6, z: s.z });
-      }
-      return false;
-    }
-    c.brT = this.t + 0.7;
-    this.slow(c, k, nx, nz, 0, Math.max(vn, 0), sp, up ? 0.5 : back || deep ? 0.6 : 1);
-    this.brk(s, c, sp, Math.max(vn, 0), { nx: -nx, nz: -nz, over: up ? over : 0 });
-    return true;
+    const u = Math.min(1.8, Math.max(-1.8, (c.x - s.x) * -s.oz + (c.z - s.z) * s.ox));
+    this.ev.push({ t: 'shove', q: s, c, sp: Math.hypot(c.vx, c.vz), vn, x: s.x + s.ox * s.fx - s.oz * u, y: s.y + 0.4, z: s.z + s.oz * s.fx + s.ox * u, nx: -s.ox, nz: -s.oz });
   }
-  // склон за оградой: гасит скорость наружу и мягко толкает к дороге
-  soft(c, nx, nz, o) {
-    const dt = 1 / 240,
-      vo = -(c.vx * nx + c.vz * nz);
-    if (vo > 0) {
-      const k = Math.min(1, dt * (5 + o * 16));
-      c.vx += nx * vo * k;
-      c.vz += nz * vo * k;
-    }
-    const a = dt * (8 + 16 * Math.min(o, 1.4)) * Math.min(1, Math.hypot(c.vx, c.vz) / 6 + 0.25);
-    c.vx += nx * a;
-    c.vz += nz * a;
-    const sp = Math.hypot(c.vx, c.vz);
-    if (sp > 6) {
-      let e = Math.atan2(c.vx, c.vz) - c.yaw;
-      e = Math.atan2(Math.sin(e), Math.cos(e));
-      if (Math.abs(e) < 1.2) c.yaw += e * dt * 2.4;
-    }
-  }
-  // машина за оградой или на дороге
+  // машину всё-таки занесло за край (взрыв, стык): через полсекунды её пора вернуть на дорогу. Возвращает main.js
   side(c) {
-    if (!this.E) return;
-    const e = this.edge(c.x, c.z, this.T.gr ? null : c.f);
-    if (!e || e.cut < 0.5) c.oS = 0;
-    else if (e.a > e.w + 0.4 && this.E.R[e.sd][e.i] > 0.5) c.oS = e.sd + 1;
-    else if (e.a < e.w - 0.2) c.oS = 0;
-    if (!c.oS) return;
-    // снаружи машину понемногу доворачивает к дороге, если игрок сам не крутит руль
-    const sp = Math.hypot(c.vx, c.vz);
-    if (sp < 2 || Math.abs(c.steer) > 0.2) return;
-    const g = Math.sin(c.yaw) * e.nz - Math.cos(c.yaw) * e.nx < 0 ? -1 : 1;
-    let d = Math.atan2(e.nz * g + e.nx * 0.4, -e.nx * g + e.nz * 0.4) - c.yaw;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    if (Math.abs(d) < 1.5) c.yaw += (cl(d, -1, 1) * Math.min(1, sp / 8)) / 240;
+    if (!this.E || !c.me) return;
+    const e = this.edge(c.x, c.z, this.T.gr ? null : c.f),
+      o = e ? Math.min(e.a - e.w, e.cut) : 9;
+    c.lost = o > 1.2 ? (c.lost || 0) + 1 / 240 : 0;
   }
   // сколько скорости стоит удар и как разворачивает машину. bo: каким местом задели, вперёд или назад от середины
   slow(c, k, nx, nz, bo, vn, sp, f = 1) {
@@ -491,7 +500,9 @@ export class Solids {
             up = over > Math.max(0.7, q.h * 0.12) && q.h > 1.4;
           // по касательной столб и ствол тоже ломает: машина цепляет их всем боком
           const eff = vn + (K.how == 'pole' || K.how == 'tree' ? sp * 0.25 : 0);
-          if (eff >= K.v * (up ? 0.5 : 1) || K.v == 0) {
+          // машина упала на скамейку сверху или зажала её у самой ограды: давит, а не отскакивает сквозь край дороги
+          const jam = K.v > 0 && K.v < 1e8 && (p > 0.3 || this.pinch(c, bx, bz));
+          if (eff >= K.v * (up ? 0.5 : 1) || K.v == 0 || jam) {
             if (sp < 0.6) continue;
             this.slow(c, K, bx, bz, o, vn, sp, up ? 0.5 : 1);
             this.brk(q, c, sp, Math.max(vn, 0), { nx: -bx, nz: -bz, over: up ? over : 0 });
@@ -510,6 +521,11 @@ export class Solids {
         }
       }
     if (this.B.L.length) this.press(c, s, k, HU, cy, 1 / 240, 1);
+  }
+  // предмет толкает машину наружу, а там уже ограда
+  pinch(c, nx, nz) {
+    const e = this.edge(c.x, c.z, this.T.gr ? null : c.f);
+    return !!e && nx * e.nx + nz * e.nz < -0.3 && Math.min(e.a - e.w, e.cut) > -2.6;
   }
   // крона: листья летят, скорость почти не падает
   leaves(c, q, cy) {
@@ -557,15 +573,20 @@ export class Solids {
     }
     e.t = 0;
   }
-  // сдвинуть тяжёлое: бетонный блок, парапет
+  // сдвинуть и наклонить тяжёлое: ограда, бетонный блок
   shove(s, vn, dx, dz, c) {
-    if (s.sl || s.of >= s.k.mv - 0.02 || vn < 6) return;
-    s.sl = { v: Math.min(5, (vn - 4) * 0.28), dx, dz, y: 0, w: (rnd() - 0.5) * 0.12 };
-    s.px ??= 0;
-    s.pz ??= 0;
-    this.slide.push(s);
-    if (!this.moved.includes(s)) this.moved.push(s);
-    this.ev.push({ t: 'shove', q: s, c, sp: Math.hypot(c.vx, c.vz), vn, x: s.x - dx * 0.3, y: s.y + 0.4, z: s.z - dz * 0.3 });
+    const K = s.k,
+      full = s.of >= K.mv - 0.01;
+    if (vn < 5) return;
+    if (K.ln) s.lt = Math.min(K.ln, (s.lt || 0) + (vn - 4) * K.ln * 0.05);
+    if (!s.sl && !(full && (s.ln || 0) >= (s.lt || 0) - 1e-3)) {
+      s.sl = { v: Math.min(5, (vn - 4) * 0.28) * Math.min(1, 0.35 + K.mv * 1.6), dx, dz, w: s.i != null || s.u0 != null ? 0 : (rnd() - 0.5) * 0.12 };
+      s.px ??= 0;
+      s.pz ??= 0;
+      this.slide.push(s);
+      if (!this.moved.includes(s)) this.moved.push(s);
+    }
+    if (c) this.ev.push({ t: 'shove', q: s, c, sp: Math.hypot(c.vx, c.vz), vn, x: s.x - dx * 0.3, y: s.y + 0.4, z: s.z - dz * 0.3 });
   }
   // ---------- соперники: удары стоят им столько же, сколько игроку
   rivals(dt, L) {
@@ -600,12 +621,72 @@ export class Solids {
             this.brk(q, o, sp, Math.max(vn, 0), { nx: -bx, nz: -bz, over: 0 });
           }
       if (near) this.press(o, s, k, HU0, cy ?? this.floor(o), dt, 0);
-      if (o.isNet && this.E) {
-        // друг вылетел за ограду: и у нас эта секция лежит
-        const e = this.edge(o.x, o.z, this.T.gr ? null : o.f),
-          q = e && e.cut > 0 && e.a > e.w - 0.3 && this.E.S[e.sd][e.i >> 1];
-        if (q && !q.st && q.ok && this.low(o, q)) this.brk(q, o, Math.hypot(o.vx, o.vz), 9, { nx: -e.nx, nz: -e.nz, over: 0 });
-      }
+    }
+  }
+  // сбитая машина b (civphys.js) и всё, что стоит и лежит вокруг: слабое ломает, о крепкое бьётся сама
+  civ(b, dt) {
+    const c = b.px || (b.px = { hv: 0 }),
+      D = b.D,
+      s = Math.sin((c.yaw = b.yaw)),
+      k = Math.cos(c.yaw),
+      flat = Math.abs(b.R[4]) > 0.5 || Math.abs(b.R[5]) > 0.5 ? 1 : 0.7,
+      r = Math.min(D.hw, 1.05) * flat,
+      L = D.hl * Math.max(0.35, Math.hypot(b.R[2], b.R[8])) - r * 0.8,
+      HU = b.hu || (b.hu = [0, 1, 2, 3, 4].map(() => [0, 0, 0])),
+      n = D.hl > 4 ? 5 : 3;
+    HU.length = n;
+    for (let i = 0; i < n; i++) ((HU[i][1] = L * (1 - (2 * i) / (n - 1))), (HU[i][2] = r));
+    c.x = b.p[0];
+    c.z = b.p[2];
+    c.vx = b.v[0];
+    c.vz = b.v[2];
+    c.r = b.w[1];
+    c.hv = 0;
+    const ex = Math.abs(s) * D.hl + Math.abs(k) * D.hw,
+      ez = Math.abs(k) * D.hl + Math.abs(s) * D.hw,
+      i1 = Math.floor((c.x + ex) / C),
+      j0 = Math.floor((c.z - ez) / C),
+      j1 = Math.floor((c.z + ez) / C),
+      seen = this._s || (this._s = new Set());
+    seen.clear();
+    for (let i = Math.floor((c.x - ex) / C); i <= i1; i++)
+      for (let j = j0; j <= j1; j++)
+        for (const q of this.H.get(i * 8192 + j) || []) {
+          if (q.st || seen.has(q) || (q.e && (q.e.st || (q.e.ob && !this.OPT.obs)))) continue;
+          seen.add(q);
+          if (b.lo > q.y + q.h - 0.1 || b.hi < q.y || !this.touch(q, c.x - q.x, c.z - q.z, s, k, HU)) continue;
+          const { p, x: bx, z: bz, o } = this.ct,
+            K = q.k,
+            vn = -(c.vx * bx + c.vz * bz),
+            sp = Math.hypot(c.vx, c.vz),
+            f = Math.sqrt(b.m);
+          if (sp > 0.8 && (vn + (K.how == 'pole' || K.how == 'tree' ? sp * 0.25 : 0)) * f >= K.v) {
+            const w = Math.min(0.8, K.w / b.m);
+            b.v[0] *= 1 - w;
+            b.v[2] *= 1 - w;
+            if (o) b.w[1] += cl((bx * k - bz * s) * o * w * sp * 0.05, -1.5, 1.5);
+            this.brk(q, { vx: c.vx, vz: c.vz }, sp, Math.max(vn, 0), { nx: -bx, nz: -bz, over: 0 });
+          } else {
+            b.shift(bx * Math.min(p, 0.6) * 0.8, bz * Math.min(p, 0.6) * 0.8);
+            b.pin = 0.12;
+            if (vn > 0) {
+              b.touch(s * o - bx * r, -0.1, k * o - bz * r, bx, 0, bz, 0.12, 0.3, 0);
+              if (vn > 2.5) {
+                if (b.ev.length < 4) b.ev.push([c.x + s * o - bx * r, b.p[1], c.z + k * o - bz * r, vn, 1]);
+                this.bend(q, vn * f, -bx, -bz, null);
+              }
+            }
+          }
+        }
+    if (this.B.L.length) {
+      const x = (c.x = b.p[0]),
+        z = (c.z = b.p[2]),
+        vx = (c.vx = b.v[0]),
+        vz = (c.vz = b.v[2]);
+      this.press(c, s, k, HU, b.g, dt, 1);
+      if (c.x != x || c.z != z) b.shift(c.x - x, c.z - z);
+      b.v[0] = vx + (c.vx - vx) / b.m;
+      b.v[2] = vz + (c.vz - vz) / b.m;
     }
   }
   // цена удара для соперника: доля скорости и здоровье, как у игрока
@@ -623,26 +704,26 @@ export class Solids {
       g = c.d > 0 ? 1 : -1,
       nx = f.tz * g,
       nz = -f.tx * g;
-    if (!s || s.st || !this.low(c, s) || v < 3) return;
-    if (s.ok && v > s.k.v * 0.8) {
-      this.toll(c, s.k, c.v);
-      this.brk(s, c, c.v, v, { nx, nz, over: 0 });
-    } else if (s.k.how == 'slab') this.shove(s, v, nx, nz, c);
+    if (!s || v < 3 || this.floor(c) > s.y + s.h - 0.05) return;
+    if (v > 5) this.strike(c, s, v, nx, nz);
   }
-  // ---------- лежачее: столб, ствол, блок. Машина его толкает, а через тонкое подпрыгивает
+  // ---------- сбитое: столб, ствол, скамья, урна, конус. Твёрдое, сколько бы раз его ни ударили: тяжёлое держит удар,
+  // лёгкое отлетает, через тонкое машина подпрыгивает. Уснувшее просыпается
   press(c, s, k, HU, cy, dt, me) {
     const L = this.B.L;
     for (let i = L.length - 1; i >= 0; i--) {
       const b = L[i];
-      if (!b.big || b.hg || b.hold || b.t < 0.35) continue;
+      if (b.hg || b.hold || b.t < (b.big ? 0.35 : 0.22)) continue;
       const X = c.x - b.p.x,
         Z = c.z - b.p.z,
         R = b.R + 3.4;
       if (X * X + Z * Z > R * R) continue;
       // длинная ось тела: отрезок, который ищем кругами машины
-      const u = (b.ax0 ? _u.set(1, 0, 0) : _u.set(0, 1, 0)).applyQuaternion(b.q),
-        h0 = b.lo ?? -b.len / 2,
-        h1 = b.hi ?? b.len / 2,
+      const own = b.cr == null,
+        th = own ? b.th : b.cr,
+        u = (own ? (b.ax0 ? _u.set(1, 0, 0) : _u.set(0, 1, 0)) : _u.set(b.ax == 0 ? 1 : 0, b.ax == 1 ? 1 : 0, b.ax == 2 ? 1 : 0)).applyQuaternion(b.q),
+        h0 = own ? b.lo ?? -b.len / 2 : b.c0,
+        h1 = own ? b.hi ?? b.len / 2 : b.c1,
         ax = u.x,
         az = u.z,
         ll = ax * ax + az * az;
@@ -658,10 +739,10 @@ export class Solids {
           ex = dx - ax * t,
           ez = dz - az * t,
           l = Math.hypot(ex, ez) || 1e-3,
-          p = r + b.th - l;
+          p = r + th - l;
         if (p <= bp) continue;
         const y = b.p.y + u.y * t * b.sq;
-        if (y - b.th > cy + 1.35 || y + b.th < cy + 0.02) continue;
+        if (y - th > cy + 1.35 || y + th < cy + 0.02) continue;
         bp = p;
         bx = ex / l;
         bz = ez / l;
@@ -669,33 +750,40 @@ export class Solids {
         bo = o;
       }
       if (bp <= 0) continue;
-      const top = b.p.y + u.y * bt * b.sq + b.th - cy,
+      const top = b.p.y + u.y * bt * b.sq + th - cy,
         w = b.w,
         rx = ax * bt,
         rz = az * bt,
         rv = -((c.vx - (b.v.x + w.y * rz)) * bx + (c.vz - (b.v.z - w.y * rx)) * bz),
-        sp = Math.hypot(c.vx, c.vz);
-      if (top < 0.34 && b.th < 0.2) {
+        sp = Math.hypot(c.vx, c.vz),
+        m = b.m,
+        im = 1 / m;
+      if (top < 0.34 && th < 0.2) {
         // тонкое переезжаем: подбросило, а оно отъехало
         if (b.bt > this.t || sp < 3) continue;
         b.bt = this.t + 0.35;
         this.B.wake(b);
-        this.B.kick(b, _v.set(rx, 0, rz), c.vx * 0.12, 0.6, c.vz * 0.12);
-        if (me) c.hv += Math.min(1.1, 0.25 + sp * 0.018);
-        else if (!c.isNet) c.v *= 0.99;
+        this.B.kick(b, _v.set(rx, 0, rz), c.vx * (m < 0.05 ? 0.35 : 0.12), 0.6 + (m < 0.05 ? 1.2 * rnd() : 0), c.vz * (m < 0.05 ? 0.35 : 0.12));
+        if (me) c.hv += Math.min(1.1, 0.25 + sp * 0.018) * Math.min(1, m * 9);
+        else if (!c.isNet) c.v *= 1 - Math.min(0.01, m * 0.1);
         this.ev.push({ t: 'roll', b, q: b.src, c, sp, vn: 2, x: c.x, y: cy + 0.1, z: c.z });
         continue;
       }
-      const m = b.m,
-        im = 1 / m,
-        // конец лежачего легче сдвинуть, чем середину
-        K = 1 + im * (1 + (rx * bz - rz * bx) ** 2 * b.I[0]),
-        J = Math.max(0, rv) * (rv > 3 ? 1.15 : 1) / K;
+      const // конец лежачего легче сдвинуть, чем середину
+        K = 1 + im * (1 + (rx * bz - rz * bx) ** 2 * b.I[b.ax == 1 && !b.ax0 ? 0 : 1]),
+        J = (Math.max(0, rv) * (rv > 3 ? 1.15 : 1)) / K;
+      if (b.z && rv < 0.25 && bp < 0.02) continue; // просто стоит рядом
       this.B.wake(b);
       const q = 1 / (1 + m);
       b.p.x -= bx * bp * q * 0.8;
       b.p.z -= bz * bp * q * 0.8;
-      if (J > 0) this.B.kick(b, _v.set(rx, 0, rz), -bx * J * im, me ? 0.05 * J : 0.3, -bz * J * im);
+      if (J > 0) {
+        // лёгкое взлетает и уходит вбок, тяжёлое только сдвигается
+        const f = m < 0.2 && rv > 4 ? (1 - m * 5) * rv : 0,
+          g = f * (rnd() - 0.5) * 0.34;
+        this.B.kick(b, _v.set(rx, f ? -0.06 : 0, rz), -bx * J * im - bz * g, (me ? 0.05 * J : 0.3) + Math.min(5, f * (0.08 + 0.12 * rnd())), -bz * J * im + bx * g);
+        if (f) b.w.clampLength(0, 16);
+      }
       if (me) {
         c.x += bx * bp * (1 - q) * 0.8;
         c.z += bz * bp * (1 - q) * 0.8;
@@ -704,7 +792,7 @@ export class Solids {
         if (bo) c.r += cl((bx * k - bz * s) * bo * J * 0.04, -0.3, 0.3);
       } else if (!c.isNet && !(b.toll > this.t)) {
         b.toll = this.t + 0.6;
-        this.toll(c, { w: Math.min(0.4, m * 0.25), d: 0.6 + Math.min(1.6, m) }, sp);
+        this.toll(c, { w: Math.min(0.4, m * 0.25), d: Math.min(0.6 + Math.min(1.6, m), m * 8) }, sp);
       }
       if (rv > 3 && !(b.bt > this.t)) {
         b.bt = this.t + 0.3;
@@ -738,7 +826,7 @@ export class Solids {
       M = new T.Matrix4().copy(M).scale(_s.set(1, f, 1));
       M.elements[13] += over;
     }
-    return { M, y0: q.y0, a: q.a, b: q.b, h: q.h, com: k.how == 'pole' ? 0.52 : 0.45, pts: k.pt ? [[-q.a, 0, -q.b], [q.a, 0, q.b], [q.a, 0, -q.b], [-q.a, 0, q.b], ...k.pt] : null, refs, cx: k.cx, len: k.how == 'pole' ? q.h * f : 0.3, m: k.m, re: k.re ?? 0.28 };
+    return { M, y0: q.y0, a: q.a, b: q.b, h: q.h, com: k.how == 'pole' ? 0.52 : 0.45, pts: k.pt ? [[-q.a, 0, -q.b], [q.a, 0, q.b], [q.a, 0, -q.b], [-q.a, 0, q.b], ...k.pt] : null, refs, cx: k.cx, len: k.how == 'pole' ? q.h * f : undefined, m: k.m, re: k.re ?? 0.28 };
   }
   // c: кто сломал (vx, vz), sp: его скорость, vn: поперёк, o: направление, высота удара
   brk(q, c, sp, vn, o) {
@@ -774,7 +862,6 @@ export class Solids {
       for (const p of q.g.L) p.st = 1;
       if (!this.moved.includes(q.g.L[0])) this.moved.push(q.g.L[0]);
     }
-    if (q.i != null) return this.panel(q, c, sp, vn, o);
     const b = B.add({ ...this.body(q, o.over), src: q, big: K.big || K.how == 'pole', nw: !!q.g, mu: K.mt == 'rub' ? 0.5 : 0.55, hit: (b, v) => this.thud(b, v) });
     if (K.how != 'pole') {
       this.fling(b, vx * kk, vz * kk, sp, K.w > 0.2 ? 4 : 13, o);
@@ -854,80 +941,6 @@ export class Solids {
     };
     return b;
   }
-  // секция ограды: лёгкая вылетает целиком, стена рассыпается
-  panel(s, c, sp, vn, o) {
-    const K = s.k,
-      B = this.B,
-      e = s.m.elements,
-      open = this.W.fence.open;
-    open?.(s, 1);
-    const vx = c ? c.vx : 0,
-      vz = c ? c.vz : 0,
-      lx = e[8],
-      lz = e[10];
-    for (const p of s.lk || []) this.brk(p.q, c, sp, vn, o); // реклама на этой секции летит вместе с ней
-    // верх сбит, низ стоит: в прыжке задели только край
-    const top = o.over > 0.45 && !K.brk ? o.over / s.h : 0;
-    if (K.brk) {
-      // кирпич, доски, шумозащитный щит: каждый кусок сам по себе
-      for (const [m, j] of [s.ref, ...(s.ref.more || [])]) (m.setMatrixAt(j, _m.makeScale(0, 0, 0)), (m.instanceMatrix.needsUpdate = true));
-      const lump = (y, u, a, h, w, col, go, flat = s.id != 'wall') => {
-        const M = new T.Matrix4().copy(s.m),
-          S = new T.Matrix4().makeScale(a * 2, h, w * 2).setPosition(0, h / 2, 0),
-          k = 0.8 + rnd() * 0.35;
-        M.elements[12] += lx * u;
-        M.elements[13] += y;
-        M.elements[14] += lz * u;
-        const G = flat ? B.slab : B.lump,
-          id = G.put(_m.multiplyMatrices(M, S), new T.Color(col).multiplyScalar(k).getHex());
-        if (!go) return;
-        const b = B.add({ M, a, b: w, h, com: 0.5, m: 0.05, l: 5, re: 0.2, nw: s.ok, put: X => G.set(id, _m.multiplyMatrices(X, S)) }),
-          f = o.bang ? 0 : 0.25 + 0.5 * rnd(),
-          g = 2 + rnd() * 3 + (o.bang || 0) * 0.5;
-        b.v.set(vx * f + o.nx * g, 1 + rnd() * 2.6 + sp * 0.03, vz * f + o.nz * g);
-        b.w.set((rnd() - 0.5) * 9, (rnd() - 0.5) * 6, (rnd() - 0.5) * 9);
-      };
-      if (s.id == 'wood') {
-        for (const y of [0.38, 0.78, 1.15]) (lump(y, -1 - rnd() * 0.2, 0.03, 0.15, 0.8 + rnd() * 0.3, K.c, 1), lump(y, 1 + rnd() * 0.2, 0.03, 0.15, 0.8 + rnd() * 0.3, K.c, y != 0.78));
-        for (const u of [-1.6, 0.4]) (lump(0.35, u, 0.065, 1, 0.065, 0x64442a, 1), lump(0, u, 0.065, 0.2 + rnd() * 0.25, 0.065, 0x64442a, 0));
-      } else if (s.id == 'noise') {
-        for (let i = 0; i < 3; i++) lump(0.65 + i, (rnd() - 0.5) * 0.4, 0.06, 0.95, 1.9, [0x47534e, 0x515e58, 0x5f7078][i], 1);
-        lump(0.6, -1.95, 0.1, 3.2, 0.1, 0x4c545a, 1);
-        lump(0, 0, 0.25, 0.55, 2, 0x6f6c66, 0);
-      } else {
-        lump(0, 0, 0.23, 0.42, 2.02, 0x837c70, 0, 1);
-        for (const u of [-1.5, -0.4, 0.8, 1.6]) lump(0.4, u, 0.17, 0.12 + rnd() * 0.3, 0.25 + rnd() * 0.35, s.cl ?? K.c, 0);
-        for (let i = 0; i < K.brk; i++) lump(s.h * (0.2 + 0.72 * ((i * 0.618) % 1)), ((i * 0.37) % 1) * 3.6 - 1.8, 0.15, 0.28 + rnd() * 0.36, 0.22 + rnd() * 0.34, i % 5 ? (s.cl ?? K.c) : 0xb9af9e, 1);
-      }
-      return null;
-    }
-    const M = new T.Matrix4().copy(s.m);
-    if (top) {
-      M.scale(_s.set(1, 1 - top, 1));
-      M.elements[13] += o.over;
-    }
-    const refs = (s.body?.() || { refs: [s.ref, ...(s.ref.more || [])] }).refs,
-      n = K.cut || 1;
-    let b;
-    for (let i = 0; i < n; i++) {
-      // первый кусок потом ляжет на место секции в общей сетке, остальные живут в запасной
-      const Mi = new T.Matrix4().copy(M).scale(_s.set(1, 1, 1 / n)),
-        u = ((i + 0.5) / n - 0.5) * 4.06;
-      Mi.elements[12] += lx * u;
-      Mi.elements[13] += e[9] * u;
-      Mi.elements[14] += lz * u;
-      b = B.add({ M: Mi, a: s.a, b: s.b, h: s.h, com: 0.45, refs: i || top ? refs.map(([m]) => [m, -1]) : refs, m: K.m / n, src: s, l: 6, re: 0.2, mu: 0.6, nw: s.ok, hit: (b, v) => this.thud(b, v) });
-      const f = o.bang ? 0 : K.mt == 'leaf' ? 0.3 + rnd() * 0.25 : 0.5 + rnd() * 0.25,
-        p = o.bang || Math.min(9, vn * 0.35) * (0.7 + rnd() * 0.5),
-        w = Math.min(5, 1 + sp * 0.06) * (0.6 + rnd() * 0.7);
-      // верхом вперёд, наружу, и немного разворачивает
-      b.v.set(vx * f + o.nx * p, 1.2 + Math.min(3.4, sp * 0.05) * (0.6 + rnd() * 0.8) + (o.bang || 0) * 0.3, vz * f + o.nz * p);
-      b.w.set(o.nz * w, (rnd() - 0.5) * (n > 1 ? 6 : 2.4), -o.nx * w);
-    }
-    // верх сбит: низ остаётся стоять укороченным
-    if (top) for (const [m, j] of refs) if (m.isInstancedMesh && j >= 0) (m.setMatrixAt(j, _m.copy(s.m).scale(_s.set(1, top, 1))), (m.instanceMatrix.needsUpdate = true));
-    return b;
-  }
   // упало на землю: звук и пыль
   thud(b, v) {
     if (b.tt > this.t) return;
@@ -964,12 +977,9 @@ export class Solids {
         N = (this.T.N + 1) >> 1;
       for (let sd = 0; sd < 2; sd++)
         for (let p = -n; p <= n; p++) {
-          const s = this.E.S[sd][(i + p + N) % N];
-          if (!s || s.st) continue;
-          const dx = s.x - x,
-            dz = s.z - z,
-            d = Math.hypot(dx, dz) || 1;
-          if (d < R) put(s, d, dx, dz, s.ok ? 1 : 0);
+          const s = this.E.S[sd][(i + p + N) % N],
+            d = s ? Math.hypot(s.x - x, s.z - z) : 1e9;
+          if (d < R) this.shove(s, k * 26 * (1 - d / R), s.ox, s.oz, null);
         }
     }
     L.sort((a, b) => a[4] - b[4]);
@@ -1040,13 +1050,6 @@ export class Solids {
             const d = Math.hypot(p.x - x, p.z - z);
             if (!p.st && d < bd) ((bd = d), (q = p));
           }
-      if (!q && this.E) {
-        const e = this.edge(x, z);
-        for (const p of e ? [0, -1, 1] : []) {
-          const s = this.E.S[e.sd][(e.i >> 1) + p];
-          if (s && !s.st && Math.hypot(s.x - x, s.z - z) < bd) ((bd = Math.hypot(s.x - x, s.z - z)), (q = s));
-        }
-      }
       if (!q || q.k.v > 1e8) continue;
       const l = Math.hypot(vx, vz),
         e = this.edge(q.x, q.z);
@@ -1056,15 +1059,15 @@ export class Solids {
   // разбитая машина ударилась о край в точке x z со скоростью v
   wreck(x, z, vx, vz, v) {
     const e = this.E && this.edge(x, z),
-      s = e && e.cut > 0 && this.E.S[e.sd][e.i >> 1];
-    if (s && !s.st && s.ok && v > s.k.v * 0.7) this.brk(s, { vx, vz }, Math.hypot(vx, vz), v, { nx: -e.nx, nz: -e.nz, over: 0 });
+      s = e && (e.cut < e.a - e.w ? this.cutAt(x, z) : this.E.S[e.sd][e.i >> 1]);
+    if (s && v > 5) this.strike({ x, z, vx, vz }, s, v, s.ox, s.oz);
   }
   // разбитые машины и сбитый поток тоже валят то, во что влетели
   junk(L) {
     for (const o of L) {
-      const b = o.wr && o.wr.v ? o.wr : o.b && o.wr ? o.b : null,
-        vx = b ? b.v[0] : o.dead || o.sp ? o.vx : 0,
-        vz = b ? b.v[2] : o.dead || o.sp ? o.vz : 0,
+      const b = o.wr && o.wr.v ? o.wr : null, // сбитый поток считает civ()
+        vx = b ? b.v[0] : 0,
+        vz = b ? b.v[2] : 0,
         sp = Math.hypot(vx, vz);
       if (sp < 6 || o.hid || o.out) continue;
       const g = this.gnd(o.x, o.z);
@@ -1120,24 +1123,28 @@ export class Solids {
       if (o.isInstancedMesh) (o.setMatrixAt(j, _m), (o.instanceMatrix.needsUpdate = true));
       else o.visible = true;
   }
-  // блок ползёт и останавливается
+  // блок ползёт, секция ограды сдвигается и кренится наружу. Для машины край стоит там же, где видно
   creep(s, dt, i) {
     const e = s.sl,
-      K = s.k;
-    e.v -= 7 * dt;
+      K = s.k,
+      sec = s.ox != null;
+    e.v -= (sec ? 11 : 7) * dt;
+    if (s.lt) s.ln = Math.min(s.lt, (s.ln || 0) + dt * 2.6);
     if (e.v > 0 && s.of < K.mv) {
       const d = Math.min(e.v * dt, K.mv - s.of);
       s.of += d;
       s.px += e.dx * d;
       s.pz += e.dz * d;
       s.ry = (s.ry || 0) + e.w * d;
-      if (s.i == null) ((s.x += e.dx * d), (s.z += e.dz * d));
-      _m.makeRotationY(s.ry).multiply(new T.Matrix4().copy(s.m).setPosition(0, 0, 0)).setPosition(s.m.elements[12] + s.px, s.m.elements[13], s.m.elements[14] + s.pz);
-      for (const [o, j] of s.ref ? [s.ref, ...(s.ref.more || [])] : []) (o.setMatrixAt(j, _m), (o.instanceMatrix.needsUpdate = true));
-    } else {
+      if (!sec) ((s.x += e.dx * d), (s.z += e.dz * d));
+    } else if (!s.lt || s.ln >= s.lt - 1e-3) {
       s.sl = null;
       this.slide.splice(i, 1);
     }
+    _m.makeRotationY(s.ry || 0).multiply(_n.copy(s.m).setPosition(0, 0, 0));
+    if (s.ln) _m.multiply(_n.makeRotationZ(-s.ln));
+    _m.setPosition(s.m.elements[12] + s.px, s.m.elements[13], s.m.elements[14] + s.pz);
+    for (const [o, j] of s.ref ? [s.ref, ...(s.ref.more || [])] : []) if (o.isInstancedMesh) (o.setMatrixAt(j, _m), (o.instanceMatrix.needsUpdate = true));
   }
   draw(cam) {
     this.B.draw(cam);
@@ -1157,12 +1164,10 @@ export class Solids {
     for (const q of this.moved) {
       if (q.st) q.cb?.(0);
       q.st = 0;
-      q.lx = q.lz = q.of = q.px = q.pz = q.ry = 0;
+      q.lx = q.lz = q.of = q.px = q.pz = q.ry = q.ln = q.lt = 0;
       q.sl = null;
-      if (q.ln) q.tilt(((q.ln = 0), 0));
       if (q.t) this.W.treeHide?.(q.t, 0);
-      if (q.m && q.i == null) ((q.x = q.m.elements[12]), (q.z = q.m.elements[14]));
-      if (q.i != null) this.W.fence.open?.(q, 0);
+      if (q.m && q.ox == null) ((q.x = q.m.elements[12]), (q.z = q.m.elements[14]));
       if (q.g) {
         for (const r of q.g.refs) put(r, q.g.m);
         for (const p of q.g.L) p.st = 0;

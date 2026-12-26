@@ -533,14 +533,14 @@ export async function buildWorld(trk, A, Q) {
   {
     const x = ads.getContext('2d');
     const B = [
-      ['#f2f0ea', '#c3121c', 'NORDAL', '800 italic 176px'],
-      ['#0f3d2c', '#f0ead8', 'Вольтега', '700 170px'],
-      ['#c3121c', '#ffffff', 'ТРАКТ 95', '800 176px'],
-      ['#151617', '#f4f4f2', 'mirvent', '500 190px'],
-      ['#e9b10d', '#151515', 'ГРАВИЙ и К°', '800 140px'],
-      ['#f2f0ea', '#143a78', 'Астерия', '700 176px'],
+      ['#f2f0ea', '#c3121c', 'NORDVARR', '800 italic 176px'],
+      ['#0f3d2c', '#f0ead8', 'Voltega', '700 170px'],
+      ['#c3121c', '#ffffff', 'ROUTE 95', '800 176px'],
+      ['#151617', '#f4f4f2', 'MIRVENNE', '500 170px'],
+      ['#e9b10d', '#151515', 'KESSENDORF', '800 140px'],
+      ['#f2f0ea', '#143a78', 'Asteria', '700 176px'],
       ['#143a78', '#ffffff', 'SEVERNA', '800 italic 170px'],
-      ['#efeee9', '#151515', 'АПЕКС шины', '800 142px'],
+      ['#efeee9', '#151515', 'APEX TYRES', '800 142px'],
     ];
     B.forEach(([bg, fg, t, f], i) => {
       const X = (i % 2) * 1024,

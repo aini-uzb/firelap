@@ -6,7 +6,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { U, fx, LOW, RICH } from './gfx.js';
 import { props, bitMat } from './bits.js';
 import { RH, walk } from './grid.js';
-import { HALF, frame, groundY, clamp, rng, Tumble, locate } from './sim.js';
+import { HALF, frame, groundY, clamp, rng, locate } from './sim.js';
+import { Hull, Flat, Roll, meet, overlap, contact } from './civphys.js';
 const V3 = (x, y, z) => new T.Vector3(x, y, z),
   Y = V3(0, 1, 0),
   M = new T.Matrix4(),
@@ -16,7 +17,9 @@ const V3 = (x, y, z) => new T.Vector3(x, y, z),
   C = new T.Color(),
   F = {},
   M4b = new T.Matrix4(),
-  M4c = new T.Matrix4();
+  M4c = new T.Matrix4(),
+  FR = new T.Frustum(),
+  ball = new T.Sphere();
 const KD = {
   S: { hw: 0.98, hl: 2.35, m: 1, h: 1.46 },
   V: { hw: 1.03, hl: 2.6, m: 1.7, h: 2.1 },
@@ -79,13 +82,13 @@ function atlas_() {
         x.textBaseline = 'alphabetic';
         x.fillStyle = '#0c0d10';
         x.font = 'italic 800 150px ' + F;
-        x.fillText('НИТРО', o + 84, 240, 310);
+        x.fillText('NITRO', o + 84, 240, 310);
         x.font = 'italic 700 38px ' + F;
         x.fillStyle = P[0];
-        x.fillText(v ? 'ДВОЙНОЙ ЗАРЯД' : 'ЗАКИСЬ АЗОТА N₂O', o + 76, 288, 300);
+        x.fillText(v ? 'DOUBLE CHARGE' : 'NITROUS OXIDE N₂O', o + 76, 288, 300);
         x.fillStyle = '#f3f1ea';
         x.font = '700 30px ' + F;
-        x.fillText('60 бар   4,5 кг   партия 95', o + 56, 366, 320);
+        x.fillText('60 bar   4.5 kg   lot 95', o + 56, 366, 320);
         x.save();
         x.translate(o + 72, 66);
         x.rotate(Math.PI / 4);
@@ -102,7 +105,7 @@ function atlas_() {
         x.fillStyle = '#fff';
         x.textAlign = 'left';
         x.font = '700 26px ' + F;
-        x.fillText('Беречь от огня. Только для гонок', o + 114, 74, 300);
+        x.fillText('Keep away from fire. Racing use only', o + 114, 74, 300);
         // смотровое стекло со светящейся жидкостью
         const X = o + 446,
           Y = 56,
@@ -180,7 +183,7 @@ function atlas_() {
       }
       x.font = '800 34px ' + F;
       x.textAlign = 'center';
-      x.fillText('бар', 0, 66);
+      x.fillText('bar', 0, 66);
       x.font = '700 26px ' + F;
       [0, 20, 40, 60, 80].forEach((n, i) => {
         const a = 2.36 + i * 1.1775;
@@ -226,11 +229,11 @@ function atlas_() {
       x.textAlign = 'center';
       x.textBaseline = 'middle';
       x.fillStyle = '#7a4a05';
-      x.fillText('₽', 5, 13);
+      x.fillText('F', 5, 13); // монета FIRELAP
       x.fillStyle = '#fff0b4';
-      x.fillText('₽', -3, 5);
+      x.fillText('F', -3, 5);
       x.fillStyle = '#e8ae33';
-      x.fillText('₽', 0, 8);
+      x.fillText('F', 0, 8);
       x.restore();
       e.fillStyle = '#2a1a02';
       e.fillRect(260, 480, 256, 256);
@@ -261,9 +264,9 @@ function atlas_() {
       x.textAlign = 'left';
       x.textBaseline = 'alphabetic';
       x.font = 'italic 800 84px ' + F;
-      x.fillText('РЕМОНТ', 748, 640, 226);
+      x.fillText('REPAIR', 748, 640, 226);
       x.font = '700 34px ' + F;
-      x.fillText('кузов и подвеска', 750, 690, 220);
+      x.fillText('body and suspension', 750, 690, 220);
       e.fillStyle = '#04210f';
       e.fillRect(530, 480, 480, 320);
       [
@@ -398,6 +401,11 @@ export class Play {
     tx.layers.set(2);
     scene.add(tx);
     this.taxi = tx;
+    this.eP = new Flat();
+    this.eR = new Flat();
+    this.eT = new Roll();
+    this.nr = [];
+    this.wk = [];
     this.initProps(scene);
     this.initPick(scene);
     this.ev = [];
@@ -768,7 +776,7 @@ export class Play {
     }
     this.moved.length = 0;
     this.W.glaze?.();
-    for (const e of this.parked) e.off = 0;
+    for (const e of this.parked) ((e.off = 0), (e.car = null));
     for (const w of this.ped || []) w.on = 0;
     for (const e of this.pk) {
       e.off = (e.t == 0 || e.t == 3) && (!this.O.pk || (e.hd && this.O.pk < 2)) ? 1e9 : 0;
@@ -869,64 +877,387 @@ export class Play {
     c.speed = c.v;
     c.ty = f.ty * (c.onc ? -1 : 1);
   }
-  hit(c, nx, nz, rv, P, big) {
+  // ---------- тела. Пока машину не тронули, она едет по полосе; после удара это твёрдый предмет со своим весом (civphys.js)
+  get env() {
+    const T_ = this.T;
+    return (this.env_ ||= {
+      floor: (x, z, up) => (T_.free ? T_.gy(x, z) + T_.plat(x, z, up) : this.SO ? this.SO.gnd(x, z) : 0),
+      wall: (x, z, r, h) => this.SO?.bord(x, z, r, h) || null,
+      ceil: T_.gr?.ceil ? (x, z) => T_.gr.ceil(x, z) : null,
+      strike: (c, s, v, x, z) => this.SO?.strike(c, s, v, x, z),
+    });
+  }
+  // тело машины, которая ещё едет или стоит: каждый раз берём её место и скорость
+  body(c) {
+    if (c.wr) return c.b;
+    const b = (c.b ||= new Hull(this.env, c, KD[c.k])),
+      h = (c.yaw + 0) / 2;
+    b.p[0] = c.x;
+    b.p[1] = (c.y || 0) + b.cy;
+    b.p[2] = c.z;
+    b.v[0] = c.vx || 0;
+    b.v[1] = 0;
+    b.v[2] = c.vz || 0;
+    b.w.fill(0);
+    b.q[0] = b.q[2] = 0;
+    b.q[1] = Math.sin(h);
+    b.q[3] = Math.cos(h);
+    b.g = c.y || 0;
+    b.rot();
+    b.shape();
+    return b;
+  }
+  // с этого мгновения машина сбита
+  wreck(c) {
+    if (c.wr) return c.b.wake(), c.b;
+    const b = this.body(c);
+    c.wr = 1;
     c.dead = 1;
     c.still = 0;
-    if (this.T.free && !big && rv < 15) {
-      const k = 1 / Math.sqrt(c.m),
-        l = nx * Math.cos(c.yaw) - nz * Math.sin(c.yaw),
-        o = (P.x - c.x) * Math.sin(c.yaw) + (P.z - c.z) * Math.cos(c.yaw);
-      c.sp = 1;
-      c.vx -= nx * rv * 0.75 * k;
-      c.vz -= nz * rv * 0.75 * k;
-      c.w = clamp((c.w || 0) - l * Math.sign(o || 1) * Math.min(1, Math.abs(o) / 1.5) * rv * 0.22 * k, -4.5, 4.5);
-      return;
-    }
-    c.sp = 0;
-    c.wr = 1;
-    c.vx = P.vx * (big ? 1.02 : 0.86) - nx * (2 + rv * 0.1);
-    c.vz = P.vz * (big ? 1.02 : 0.86) - nz * (2 + rv * 0.1);
-    const l = this.R() < 0.5 ? 1 : -1;
-    c.b = new Tumble(this.T, c, Math.min(6.5, 1.6 + (rv * 0.1) / Math.sqrt(c.m)), [
-      (l * (1.4 + rv * 0.07)) / c.m,
-      ((this.R() - 0.5) * 2) / c.m,
-      ((this.R() - 0.5) * 3.4) / c.m,
-    ]);
+    c.onc = false;
     c.wt = 0;
+    b.z = 1;
+    b.wake();
+    return b;
+  }
+  // стоящая у обочины становится обычной машиной, чтобы её можно было ударить
+  park(e) {
+    return (e.car ||= { tr: 1, k: e.k, x: e.x, y: e.y, z: e.z, yaw: e.yaw, vx: 0, vz: 0, v: 0, speed: 0, s: 0, d: 99, col: e.c, ...KD[e.k], still: 1, ghost: 0, alt: 0, ph: 0, bk: 0, pas: 1, from: e });
+  }
+  unpark(c) {
+    if (!c.from || c.from.off) return;
+    c.from.off = 1;
+    this.cars.push(c);
+  }
+  // закрутило на льду или масле
+  spin(c, w) {
+    const b = this.wreck(c);
+    b.bk = 0.05;
+    b.w[1] += w;
   }
   // взрывная волна: q сила у машины от 0 до 1, k мощность
   fling(c, dx, dz, q, k) {
     const R = this.R,
+      was = c.wr,
+      b = this.wreck(c),
       m = Math.sqrt(c.m || 1),
       f = (k * (5 + 15 * q)) / m,
+      a = ((2.5 + 6.5 * q) * k) / m,
       s = () => (R() < 0.5 ? -1 : 1);
-    if (c.wr) {
+    this.unpark(c);
+    b.v[0] = b.v[0] * 0.9 + dx * f * (was ? 0.8 : 1);
+    b.v[2] = b.v[2] * 0.9 + dz * f * (was ? 0.8 : 1);
+    if (q < 0.2) {
+      b.v[1] += (k * 0.8) / m;
+      b.w[1] += (s() * (0.8 + R() * 1.6)) / m;
+      return;
+    }
+    b.v[1] = Math.max(b.v[1], 0) + Math.min(9.5, (k * (2.4 + 7 * q)) / m);
+    b.p[1] += 0.03;
+    b.w[0] += dz * a + (R() - 0.5) * 2;
+    b.w[1] += (s() * (1 + R() * 3)) / m;
+    b.w[2] -= dx * a - (R() - 0.5) * 2;
+  }
+  // видит ли её камера. Дальше 330 м машины не рисуются совсем
+  seen(c) {
+    const D = Math.hypot(c.x - this.cx, c.z - this.cz);
+    if (D > 330) return false;
+    ball.center.set(c.x, (c.wr ? c.b.p[1] : c.y || 0) + 0.3, c.z);
+    ball.radius = c.hl > 4 ? 7 : 3.6;
+    return FR.intersectsSphere(ball);
+  }
+  // удар о машину города: rv скорость сближения. Звук, искры, вмятины и очки разбирает main.js
+  bang(c, rv, ev) {
+    if (rv > 3.5 && !(c.ht > this.t)) {
+      ev.push(['hit', c, rv, contact.nx, contact.nz, c.tk || 0]);
+      c.tk = 1;
+      c.ht = this.t + 0.25;
+      c.rt = this.t + 0.3;
+    } else if (rv > 0.7 && !(c.rt > this.t)) {
+      c.rt = this.t + 0.2;
+      ev.push(['rub', c, rv, contact.nx, contact.nz]);
+    }
+  }
+  far(c, o, rv, ev) {
+    if (rv < 3 || c.ft > this.t) return;
+    c.ft = this.t + 0.3;
+    ev.push(['far', c, o]);
+  }
+  // ---------- шаг всех сбитых машин и их столкновения с игроком, соперниками, потоком и друг с другом
+  crash(dt, P, riv, ev, go, cam) {
+    const T_ = this.T,
+      SO = this.SO,
+      C = this.cars;
+    M4b.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    FR.setFromProjectionMatrix(M4b);
+    this.cx = cam.position.x;
+    this.cz = cam.position.z;
+    if (!SO) return;
+    const n = clamp(Math.ceil(dt * 240 - 0.01), 1, 14),
+      h = dt / n,
+      live = go && !P.wr && !(P.ghost > 0) && !(P.fan > 0) && !P.hid,
+      A = this.eP,
+      N = this.nr,
+      sp = Math.hypot(P.vx, P.vz);
+    N.length = 0;
+    if (live) {
+      const r = 8.5 + sp * dt;
+      for (const c of C) if (Math.abs(c.x - P.x) < r && Math.abs(c.z - P.z) < r) N.push(c);
+      for (const e of this.parked) if (!e.off && Math.abs(e.x - P.x) < r && Math.abs(e.z - P.z) < r) N.push(this.park(e));
+    }
+    const W = this.wk;
+    W.length = 0;
+    for (const c of C) if (c.wr && !c.b.z) W.push(c);
+    if (N.length || W.length) {
+      if (N.length) {
+        const pw = P.nosOn && sp > 38; // на нитро машина расшвыривает поток
+        A.set(P, P.x - P.vx * dt, P.z - P.vz * dt, SO.floor(P), 1.9 * Math.sqrt(P.ram || 1) * (pw ? 2.3 : 1), 0.5);
+        for (const c of N) if (!c.wr) this.body(c);
+      }
+      let hit = 0;
+      for (let k = 0; k < n; k++) {
+        if (N.length) {
+          A.shift(A.ux * h, A.uz * h);
+          for (const c of N) {
+            const b = c.b;
+            if (!c.wr) b.shift(b.v[0] * h, b.v[2] * h);
+            else if (!b.z) b.shape();
+            const dx = b.p[0] - A.p[0],
+              dz = b.p[2] - A.p[2],
+              r = 3.4 + c.hl;
+            if (dx * dx + dz * dz > r * r) continue;
+            // сел сверху: подбросило, крыша смялась
+            if (P.alt > 0.3 && P.va <= 0 && A.lo > b.lo + (b.hi - b.lo) * 0.42 && A.lo < b.hi + 0.1 && overlap(A.poly, b.poly)) {
+              const first = !c.stp;
+              c.stp = 1;
+              this.unpark(c);
+              this.wreck(c);
+              const v = Math.min(9, -P.va);
+              P.va = first ? 4.2 : 2.6;
+              P.alt += 0.02;
+              b.imp(A.p[0] - b.p[0], 0.4, A.p[2] - b.p[2], A.ux * 0.12, -1.2 - v * 0.5, A.uz * 0.12);
+              if (first) ev.push(['stomp', c, 8, 0, 1]);
+              else this.bang(c, 3, ev);
+              continue;
+            }
+            const m = A.m / (A.m + b.m);
+            if (c.wr) {
+              const z = b.z,
+                rv = meet(A, b, b.pin > 0 ? 0.95 : 1 - m, 0.17);
+              if (rv < 0) continue;
+              hit = 1;
+              if (z) {
+                if (rv > 0.35 || contact.d > 0.02) (b.wake(), W.push(c));
+                else b.v.fill(0), b.w.fill(0);
+              } else b.wake();
+              this.bang(c, rv, ev);
+            } else {
+              const ux = A.ux,
+                uz = A.uz,
+                ur = A.ur,
+                q = b.v[0],
+                w = b.v[2],
+                rv = meet(A, b, 1, 0.17);
+              if (rv < 0) continue;
+              hit = 1;
+              if (rv > (c.still ? 0.5 : 1.6)) {
+                // удар считаем уже по телу: у едущей машины скорость и так своя
+                this.unpark(c);
+                c.wr = 1;
+                c.dead = 1;
+                c.still = 0;
+                c.onc = false;
+                c.wt = 0;
+                b.z = 1;
+                b.wake();
+                W.push(c);
+              } else {
+                // чиркнули бортами: едет дальше, чуть отворачивает
+                b.v[0] = q;
+                b.v[2] = w;
+                b.w.fill(0);
+                A.ux = ux + (A.ux - ux) * 0.7;
+                A.uz = uz + (A.uz - uz) * 0.7;
+                A.ur = ur;
+                const l = contact.nx * Math.cos(c.yaw) - contact.nz * Math.sin(c.yaw);
+                if (c.lo != null) c.lo = clamp(c.off - Math.sign(l) * 0.8, -8.3, 8.3);
+                else c.sd = (c.sd || 0) - l * 0.1;
+              }
+              this.bang(c, rv, ev);
+            }
+          }
+        }
+        for (const c of W) c.b.step(h, k & 1);
+      }
+      if (hit) {
+        P.x = A.p[0];
+        P.z = A.p[2];
+        P.vx = A.ux;
+        P.vz = A.uz;
+        P.r = A.ur;
+      }
+    }
+    // друг с другом, с потоком и со стоящими у обочины
+    for (const c of W) c.b.shape();
+    for (let i = 0; i < W.length; i++) {
+      const c = W[i],
+        a = c.b;
+      if (a.z) continue;
+      const near = (o, r) => Math.abs(o.x - a.p[0]) < r && Math.abs(o.z - a.p[2]) < r;
+      for (const o of C) {
+        if (o === c || !near(o, 3 + c.hl + o.hl) || (o.wr && !o.b.z && W.indexOf(o) < i)) continue;
+        this.pair(c, o, ev);
+      }
+      for (const e of this.parked) if (!e.off && near(e, 6 + c.hl)) this.pair(c, this.park(e), ev);
+      if (!a.z) SO.civ(a, dt);
+    }
+    // едущая машина налетела на лежащую
+    for (const c of C)
+      if (!c.wr && c.v > 2)
+        for (const o of C) if (o.wr && o.b.z && Math.abs(o.x - c.x) < 6 + o.hl && Math.abs(o.z - c.z) < 6 + o.hl) this.pair(o, c, ev);
+    if (go) for (const o of riv) this.rival(o, dt, ev);
+    if (P.wr || riv.some(o => o.wr)) for (const o of [P, ...riv]) if (o.wr?.v && !o.hid) this.tumbler(o, ev);
+    // место, скорость и событие каждой сбитой; исчезает только та, которую не видно
+    let dead = 0;
+    for (let i = C.length - 1; i >= 0; i--) {
+      const c = C[i];
+      if (!c.wr) continue;
       const b = c.b;
-      b.v[0] += dx * f * 0.8;
-      b.v[2] += dz * f * 0.8;
-      b.v[1] += (k * (1.5 + 4.5 * q)) / m;
-      b.w[0] += (dz * q * 5) / m;
-      b.w[2] -= (dx * q * 5) / m;
-      b.w[1] += (R() - 0.5) * 4;
-      c.wt = Math.min(c.wt, 3);
-      return;
+      c.wt += dt;
+      if (!(b.p[0] === b.p[0] && b.p[1] === b.p[1] && b.v[0] === b.v[0])) {
+        C.splice(i, 1);
+        continue;
+      }
+      if (!b.z) c.lay = 0;
+      if (!c.lay) {
+        c.lay = b.z; // уснула: место запомнили, дальше считать нечего
+        c.x = b.p[0];
+        c.z = b.p[2];
+        c.y = b.g;
+        c.vx = b.v[0];
+        c.vz = b.v[2];
+        c.yaw = b.yaw;
+        const L = Math.abs(c.d) < 30 && c.s != null ? locate(T_, c.x, c.z, c.s) : locate(T_, c.x, c.z),
+          f = L.i ?? 0;
+        c.s = L.s;
+        c.d = Math.abs(L.d) > 30 || Math.hypot(c.x - T_.x[f], c.z - T_.z[f]) > 30 ? 99 : L.d;
+        c.speed = c.v = c.vx * T_.tx[f] + c.vz * T_.tz[f];
+        // сколько места занимает поперёк дороги: соперники объезжают
+        let e = 0;
+        for (let k = 0; k < b.poly.length; k += 2) e = Math.max(e, Math.abs((b.poly[k] - c.x) * T_.tz[f] - (b.poly[k + 1] - c.z) * T_.tx[f]));
+        c.ew = e;
+        if (b.ev.length) {
+          for (const e of b.ev) if (e[3] > 3 && !(c.tt > this.t)) ((c.tt = this.t + 0.09), ev.push(['tick', c, e]));
+          b.ev.length = 0;
+        }
+      } else {
+        c.vx = c.vz = c.v = c.speed = 0;
+      }
+      const D = Math.hypot(c.x - P.x, c.z - P.z);
+      if (D > 330 || (D > 130 && c.wt > 3 && !this.seen(c))) C.splice(i, 1);
+      else dead++;
     }
-    c.dead = 1;
-    c.still = 0;
-    c.vx = (c.vx || 0) * 0.9 + dx * f;
-    c.vz = (c.vz || 0) * 0.9 + dz * f;
-    if (q < 0.2 && this.T.free) {
-      c.sp = 1;
-      c.w = (c.w || 0) + s() * (0.8 + R() * 1.6);
-      return;
+    // слишком много: уходят самые дальние из невидимых
+    if (dead > (LOW ? 12 : 22)) {
+      let w = null,
+        bd = 26;
+      for (const c of C) {
+        if (!c.wr) continue;
+        const D = Math.hypot(c.x - P.x, c.z - P.z);
+        if (D > bd && !this.seen(c)) ((bd = D), (w = c));
+      }
+      if (w) C.splice(C.indexOf(w), 1);
     }
-    c.sp = 0;
-    c.wr = 1;
-    c.wt = 0;
-    c.b = new Tumble(this.T, c, Math.min(9.5, (k * (2.4 + 7 * q)) / m), [0, 0, (s() * (1 + R() * 3)) / m]);
-    const a = ((2.5 + 6.5 * q) * k) / m;
-    c.b.w[0] += dz * a + (R() - 0.5) * 2;
-    c.b.w[2] -= dx * a - (R() - 0.5) * 2;
+  }
+  // сбитая c и любая другая o
+  pair(c, o, ev) {
+    const a = c.b,
+      b = this.body(o),
+      R = c.hl + o.hl + 1,
+      dx = a.p[0] - b.p[0],
+      dz = a.p[2] - b.p[2];
+    if (dx * dx + dz * dz > R * R) return;
+    const z = o.wr && b.z,
+      za = a.z,
+      rv = meet(a, b, a.pin > 0 ? 0.1 : z || !o.wr ? 0.7 : b.m / (a.m + b.m), 0.05);
+    if (rv < 0) return;
+    if (za) (rv > 0.5 || contact.d > 0.05) ? a.wake() : (a.v.fill(0), a.w.fill(0));
+    if (o.wr) {
+      if (z) rv > 0.5 || contact.d > 0.05 ? b.wake() : (b.v.fill(0), b.w.fill(0));
+    } else if (rv > 1) {
+      this.unpark(o);
+      o.wr = 1;
+      o.dead = 1;
+      o.still = 0;
+      o.onc = false;
+      o.wt = 0;
+      b.z = 1;
+      b.wake();
+    }
+    this.far(rv > 4 ? c : o, o, rv, ev);
+  }
+  // соперник едет по рельсам: удар стоит ему скорости, а сбитое он расталкивает и не застревает
+  rival(o, dt, ev) {
+    if (o.wr || o.out || o.hid || o.ghost > 0 || o.fan > 0) return;
+    let E = null;
+    for (const c of this.cars) {
+      const r = c.hl + 3.6;
+      if (Math.abs(c.x - o.x) > r || Math.abs(c.z - o.z) > r || c.thru > this.t) continue;
+      if (!E) E = this.eR.set(o, o.x, o.z, this.SO.floor(o), 2.2 * Math.sqrt(o.rd?.ram || 1), 0.4);
+      const b = this.body(c),
+        x0 = E.ux,
+        z0 = E.uz,
+        rv = meet(E, b, 0, 0.12);
+      if (rv < 0) continue;
+      if (c.wr) b.wake();
+      else if (rv > 1.2) this.wreck(c), c.b.imp(0, 0, 0, -contact.nx * rv * 1.2, 0.3, -contact.nz * rv * 1.2);
+      else continue;
+      const s = Math.sin(o.yaw),
+        k = Math.cos(o.yaw),
+        ax = E.ux - x0,
+        az = E.uz - z0;
+      if (!o.isNet) {
+        o.push(Math.max(ax * s + az * k, -0.45 * Math.max(0, o.v)) * 0.6, clamp((ax * k - az * s) * 0.35, -3, 3), clamp((E.ur - E.r0) * 0.25, -0.5, 0.5));
+        // упёрся: сбитую отжимает вбок, потом соперник её просто не замечает
+        if (o.v < 9) {
+          c.stk = (c.stk || 0) + dt;
+          const u = (b.p[0] - o.x) * k - (b.p[2] - o.z) * s,
+            g = Math.abs(o.d) > 3 ? -Math.sign(o.d) : u < 0 ? -1 : 1,
+            f = 26 * dt;
+          b.v[0] += k * g * f;
+          b.v[2] -= s * g * f;
+          if (c.stk > 1.1) {
+            c.stk = 0;
+            c.thru = this.t + 2.2;
+          }
+        } else c.stk = 0;
+      }
+      this.far(c, o, Math.max(rv, 3), ev);
+    }
+  }
+  // кувыркающаяся машина гонщика
+  tumbler(o, ev) {
+    const L = [];
+    for (const c of this.cars) if (Math.abs(c.x - o.x) < c.hl + 4 && Math.abs(c.z - o.z) < c.hl + 4) L.push(c);
+    for (const e of this.parked) if (!e.off && Math.abs(e.x - o.x) < 7 && Math.abs(e.z - o.z) < 7) L.push(this.park(e));
+    if (!L.length) return;
+    const A = this.eT.set(o.wr, 1.9);
+    for (const c of L) {
+      const b = this.body(c),
+        rv = meet(A, b, 0.5, 0.05);
+      if (rv < 0) continue;
+      if (c.wr) b.wake();
+      else if (rv > 1.2) this.unpark(c), this.keep(c, b);
+      this.far(c, o, rv, ev);
+    }
+  }
+  // тело уже получило удар: осталось признать машину сбитой
+  keep(c, b) {
+    c.wr = c.dead = 1;
+    c.still = c.wt = 0;
+    c.onc = false;
+    b.z = 1;
+    b.wake();
   }
   blast(x, y, z, R, k = 1, P) {
     const T_ = this.T,
@@ -934,31 +1265,7 @@ export class Play {
       pd = this.pend || (this.pend = []),
       out = [];
     for (const e of this.parked || [])
-      if (!e.off && Math.abs(e.x - x) < R && Math.abs(e.z - z) < R && Math.hypot(e.x - x, e.z - z) < R * 0.8) {
-        e.off = 1;
-        const l = locate(T_, e.x, e.z);
-        this.cars.push({
-          tr: 1,
-          k: e.k,
-          x: e.x,
-          y: e.y,
-          z: e.z,
-          yaw: e.yaw,
-          vx: 0,
-          vz: 0,
-          v: 0,
-          s: l.s,
-          d: l.d,
-          col: e.c,
-          ...KD[e.k],
-          still: 1,
-          ghost: 0,
-          alt: 0,
-          ph: 0,
-          bk: 0,
-          pas: 1,
-        });
-      }
+      if (!e.off && Math.abs(e.x - x) < R && Math.abs(e.z - z) < R && Math.hypot(e.x - x, e.z - z) < R * 0.8) this.unpark(this.park(e));
     for (const c of this.cars) {
       const dx = c.x - x,
         dz = c.z - z,
@@ -988,11 +1295,10 @@ export class Play {
   // есть ли машина города в этой точке
   at(x, z, r, y) {
     for (const c of this.cars) {
-      if (c.wr) continue;
       const dx = x - c.x,
         dz = z - c.z,
         e = c.hl + r;
-      if (Math.abs(dx) > e || Math.abs(dz) > e || (y != null && Math.abs(y - (c.y || 0)) > 3)) continue;
+      if (Math.abs(dx) > e || Math.abs(dz) > e || (y != null && (c.wr ? y > c.b.p[1] + 1.6 || y < c.b.p[1] - 1.9 : Math.abs(y - (c.y || 0)) > 3))) continue;
       const s = Math.sin(c.yaw),
         k = Math.cos(c.yaw);
       if (Math.abs(dx * s + dz * k) < e && Math.abs(dx * k - dz * s) < c.hw + r) return c;
@@ -1024,19 +1330,8 @@ export class Play {
     }
     for (let n = this.cars.length - 1; n >= 0; n--) {
       const c = this.cars[n];
-      if (c.wr) {
-        c.b.step(dt);
-        c.wt += dt;
-        c.x = c.b.p[0];
-        c.z = c.b.p[2];
-        const l = locate(T_, c.x, c.z, c.s);
-        c.s = l.s;
-        c.d = l.d;
-        if (c.b.ev.length) {
-          for (const e of c.b.ev) if (e[3] > 3) ev.push(['tick', c, e]);
-          c.b.ev.length = 0;
-        }
-      } else if (!c.still) {
+      if (c.wr) continue; // сбитые считает crash()
+      if (!c.still) {
         let tgt = (c.onc ? -14 : 13) * (c.fast || 1),
           gp = 1e9;
         for (const o of this.cars)
@@ -1070,81 +1365,19 @@ export class Play {
       let g = c.s - P.s;
       if (g > T_.L / 2) g -= T_.L;
       if (g < -T_.L / 2) g += T_.L;
-      if (g < -90 || g > 460 || (c.wr && c.wt > 5)) {
+      if (g < -90 || g > 460) {
         this.cars.splice(n, 1);
         continue;
       }
       if (!go) continue;
-      if (!c.wr) {
-        // игрок и поток
-        if (!P.wr && !(P.ghost > 0) && (P.alt || 0) < c.h && Math.abs(g) < 9) {
-          const sy = Math.sin(c.yaw),
-            cz = Math.cos(c.yaw),
-            n0 = Math.max(2, Math.round(c.hl / 1.15)),
-            r = c.still ? 1.0 : c.hw + 0.02,
-            ps = Math.sin(P.yaw),
-            pc = Math.cos(P.yaw);
-          let bp = 0,
-            nx = 0,
-            nz = 0;
-          for (const a of [1.35, 0, -1.3])
-            for (let k = 0; k < n0; k++) {
-              const o = ((k / (n0 - 1)) * 2 - 1) * ((c.still ? 2.35 : c.hl) - r * 0.8),
-                dx = P.x + ps * a - (c.x + sy * o),
-                dz = P.z + pc * a - (c.z + cz * o),
-                l = Math.hypot(dx, dz) || 1,
-                e = r + 1.0 - l;
-              if (e > bp) {
-                bp = e;
-                nx = dx / l;
-                nz = dz / l;
-              }
-            }
-          if (bp > 0) {
-            const rv = -((P.vx - c.vx) * nx + (P.vz - c.vz) * nz);
-            if ((P.alt || 0) > 0.8 && P.va < 0) {
-              P.va = 4.2;
-              this.hit(c, nx, nz, 8, P);
-              ev.push(['stomp', c, 8, nx, nz]);
-              continue;
-            }
-            P.x += nx * bp * 0.7;
-            P.z += nz * bp * 0.7;
-            if (rv > 0) {
-              const pw = P.nosOn && P.speed > 38,
-                k = pw ? 0.1 : clamp(0.24 * c.m, 0.2, 1.15);
-              if (rv > 4.5) {
-                ev.push(['hit', c, rv, nx, nz]);
-                P.vx += nx * rv * k;
-                P.vz += nz * rv * k;
-                this.hit(c, nx, nz, rv, P, pw);
-              } else {
-                P.vx += nx * rv * 0.6;
-                P.vz += nz * rv * 0.6;
-                c.sd = (c.sd || 0) - (nx * Math.cos(c.yaw) - nz * Math.sin(c.yaw)) * 0.5;
-                ev.push(['rub', c, rv, nx, nz]);
-              }
-            }
-            continue;
-          }
-          if (!c.pas && g < 0) {
-            c.pas = 1;
-            if (Math.abs(c.d - P.d) < c.hw + 2.1 && Math.abs(P.speed - c.v) > 14) ev.push(['near', c]);
-          }
-        } else if (g < -3) c.pas = 1;
-        for (const o of riv)
-          if (!o.wr && !o.out && !(o.ghost > 0) && (o.alt || 0) < 1 && Math.hypot(o.x - c.x, o.z - c.z) < c.hl + 1.4) {
-            let e = o.s - c.s;
-            if (Math.abs(o.d - c.d) < c.hw + 0.95 && Math.abs(e) < c.hl + 2) {
-              const l = Math.hypot(o.x - c.x, o.z - c.z) || 1;
-              this.hit(c, (o.x - c.x) / l, (o.z - c.z) / l, Math.abs(o.v - c.v), o);
-              o.v *= c.m > 3 ? 0.35 : 0.78;
-              ev.push(['far', c, o]);
-              break;
-            }
-          }
+      if (P.wr || P.ghost > 0 || (P.alt || 0) >= c.h || Math.abs(g) >= 9) {
+        if (g < -3) c.pas = 1;
+      } else if (!c.pas && g < 0) {
+        c.pas = 1;
+        if (Math.abs(c.d - P.d) < c.hw + 2.1 && Math.abs(P.speed - c.v) > 14) ev.push(['near', c]);
       }
     }
+    this.crash(dt, P, riv, ev, go, cam);
     if (T_.land && this.O.ped && this.W.walk) this.walkers(dt, P, riv, cam);
     this.props(dt, P, riv, ev, go);
     this.pick(dt, P, ev, go);
@@ -1591,107 +1824,6 @@ export class Play {
     c.sw = (c.sw || 0) + (clamp(Math.atan2(e, Math.max(c.v, 4)), -0.25, 0.25) - (c.sw || 0)) * Math.min(1, dt * 6);
     this.along(c);
   }
-  slide(c, dt) {
-    const T_ = this.T,
-      v = Math.hypot(c.vx, c.vz),
-      s = Math.sin(c.yaw),
-      k = Math.cos(c.yaw);
-    if (v > 0.05) {
-      let u = c.vx * s + c.vz * k,
-        w = c.vx * k - c.vz * s;
-      const mu = 8.5 * dt;
-      u -= clamp(u, -mu * 0.55, mu * 0.55);
-      w -= clamp(w, -mu * 1.2, mu * 1.2);
-      c.vx = u * s + w * k;
-      c.vz = u * k - w * s;
-    } else c.vx = c.vz = 0;
-    c.w = (c.w || 0) * Math.exp(-dt * (v > 3 ? 0.7 : 3));
-    c.x += c.vx * dt;
-    c.z += c.vz * dt;
-    c.yaw += c.w * dt;
-    c.speed = c.v = v;
-    c.bk = 1;
-    for (const o of [-c.hl + 1, 0, c.hl - 1]) {
-      const p = T_.push(c.x + Math.sin(c.yaw) * o, c.z + Math.cos(c.yaw) * o, c.hw, 0);
-      if (p) {
-        c.x += p[0] * p[2];
-        c.z += p[1] * p[2];
-        const vn = c.vx * p[0] + c.vz * p[1];
-        if (vn < 0) {
-          c.vx -= 1.35 * vn * p[0];
-          c.vz -= 1.35 * vn * p[1];
-          c.w = c.w * 0.6 + (p[0] * Math.cos(c.yaw) - p[1] * Math.sin(c.yaw)) * o * -vn * 0.05;
-          if (vn < -3) this.ev.push(['tick', { ...c, b: { v: [c.vx, 0, c.vz] } }, [c.x - p[0], c.y + 0.5, c.z - p[1], -vn]]);
-        }
-      }
-    }
-    // разбитая машина бьёт соседей
-    if (v > 3)
-      for (const o of this.cars)
-        if (o !== c && !o.wr && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < c.hl + o.hl * 0.7) {
-          const l = Math.hypot(c.x - o.x, c.z - o.z) || 1,
-            nx = (c.x - o.x) / l,
-            nz = (c.z - o.z) / l,
-            rv = Math.max(0, -((c.vx - o.vx) * nx + (c.vz - o.vz) * nz));
-          if (rv > 1.5) {
-            this.hit(o, nx, nz, Math.min(14, rv), c);
-            c.vx *= 0.6;
-            c.vz *= 0.6;
-            this.ev.push(['far', o, c]);
-          }
-        }
-  }
-  // удар игрока о машину города
-  bump(c, P, ev) {
-    const sy = Math.sin(c.yaw),
-      cz = Math.cos(c.yaw),
-      n0 = Math.max(2, Math.round(c.hl / 1.15)),
-      r = c.hw + 0.02,
-      ps = Math.sin(P.yaw),
-      pc = Math.cos(P.yaw),
-      hl = c.pol && c.still ? 2.35 : c.hl;
-    let bp = 0,
-      nx = 0,
-      nz = 0;
-    for (const a of [1.35, 0, -1.3])
-      for (let k = 0; k < n0; k++) {
-        const o = ((k / (n0 - 1)) * 2 - 1) * (hl - Math.min(r, 1) * 0.8),
-          dx = P.x + ps * a - (c.x + sy * o),
-          dz = P.z + pc * a - (c.z + cz * o),
-          l = Math.hypot(dx, dz) || 1,
-          e = Math.min(r, 1.02) + 1.0 - l;
-        if (e > bp) {
-          bp = e;
-          nx = dx / l;
-          nz = dz / l;
-        }
-      }
-    if (!(bp > 0)) return false;
-    const rv = -((P.vx - (c.vx || 0)) * nx + (P.vz - (c.vz || 0)) * nz);
-    if ((P.alt || 0) > 0.8 && P.va < 0) {
-      P.va = 4.2;
-      this.hit(c, nx, nz, 8, P);
-      ev.push(['stomp', c, 8, nx, nz]);
-      return true;
-    }
-    P.x += nx * bp * 0.7;
-    P.z += nz * bp * 0.7;
-    if (rv > 0) {
-      const pw = P.nosOn && P.speed > 38,
-        k = pw ? 0.1 : clamp(0.24 * c.m, 0.2, 1.15);
-      if (rv > 3.5) {
-        ev.push(['hit', c, rv, nx, nz]);
-        P.vx += nx * rv * k;
-        P.vz += nz * rv * k;
-        this.hit(c, nx, nz, rv, P, pw && rv > 7);
-      } else {
-        P.vx += nx * rv * 0.6;
-        P.vz += nz * rv * 0.6;
-        ev.push(['rub', c, rv, nx, nz]);
-      }
-    }
-    return true;
-  }
   freeUpd(dt, P, riv, ev, go, cam) {
     const T_ = this.T,
       W = this.W;
@@ -1706,29 +1838,14 @@ export class Play {
       fz = Math.cos(P.yaw);
     for (let n = this.cars.length - 1; n >= 0; n--) {
       const c = this.cars[n];
-      if (c.wr) {
-        c.b.step(dt);
-        c.wt += dt;
-        c.x = c.b.p[0];
-        c.z = c.b.p[2];
-        if (c.b.ev.length) {
-          for (const e of c.b.ev) if (e[3] > 3) ev.push(['tick', c, e]);
-          c.b.ev.length = 0;
-        }
-      } else if (c.sp) this.slide(c, dt);
-      else if (!c.still) this.drive(c, dt, P, riv);
-      if (!c.still && !c.wr) c.y = T_.gy(c.x, c.z) + 0;
+      if (c.wr) continue; // сбитые считает crash()
+      if (!c.still) this.drive(c, dt, P, riv);
+      if (!c.still) c.y = T_.gy(c.x, c.z);
       const dx = c.x - P.x,
         dz = c.z - P.z,
         D = Math.hypot(dx, dz),
         a = dx * fx_ + dz * fz;
-      if (
-        D > 345 ||
-        (c.gone && D > 70) ||
-        a < -115 ||
-        (c.dead && (c.wt > 6 || (c.dt = (c.dt || 0) + dt) > 9) && (D > 60 || a < 0)) ||
-        (c.dead && D > 180 && a < 0)
-      ) {
+      if (D > 345 || a < -115 || (c.gone && D > 70)) {
         this.cars.splice(n, 1);
         continue;
       }
@@ -1741,63 +1858,15 @@ export class Play {
           c.d = Math.abs(l.d) > 30 || Math.hypot(c.x - T_.x[l.i], c.z - T_.z[l.i]) > 30 ? 99 : l.d;
         }
       }
-      if (!go || c.wr) continue;
-      if (!P.wr && !(P.ghost > 0) && (P.alt || 0) < c.h && D < c.hl + 4) {
-        if (this.bump(c, P, ev)) continue;
-      }
+      if (!go) continue;
       const l = Math.abs(dx * fz - dz * fx_);
       if (!c.dead && !c.still && !P.wr) {
         if (c.pa > 0 && a <= 0 && l < c.hw + 2.1 && P.speed - (c.vx * fx_ + c.vz * fz) > 12 && (P.alt || 0) < 1) ev.push(['near', c]);
         c.pa = a;
       }
-      for (const o of riv)
-        if (!o.wr && !o.out && !o.hid && !(o.ghost > 0) && (o.alt || 0) < 1 && Math.hypot(o.x - c.x, o.z - c.z) < c.hl + 3) {
-          const sx = Math.sin(c.yaw),
-            cz = Math.cos(c.yaw),
-            ex = o.x - c.x,
-            ez = o.z - c.z,
-            al = ex * sx + ez * cz,
-            la = ex * cz - ez * sx;
-          if (Math.abs(la) < c.hw + 0.95 && Math.abs(al) < c.hl + 1.7) {
-            const q = Math.hypot(ex, ez) || 1,
-              rv = Math.hypot((o.vx || 0) - c.vx, (o.vz || 0) - c.vz);
-            if (rv < 2) continue;
-            this.hit(c, ex / q, ez / q, rv * 0.8, o);
-            if (!o.isNet) o.v *= c.m > 3 ? 0.35 : 0.8;
-            ev.push(['far', c, o]);
-            break;
-          }
-        }
     }
+    this.crash(dt, P, riv, ev, go, cam);
     if (go && !P.wr) {
-      for (const e of this.parked)
-        if (!e.off && !(P.ghost > 0) && Math.abs(e.x - P.x) < 6.5 && Math.abs(e.z - P.z) < 6.5 && (P.alt || 0) < 1.4) {
-          const c = {
-            tr: 1,
-            k: e.k,
-            x: e.x,
-            y: e.y,
-            z: e.z,
-            yaw: e.yaw,
-            vx: 0,
-            vz: 0,
-            v: 0,
-            s: P.s,
-            d: 99,
-            col: e.c,
-            ...KD[e.k],
-            still: 1,
-            ghost: 0,
-            alt: 0,
-            ph: 0,
-            bk: 0,
-            pas: 1,
-          };
-          if (this.bump(c, P, ev) && c.dead) {
-            e.off = 1;
-            this.cars.push(c);
-          }
-        }
       for (const p of W.panes || [])
         if (!p.off)
           for (const o of [P, ...riv]) {
@@ -1999,7 +2068,7 @@ export class Play {
         const Q = c.b.q,
           P = c.b.p;
         q.set(Q[0], Q[1], Q[2], Q[3]);
-        p.set(0, 0.52, 0).applyQuaternion(q);
+        p.set(0, c.b.cy, 0).applyQuaternion(q);
         M.compose(p.set(P[0] - p.x, P[1] - p.y, P[2] - p.z), q, s1);
       } else {
         q.setFromEuler(new T.Euler(-Math.atan((c.ty || 0) * Math.cos(c.ya || 0)), c.yaw, 0, 'YXZ'));

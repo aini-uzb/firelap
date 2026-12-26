@@ -1349,18 +1349,17 @@ export class Car {
         this.wall = 1;
       }
     }
+    if (this.alt > 0.3 || this.ovr) T.fend?.(this);
     T.box?.(this);
   }
   walls() {
-    if (this.T.free) return this.solids();
+    if (this.T.free || this.T.rim) return this.solids(); // край знает solid.js: ровно там, где стоит ограда
     const f = this.f;
     const w = this.d > 0 ? f.wl : f.wr,
       sg = this.d > 0 ? 1 : -1,
       q = Math.abs(Math.sin(this.yaw) * f.tz - Math.cos(this.yaw) * f.tx),
       ext = this.hw * Math.sqrt(Math.max(0, 1 - q * q)) + this.hl * q + 0.03,
       pen = Math.abs(this.d) + ext - (w - 0.07);
-    // ограду могло выбить: тогда держит не она, а склон за ней
-    if ((pen > 0 || this.oS) && this.gap()) return T_box(this);
     if (pen > 0) {
       const nx = -f.tz * sg,
         nz = f.tx * sg;
@@ -1392,25 +1391,6 @@ export class Car {
       }
     }
     T_box(this);
-  }
-  // край без городской карты: true, если на пути машины ограды уже нет
-  gap() {
-    const T = this.T;
-    if (!T.rim) return false;
-    const s = Math.sin(this.yaw),
-      c = Math.cos(this.yaw),
-      out = this.oS;
-    let hold = 0;
-    for (const [a, o, r] of this.hull()) {
-      const p = T.rim(this, this.x + s * o + c * a, this.z + c * o - s * a, r);
-      if (!p) continue;
-      if (!out) hold = 1;
-      else {
-        this.hitWall(p[0], p[1], p[2]);
-        this.wall = 1;
-      }
-    }
-    return !hold;
   }
   crash(vy, spin) {
     this.wr = new Tumble(this.T, this, vy, spin);
@@ -1831,7 +1811,7 @@ export class Rival {
             c.d,
             (c.dv || 0) + (c.tr ? 0 : (c.bv || 0) * 0.3),
             c.onc ? -(c.v || 0) : (c.speed ?? c.v ?? 0),
-            (c.hw || 1) + 1.2,
+            (c.ew || c.hw || 1) + 1.2, // ew: сбитая лежит поперёк и занимает больше
             c.tr ? 14 : 11,
           ]);
         }
@@ -2193,7 +2173,6 @@ export class Tumble {
     this.w = [F[0] * sp[0] + L[0] * sp[1], sp[2], F[2] * sp[0] + L[2] * sp[1]];
     this.imp = 0;
     this.ev = [];
-    this.o = !!c.oS && !!T.rimT; // разбился уже за оградой: назад через неё не проталкиваем
   }
   inv(a) {
     const q = this.q,
@@ -2277,15 +2256,6 @@ export class Tumble {
           const i = this.hitP(r, N, pen, 0.26, Math.abs(d) > HALF + 1 ? 0.62 : 0.42);
           if (i > 2.2) this.ev.push([x, gy + 0.05, z, i, 0]);
         }
-        if (this.o) {
-          const P = this.T.rimT(x, z);
-          if (P) {
-            this.p[0] += P[0] * P[2] * 0.1;
-            this.p[2] += P[1] * P[2] * 0.1;
-            this.hitP(r, [P[0], 0, P[1]], P[2], 0.2, 0.3);
-          }
-          continue;
-        }
         if (fr_) {
           const P = this.T.push(x, z, 0.05, Math.max(0, y - this.g) + (this.g - this.T.gy(this.p[0], this.p[2])));
           if (P) {
@@ -2298,8 +2268,8 @@ export class Tumble {
         }
         const W = d > 0 ? f.wl : f.wr,
           sg = d > 0 ? 1 : -1,
-          pw = Math.abs(d) - W - (this.T.ext ? this.T.ext[d > 0 ? 0 : 1][L.i] : 0);
-        if (pw > 0 && y - gy < 2.6) {
+          pw = Math.abs(d) - W;
+        if (pw > 0) {
           const nx = [-f.tz * sg, 0, f.tx * sg];
           this.p[0] += nx[0] * pw * 0.5;
           this.p[2] += nx[2] * pw * 0.5;

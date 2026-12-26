@@ -181,11 +181,31 @@ export class Crash {
       this.hk.sparks(e.x, e.y, e.z, 0, 0, this.n(14 * f + 4, D), 4);
     }
   }
+  // ограда удержала удар: звук и крошки из того, из чего она сделана. Урон машине посчитал сам удар о стену
   shove(e, me, D) {
-    this.play('f_conc', 0.35 + cl(e.vn / 24, 0, 0.65), e, { n: 3, r: 0.75 });
-    this.dust(e.q.x, e.q.y, e.q.z, 'conc', this.n(7, D), 0.9, 2.4);
-    for (let i = this.n(9, D); i > 0; i--) this.hk.bit('chip', e.x + rn(-0.8, 0.8), e.q.y + rn(0.1, 0.9), e.z + rn(-0.8, 0.8), rn(-3, 3), rn(1, 4), rn(-3, 3), rn(0.04, 0.12), e.q.k.c, 4, e.q.y);
-    if (me) this.hk.nick(e.vn, 0.6);
+    const hk = this.hk,
+      K = e.q.k,
+      mt = K.mt,
+      f = cl(e.vn / 26, 0.12, 1),
+      y = e.q.y,
+      nx = e.nx || 0,
+      nz = e.nz || 0,
+      vx = (e.c?.vx || 0) * 0.35,
+      vz = (e.c?.vz || 0) * 0.35;
+    if (mt == 'leaf') {
+      this.play('f_hedge', 0.35 + f * 0.6, e, { n: 2, r: 0.95 });
+      for (let i = this.n(8 + 22 * f, D); i > 0; i--) hk.leaf(e.x + rn(-0.8, 0.8), y + rn(0.3, 1.1), e.z + rn(-0.8, 0.8), vx + nx * rn(0, 3) + rn(-1.5, 1.5), rn(1, 3.5), vz + nz * rn(0, 3) + rn(-1.5, 1.5), pick(HEDGE));
+    } else if (mt == 'wood') {
+      this.play('f_wood', 0.3 + f * 0.65, e, { n: 3, r: 0.85 });
+      for (let i = this.n(3 + 10 * f, D); i > 0; i--) hk.bit('wood', e.x + rn(-0.8, 0.8), y + rn(0.3, 0.95), e.z + rn(-0.8, 0.8), vx + nx * rn(0, 3) + rn(-1, 1), rn(1, 3.5), vz + nz * rn(0, 3) + rn(-1, 1), rn(0.07, 0.24), pick(CHIP), 4, y);
+    } else if (mt == 'iron' || mt == 'sheet') {
+      this.play(mt == 'iron' ? 'f_metal' : 'f_sheet', 0.3 + f * 0.6, e, { n: 3, r: mt == 'iron' ? 0.9 : 1 });
+      hk.sparks(e.x, y + 0.6, e.z, vx * 2, vz * 2, this.n(6 + 20 * f, D), 4 + f * 3);
+    } else {
+      this.play('f_conc', 0.3 + f * 0.65, e, { n: 3, r: 0.8 });
+      this.dust(e.x, y, e.z, mt, this.n(2 + 6 * f, D), 0.8, 2.2);
+      for (let i = this.n(3 + 9 * f, D); i > 0; i--) hk.bit('chip', e.x + rn(-0.7, 0.7), y + rn(0.2, 1), e.z + rn(-0.7, 0.7), vx + nx * rn(0, 3) + rn(-1.5, 1.5), rn(1, 4), vz + nz * rn(0, 3) + rn(-1.5, 1.5), rn(0.03, 0.1), K.c, 4, y);
+    }
   }
   // сетка над бетоном зазвенела и погнулась
   net(e, me, D) {
@@ -193,18 +213,26 @@ export class Crash {
     this.hk.sparks(e.x, e.y, e.z, 0, 0, this.n(10, D), 3);
   }
   push(e, me, D) {
-    const mt = e.q?.k.mt || 'iron',
-      v = cl(e.vn / 16, 0.15, 1);
-    this.play(mt == 'wood' ? 'f_wood' : mt == 'iron' ? 'f_metal' : 'f_conc', v, e, { n: 3, r: 0.85 });
-    if (mt == 'iron') this.hk.sparks(e.x, e.y, e.z, e.b.v.x, e.b.v.z, this.n(20 * v, D), 5);
-    else for (let i = this.n(8 * v, D); i > 0; i--) this.hk.bit('wood', e.x, e.y, e.z, rn(-3, 3), rn(1, 4), rn(-3, 3), rn(0.08, 0.2), pick(CHIP), 3, e.y - 0.5);
+    const K = e.q?.k,
+      mt = K?.mt || 'iron',
+      h = cl((e.b.m || 0.1) / 0.24, 0.08, 1), // лёгкое и звучит, и бьёт слабее
+      v = cl(e.vn / 16, 0.15, 1) * (0.35 + 0.65 * h),
+      vx = e.b.v.x * 0.6,
+      vz = e.b.v.z * 0.6;
+    if (K?.s != null && h < 0.5) this.hk.snd.prop(K.s, e.vn, e);
+    else this.play(mt == 'wood' ? 'f_wood' : mt == 'iron' ? 'f_metal' : mt == 'sheet' ? 'f_sheet' : mt == 'leaf' ? 'f_hedge' : mt == 'rub' ? 'f_drop' : 'f_conc', v, e, { n: 3, r: mt == 'rub' ? 1.7 : 0.85 });
+    if (mt == 'iron' || mt == 'sheet') this.hk.sparks(e.x, e.y, e.z, vx, vz, this.n(20 * v, D), 5);
+    else if (mt == 'leaf') for (let i = this.n(10 * v, D); i > 0; i--) this.hk.leaf(e.x, e.y, e.z, vx + rn(-2, 2), rn(1, 4), vz + rn(-2, 2), pick(HEDGE));
+    else if (mt != 'rub')
+      for (let i = this.n(9 * v, D); i > 0; i--) this.hk.bit(mt == 'wood' ? 'wood' : 'chip', e.x, e.y, e.z, vx + rn(-3, 3), rn(1, 4), vz + rn(-3, 3), mt == 'wood' ? rn(0.08, 0.2) : rn(0.03, 0.1), mt == 'wood' ? pick(CHIP) : K.c, 3, e.y - 0.5);
     if (me) {
-      this.hk.shake(0.15 + v * 0.35);
-      this.hk.rumble(0.5, 0.4, 120);
-      if (e.vn > 6) this.hk.nick(e.vn, 0.8);
+      this.hk.shake((0.15 + v * 0.35) * h);
+      if (h > 0.15) this.hk.rumble(0.5 * h, 0.4 * h, 120);
+      if (e.vn > 6 && h > 0.2) this.hk.nick(e.vn, 0.8 * h);
     }
   }
   roll(e, me) {
+    if (e.b.m < 0.06) return this.play('f_drop', 0.3, e, { n: 3, r: 1.5 });
     this.play('f_joint', 0.6, e, { n: 3, r: 0.8 });
     this.play('railH', 0.25, e, { n: 3, r: 1.2 });
     if (me) {

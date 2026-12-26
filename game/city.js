@@ -159,96 +159,26 @@ export async function buildCity(trk, A, Q) {
       Object.assign(t, o);
       return t;
     };
-  const [ac, ax] = cnv(2048, 1024);
-  [
-    ['НОРДАЛ', 'масло для мотора', '#c3121c', '#ffcf3a'],
-    ['Вольтега', 'энергия без сна', '#0b3b8c', '#5ff0ff'],
-    ['mirvent', 'тише воды', '#e9e6dc', '#17191c'],
-    ['SEVERNA', 'шины', '#101214', '#ff5a1f'],
-    ['Астерия', 'летим к морю', '#0c6a78', '#ffe9b0'],
-    ['ГРАВИЙ', 'часы', '#2a1a3a', '#e7c077'],
-    ['Тракт 95', 'топливо', '#d9480f', '#ffffff'],
-    ['Мята', 'мороженое', '#0e7d5b', '#fff3c4'],
-  ].forEach(([a, b, c, d], i) => {
-    const X = (i % 4) * 512,
-      Yy = (i >> 2) * 512,
-      g = ax.createLinearGradient(X, Yy, X + 512, Yy + 512);
-    g.addColorStop(0, c);
-    g.addColorStop(1, '#08090c');
-    ax.save();
-    ax.beginPath();
-    ax.rect(X, Yy, 512, 512);
-    ax.clip();
-    ax.fillStyle = g;
-    ax.fillRect(X, Yy, 512, 512);
-    ax.globalAlpha = 0.9;
-    ax.fillStyle = d;
-    const k = i;
-    for (let q = 0; q < 7; q++) {
-      ax.globalAlpha = 0.1 + 0.08 * q;
-      ax.beginPath();
-      if (k % 3 == 0) ax.arc(X + 400, Yy + 390, 230 - q * 30, 0, 7);
-      else if (k % 3 == 1) {
-        ax.moveTo(X - 40, Yy + 512 - q * 48);
-        ax.lineTo(X + 560, Yy + 330 - q * 48);
-        ax.lineTo(X + 560, Yy + 352 - q * 48);
-        ax.lineTo(X - 40, Yy + 534 - q * 48);
-      } else ax.rect(X + 60 + q * 58, Yy + 470 - q * 34, 40, q * 34 + 42);
-      ax.fill();
-    }
-    ax.globalAlpha = 1;
-    ax.font = 'italic 900 150px ' + FONT;
-    ax.textAlign = 'left';
-    ax.textBaseline = 'middle';
-    ax.fillText(a, X + 34, Yy + 150, 444);
-    ax.fillStyle = '#fff';
-    ax.font = '700 58px ' + FONT;
-    ax.fillText(b, X + 38, Yy + 250, 440);
-    ax.restore();
-  });
-  const tA = tx(ac);
+  // реклама, растяжки, флаги и указатели нарисованы заранее: tools/env/ads.py
+  const tA = A.adsA;
   const adM = fx(
     new T.MeshStandardMaterial({ map: tA, emissiveMap: tA, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.5, side: 2 }),
     { key: 'std' },
   );
-  const [bc, bx_] = cnv(2048, 256);
-  [
-    ['НОРДАЛ   масло для мотора', '#c3121c', '#fff'],
-    ['ВОЛЬТЕГА   энергия без сна', '#0b3b8c', '#9ff2ff'],
-    ['mirvent   тише воды', '#e9e6dc', '#17191c'],
-    ['SEVERNA   гоночные шины', '#101214', '#ff6a2a'],
-    ['АСТЕРИЯ   летим к морю', '#0c6a78', '#fff1cf'],
-    ['ГОРОДСКАЯ ЛИГА   сезон 95', '#f2f0ea', '#c3121c'],
-    ['ТРАКТ 95   топливо', '#d9480f', '#fff'],
-    ['МЯТА   мороженое', '#0e7d5b', '#fff'],
-  ].forEach(([t, a, b], i) => {
-    const X = (i % 2) * 1024,
-      Yy = (i >> 1) * 64;
-    bx_.fillStyle = a;
-    bx_.fillRect(X, Yy, 1024, 64);
-    bx_.fillStyle = b;
-    bx_.font = 'italic 900 54px ' + FONT;
-    bx_.textAlign = 'center';
-    bx_.textBaseline = 'middle';
-    for (const q of [256, 768]) bx_.fillText(t, X + q, Yy + 34, 470);
-  });
-  const tB2 = tx(bc),
+  const tB2 = A.adsB,
     bnM = fx(
       new T.MeshStandardMaterial({ map: tB2, emissiveMap: tB2, emissive: 0xffffff, emissiveIntensity: 0.05, roughness: 0.5, side: 2 }),
       { key: 'std' },
     );
+  // щит берёт из клетки свою долю по высоте: на узком видно имя марки, на высоком весь рисунок
   const adQ = (w, h, k, m4) => {
     const g = new T.PlaneGeometry(w, h),
       u = g.attributes.uv,
       c = k % 4,
       r = (k >> 2) % 2,
-      asp = Math.min(1, h / w);
-    for (let i = 0; i < 4; i++)
-      u.setXY(
-        i,
-        (c + u.getX(i) * 0.99 + 0.005) / 4,
-        1 - (r + 0.5 - (u.getY(i) - 0.5) * 0.99 * (w / h > 1.4 ? 0.62 : 1) - (w / h > 1.4 ? 0.14 : 0)) / 2,
-      );
+      a = Math.min(1, h / w),
+      y = Math.max(0, Math.min(1 - a, 0.33 - a / 2));
+    for (let i = 0; i < 4; i++) u.setXY(i, (c + u.getX(i) * 0.99 + 0.005) / 4, 1 - (r + 0.005 + (y + (1 - u.getY(i)) * a) * 0.99) / 2);
     return g.applyMatrix4(m4);
   };
   // ---------- дома: стены, лавки, балконы и крыши собирает houses.js
@@ -872,18 +802,7 @@ export async function buildCity(trk, A, Q) {
             (u, e, j) => [u, j],
             !fl,
           );
-          strip(
-            b,
-            b.r0,
-            b.r2,
-            [s * W1, s * W1],
-            (u, j) => H_(u) + (j ? 0.85 : -0.1),
-            fr,
-            (u, e, j) => [u, j],
-            !fl,
-          );
-          tube(b, b.r0, b.r1, s * W1, u => H_(u) + 0.9, n1);
-          tube(b, b.r1, b.r2, s * W1, u => H_(u) + 0.9, n3, 0.1);
+          tube(b, b.r0, b.r2, s * (W1 - 0.05), u => H_(u) + 0.02, n3, 0.08);
         }
         {
           const p = BP(b, b.r2, -W1),
@@ -1174,40 +1093,7 @@ export async function buildCity(trk, A, Q) {
   }
   // флаги на фонарях
   {
-    const [fc, fx_] = cnv(512, 512);
-    [
-      ['ЛИГА 95', '#c4161c', '#fff'],
-      ['ГОРОД', '#0b3b8c', '#ffd23a'],
-      ['ЛЕТО', '#0e7d5b', '#fff3c4'],
-      ['ФИНИШ', '#17191c', '#ff6a2a'],
-    ].forEach(([t, a, b], i) => {
-      const X = i * 128,
-        g = fx_.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0, a);
-      g.addColorStop(1, a);
-      fx_.fillStyle = g;
-      fx_.fillRect(X, 0, 128, 512);
-      fx_.fillStyle = b;
-      for (let q = 0; q < 6; q++) {
-        fx_.globalAlpha = 0.16;
-        fx_.beginPath();
-        fx_.moveTo(X, 512 - q * 46);
-        fx_.lineTo(X + 128, 440 - q * 46);
-        fx_.lineTo(X + 128, 456 - q * 46);
-        fx_.lineTo(X, 528 - q * 46);
-        fx_.fill();
-      }
-      fx_.globalAlpha = 1;
-      fx_.save();
-      fx_.translate(X + 64, 232);
-      fx_.rotate(-Math.PI / 2);
-      fx_.font = 'italic 900 92px ' + FONT;
-      fx_.textAlign = 'center';
-      fx_.textBaseline = 'middle';
-      fx_.fillText(t, 0, 4, 400);
-      fx_.restore();
-    });
-    const ft = tx(fc),
+    const ft = A.adsF,
       fm = fx(new T.MeshStandardMaterial({ map: ft, side: 2, roughness: 0.9 }), { key: 'std' });
     // флаг падает вместе со своим фонарём, поэтому у каждого своё место в сетке
     for (let k = 0; k < 4; k++) {
@@ -1309,11 +1195,14 @@ export async function buildCity(trk, A, Q) {
   });
   // ограждение по краю: своё в каждом районе, в домах его нет
   const FK = [new Uint8Array(N), new Uint8Array(N)],
-    FN_ = ['par', 'steel', 'hedge', 'guard', 'wood', 'wall', 'block', 'noise', 'hoard'],
+    FN_ = ['par', 'steel', 'hedge', 'guard', 'wood', 'wall', 'block', 'noise', 'hoard', 'lux'],
+    CUT = [], // секции вдоль коротких путей: путь, сторона, по порядку
+    COV = [], // где край дороги это стена дома, а не ограда
     SEC = [[], []], // секции ограды по четыре метра: слева и справа, номер по длине дороги
     tie = (L, refs) => L.forEach((M, i) => M.at && (M.at.ref ? (M.at.ref.more ||= []).push(refs[i]) : (M.at.ref = refs[i])));
   {
     const cov = [new Uint8Array(N), new Uint8Array(N)];
+    COV.push(...cov);
     for (const l of G.lots) {
       if (l.inner) continue;
       const a = Math.round(l.s / ds),
@@ -1321,9 +1210,9 @@ export async function buildCity(trk, A, Q) {
       for (let k = -1; k <= n; k++) cov[l.sd > 0 ? 0 : 1][WI(a + k)] = 1;
     }
     const L = 4.06,
-      U = { pan: [], par: [], steel: [], hedge: [], guard: [], wood: [], wall: [], block: [], noise: [], hoard: [], noiseT: [], hoardG: [], hoardB: [], hoardR: [], net: [], forge: [], pil: [], po2: [] },
+      U = { pan: [], par: [], steel: [], hedge: [], guard: [], wood: [], wall: [], block: [], noise: [], hoard: [], noiseT: [], hoardG: [], hoardB: [], hoardR: [], net: [], forge: [], pil: [], po2: [], lux: [] },
       // насколько дальше края отодвинута середина секции, чтобы её лицо было вплотную к борту машины, но не заходило в проезд
-      OF = { par: 0.24, steel: 0.13, hedge: 0.42, guard: 0.17, wood: 0.13, wall: 0.17, block: 0.27, noise: 0.23, hoard: 0.03 },
+      OF = { par: 0.24, steel: 0.13, hedge: 0.42, guard: 0.17, wood: 0.17, wall: 0.17, block: 0.27, noise: 0.23, hoard: 0.03, lux: 0.2 },
       KT = {
         down: 'hoard',
         biz: 'hoard',
@@ -1348,6 +1237,29 @@ export async function buildCity(trk, A, Q) {
         air: 'block',
         tech: 'hoard',
       };
+    // секция между точками a и b [x, z, высота]. sd: по какую сторону дорога, k: вид для физики, view: как выглядит
+    const lay = (a, b, sd, k, view, o) => {
+      const f = V(b[0] - a[0], b[2] - a[2], b[1] - a[1]),
+        l = f.length();
+      f.normalize();
+      const x = new T.Vector3().crossVectors(Y, f).normalize(),
+        u = new T.Vector3().crossVectors(f, x),
+        M = new T.Matrix4().makeBasis(x.multiplyScalar(sd), u, f.multiplyScalar((sd * l) / L)); // лицом к дороге с обеих сторон
+      M.setPosition((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, (a[1] + b[1]) / 2);
+      M.at = { k, m: M, ...o };
+      U[view].push(M);
+      return M.at;
+    };
+    // край трассы и края коротких путей вместе одна линия: там, где они пересекаются, одна ограда кончается и сразу начинается другая
+    const half = (f, lo, hi) => {
+      // где f меняет знак между lo и hi
+      const s0 = f(lo) > 0;
+      for (let q = 0; q < 14; q++) {
+        const m = (lo + hi) / 2;
+        f(m) > 0 == s0 ? (lo = m) : (hi = m);
+      }
+      return (lo + hi) / 2;
+    };
     for (const sd of [1, -1])
       for (let i = 0; i < N; i += 2) {
         const k = zn(i),
@@ -1362,48 +1274,71 @@ export async function buildCity(trk, A, Q) {
           nd = e => (RICH ? sd * (Math.max(G.wl[WI(e - 1)], G.wl[WI(e)], G.wl[WI(e + 1)]) + (OF[t] || 0.3)) : d),
           a = pt(i, nd(i)),
           b = pt(i + 2, nd(i + 2)),
-          m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
-          q = G.locB(m[0], m[1]);
-        if (q.b && q.a < q.b.w + 1.6) continue;
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
-          y0 = G.base(a[0], a[1]) + 0.1,
-          y1 = G.base(b[0], b[1]) + 0.1,
-          f = V(b[0] - a[0], y1 - y0, b[1] - a[1]).normalize(),
-          x = new T.Vector3().crossVectors(Y, f).normalize(),
-          u = new T.Vector3().crossVectors(f, x),
-          M = new T.Matrix4().makeBasis(x.multiplyScalar(sd), u, f.multiplyScalar((sd * l) / L)); // лицом к дороге с обеих сторон
-        M.setPosition(m[0], (y0 + y1) / 2, m[1]);
-        M.at = SEC[sd > 0 ? 0 : 1][i >> 1] = { k: t, i, m: M, cl: LUMP[view] };
-        U[view].push(M);
+          at = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)],
+          out = t => {
+            const p = at(t),
+              q = G.locB(p[0], p[1]);
+            return q.b && q.a < 1e7 ? q.a - q.b.w - 0.1 : 1;
+          };
+        let u0 = 0,
+          u1 = 1;
+        const o0 = out(0) > 0,
+          o1 = out(1) > 0;
+        if (!o0 && !o1) continue;
+        if (!o0) u0 = half(out, 0, 1);
+        if (!o1) u1 = half(out, 0, 1);
+        if (u1 - u0 < 0.03) continue;
+        const A_ = at(u0),
+          B_ = at(u1);
+        A_[2] = G.base(A_[0], A_[1]) + 0.1;
+        B_[2] = G.base(B_[0], B_[1]) + 0.1;
+        SEC[sd > 0 ? 0 : 1][i >> 1] = lay(A_, B_, sd, t, view, { i, cl: LUMP[view] });
         FK[sd > 0 ? 0 : 1][i] = FK[sd > 0 ? 0 : 1][j] = FN_.indexOf(t) + 1;
       }
-    for (const b of G.BR)
-      for (const e of [-1, 1])
-        for (let u = b.ua - 14; u < b.ub + 14; u += 4) {
-          if (b.roof ? u > b.r0 - 1 && u < b.r2 + 1 : u > b.r1 - 1 && u < b.r2 + 1) continue;
-          const k = Math.round(u / b.st),
-            p = b.pts[k],
-            q = b.pts[k + 2];
-          if (!p || !q || p.m < G.wl[0] + 1.4 || q.m < G.wl[0] + 1.4) continue;
-          const w = (b.w + 0.35) * e,
-            a = [p[0] + p.t[1] * w, p[1] - p.t[0] * w],
-            c = [q[0] + q.t[1] * w, q[1] - q.t[0] * w],
-            f = V(c[0] - a[0], q.y - p.y, c[1] - a[1]),
-            l = f.length();
-          f.normalize();
-          const x = new T.Vector3().crossVectors(Y, f).normalize(),
-            up = new T.Vector3().crossVectors(f, x),
-            M = new T.Matrix4().makeBasis(x.multiplyScalar(e), up, f.multiplyScalar((e * l) / L));
-          M.setPosition((a[0] + c[0]) / 2, (p.y + q.y) / 2 + 0.05, (a[1] + c[1]) / 2);
-          {
-            /* блоки в самом проезде не нужны, остальные твёрдые */ const X = (a[0] + c[0]) / 2,
-              Z = (a[1] + c[1]) / 2,
-              wk = G.loc(X, Z);
-            if (wk.a < HW + 0.8) continue;
-            solid.push((M.at = { k: 'blk', m: M }));
+    for (const b of G.BR) {
+      const e2 = [];
+      CUT.push(e2);
+      for (const e of [1, -1]) {
+        const Ls = [],
+          w = b.w + 0.17, // лицо ограды ровно на краю, который держит машину
+          P = u => {
+            const f = Math.max(0, Math.min(b.n - 1e-3, u / b.st)),
+              k = Math.floor(f),
+              t = f - k,
+              p = b.pts[k],
+              q = b.pts[k + 1] || p,
+              tx = lerp(p.t[0], q.t[0], t),
+              tz = lerp(p.t[1], q.t[1], t);
+            return [lerp(p[0], q[0], t) + tz * w * e, lerp(p[1], q[1], t) - tx * w * e, lerp(p.y, q.y, t) + 0.05 + (b.roof ? b.h(u) : 0)];
+          },
+          out = u => {
+            const p = P(u),
+              m = G.loc(p[0], p[1]);
+            return m.a > 1e8 ? 1 : m.a - G.wl[m.i] - 0.1;
+          },
+          stop = b.roof ? [b.r0, b.r1, b.r2] : [b.r1, b.r2],
+          put = (u0, u1) => {
+            const n = Math.max(1, Math.round((u1 - u0) / 4));
+            for (let q = 0; q < n; q++) {
+              const a = u0 + ((u1 - u0) * q) / n,
+                c = u0 + ((u1 - u0) * (q + 1)) / n;
+              Ls.push(lay(P(a + 1e-3), P(c - 1e-3), e, 'lux', 'lux', { u0: a, u1: c, cut: 1 }));
+            }
+          };
+        let a = null;
+        for (let u = 0; u <= b.L; u += 0.5) {
+          const on = out(u) > 0;
+          if (on && a == null) a = u > 0 ? half(out, u - 0.5, u) : 0;
+          if ((!on || u + 0.5 > b.L) && a != null) {
+            const z = on ? b.L : half(out, u - 0.5, u),
+              S_ = [a, ...stop.filter(q => q > a + 0.2 && q < z - 0.2), z];
+            for (let q = 0; q < S_.length - 1; q++) if (S_[q + 1] - S_[q] > 0.15 && !(!b.roof && S_[q] >= b.r1 - 0.01 && S_[q + 1] <= b.r2 + 0.01)) put(S_[q], S_[q + 1]); // внутри дома свои стены
+            a = null;
           }
-          U.block.push(M);
         }
+        e2.push(Ls);
+      }
+    }
     // коробка, разбитая по длине: тогда железо гнётся плавно, а не ломается пополам
     const B2 = (w, h, d, x, y, z, n = 10) => new T.BoxGeometry(w, h, d, 1, 1, n).translate(x, y, z),
       // профиль, вытянутый вдоль дороги: волна отбойника, трубы перил
@@ -1485,8 +1420,8 @@ export async function buildCity(trk, A, Q) {
           col(B(0.014, 0.07, 0.11, -0.036, 0.674, 1.5), 0xe0541a),
         ],
         wood: [
-          ...[0.45, 0.85, 1.22].map((y, i) => col(B2(0.055, 0.15, L, 0.0, y, 0, 8), [0x7c5833, 0x86603a, 0x8f6942][i])),
-          ...[-1.6, 0.4].map(z => col(B(0.13, 1.42, 0.13, 0.095, 0.7, z), 0x64442a)),
+          ...[0.42, 0.78].map((y, i) => col(B2(0.16, 0.28, L, -0.05, y, 0, 8), [0x7c5833, 0x86603a][i])),
+          ...[-1.0, 1.0].map(z => col(B(0.2, 1.02, 0.2, 0.13, 0.5, z), 0x64442a)),
         ],
         wall: [
           col(B(0.34, 2.5, L, 0.15, 1.25, 0), 0x8d5a42),
@@ -1519,6 +1454,14 @@ export async function buildCity(trk, A, Q) {
           ...[0, 1, 2].map(k => col(B2(0.12, 0.98, L * 0.97, 0.1, 1.1 + k, 0, 8), k == 2 ? 0x5f7078 : [0x47534e, 0x515e58][k])),
           col(B(0.24, 4, 0.24, 0.1, 2, -1.95), 0x4c545a),
         ],
+        // чёрный цоколь с латунной полосой и перила: центр города и короткие пути
+        lux: [
+          col(B(0.36, 0.62, L, 0.03, 0.31, 0), 0x1b1d21),
+          col(B(0.02, 0.05, L, -0.155, 0.5, 0), 0xd8a850),
+          tube(0.03, 0.92, 0.03, 0xc9a25a, 2),
+          tube(0.03, 1.24, 0.05, 0xd8b068, 2),
+          ...[-1.35, 0, 1.35].map(z => col(B(0.06, 0.66, 0.08, 0.03, 0.92, z), 0x9a7a3c)),
+        ],
         hoard: [
           col(B2(0.05, 2.5, 1.98, 0.09, 1.32, -1, 7), 0x3f6f98),
           col(B2(0.05, 2.5, 1.98, 0.09, 1.32, 1, 7), 0xb9b6ad),
@@ -1537,6 +1480,7 @@ export async function buildCity(trk, A, Q) {
         hoard: vf({ roughness: 0.55, metalness: 0.2 }, { key: 's', col: FCOL.sheet, bump: 1 }),
       };
     FM.guard = FM.steel;
+    FM.lux = FM.steel;
     FM.par = FM.block;
     if (RICH) {
       const F = fences({ L, col, ext, tube, B, B2, cy });
@@ -1569,7 +1513,7 @@ export async function buildCity(trk, A, Q) {
     const a = Math.round(l.s / ds);
     for (let k = 0; k <= Math.ceil(l.w / ds); k++) LT[l.sd > 0 ? 0 : 1][WI(a + k)] = n + 1;
   });
-  const KW = { par: 'conc', steel: 'steel', hedge: 'hedge', guard: 'metal', wood: 'wood', wall: 'brick', block: 'conc', noise: 'noise', hoard: 'sheet' },
+  const KW = { par: 'conc', steel: 'steel', hedge: 'hedge', guard: 'metal', wood: 'wood', wall: 'brick', block: 'conc', noise: 'noise', hoard: 'sheet', lux: 'conc' },
     GP = { hedge: 0.08 };
   const wallAt = (x, z) => {
     const e = G.loc(x, z),
@@ -2160,80 +2104,9 @@ export async function buildCity(trk, A, Q) {
   await pause();
   // ---------- указатели: названия районов над дорогой, стрелки в поворотах, срезки
   {
-    const NM_ = {
-      down: ['ЦЕНТР', 'высотки'],
-      mid: ['САДОВАЯ', 'жилые кварталы'],
-      park: ['ЗЕЛЁНЫЙ ПАРК', 'аллеи'],
-      old: ['СТАРЫЙ ГОРОД', 'брусчатка'],
-      neon: ['НОЧНОЙ РЫНОК', 'вывески'],
-      mid2: ['ЮЖНЫЙ РАЙОН', 'к морю'],
-      sea: ['НАБЕРЕЖНАЯ', 'прямая 1,2 км'],
-      bridge: ['БОЛЬШОЙ МОСТ', 'через залив'],
-      port: ['ПОРТ', 'грузовой двор'],
-      tunnel: ['ТОННЕЛЬ', 'сквозь гору'],
-      forest: ['ЛЕСНАЯ ДОРОГА', 'холмы'],
-      vill: ['ПОСЁЛОК', 'узкие повороты'],
-      works: ['ЗАВОДЫ', 'бетонка'],
-      hwy: ['ШОССЕ', 'полный газ'],
-      bridge2: ['РЕЧНОЙ МОСТ', 'впереди центр'],
-      biz: ['ДЕЛОВОЙ КВАРТАЛ', 'финиш рядом'],
-      shop: ['ТОРГОВЫЕ РЯДЫ', 'сквозь универмаг'],
-      stad: ['СПОРТИВНЫЙ', 'к стадиону'],
-      sleep: ['ВЫСОТКИ', 'спальный район'],
-      uni: ['УНИВЕРСИТЕТ', 'аллеи и дворы'],
-      air: ['АЭРОПОРТ', 'длинная прямая'],
-      tech: ['ТЕХНОПАРК', 'стекло и сталь'],
-    };
-    const [c0, x] = cnv(2048, 1280),
-      put = (k, a, b, bg, fg = '#fff') => {
-        const X = (k % 4) * 512,
-          Y_ = (k >> 2) * 160;
-        x.fillStyle = bg;
-        x.fillRect(X, Y_, 512, 160);
-        x.strokeStyle = fg;
-        x.lineWidth = 6;
-        x.strokeRect(X + 9, Y_ + 9, 494, 142);
-        x.fillStyle = fg;
-        x.textAlign = 'center';
-        x.textBaseline = 'middle';
-        x.font = 'italic 800 72px ' + FONT;
-        x.fillText(a, X + 256, Y_ + 60, 460);
-        x.font = '700 38px ' + FONT;
-        x.fillText(b, X + 256, Y_ + 120, 440);
-      };
-    const ks = Object.keys(NM_);
-    ks.forEach((k, i) => put(i, NM_[k][0], NM_[k][1], /hwy|bridge|tunnel|port/.test(k) ? '#0a5a34' : '#0b3f8f'));
-    put(22, 'ПО КРЫШЕ', 'короткий путь и прыжок', '#0a7ea4');
-    put(23, 'СКВОЗЬ ДОМ', 'короткий путь', '#c78a00', '#111');
-    for (const k of [0, 1]) {
-      x.save();
-      x.translate(k * 1024, 1024);
-      x.fillStyle = '#ffc21a';
-      x.fillRect(0, 0, 1024, 224);
-      x.fillStyle = '#111';
-      for (let i = 0; i < 5; i++) {
-        const X = 60 + i * 200;
-        x.beginPath();
-        if (k) {
-          x.moveTo(X, 18);
-          x.lineTo(X + 66, 18);
-          x.lineTo(X + 150, 112);
-          x.lineTo(X + 66, 206);
-          x.lineTo(X, 206);
-          x.lineTo(X + 84, 112);
-        } else {
-          x.moveTo(X + 150, 18);
-          x.lineTo(X + 84, 18);
-          x.lineTo(X, 112);
-          x.lineTo(X + 84, 206);
-          x.lineTo(X + 150, 206);
-          x.lineTo(X + 66, 112);
-        }
-        x.fill();
-      }
-      x.restore();
-    }
-    const t = tx(c0),
+    // порядок районов тот же, что на картинке (tools/env/ads.py). 22 крыша, 23 сквозь дом, ниже две ленты со стрелками
+    const ks = ['down', 'mid', 'park', 'old', 'neon', 'mid2', 'sea', 'bridge', 'port', 'tunnel', 'forest', 'vill', 'works', 'hwy', 'bridge2', 'biz', 'shop', 'stad', 'sleep', 'uni', 'air', 'tech'],
+      t = A.adsG,
       pm = fx(
         new T.MeshStandardMaterial({
           map: t,
@@ -2949,7 +2822,7 @@ export async function buildCity(trk, A, Q) {
   // всё накладное складывается последним, когда уже известно, что где стоит
   const spans = around({ B: HS.B, trk, G, Q, LITE, WI, pt, yw, zn, dome, tower });
   HS.finish();
-  // сколько свободного места за оградой: туда можно вылететь, если её снести. У домов, воды, мостов и тоннеля нисколько
+  // сколько свободного места за оградой: туда падают обломки. У домов, воды, мостов и тоннеля нисколько
   const room = [1, -1].map(sd => {
       const o = new Float32Array(N);
       for (let i = 0; i < N; i += 4) {
@@ -2967,11 +2840,7 @@ export async function buildCity(trk, A, Q) {
         for (let q = 0; q < 4; q++) o[WI(i + q)] = r;
       }
       return o;
-    }),
-    // секцию выбило: камере, снарядам и обломкам здесь тоже открыто
-    open = (s, on) => {
-      for (const q of [s.i, s.i + 1]) G.ext[s.sd][WI(q)] = on ? room[s.sd][WI(s.i)] : 0;
-    };
+    });
   // дорога и тротуар: по три соседних куска вместе, вызовов втрое меньше
   for (const m of [mRoad, mWalk]) {
     const L = S.children.filter(
@@ -3073,7 +2942,7 @@ export async function buildCity(trk, A, Q) {
     solid,
     wallAt,
     ease: (q, k = 1) => ((easy = q > 2), (farK = k)),
-    fence: { sec: SEC, room, open },
+    fence: { sec: SEC, cut: CUT, cov: COV, room },
     treeHide: upd.hide,
     treeRefs: upd.refs,
     panes,
