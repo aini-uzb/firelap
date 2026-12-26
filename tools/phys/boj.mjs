@@ -7,6 +7,7 @@ import fs from 'node:fs';
 const G = new URL('../../game/', import.meta.url).href,
   main = fs.readFileSync(new URL(G + 'main.js'), 'utf8');
 export const N = ['Очередь', 'Таран', 'Разряд', 'Аптечка', 'Мина', 'Щит', 'Волна', 'Гроза', 'Воронка', 'Фантом', 'Масло', 'Рой', 'Комета', 'Луч', 'Сетка', 'Дракон'];
+const fk = await import(G + 'forks.js').catch(() => ({}));
 const nop = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? [][Symbol.iterator] : k === 'length' ? 0 : k === 'then' ? undefined : nop), apply: () => nop, set: () => true, construct: () => nop, has: () => false });
 const cutF = n => { const a = main.indexOf('\nfunction ' + n + '('), b = main.indexOf('\n}', a); return main.slice(a + 1, b + 2); };
 // стол: одна карта, свои счётчики поверх настоящих функций игры
@@ -44,9 +45,21 @@ export function table(map, opt = {}) {
   B.at = (c, s, d, v) => {
     c.wr = null; c.wrT = 0; c.out = 0; c.hid = 0; c.fin = null; c.ghost = c.emp = c.sh = c.icy = c.com = c.ics = c.ev = 0; c.dmg = 0;
     c.place(s, d);
-    if (c === P) { P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om?.fill?.(v / 0.362); P.gear = v > 60 ? 6 : 4; P.sct = P.mag = 0; }
+    c.fk = null; if (c === P) { P.fkP = 0; P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om?.fill?.(v / 0.362); P.gear = v > 60 ? 6 : 4; P.sct = P.mag = 0; AR.wn.v = v; AR.wn.acc = 0; }
     else { c.v = v; c.vx = c.f.tx * v; c.vz = c.f.tz * v; c.speed = v; }
   };
+  // поставить на вторую дорогу развилки F: u метров от её начала, e метров от её середины
+  B.on2 = (c, F, u, e, v) => {
+    const s = wrap(F.s0 + u);
+    B.at(c, s, 0, v);
+    const m = fk.midAt(T, F, s);
+    fk.put(c, s, m + e, 0);
+    c.d = m + e; c.pose?.();
+    const f = c.f; c.x = f.x + f.tz * c.d; c.z = f.z - f.tx * c.d;
+    if (c === P) { P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.fkP = 1; } else { c.v = v; c.fk = { F, on: true }; c.vx = Math.sin(c.yaw) * v; c.vz = Math.cos(c.yaw) * v; }
+  };
+  B.lane = c => fk.lane?.(T, c.s, c.d || 0) || 0;
+  B.mid = (F, s) => fk.midAt(T, F, s);
   B.far = L_ => L_.forEach((c, j) => { if (S.riv.includes(c)) { B.at(c, wrap(P.s + L * 0.5 + j * 25), j % 2 ? 3 : -3, 40); c.dist = P.dist - L * 0.5 + j * 25; c.fcd = 99; } });
   B.step = (dt = 1 / 60) => {
     for (const f of B.hold) f(dt);
@@ -159,9 +172,74 @@ export const CASES = {
     }
     return [h, n, bad];
   },
+  // оба на второй дороге развилки
+  'вторая'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (const F of B.T.forks || []) for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      const riv = B.start({ seed: i + 1 }), v = 38, u = F.len * 0.42 + i * 9 - (b ? 0 : 25);
+      B.on2(B.P, F, u, (i % 3 - 1) * 1.5, v); B.far(riv.slice(1)); B.on2(riv[0], F, u + GAP[k][b] * 0.8, (i % 4 - 1.5) * 1.4, v + (b ? 5 : -2)); B.step();
+      q++;
+      const L0 = !!B.lane(B.P) && !!B.lane(riv[0]);
+      if (!L0) bad.push('расстановка');
+      let off = 0;
+      shoot(B, B.P, k, b, undefined, undefined, 1 / 60, () => {
+        // всё, что легло на дорогу, лежит на второй дороге и на её высоте
+        for (const [L_, r] of [['mines', 1], ['ice', 2], ['walls', 3], ['holes', 2]]) for (const m of B.AR[L_]) { if (m.fl || (m.t != null && m.t < 0) || (L_ == 'holes' && !m.on)) continue; const l = B.S.locate(B.T, m.x, m.z, m.s); if (fk.forkAt(B.T, l.s) !== F) continue; const o = fk.lane(B.T, l.s, l.d); if (!o) off = L_; else if (Math.abs(l.d - o) > F.w + 0.3) off = L_ + ' за оградой'; else if (Math.abs(m.y - B.S.groundY(B.S.frame(B.T, l.s, {}), l.d)) > 1) off = L_ + ' висит ' + (m.y - B.S.groundY(B.S.frame(B.T, l.s, {}), l.d)).toFixed(1); }
+      });
+      if (off) bad.push('мимо второй дороги: ' + off);
+      if (sum(B, riv[0].name, 'я') > 0) h++;
+      look && console.log('вторая', F.nm, N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, q, bad];
+  },
+  // я на главной рядом с островом, цель на второй дороге почти на том же метре вперёд
+  'через остров'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    for (const F of B.T.forks || []) for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      const riv = B.start({ seed: i + 1 }), v = 38, u = F.len * 0.42 + i * 9;
+      B.at(B.P, (F.s0 + u) % B.L, -F.sg * 2, v); B.far(riv.slice(1)); B.on2(riv[0], F, u + GAP[k][b] * 0.8, (i % 4 - 1.5) * 1.4, v); B.step();
+      q++;
+      const riv0 = riv[0].name; shoot(B, B.P, k, b, k < 3 || k == 11 ? riv[0] : undefined, 2);
+      const d = sum(B, riv0, 'я');
+      if (d > 0) { h++; if (F.adit && k != 7) bad.push('сквозь скалу'); }
+      look && console.log('через остров', F.nm, N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, q, bad];
+  },
+  // я перед развилкой, цель уже свернула на вторую дорогу
+  'свернул'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [];
+    if (b) return [0, 0, []];
+    for (const F of B.T.forks || []) for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      const riv = B.start({ seed: i + 1 }), v = 38, u = F.i0 * B.T.ds + 40;
+      B.at(B.P, (F.s0 + u - 170 + i * 12 + B.L) % B.L, 0, v); B.far(riv.slice(1)); B.on2(riv[0], F, u, (i % 4 - 1.5) * 1.4, v); B.step();
+      q++;
+      shoot(B, B.P, k, b, k < 3 || k == 11 ? riv[0] : undefined, 5);
+      if (sum(B, riv[0].name, 'я') > 0) h++;
+      look && console.log('свернул', F.nm, N[k], b, i, JSON.stringify(B.log));
+    }
+    return [h, q, bad];
+  },
+  // соперник сзади или спереди на второй дороге бьёт в меня: попадает и предупреждает
+  'в меня 2'(B, k, b, n, look) {
+    let h = 0, q = 0, bad = [], late = 0, fals = 0;
+    for (const F of B.T.forks || []) for (let i = 0; i < Math.max(1, n >> 1); i++) {
+      const riv = B.start({ seed: i + 1 }), v = 38, u = F.len * 0.42 + i * 9 + (b ? -20 : 20), c = riv[0];
+      B.on2(B.P, F, u, (i % 3 - 1) * 1.5, v); B.far(riv.slice(1)); B.on2(c, F, u - GAP[k][b] * 0.8, (i % 4 - 1.5) * 1.4, b ? v : v + 4); B.step();
+      q++;
+      let wt = null, ht = null, hl = B.P.dmg, wl = 0;
+      shoot(B, c, k, b, B.P, undefined, 1 / 60, () => { for (const p of B.AR.shots) if (p.c === c) p.win = true; if (B.AR.threats.length) { wl = B.R.t; if (wt == null) wt = B.R.t; } if (ht == null && (B.P.dmg > hl + 0.001 || B.P.emp > 0 || B.P.icy > 0)) ht = B.R.t; });
+      if (sum(B, 'я') > 0 || (k == 10 && cnt(B, 'я'))) h++;
+      if (ht != null && k != 10 && (wt == null || ht - wt < 0.2)) late++;
+      if (ht == null && wt != null) fals++;
+      look && console.log('в меня 2', F.nm, N[k], b, i, 'предупредил за', ht && wt ? (ht - wt).toFixed(2) : wt, JSON.stringify(B.log));
+    }
+    if (late) bad.push('без предупреждения ' + late);
+    return [h, q, bad, fals ? 'тревог без удара ' + fals : ''];
+  },
 };
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('tools/phys/boj.mjs')) {
-  const maps = (process.argv[2] || '0').split(',').map(Number), ks = process.argv[3] && process.argv[3] != 'all' ? process.argv[3].split(',').map(Number) : HARM, cs = process.argv[4] ? process.argv[4].split(',') : Object.keys(CASES), look = process.argv[5] == 'look', n = +process.argv[6] || 4;
+  const maps = (process.argv[2] || '0').split(',').map(x => (isNaN(x) ? x : +x)), ks = process.argv[3] && process.argv[3] != 'all' ? process.argv[3].split(',').map(Number) : HARM, cs = process.argv[4] ? process.argv[4].split(',') : Object.keys(CASES), look = process.argv[5] == 'look', n = +process.argv[6] || 4;
   let tot = 0;
   for (const m of maps) {
     const B = table(m); B.fl = B.flat();

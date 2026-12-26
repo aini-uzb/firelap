@@ -1,7 +1,7 @@
 // Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
-import { along, midAt, hidden } from './forks.js';
+import { along, midAt, hidden, cover, rock, lane } from './forks.js';
 import { glyphs } from './tile.js';
 import { Warn } from './warn.js';
 import { balls, hull, ballNet, ballRing, rayNet, posAt } from './contact.js';
@@ -294,7 +294,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     let b = null,
       bg = 1e9;
     for (const q of this.hk.cars()) {
-      if (q === c || q.wr || q.out || q.hid || q.hunt || q.ghost > 0 || !isFinite(q.dist)) continue;
+      if (q === c || q.wr || q.out || q.hid || q.hunt || q.ghost > 0 || !isFinite(q.dist) || cover(this.T, c, q)) continue;
       const g = (q.dist - c.dist) * (back ? -1 : 1);
       if (g > 3 && g < bg && g < lim) {
         bg = g;
@@ -600,8 +600,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           TL = this.T.L,
           cu = this.onCut(tg.x, tg.z),
           q = frame(this.T, (((tg.s + tv * 0.92 + 7) % TL) + TL) % TL, {}),
-          px = (cu ? tg.x + (tg.vx || 0) * 0.92 + Math.sin(tg.yaw) * 7 : q.x + q.tz * (tg.d || 0)) - c.x,
-          pz = (cu ? tg.z + (tg.vz || 0) * 0.92 + Math.cos(tg.yaw) * 7 : q.z - q.tx * (tg.d || 0)) - c.z,
+          qd = this.T.forks ? along(this.T, tg.s, tg.d || 0, q.s, 0.5) : tg.d || 0, // на второй дороге развилки остаётся на ней
+          px = (cu ? tg.x + (tg.vx || 0) * 0.92 + Math.sin(tg.yaw) * 7 : q.x + q.tz * qd) - c.x,
+          pz = (cu ? tg.z + (tg.vz || 0) * 0.92 + Math.cos(tg.yaw) * 7 : q.z - q.tx * qd) - c.z,
           D = Math.hypot(px, pz) || 1;
         if (tv >= 0) {
           ux = px / D;
@@ -936,7 +937,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const t = this.aim(c, back, maxD * SEE[lv], cone);
     if (lv < 1) return t;
     const m = this.hk.cars()[0];
-    if (!m.me || t === m || m.wr || m.out || m.hid || m.ghost > 0 || m.smk > 0) return t;
+    if (!m.me || t === m || m.wr || m.out || m.hid || m.ghost > 0 || m.smk > 0 || cover(this.T, c, m)) return t;
     const g = (m.dist - c.dist) * (back ? -1 : 1),
       far = [260, 420, 1100][k] ?? maxD * SEE[lv];
     if (!(g > 5) || g > far) return t;
@@ -950,6 +951,14 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   nearMe(c, D) {
     const m = this.hk.cars()[0];
     return m?.me && !m.wr && Math.hypot(m.x - c.x, m.z - c.z) < D;
+  }
+  // на сколько метров o левее или правее c на своей дороге; на разных дорогах развилки друг друга не видно
+  side(c, o) {
+    const T_ = this.T;
+    if (!T_.forks) return (o.d || 0) - (c.d || 0);
+    const a = lane(T_, c.s, c.d || 0),
+      b = lane(T_, o.s, o.d || 0);
+    return !a != !b ? 99 : (o.d || 0) - b - (c.d || 0) + a;
   }
   // лишнее старое убираем: не больше n на хозяина и lim всего
   trim(L, n, lim) {
@@ -980,7 +989,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (g < -T_.L / 2) g += T_.L;
         return g;
       },
-      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0),
+      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0) && !cover(T_, c, o),
       next0 = () => {
         c.fcd = Math.max(c.fcd || 0, 0.35);
       };
@@ -1047,7 +1056,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (!ok_(o)) continue;
       const g = gp(o);
       // на хвосте: профи замечает и дальше, и чуть сбоку, а тебя предпочитает остальным
-      if (g < -6 && g > (lv > 0 ? -62 : -38) && Math.abs(o.d - c.d) < (lv > 0 ? 5.5 : 3.4) && (!tail || (lv > 0 && o.me) || (g > gp(tail) && !(lv > 0 && tail.me)))) tail = o;
+      if (g < -6 && g > (lv > 0 ? -62 : -38) && Math.abs(this.side(c, o)) < (lv > 0 ? 5.5 : 3.4) && (!tail || (lv > 0 && o.me) || (g > gp(tail) && !(lv > 0 && tail.me)))) tail = o;
       if (Math.hypot(o.x - c.x, o.z - c.z) < 9) side++;
     }
     // профи и легенды охотятся на тебя: сразу берут подходящий заряд, сами решают, вперёд он летит или назад, и не тратят его на других, пока ты рядом
@@ -1074,7 +1083,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           else if (k == 11) t = D < (bk ? 150 : 240) ? me : null;
           else if (k == 15) t = D < (bk ? 60 : 230) ? me : null;
           else if (k == 13) t = this.aim(c, bk, 76, 0.17) === me ? me : null;
-          else if (k == 4 || k == 10 || k == 14) t = bk ? (D < 62 && Math.abs(me.d - c.d) < 6 ? me : null) : D > 14 && D < 95 ? me : null;
+          else if (k == 4 || k == 10 || k == 14) t = bk ? (D < 62 && Math.abs(this.side(c, me)) < 6 ? me : null) : D > 14 && D < 95 ? me : null;
           else if (k == 6) t = D < 20 || (bk && D < 30) ? me : null;
           else if (k == 7) t = L[0] === me || (bk && D < 90) ? me : null;
           else if (k == 8) t = bk ? (D < 55 ? me : null) : D > 20 && D < 130 ? me : null;
@@ -1270,7 +1279,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         x0 = c.x + sx * (b.back ? 0.3 : 2.4),
         z0 = c.z + sz * (b.back ? 0.3 : 2.4);
       let L = 6;
-      for (; L < 136; L += 3) if (T_.push && T_.push(x0 + sx * L, z0 + sz * L, 0.1, 0)) break;
+      for (; L < 136; L += 3) if (T_.push ? T_.push(x0 + sx * L, z0 + sz * L, 0.1, 0) : T_.forks && rock(T_, x0 + sx * L, z0 + sz * L, b.y ?? hk.y(c) + 0.7, c.s + sx * L * c.f.tx + sz * L * c.f.tz)) break;
       b.x = x0;
       b.z = z0;
       b.y = hk.y(c) + (b.back ? 1 : 0.7);
@@ -1494,7 +1503,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         const dx = c.x - w.x,
           dz = c.z - w.z,
           D = Math.hypot(dx, dz) || 1;
-        if (D < r && Math.abs(hk.y(c) - w.y) < 3.5) {
+        if (D < r && Math.abs(hk.y(c) - w.y) < 3.5 && !cover(T_, w.c, c)) {
           w.did.add(c);
           let ux = dx / D,
             uz = dz / D;
@@ -1934,7 +1943,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       // Сетка вперёд ляжет на far метров и раскроется через 0,36 с: успеет, только если снаряд ещё за ней, а впереди нет машины, под нос которой она уйдёт
       far = Math.max(0, (c.vx || 0) * Math.sin(c.yaw) + (c.vz || 0) * Math.cos(c.yaw)) * 0.6 + 55,
       w0 = p.kd == 2 ? 0 : p.v || 0,
-      see = !this.T.gr?.see || this.T.gr.see(c.x, c.z, p.x, p.z, 0) >= 1,
+      see = this.T.gr?.see ? this.T.gr.see(c.x, c.z, p.x, p.z, 0) >= 1 : !cover(this.T, c, { s: p.s, d: p.ld }),
       add = (j, k, n, by, now, w) => out.push({ j, k, back: by == 'волна' || by == 'щит' || by == 'фантом' ? 0 : back, left: Math.max(0, p.hp - n), by, now, w });
     c.arm.forEach((k, j) => {
       if (k == 14 && (back ? t > 0.2 && D > 9 : f > 0.9 && D - w0 * 0.42 > far && !this.aim(c, 0, 170, 0.4))) add(j, k, HP.wall, 'сетка', t < 1.2, 1);
@@ -1971,7 +1980,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     d.tg = b;
     this.chase(d, b);
-    const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1),
+    const see = b && bg < 60 && !(T_.gr?.see && T_.gr.see(d.x, d.z, b.x, b.z, 0) < 1) && !cover(T_, { s: d.s, d: d.ld }, b),
       // упреждение по скорости сближения: встречного иначе пролетает мимо
       ld = b ? bg / Math.max(55, d.v - (b.vx || 0) * sx - (b.vz || 0) * sz) : 0,
       w = see ? [b.x + (b.vx || 0) * ld, b.z + (b.vz || 0) * ld] : this.way(d, 24, b, F),
@@ -2014,8 +2023,18 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     let rail = 0;
     this.chase(p, tg);
     const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
-      blk = tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1,
+      cov = tg && cover(T_, { s: l.s, d: l.d }, tg), // цель за скалой на другой дороге развилки: летит по своей дороге
+      blk = cov || (tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1),
       wy_ = !tg || dT > 70 || blk || p.bq || p.to || p.ov ? this.way(p, blk ? 18 : 26, tg, F) : null;
+    if (cov) {
+      // поравнялся с ней: из-за скалы уже не достать
+      const g = ((((tg.s - l.s) * (p.back ? -1 : 1)) % T_.L) + T_.L * 1.5) % T_.L - T_.L / 2;
+      if (g < 4) {
+        p.fr = 0;
+        p.l = Math.min(p.l, 0.8);
+        if (!sim) p.tg = null;
+      }
+    }
     if (p.fr && !tg) {
       p.fr = 0;
       p.l = Math.min(p.l, 0.8);
@@ -2034,7 +2053,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         p.z = f.z - f.tx * q;
         p.s = f.s;
         p.h = Math.atan2(f.tx, f.tz) + (p.back ? Math.PI : 0);
-      } else if (!p.win && d < 13) {
+      } else if (!p.win && d < 13 && !cov) {
         p.fr = 0;
         p.tg = null;
         p.l = 0.55;
@@ -2043,7 +2062,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (p.fr && !rail && tg) {
       let dx = tg.x - p.x,
         dz = tg.z - p.z;
-      if ((p.bq || p.to) && !p.ov && wy_ && dx * dx + dz * dz > 1600) {
+      if (cov ? wy_ : (p.bq || p.to) && !p.ov && wy_ && dx * dx + dz * dz > 1600) {
         dx = wy_[0] - p.x;
         dz = wy_[1] - p.z;
       }
@@ -2130,12 +2149,16 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         dead = true;
         hx = 'wall';
       }
+      if (!dead && T_.forks && rock(T_, p.x, p.z, p.y, p.s)) {
+        dead = true;
+        hx = 'wall';
+      }
       if (dead) p.ce = (q + 1) / n;
     }
     const g0 = this.gnd(p.x, p.z, p.s, l.d),
       gy = g0 + (T_.gy ? p.up || 0 : 0) + 0.72,
       dY = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
-      ty = dY < 34 ? hk.y(tg) + 0.6 : p.ov ? gy + Math.min(24, (dY - 34) * 0.5) : gy; // напрямую: взлетает над домами и падает на цель
+      ty = dY < 34 && !cov ? hk.y(tg) + 0.6 : p.ov ? gy + Math.min(24, (dY - 34) * 0.5) : gy; // напрямую: взлетает над домами и падает на цель
     // подъём и спуск повторяет сразу, иначе на склоне быстрый снаряд идёт на метр выше или ниже дороги. Край крыши не склон
     if (Math.abs(g0 - p.g0) < p.v * dt * 0.3 + 0.05) p.y += g0 - p.g0;
     p.g0 = g0;

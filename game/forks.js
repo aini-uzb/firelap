@@ -57,16 +57,42 @@ export function level(T, f, i, j, t) {
 export const BACK = 0.62;
 // насколько круче или положе дорога под машиной, чем главная
 export const forkTy = (f, d) => (f.fH && d * f.fg > f.fb ? f.fT : 0);
-// цель на другой дороге развилки, и между вами стенка: прицел её не берёт
+// цель на другой дороге развилки, и между вами стенка: прицел её не берёт. С верхней дороги вниз видно, снизу вверх и под край нижней нет
 export function hidden(T, a, b) {
   if (!T.forks) return false;
   const h = c => {
     const F = c.s != null && forkAt(T, c.s);
     return F && F.h && lane(T, c.s, c.d || 0) ? F.H[Math.floor(c.s / T.ds) % T.N] : 0;
   };
-  if (Math.abs(h(a) - h(b)) > 2.6) return true;
+  const A = h(a),
+    B = h(b);
+  if (Math.abs(A - B) > 2.6 && !(A > 0 && A > B)) return true;
   const F = a.s != null && b.s != null && forkAt(T, a.s);
-  return !!F && !!F.adit && forkAt(T, b.s) == F && !!lane(T, a.s, a.d || 0) != !!lane(T, b.s, b.d || 0); // между вами скала
+  if (!F || !F.adit || forkAt(T, b.s) != F || !!lane(T, a.s, a.d || 0) == !!lane(T, b.s, b.d || 0)) return false;
+  // между вами скала, если хоть один уже под сводом или вы по разные стороны от него
+  const [p, q] = (F.ad ||= adit(T, F)),
+    g = s => (((s - p) % T.L) + T.L * 1.5) % T.L - T.L / 2,
+    z = s => (g(s) < 0 ? -1 : g(s) > q - p ? 1 : 0);
+  return !z(a.s) || !z(b.s) || z(a.s) != z(b.s);
+}
+// снаряду до цели не долететь напрямую: они на разных дорогах одной развилки, а между ними скала или стенка
+export const cover = (T, a, b) => !!T.forks && split(T, a, b) && hidden(T, a, b);
+// точка x z на высоте y внутри скалы штольни или подпорной стенки? s: метр дороги рядом с ней
+export function rock(T, x, z, y, s) {
+  let i = Math.floor((((s % T.L) + T.L) % T.L) / T.ds) % T.N;
+  if (!T.fk[i]) return false;
+  i = (((i + Math.round(((x - T.x[i]) * T.tx[i] + (z - T.z[i]) * T.tz[i]) / T.ds)) % T.N) + T.N) % T.N;
+  const q = T.fk[i];
+  if (!q) return false;
+  const F = T.forks[q - 1],
+    a = ((x - T.x[i]) * T.tz[i] - (z - T.z[i]) * T.tx[i]) * F.sg,
+    e1 = T.half + E1,
+    e2 = F.C[i] * F.sg - F.w - E2;
+  if (e2 - e1 < 3.2 || a <= e1) return false;
+  if (F.adit) return a < e2;
+  const h = F.H[i];
+  if (h > 1) return a > e2 - 1.3 && a < e2 + 1.5 && y < T.y[i] + h - 0.5;
+  return h < -1 && a < e2 - BACK && y < T.y[i] + 0.1;
 }
 // асфальт ли здесь: на второй дороге тоже
 export const onFork = (T, i, d) => {

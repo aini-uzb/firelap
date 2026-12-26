@@ -56,7 +56,7 @@ const mr = () => { RS = (RS + 0x6d2b79f5) | 0; let t = Math.imul(RS ^ (RS >>> 15
 Math.random = mr;
 export const seed = n => { RS = n * 7919 + 13; };
 export function load(map, opt = {}) {
-  const trk = sim.buildTrack(MAPS[map]),
+  const trk = sim.buildTrack(MAPS[map] ?? map),
     scene = new T3.Scene(),
     CITY = map == 0;
   const CARS = carMod.CARS || [{ id: 'C', ph: {} }];
