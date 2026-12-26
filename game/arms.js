@@ -1,7 +1,7 @@
 // Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
-import { along, midAt, hidden } from './forks.js';
+import { along, midAt, hidden, lane } from './forks.js';
 import { glyphs } from './tile.js';
 import { Warn } from './warn.js';
 import { balls, hull, ballNet, ballRing, rayNet, posAt } from './contact.js';
@@ -958,6 +958,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const d = w => (w.x - cam.x) ** 2 + (w.z - cam.z) ** 2;
     return [...this.walls].sort((a, b) => d(a) - d(b)).slice(0, 8);
   }
+  // тесное место: тоннель, мост, вторая дорога развилки, перед трамплином или съездом. Ловушку здесь не объехать
+  tight(c) {
+    const T_ = this.T,
+      by = (s, a, b) => {
+        let g = s - c.s;
+        if (g > T_.L / 2) g -= T_.L;
+        if (g < -T_.L / 2) g += T_.L;
+        return g > a && g < b;
+      };
+    return (!T_.city && T_.solidAt && !T_.solidAt(c.s)) || !!T_.inTun?.(c.s) || !!lane(T_, c.s, c.d || 0) || !!T_.dia?.some(D => by(D.s0, -6, 34)) || !!T_.ramps?.some(r => by(r.s, 6, 46) && Math.abs(r.d - c.d) < 3);
+  }
   // соперник: защищается от летящего, бережёт щит, минирует под нос, цепляет лидера
   think(c, dt) {
     const hk = this.hk,
@@ -1120,7 +1131,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 12) {
-        if (place > 0 && this.R() < 0.12 + 0.2 * iq) {
+        // Комета: на прямой и когда есть кого сносить впереди. Новичок жмёт когда попало
+        const pr = !lv || ((c.clr ?? 9) > 1.5 && (cars.some(o => ok_(o) && gp(o) > 4 && gp(o) < 140) || ((c.clr ?? 0) > 3.2 && c.hot_ > 0)));
+        if (place > 0 && pr && this.R() < 0.12 + 0.2 * iq) {
           this.fire(c, 0, null, j);
           return next();
         }
@@ -1140,7 +1153,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           this.fire(c, 1, null, j);
           return next();
         }
-        if (tail && this.R() < 0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) {
+        // профи и легенда ждут тесного места, если за спиной ещё не вплотную и карман не полон
+        const w8 = lv > 1 && A.length < 3 && tail && gp(tail) < -24 && !this.tight(c) ? 0.12 : 1;
+        if (tail && this.R() < (0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) * w8) {
           this.fire(c, 1, null, j);
           return next();
         }
@@ -1185,7 +1200,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
     }
     if (A.length >= 3 && this.R() < 0.025) {
-      const q = A.findIndex(k => k != 5 && k != 9);
+      const q = A.findIndex(k => k != 5 && k != 9 && (!lv || ((tail || (k != 4 && k != 10 && k != 14)) && (k != 12 || (c.clr ?? 9) > 1.5)))); // ловушку без погони за спиной не тратит
       if (q >= 0 && A[q] != 8) {
         this.fire(c, A[q] == 4 || A[q] == 10 || A[q] == 14 ? 1 : 0, null, q);
         next();

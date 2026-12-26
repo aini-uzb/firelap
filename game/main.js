@@ -2745,7 +2745,8 @@ function modeStep(dt) {
   RUN.top = Math.max(RUN.top, sp * 3.6);
   if (sp * 3.6 > (STAT.top || 0) + 2) stat('top', sp * 3.6, 1);
   // занос
-  if (!P.wr && P.air < 0.05 && sp > 13 && (P.slipR > 0.16 || P.slide > 0.2) && P.surf[1] < 2) {
+  if (!P.wr && P.air < 0.05 && sp > 13 && (P.slipR > 0.16 || P.slide > 0.2) && P.surf[1] < 2 && !(P.adv < 0.35)) {
+    // adv: доля хода вдоль трассы за последние полторы секунды, кружение на месте не занос
     RUN.dr += sp * dt;
     RUN.drift += sp * dt;
     RUN.drT = 0.35;
