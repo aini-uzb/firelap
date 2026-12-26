@@ -33,6 +33,11 @@ export class Faces {
     this.s.add(p);
     this.o = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
+  // собрать программу снимка заранее (под экраном загрузки)
+  warm(BR) {
+    if (!this.a) this.build();
+    BR.add(this.s, this.o, null, this.b);
+  }
   ask(L) {
     this.q = L.filter(c => !this.done.has(this.g.key(c)));
   }

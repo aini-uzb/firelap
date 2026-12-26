@@ -1027,16 +1027,25 @@ async function boot() {
     BG.add(...up.sort((a, b) => b[0] - a[0]).map(e => e[1]));
     for (const v of [...views, ...pvs]) if (v?.shell) for (const m of v.shell) BG.add(() => v.plain(m)); // заготовки для вмятин
     for (const q of PK.M) BG.add(() => BR.show([q.prime()], cam, scene));
-    if (LOW) {
+    {
       // пустые списки (обычные машины, обломки) в лёгком режиме не доходят до видеокарты совсем: один раз показываем их здесь
-      scene.traverse(o => o.isInstancedMesh && !PK.C.some(c => c.m === o) && !o._sk && none.push(o));
-      BG.add(() => {
-        const L = none.filter(o => !o.count);
-        for (const o of L) o.count = 1;
-        BR.show(L, cam, scene, true);
-        for (const o of L) o.count = 0;
-        midP.set(1e9, 0, 0);
-      });
+      const E0 = [];
+      scene.traverse(o => o.isInstancedMesh && !PK.C.some(c => c.m === o) && !o._sk && E0.push(o));
+      if (LOW) none.push(...E0);
+      for (let i = 0; i < E0.length; i += 4)
+        BG.add(() => {
+          const L = E0.slice(i, i + 4).filter(o => !o.count);
+          if (!L.length) return;
+          for (const o of L) o.count = 1;
+          BR.show(L, cam, scene, true);
+          for (const o of L) o.count = 0;
+          midP.set(1e9, 0, 0);
+        });
+      // линия по дороге и портреты машин первый раз нужны на старте: собираем заранее, иначе отсчёт дёргается
+      guide(1);
+      BR.world(gl_, cam, scene, post.rt);
+      FCS.warm(BR);
+      BG.add(() => BR.show([gl_], cam, scene));
     }
     BG.end = () => bt('всё готово');
     bt('список');
@@ -2420,14 +2429,14 @@ function vPlayer() {
   return (vPlayer.v = v);
 }
 const HF = CITY ? 12 : 7.5;
-function guide() {
+function guide(warm) {
   const on =
     OPT.line && (st == 'race' || st == 'grid') && !P.wr && M.id != 'free' && !P.br && P.alt < 1.2 && P.off != null
       ? 1
       : OPT.line && !CITY && (st == 'race' || st == 'grid') && !P.wr;
   const n = 54;
   if (!gl_) {
-    if (!on) return;
+    if (!on && !warm) return;
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3).setUsage(T.DynamicDrawUsage));
     g.setAttribute('c', new T.BufferAttribute(new Float32Array(n * 8), 4).setUsage(T.DynamicDrawUsage));
