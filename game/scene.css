@@ -15,11 +15,12 @@ body.w-over #lower { visibility: hidden; } /* пауза во время про�
 #lower em { font: 700 1.9rem/1.2 var(--c); font-style: normal; white-space: nowrap; color: var(--gold); }
 body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 
-/* огни старта: тёмное стекло, лампы загораются */
-#lamps { z-index: 5; left: 50%; top: 11rem; transform: translateX(-50%); display: flex; gap: 0.9rem; padding: 1.1rem 1.4rem; border-radius: 1.6rem; background: var(--plate2); box-shadow: inset 0 0 0 1px var(--rim); }
-#lamps i { width: 6.4rem; height: 2.2rem; border-radius: 0.8rem; background: rgba(214, 186, 255, 0.14); }
-#lamps i.y { background: linear-gradient(180deg, #ffb09d, #ff2a3c 45%, #d0103c); box-shadow: 0 0 2.4rem rgba(255, 42, 60, 0.8); }
-#lamps.go i { background: linear-gradient(180deg, #eafff4, #35e08c 50%, #12b868) !important; box-shadow: 0 0 2.6rem rgba(53, 224, 140, 0.85); }
+/* огни старта тем же почерком, что шкала и карта: пять светящихся черт с белым ядром. Зажглись все: сходятся в одну зелёную */
+#lamps { z-index: 5; left: 50%; top: 10.4rem; transform: translateX(-50%); display: flex; align-items: center; gap: 1.5rem; height: 5rem; padding: 0 4rem; background: radial-gradient(50% 50%, rgba(8, 4, 28, 0.72), rgba(8, 4, 28, 0.34) 60%, transparent); }
+#lamps i { position: relative; width: 7.4rem; height: 1.3rem; transform: skewX(-24deg); }
+#lamps i::before { content: ''; position: absolute; inset: 0; border-radius: 1rem; background: rgba(226, 206, 255, 0.5); transform: scaleY(0.24); transition: transform 0.16s cubic-bezier(0.2, 1.6, 0.4, 1); }
+#lamps i.y::before { background: linear-gradient(180deg, #ff2f45, #fff 46%, #ff2f45); box-shadow: 0 0 0.8rem #ff2a3c, 0 0 3rem 0.5rem rgba(255, 42, 60, 0.7); transform: none; }
+#lamps.grn i::before { background: linear-gradient(180deg, #22d879, #fff 46%, #22d879) !important; box-shadow: 0 0 0.8rem #35e08c, 0 0 3.2rem 0.6rem rgba(53, 224, 140, 0.75); transform: scale(1.24, 1.12); }
 
 /* место на черте */
 #plc { z-index: 6; left: 6rem; bottom: 9rem; transform-origin: 0 100%; will-change: transform; }
@@ -42,6 +43,37 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-paid span { color: var(--dim); }
 .x-paid b { font-weight: 750; font-variant-numeric: tabular-nums; }
 .x-paid + .x-sum { margin-top: 0.8rem; transform-origin: 0 50%; }
+/* пауза: восемь кнопок помещаются по высоте и при крупном интерфейсе */
+.x-modal.pause .x-wing { top: min(5.4rem, 7.4vh); }
+.x-modal.pause .x-wing.l > .x-key { min-height: min(5.2rem, 8.1vh); }
+.x-modal.pause .x-wing.l > .x-key.main { min-height: min(7rem, 10.4vh); }
+/* первые трое: каждый на своей ступени со своей машиной, первый посередине и выше. Верх ступени светится, твоя фиолетовая */
+.x-pod.x-pod { display: grid; grid-template-columns: 1fr 1.16fr 1fr; gap: 0.7rem; align-items: end; min-height: 0; height: 17.6rem; padding: 0 1.4rem; border: 0; }
+.x-pod.x-pod > div { --l: #c9bfe8; --s: 8.2rem; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 0.5rem 0.8rem; align-items: end; align-content: start; min-height: 0; height: var(--s); padding: 1.1rem 0.9rem 0 1.1rem; border: 0; font: 600 1.45rem/1 var(--c); background: linear-gradient(180deg, rgba(150, 120, 230, 0.34), rgba(40, 20, 90, 0.12)); box-shadow: 0 -0.2rem 1.4rem -0.3rem var(--l); }
+.x-pod.x-pod > div::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 0.24rem; border-radius: 1rem; background: linear-gradient(90deg, transparent, var(--l) 18%, #fff 50%, var(--l) 82%, transparent); box-shadow: 0 0 1.2rem var(--l); }
+.x-pod.x-pod .p1 { --l: #ffc83c; --s: 9.6rem; order: 2; background: linear-gradient(180deg, rgba(255, 190, 60, 0.34), rgba(80, 40, 20, 0.1)); }
+.x-pod.x-pod .p2 { order: 1; }
+.x-pod.x-pod .p3 { --l: #ff9a5c; --s: 7.4rem; order: 3; }
+.x-pod.x-pod.two { grid-template-columns: 1.12fr 1fr; gap: 1rem; padding: 0 2.4rem; height: 19.6rem; }
+.x-pod.x-pod.two > div { order: 0; }
+.x-pod.x-pod.two .p1 { --s: 9.2rem; }
+.x-pod.x-pod.two .p2 { --s: 7.6rem; }
+.x-pod.x-pod.two canvas { width: 100%; }
+.x-pod.x-pod.two > div:only-child { grid-column: 1 / -1; }
+.x-pod.x-pod.two > div:only-child canvas { width: 60%; }
+.x-pod.x-pod .ok small { color: #6dffb0; font-weight: 800; }
+.x-pod.x-pod .me { background: linear-gradient(180deg, rgba(168, 64, 255, 0.85), rgba(255, 60, 240, 0.16)); }
+.x-pod canvas { position: absolute; left: 50%; bottom: calc(100% - 1.1rem); width: 104%; height: auto; transform: translateX(-50%); filter: drop-shadow(0 0.6rem 0.7rem rgba(6, 2, 20, 0.75)); }
+.x-pod.x-pod b { font: 900 3.6rem/0.9 var(--geo); color: #fff; }
+.x-pod.x-pod .p1 b { color: #ffd766; font-size: 4.4rem; }
+.x-pod.x-pod span { grid-column: 1/-1; grid-row: 2; font: 750 1.5rem/1.2 var(--c); color: #fff; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
+.x-pod.x-pod .ln span { font-size: 1.24rem; letter-spacing: -0.02em; }
+.x-pod.x-pod small { justify-self: end; padding-bottom: 0.2rem; font: 650 1.4rem/1 var(--c); color: #e6dfff; font-variant-numeric: tabular-nums; }
+/* крупный интерфейс: ступени и строки ниже, под таблицей остаётся место наградам */
+.x-modal.fin .x-wing { top: min(5.4rem, 7.4vh); }
+.x-modal.fin .x-res > div:not(.x-pod) { min-height: min(3.9rem, 5.5vh); }
+.x-modal.fin .x-pod.x-pod { height: min(17.6rem, 27vh); }
+.x-modal.fin .x-pod.x-pod.two { height: min(19.6rem, 30vh); }
 /* итоги без таблицы мест: название и число */
 .x-res .kv { grid-template-columns: 1fr auto; }
 .x-res .kv span:first-child { font: 550 1.5rem/1.1 var(--c); color: var(--dim); }
@@ -50,7 +82,7 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .x-got .gf { grid-row: 1 / 3; }
 .x-got > div > b { font: 750 1.8rem/1.02 var(--geo); text-transform: uppercase; align-self: end; min-width: 0; text-wrap: balance; }
 .x-got > div > span { font: 500 1.2rem/1.1 var(--c); color: var(--dim); align-self: start; }
-.x-got.many { grid-template-columns: repeat(auto-fill, 4.8rem); gap: 0.6rem; }
+.x-got.many { grid-template-columns: repeat(auto-fill, 4.8rem); justify-content: end; gap: 0.6rem; }
 .x-got.many > div { grid-template-columns: 3.6rem; padding: 0.6rem; pointer-events: auto; }
 .x-got.many .gf { width: 3.6rem; height: 3.6rem; }
 .x-got.many .gf b { font-size: 2.2rem; }
@@ -64,6 +96,9 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
 .gf i { width: 84%; height: 64%; border-radius: 0.6rem; background: linear-gradient(115deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%), var(--c); box-shadow: inset 0 0 0 1px rgba(238, 230, 255, 0.55); }
 #gift { z-index: 20; left: 0; right: 0; top: 9.6rem; height: 13rem; }
 .gc { position: absolute; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 9.4rem auto; column-gap: 2.2rem; align-items: center; width: max-content; min-width: 40rem; max-width: 62rem; padding: 1.4rem 3.6rem 1.5rem 1.8rem; border-radius: 1.4rem; background: var(--plate2); box-shadow: inset 0 0 0 0.12rem var(--lit), var(--halo); }
+/* на итогах карточка награды снизу посередине: сверху она ложилась на ступени и таблицу */
+body.w-over #gift { top: auto; bottom: 3.4rem; }
+body.w-over .gc { left: calc(50% - 4rem); min-width: 0; max-width: max(30rem, min(42rem, calc(100vw - 90rem))); }
 .gr { position: relative; width: 9.4rem; height: 9.4rem; display: grid; place-items: center; }
 .gr > svg { position: absolute; inset: 0; fill: none; stroke: #c04aff; stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 0.5rem rgba(200, 80, 255, 0.95)); }
 .gr .gf { width: 6.2rem; height: 6.2rem; color: #fff; }
@@ -77,7 +112,7 @@ body.intro :is(#hud > *:not(#feed), .vz-top) { opacity: 0 !important; }
   #plc b { font-size: 20rem; }
   #plc.word b { font-size: 6rem; }
   #plc { left: 2rem; }
-  #lamps i { width: 4rem; }
+  #lamps i { width: 4.4rem; }
   #lamps { top: 19rem; }
   .gc { min-width: 0; width: 92vw; padding: 1rem 2.6rem 1.2rem; }
 }

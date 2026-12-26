@@ -6,6 +6,7 @@ import { el, rub, stars, calm, cl } from './glass.js';
 import { icon, svg } from './icons.js';
 import { anchor } from './parts.js';
 import { Ring } from './ring.js';
+import { KB } from './keys.js';
 
 const PI = Math.PI,
   mix = (a, b, k) => a + (b - a) * k,
@@ -195,7 +196,8 @@ export function initScene(g) {
   }
   function cover(fn, a = '', b = '', hold = 430) {
     if (skip()) return fn();
-    if (cov) return;
+    // шторка занята: второе нажатие лишнее, а вот перезапуск (hold больше 5 с: другая карта, другой игрок) обязан случиться
+    if (cov) return void (hold > 5e3 && setTimeout(() => cover(fn, a, b, hold), 150));
     cov = 1;
     const [pl, cn] = face0(a, b);
     UIS.whoosh(0.7);
@@ -348,7 +350,8 @@ export function initScene(g) {
   function launch(fn, a, b) {
     if (S?.k == 'go') return S.skip();
     if (skip()) return fn();
-    if (cov) return;
+    // только что вышли в меню, шторка ещё уходит: старт ждёт её, а не теряется, иначе кнопка «Гонка» больше не нажалась бы
+    if (cov) return void setTimeout(() => launch(fn, a, b), 60);
     const P = g.P,
       c = g.cam,
       p0 = c.position.clone(),
@@ -444,10 +447,10 @@ export function initScene(g) {
   const lamp = n => {
     if (n < 0) return void (LMP.hidden = true);
     LMP.hidden = false;
-    LMP.classList.remove('go');
+    LMP.classList.remove('grn'); // не go: так зовётся жёлтая кнопка из blur.css, и за огнями вспыхивала её плашка
     [...LMP.children].forEach((e, i) => {
       const y = i < n;
-      if (y && !e.classList.contains('y')) mv(e, [{ transform: 'scaleY(.2)', filter: 'brightness(3)' }, { transform: 'none', filter: 'none' }], 160);
+      if (y && !e.classList.contains('y')) mv(e, [{ filter: 'brightness(2.6)' }, { filter: 'none' }], 220);
       e.classList.toggle('y', y);
     });
   };
@@ -555,7 +558,7 @@ export function initScene(g) {
     const P = g.P;
     P.om[2] = P.om[3] = 0;
     if (!LMP.hidden) {
-      LMP.classList.add('go');
+      LMP.classList.add('grn');
       const A = mv(LMP, [{ opacity: 1, transform: 'translateX(-50%)' }, { opacity: 1, transform: 'translateX(-50%) scale(1.12,1)', offset: 0.35 }, { opacity: 0, transform: 'translateX(-50%) scale(1.5,.1)' }], 420, 0, { fill: 'forwards' });
       const f = () => {
         LMP.hidden = true;
@@ -687,7 +690,22 @@ export function initScene(g) {
   }
 
   // ---------- итоги: звёзды и деньги начисляются по одному
-  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, head, btn [кнопки], gifts
+  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, pod [первые трое], head, btn [кнопки], gifts
+  const rows1 = (T, pod) => {
+    const L = T.map(r => {
+      const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
+      r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
+      return d;
+    });
+    if (!pod?.length) return L;
+    const pd = el('div', 'x-pod' + (pod.length < 3 ? ' two' : ''));
+    for (const q of pod) {
+      const d = el('div', 'p' + q.n + (q.me ? ' me' : '') + (q.ok ? ' ok' : '') + (q.name.length > 9 ? ' ln' : ''));
+      d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.ok ? 'готов' : q.t));
+      pd.append(d);
+    }
+    return [pd, ...L];
+  };
   function board(o) {
     const box = el('div', 'x-glass'),
       l = el('div', 'x-wing l'),
@@ -706,12 +724,10 @@ export function initScene(g) {
     pay.append(...rows);
     pn.append(st, pay, sum, ...o.notes.map(t => el('p', 'x-text', t)));
     l.append(el('h2', 'x-name', o.title), pn, ...o.btn);
-    const TR = o.table.map(r => {
-      const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
-      r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
-      return d;
-    });
+    const TR = rows1(o.table, o.pod),
+      PD = o.pod?.length ? [...TR[0].children] : [];
     tb.append(...TR);
+    if (PD.length) TR.shift();
     w.append(el('h3', '', o.head), tb, ...(o.gifts.length ? [got] : []));
     box.append(l, w);
     const v = $('over');
@@ -719,7 +735,9 @@ export function initScene(g) {
     v.className = 'x-modal fin ' + o.kind;
     v.hidden = false;
     for (const x of o.gifts) got.append(chip(x));
-    got.classList.toggle('many', o.gifts.length > 4); // много наград за раз: ряд знаков, иначе не помещаются под таблицей
+    // много наград за раз или мало места под таблицей: ряд знаков
+    got.classList.toggle('many', o.gifts.length > 4);
+    if (o.gifts.length && got.getBoundingClientRect().bottom > innerHeight - 8) got.classList.add('many');
     if (skip()) return;
     // начисление
     const ST = [...st.children],
@@ -730,6 +748,8 @@ export function initScene(g) {
     mv(pn, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
     o.btn.forEach((b, i) => mv(b, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 130 + i * 50));
     mv(w.firstChild, [{ opacity: 0, transform: 'translateX(4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
+    // третий, второй, первый: ступени поднимаются по очереди
+    PD.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateY(5rem)' }, { opacity: 1, transform: 'none' }], 300, 180 + (2 - i) * 130));
     TR.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateX(5rem)' }, { opacity: 1, transform: 'none' }], 230, 160 + i * 45));
     ST.forEach((e, i) => {
       if (i >= o.stars) return;
@@ -860,6 +880,7 @@ export function initScene(g) {
     finish,
     drive,
     board,
+    rows: rows1,
     gift,
     bind: q => (MENU = q),
     get on() {
@@ -963,7 +984,7 @@ export function initScene(g) {
   );
   let ga = 0;
   setInterval(() => {
-    const p = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected),
+    const p = KB.gamepad(),
       a = !!p?.buttons.some((b, i) => b.pressed && (S?.k == 'boot' || i == 0));
     if (a && !ga && (S || gE)) hit(1);
     ga = a;

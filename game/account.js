@@ -9,7 +9,9 @@ const ITER = 310000,
   OWNKEY = 'pk_acc',
   ME = 'pk_me',
   // это общее для компьютера, а не для игрока
-  SHARED = new Set([OWNKEY, ME, 'pk_load', 'pk_lt']),
+  SHARED = new Set([OWNKEY, ME, 'pk_load', 'pk_lt', 'pk_undo', 'pk_bad']),
+  // в настройках pk_opt2 это прогресс, а не вкус: купленные машины и детали, внешний вид, ступень карьеры. Новому игроку не достаётся
+  MINE = ['car', 'main', 'last', 'cols', 'sty', 'own', 'have', 'stage'],
   low = s => String(s || '').trim().toLowerCase().replace(/ё/g, 'е'),
   hexOf = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''),
   bytes = h => new Uint8Array(h.match(/../g).map(v => parseInt(v, 16))),
@@ -61,27 +63,82 @@ export const Acc = {
     return o;
   },
   // сменить игрока: нынешний прогресс убрать в его ячейку, новый достать. data null: начать с нуля, но со своими настройками экрана и звука
+  // Сначала старый прогресс надёжно лежит в своей ячейке и только потом меняются обычные ключи: погаснет свет посередине, ничего не пропадёт.
+  // Для этого рядом лежит пометка mv: кого впускаем и что уже сделано (1 меняются обычные ключи, 2 они уже новые). Снимает её mend
   swap(to, data, keep) {
     const A = read(OWNKEY, {}),
       from = low(read(ME, null)?.n);
     A.L = A.L || {};
+    A.mv = { to, p: 1 };
     const now = this.snap();
     if (!keep) {
+      if (!data) {
+        data = {};
+        let o = {};
+        try {
+          o = JSON.parse(now.pk_opt2) || {};
+        } catch {}
+        for (const k of MINE) delete o[k];
+        data.pk_opt2 = JSON.stringify(o);
+        for (const k of ['pk_keys', 'pk_v9', 'pk_v10', 'pk_v11', 'pk_v12', 'pk_seen2', 'pk_tut1', 'pk_kh', 'pk_qs2']) if (now[k] != null) data[k] = now[k];
+      }
       if (from && A.L[from]) A.L[from].data = now;
       else A.g = now;
-      for (const k in now) localStorage.removeItem(k);
-      if (data) for (const k in data) localStorage.setItem(k, data[k]);
-      else {
-        const o = JSON.parse(now.pk_opt2 || '{}');
-        delete o.car;
-        delete o.main;
-        delete o.cols;
-        localStorage.setItem('pk_opt2', JSON.stringify(o));
-        for (const k of ['pk_v9', 'pk_v10', 'pk_v11', 'pk_v12', 'pk_seen2', 'pk_tut1', 'pk_kh', 'pk_qs2']) if (now[k] != null) localStorage.setItem(k, now[k]);
+      try {
+        write(OWNKEY, A);
+        for (const k in now) localStorage.removeItem(k);
+        for (const k in data) localStorage.setItem(k, data[k]);
+      } catch {
+        this.mend();
+        throw Error('Не хватило места на диске. Всё осталось как было');
       }
-    } else A.g = null;
+    } else {
+      A.g = null;
+      A.mv.k = 1;
+    }
     if (to && A.L[to]) delete A.L[to].data;
+    A.mv.p = 2;
     return A;
+  },
+  // последний шаг: кто теперь играет
+  seat(A, me) {
+    try {
+      write(OWNKEY, A);
+      write(ME, me);
+    } catch {
+      this.mend();
+      throw Error('Не хватило места на диске. Всё осталось как было');
+    }
+    this.mend();
+  },
+  // смена игрока оборвалась посередине (погас свет, кончилось место): прежний игрок остаётся со всем своим, у нового его прогресс снова в ячейке
+  mend() {
+    const A = read(OWNKEY, {}),
+      m = A?.mv;
+    if (!m) return;
+    A.L = A.L || {};
+    const from = low(read(ME, null)?.n);
+    if (from != m.to) {
+      if (m.k) delete A.L[m.to];
+      else {
+        if (m.p > 1) {
+          // обычные ключи уже нового игрока: убрать к нему
+          const s = this.snap();
+          if (!m.to) A.g = s;
+          else if (A.L[m.to]) A.L[m.to].data = s;
+          m.p = 1;
+          write(OWNKEY, A);
+        }
+        const c = from && A.L[from],
+          d = (c ? c.data : A.g) || {};
+        for (const k in this.snap()) localStorage.removeItem(k);
+        for (const k in d) localStorage.setItem(k, d[k]);
+        if (c) delete c.data;
+        else A.g = null;
+      }
+    }
+    delete A.mv;
+    write(OWNKEY, A);
   },
   // создать. Первый аккаунт забирает то, что накатал гость
   async make(n, p) {
@@ -93,10 +150,9 @@ export const Acc = {
     if (L[id] || id === OWNER.n) throw Error('Логин занят, придумай другой');
     const s = hexOf(crypto.getRandomValues(new Uint8Array(16))),
       h = await sha(await derive(p, s)),
-      A = this.swap('', null, !read(ME, null)?.n && !Object.keys(L).length);
+      A = this.swap(id, null, !read(ME, null)?.n && !Object.keys(L).length);
     A.L[id] = { n, s, h, at: Date.now() };
-    write(OWNKEY, A);
-    write(ME, { n });
+    this.seat(A, { n });
     if (!localStorage.getItem('pk_nick')) localStorage.setItem('pk_nick', JSON.stringify(n.slice(0, 12)));
     window.__pkSaved?.();
   },
@@ -114,16 +170,14 @@ export const Acc = {
       A = this.swap(id, a.data || null, first);
     A.L[id] = { ...a, ...(A.L[id] || {}) };
     delete A.L[id].data;
-    write(OWNKEY, A);
-    write(ME, own ? { n: a.n, k } : { n: a.n });
+    this.seat(A, own ? { n: a.n, k } : { n: a.n });
   },
   guest() {
     if (!read(ME, null)?.n) return write(ME, { g: 1 });
     const g = read(OWNKEY, {}).g || null,
       A = this.swap('', g);
     A.g = null;
-    write(OWNKEY, A);
-    write(ME, { g: 1 });
+    this.seat(A, { g: 1 });
   },
   async change(old, p) {
     const A = read(OWNKEY, {}),
@@ -175,8 +229,8 @@ export function initAccount(g) {
     i.addEventListener('keydown', e => {
       if (/^(Enter|NumpadEnter)$/.test(e.code)) f();
     });
+  // здесь уже лежит прогресс нового игрока: сохранять нечего, иначе машины и обвес прежнего легли бы поверх
   const go = () => {
-    g.save?.();
     window.__frozen = 1;
     g.cover(() => location.reload());
   };
@@ -237,7 +291,11 @@ export function initAccount(g) {
           key('Сменить пароль', () => ((mode = 'pass'), draw())),
           key('Выйти из аккаунта', () => {
             g.save?.();
-            Acc.guest();
+            try {
+              Acc.guest();
+            } catch (e) {
+              return say(e.message);
+            }
             go();
           }),
         );

@@ -22,7 +22,24 @@ export class Net {
     this.rdy = 0;
     this.kn = 0;
     this.err = '';
-    this.busy = false;
+    this.busy = false; // игрок входит или создаёт комнату: кнопки ждут
+    this.auto = 0; // 1: сами возвращаемся после обрыва, кнопки живые; 2: игрок нажал другое, ожидание бросаем
+    this.job = null;
+    this.wipe();
+  }
+  // всё, что относится к одной комнате. Очереди тоже: иначе в новой комнате старые попадания, сломанное и просьбы повторились бы
+  wipe() {
+    this.R = null;
+    this.F = [];
+    this.hp = null;
+    this.rdy = 0;
+    this.go = 0;
+    this.on = false;
+    this.host = false;
+    this.code = '';
+    this.kq = this.aq = this.zq = this.cq = this.eq = this.xq = this.jq = this.mine = null;
+    this.ss = null; // какие условия гонки уже видели
+    this.sv = 0; // которые они по счёту
   }
   async open() {
     if (this.room) return true;
@@ -31,13 +48,13 @@ export class Net {
     this.room = await Promise.race([cl.use('room'), new Promise(q => setTimeout(() => q(null), 20000))]).catch(() => null);
     return !!this.room;
   }
-  async enter(code) {
-    const R = await this.room.join('duel-' + code);
+  async enter(code, as) {
+    const R = await this.room.join('duel-' + code, as);
     this.R = R;
     this.code = code;
     this.off = R.onPeers(
       () => this.peers(),
-      () => this.drop('Связь с комнатой пропала'),
+      w => this.drop(w),
     );
     await R.presence({ v: 2, ...this.cb.me() });
     return R;
@@ -54,6 +71,24 @@ export class Net {
   // keep: код, который надо сохранить: комната переезжает на другую карту, друзья придут по нему же
   async create(keep) {
     return this.run(async () => {
+      if (this.room.sure) {
+        // хозяин сам держит адрес комнаты: выйдет любой гость, и комната останется. После смены карты прежний адрес освобождается не сразу
+        for (let i = 0; i < (keep ? 12 : 6); i++) {
+          const c = keep || String((1000 + Math.random() * 9000) | 0);
+          try {
+            await this.enter(c, 'host');
+          } catch (e) {
+            if (!e.busy) throw e;
+            if (keep) await this.wait(1000);
+            continue;
+          }
+          this.host = true;
+          this.ss = this.same(this.cb.set());
+          await this.R.presence({ h: 1, g: [], set: this.sets() });
+          return;
+        }
+        if (!keep) throw { message: 'Не вышло создать комнату. Попробуй ещё раз' };
+      }
       for (let i = 0; i < 6; i++) {
         const c = keep && i < 5 ? keep : String((1000 + Math.random() * 9000) | 0);
         await this.enter(c);
@@ -64,28 +99,35 @@ export class Net {
           continue;
         }
         if (keep ? this.others().some(p => p.presence.h) : this.others().length) {
-          await this.quit();
+          await this.close();
           if (keep) await this.wait(1200);
           continue;
         }
         this.host = true;
-        await this.R.presence({ h: 1, g: [], set: this.cb.set() });
+        this.ss = this.same(this.cb.set());
+        await this.R.presence({ h: 1, g: [], set: this.sets() });
         return;
       }
       throw { message: 'Не вышло создать комнату. Попробуй ещё раз' };
     });
   }
   // sec: сколько секунд ждать хозяина. После смены карты он может грузиться дольше
-  async join(code, sec = 6) {
+  // auto: входим сами, без нажатия. Это строка под кнопками, пока ждём, а кнопки остаются живыми
+  async join(code, sec = 6, auto = '') {
     if (!/^\d{4}$/.test(code)) {
       this.err = 'Код состоит из четырёх цифр';
       this.cb.ui();
       return;
     }
     return this.run(async () => {
+      const t0 = now();
       let h = null;
       for (const end = now() + sec * 1000; ; ) {
-        if (!this.R) await this.enter(code).catch(e => { if (sec < 7) throw e; });
+        if (this.auto > 1) throw {};
+        if (!this.R)
+          await this.enter(code, 'guest').catch(e => {
+            if (sec < 7) throw e.none ? { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' } : e;
+          });
         for (let i = 0; i < 30 && !h && this.R; i++) {
           await this.wait(200);
           h = this.others().find(p => p.presence.h);
@@ -94,79 +136,105 @@ export class Net {
         if (!this.R) await this.wait(800); // узел комнаты перезагружался: входим ещё раз
       }
       if (!h) {
-        await this.quit();
+        await this.close();
         throw { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' };
       }
       let ok = 0;
-      for (let i = 0; i < 20 && !ok; i++) {
+      // после обрыва хозяин ещё несколько секунд держит за тобой прежнее место: возвращаясь (sec больше 7), ждём, пока оно освободится
+      for (let i = 0; (i < 20 || (sec > 7 && now() < t0 + sec * 1000)) && !ok && this.R; i++) {
+        if (this.auto > 1) throw {};
         const g = this.others().find(p => p.peer == h.peer)?.presence.g;
         if (Array.isArray(g)) {
           if (g.includes(this.me()?.peer)) ok = 1;
-          else if (g.length >= MAXF) break;
+          else if (g.length >= MAXF && sec < 7) break;
         }
         if (!ok) await this.wait(200);
       }
       if (!ok) {
-        await this.quit();
-        throw { message: 'В этой комнате уже четверо' };
+        const n = this.R;
+        await this.close();
+        throw { message: n ? 'В этой комнате уже четверо' : 'Связь с комнатой пропала' };
       }
       this.host = false;
       this.hp = h.peer;
       this.peers();
       const m = h.presence.set?.map;
-      if (m != null && m != this.cb.map()) this.cb.remap(Math.max(0, Math.min(3, m | 0)), code);
-    });
+      if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(m | 0, code);
+    }, auto);
   }
-  async run(f) {
-    if (this.busy) return;
-    this.busy = true;
-    this.err = '';
+  async run(f, auto = '') {
+    if (this.busy || (this.job && auto)) return;
+    this.busy = !auto;
+    if (this.job) {
+      this.auto = 2;
+      this.err = '';
+      this.cb.ui();
+      await this.job;
+    }
+    this.auto = auto ? 1 : 0;
+    this.job = this.work(f, auto);
+    await this.job;
+  }
+  async work(f, note) {
+    this.err = note;
     this.cb.ui();
     try {
-      if (this.R) await this.quit();
+      if (this.R) await this.close();
       if (!(await this.open())) throw { message: 'Связь недоступна. Проверь интернет' };
       await f();
+      this.err = '';
     } catch (e) {
       const m = e?.message || '',
         c = e?.code;
+      if (this.R) await this.close();
       this.err = c == 'not_granted' || c == 'not_permitted' ? 'Нет доступа к комнатам' : c ? 'Связь не ответила. Попробуй ещё раз' : m;
-      if (this.R) await this.quit();
     }
+    this.job = null;
+    if (this.auto > 1) return; // ждать бросили: дальше экраном занят новый вход
+    this.auto = 0;
     this.busy = false;
     this.cb.ui();
   }
+  // игрок вышел сам: возвращаться после обрыва тоже больше не надо
   async quit() {
-    const R = this.R;
-    this.R = null;
+    if (this.job && this.auto) {
+      this.auto = 2;
+      await this.job;
+    }
+    await this.close();
+  }
+  async close() {
+    const R = this.R,
+      F = this.F;
     this.off?.();
-    for (const f of this.F) this.cb.left(f);
-    this.F = [];
-    this.hp = null;
-    this.rdy = 0;
-    this.go = 0;
-    this.on = false;
-    this.host = false;
-    this.code = '';
+    this.wipe();
+    for (const f of F) this.cb.left(f, 'me');
     try {
       await R?.leave();
     } catch {}
   }
-  drop(t) {
+  // w: 'bye' хозяин закрыл комнату сам, 'soon' перезапускает игру, иначе соединение оборвалось. Во втором и третьем случае гость возвращается тем же кодом
+  drop(w) {
     if (!this.R) return;
-    this.err = t;
-    const was = this.on;
-    const F = this.F;
-    this.R = null;
-    this.F = [];
-    this.hp = null;
-    this.on = false;
-    this.host = false;
-    this.code = '';
+    const was = this.on,
+      F = this.F,
+      code = this.code,
+      back = w != 'bye' && this.hp && !this.job && this.room.sure;
+    this.err = w == 'bye' ? 'Хозяин закрыл комнату' : 'Связь с комнатой пропала';
+    this.off?.();
+    this.wipe();
     for (const f of F) {
       if (was) this.cb.gone(f);
-      this.cb.left(f);
+      this.cb.left(f, back ? 'cut' : w);
     }
     this.cb.ui();
+    if (back) {
+      this.join(code, w == 'soon' ? 90 : 60, w == 'soon' ? 'Хозяин перезапускает игру, ждём его' : 'Связь пропала, возвращаю в комнату').then(() => {
+        if (this.job) return;
+        if (this.err) this.err = 'Связь с комнатой пропала';
+        this.cb.ui();
+      });
+    }
   }
   // кто в комнате: список ведёт хозяин, остальные ему верят
   peers() {
@@ -233,7 +301,8 @@ export class Net {
     // хозяин поставил то, о чём просили: дальше снова показываем, как у него
     if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
-    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(Math.max(0, Math.min(3, p.set.map | 0)), this.code);
+    if (!this.host && f.p == this.hp && !this.job && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
+    if (!this.host && f.p == this.hp && p.set) this.seen(p.set);
     this.cb.pay?.(f, p);
     {
       const m = p.m;
@@ -257,11 +326,12 @@ export class Net {
             m = num(e[0]);
             const k = clamp(num(e[1]) | 0, 0, 15),
               z = (Array.isArray(e[3]) ? e[3] : []).slice(0, 12).map(v => num(v));
-            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, Math.max(0, Math.min(6, +e[2] || 0)), z);
+            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, Math.max(0, Math.min(6, +e[2] || 0)), z, m);
           }
         f.as = m;
       } else if (f.as == null) f.as = 0;
     }
+    if (p.kb !== undefined) f.kb = Array.isArray(p.kb) ? [String(p.kb[0]).slice(0, 80), clamp(num(p.kb[1], -1) | 0, -1, 15)] : 0;
     if (f.car && Array.isArray(p.s) && p.s.length > 16) f.car.snap(p.s, p.t);
     const k = p.k;
     if (Array.isArray(k) && num(k[0]) > f.ks) {
@@ -284,10 +354,36 @@ export class Net {
               f,
               clamp(num(e[5]) | 0, 0, 15),
               clamp(num(e[6], 1), 0, 2),
+              typeof e[7] == 'string' ? e[7].slice(0, 80) : '',
             );
         }
       f.qs = m ?? 0;
     } else if (f.qs == null) f.qs = 0;
+    // встречи снарядов: [номер, снаряд, преграда, сколько потеряли обе стороны, x, y, z]. Повтор отсекает и номер вести, и сама пара (AR.told)
+    const C = p.cl;
+    if (Array.isArray(C)) {
+      let m = f.cls ?? null;
+      const N = [];
+      for (const e of C.slice(-12))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          if (m != null && this.on && typeof e[1] == 'string' && typeof e[2] == 'string') N.push([e[1].slice(0, 80), e[2].slice(0, 80), clamp(num(e[3]) | 0, 0, 3), num(e[4]), num(e[5]), num(e[6])]);
+          m = num(e[0]);
+        }
+      f.cls = m ?? 0;
+      for (const e of N) this.cb.met?.(f, e);
+    } else if (f.cls == null) f.cls = 0;
+    // что сделал с моими снарядами друг: 1 потеряли цель, 2 съедены. 3: он за дымом, столько секунд в него не целиться. 4: въехал в мою мину или сетку
+    const J = p.jm;
+    if (Array.isArray(J)) {
+      let m = f.js ?? null;
+      for (const e of J.slice(-4))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          const nw = m != null;
+          m = num(e[0]);
+          if (nw && this.on && Array.isArray(e[2])) this.cb.lost?.(f, clamp(num(e[1]) | 0, 1, 4), e[2].slice(0, 12).map(k => String(k).slice(0, 80)));
+        }
+      f.js = m ?? 0;
+    } else if (f.js == null) f.js = 0;
     // что друг сломал по дороге: столбы, деревья, ограда. У нас это падает так же
     const Z = p.z;
     if (Array.isArray(Z)) {
@@ -328,9 +424,17 @@ export class Net {
       for (const [k, v] of N) this.cb.edited?.(f, k, v);
     } else if (f.es == null) f.es = 0;
     // друг ушёл в меню посреди гонки: его машина не стоит столбом посреди дороги
-    if (p.pl === 1) f.pl = 1;
+    if (p.pl === 1) {
+      f.pl = 1;
+      // его компьютер долго готовил старт: машину уже убрали с дороги, а он всё-таки поехал
+      if (f.no == 2 && this.on && this.cb.racing()) {
+        f.no = 0;
+        this.cb.back?.(f);
+      }
+    }
     else if (f.pl && this.on && this.cb.racing()) {
       f.pl = 0;
+      f.no = 1;
       this.cb.gone(f);
     }
     const g = p.go;
@@ -348,17 +452,52 @@ export class Net {
   get friend() {
     return this.F[0]?.p || null;
   }
+  // условия гонки с их порядковым номером. Кто и какая погода выпала, условий не меняет
+  sets() {
+    return { ...this.cb.set(), v: this.sv };
+  }
+  same(s) {
+    const { by, wx, v, ...q } = s;
+    return JSON.stringify(q);
+  }
+  // хозяин поменял условия: показываем всем, «Готов» каждый нажимает заново, иначе уехал бы не на то, на что соглашался
+  share() {
+    if (!this.host || !this.R) return;
+    const k = this.same(this.cb.set());
+    if (this.ss == k) return;
+    const was = this.rdy;
+    this.ss = k;
+    this.sv++;
+    this.rdy = 0;
+    this.R.presence({ set: this.sets(), r: 0 }).catch(() => {});
+    if (was) this.cb.changed?.(this.cb.set().by);
+  }
+  // гость увидел условия хозяина
+  seen(s) {
+    const k = this.same(s),
+      was = this.ss;
+    this.ss = k;
+    this.sv = num(s.v);
+    if (was == null || was == k || !this.rdy) return;
+    this.rdy = 0;
+    this.R?.presence({ r: 0 }).catch(() => {});
+    this.cb.changed?.(txt(s.by));
+  }
   ready(v = 1) {
     this.rdy = v;
-    this.R?.presence({ r: v }).catch(() => {});
+    this.R?.presence({ r: v, rv: this.sv }).catch(() => {});
     this.check();
     this.cb.ui();
   }
+  // согласен ли друг ехать на нынешних условиях. Прежняя версия игры номера не присылает
+  fit(f) {
+    return !!f.fp?.r && (f.fp.rv == null || f.fp.rv === this.sv);
+  }
   check() {
-    if (!this.host || !this.rdy || !this.F.length || this.F.some(f => !f.fp?.r) || (this.on && this.cb.racing())) return;
+    if (!this.host || !this.rdy || !this.F.length || this.F.some(f => !this.fit(f)) || (this.on && this.cb.racing())) return;
     const at = now() + 900,
       n = this.go + 1;
-    this.R.presence({ go: { n, at }, set: this.cb.set() }).catch(() => {});
+    this.R.presence({ go: { n, at }, set: this.sets() }).catch(() => {});
     this.launch(n, at);
   }
   launch(n, at) {
@@ -370,6 +509,7 @@ export class Net {
     for (const f of this.F) {
       f.ks = num(f.fp?.k?.[0]);
       f.pl = 0; // в этой гонке его машины ещё не видели
+      f.no = 0;
     }
     this.R.presence({ r: 0, fin: null }).catch(() => {});
     const h = this.F.find(f => f.p == this.hp);
@@ -397,11 +537,25 @@ export class Net {
     this.aq = (this.aq || []).slice(-3);
     this.aq.push([(this.an = (this.an || 0) + 1), k, +(+b || 0).toFixed(1), (z || []).map(v => +v.toFixed(1))]);
     this.R?.presence({ a: this.aq }).catch(() => {});
+    return this.an; // номер выстрела: из него arms.js собирает имя каждого снаряда, одно у всех в комнате
+  }
+  // встреча снарядов
+  clash(e) {
+    this.xq = (this.xq || []).slice(-11);
+    this.xq.push([(this.xn = (this.xn || 0) + 1), ...e.map(v => (typeof v == 'number' ? +v.toFixed(1) : v))]);
+    this.R?.presence({ cl: this.xq }).catch(() => {});
+  }
+  // how 1: снаряды L потеряли меня из виду, 2: съедены
+  lose(how, L) {
+    this.jq = (this.jq || []).slice(-3);
+    this.jq.push([(this.jn = (this.jn || 0) + 1), how, L]);
+    this.R?.presence({ jm: this.jq }).catch(() => {});
   }
   // попадания идут очередью: несколько подряд не затирают друг друга
-  kick(f, vx, vz, big, kk = 1, dm = 1) {
+  // kk чем попал; удар кузовом это big 0 или 1 и kk 0
+  kick(f, vx, vz, big, kk = 0, dm = 1, key = '') {
     this.kq = (this.kq || []).slice(-9);
-    this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2)]);
+    this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2), key]);
     this.R?.presence({ q: this.kq }).catch(() => {});
   }
   // сломанное тоже идёт очередью: последние шестнадцать вещей
@@ -432,14 +586,21 @@ export class Net {
     const t = now(),
       o = {};
     for (const f of this.F.slice())
-      if (f.lost && t - f.lost > 5000) {
+      if (f.lost && t - f.lost > (this.room?.sure ? 300 : 5000)) {
         if (!this.host && f.p == this.hp) {
-          this.drop('Хозяин закрыл комнату');
+          this.drop('bye');
           return;
         }
         this.remove(f);
       }
     if (racing && this.on) {
+      // снял «Готов» в последний миг или завис: гонка идёт, а его машины на старте нет
+      if (this.since() > 4)
+        for (const f of this.F)
+          if (!f.pl && !f.no) {
+            f.no = 2;
+            this.cb.gone(f);
+          }
       const w = P.wr,
         a = v => +v.toFixed(3),
         b = v => +v.toFixed(2);
@@ -464,6 +625,7 @@ export class Net {
         a(P.r || 0),
         P.sh > 0 ? b(P.sh) : 0,
       ];
+      o.kb = w ? P.kb || 0 : 0;
       o.fin = P.fin == null ? null : a(P.fin);
       o.pl = 1;
     } else {
@@ -497,10 +659,12 @@ export class NetCar extends Rival {
   }
   step(dt, go) {
     const S = this.S,
-      n = this.net;
+      n = this.net,
+      F = n.fp?.fin;
     if (!S || n.dm == null) {
       return;
     }
+    this.fin = typeof F == 'number' ? F : null; // черту можно пересечь и кубарем
     const s = S.s,
       age = clamp((now() - n.dm - S.t) / 1000 + 0.012, 0, 0.3),
       T = this.T;
@@ -575,7 +739,5 @@ export class NetCar extends Rival {
     this.d = (this.x - f.x) * f.tz - (this.z - f.z) * f.tx;
     this.gear = clamp(1 + Math.floor(Math.abs(v) / 13), 1, 7);
     this.rpm = 3200 + ((Math.abs(v) % 13) / 13) * 4600;
-    const F = n.fp?.fin;
-    this.fin = typeof F == 'number' ? F : null;
   }
 }

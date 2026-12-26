@@ -103,6 +103,7 @@
 .x-seg { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .x-seg.two { display: grid; grid-template-columns: 1fr 1fr; }
 .x-seg.step { align-items: center; gap: 1rem; }
+.x-seg.step.mp { flex-wrap: nowrap; gap: 0.6rem; }
 .x-seg.step b { font: 900 2.8rem/1 var(--geo); min-width: 2.6rem; text-align: center; font-variant-numeric: tabular-nums; padding-top: 0.3rem; }
 
 /* ---------- значок */
@@ -314,9 +315,14 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 /* ---------- карьера: дорога через весь экран, на ней ступени */
 #xways, #xroad { position: absolute; left: 0; bottom: 12.8rem; width: 100%; height: 17rem; pointer-events: none; }
 /* главы: по одной на карту, строкой над дорогой */
-#xchap { position: absolute; left: 50%; bottom: 31.4rem; translate: -50% 0; pointer-events: auto; }
-#xchap .x-seg { flex-wrap: nowrap; }
-#xchap .x-opt { min-width: 13rem; justify-content: center; white-space: pre; }
+/* ролик главы: кнопка на снимке трассы */
+.x-page[data-p='way'] .x-place > .x-key { position: absolute; left: 0.9rem; top: 0.9rem; min-height: 2.8rem; padding-inline: 1.1rem; font-size: 1.2rem; z-index: 2; }
+/* главы: от левого края до правой колонки, сколько бы их ни было */
+#xchap { position: absolute; left: var(--edge); right: calc(var(--edge) + 31.6rem); bottom: 31.2rem; pointer-events: auto; }
+#xchap .x-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 13rem); }
+#xchap .x-opt { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.35rem; min-height: 4.2rem; padding: 0 0.3rem 0.2rem; white-space: nowrap; }
+#xchap .x-opt i { font: 600 1.1rem/1 var(--c); font-style: normal; opacity: 0.75; font-variant-numeric: tabular-nums; }
+#xchap .x-opt::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0.25rem; z-index: 0; border-radius: 0; transform: none; background: #ffd9a6; transform-origin: 0 50%; scale: var(--done, 0) 1; }
 /* к краям экрана дорога тает, как на карте в гонке */
 #xroad { -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
 /* ступень: маленькая шкала скорости, три части дуги это три звезды */
@@ -465,6 +471,7 @@ body #slow button::before { background: linear-gradient(100deg, #6a2cff, #c04aff
 .x-rules .x-row { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr); align-items: center; gap: 1rem; min-height: 2.8rem; font: 550 1.3rem/1.05 var(--c); }
 .x-rules .x-row > span { color: var(--dim); }
 .x-rules .x-seg { gap: 0.3rem; flex-wrap: nowrap; }
+.x-seg.step.mp b { flex: 1 1 0; font: 750 1.7rem/1 var(--geo); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .x-rules .x-seg:not(.step) .x-opt { flex: 1 1 auto; padding: 0 0.6rem; font-size: 1.22rem; min-height: 2.75rem; }
 #xgft { display: grid; grid-template-columns: auto 1fr; gap: 0.7rem 1rem; align-items: center; padding: 1.3rem 2rem 1.5rem; }
 #xgft[hidden] { display: none; }
@@ -733,18 +740,25 @@ body.w-menu #names { z-index: 0; }
 .x-mt { position: absolute; left: 1.8rem; right: 1.4rem; bottom: 1.8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; text-align: left; }
 .x-mt > b { font: 800 4.4rem/0.86 var(--geo); text-transform: uppercase; }
 .x-mt > span { font: 600 1.45rem/1.3 var(--c); text-wrap: balance; }
-.x-mapc > .x-map { position: absolute; right: 1.6rem; top: 1.6rem; width: 17rem; height: 17rem; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(14, 7, 34, 0.72) 55%, transparent); }
+.x-mapc > .x-map { position: absolute; right: 0; left: 0; margin-inline: auto; top: 1.4rem; width: min(17rem, 100% - 1.6rem); height: auto; aspect-ratio: 1; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(14, 7, 34, 0.72) 55%, transparent); }
 .x-mapc > .x-shot { filter: brightness(0.78) saturate(0.85); transition: filter 0.2s; }
 .x-mapc:is(:hover, :focus, [aria-pressed='true']) > .x-shot { filter: none; }
 .x-mleft { display: flex; flex-direction: column; gap: 1rem; min-height: 0; margin-bottom: 8.6rem; }
 .x-mleft > .x-maps { flex: 1 1 0; margin: 0; }
-.x-mbar { display: flex; gap: 0.8rem; align-items: center; }
+.x-mbar { display: flex; gap: 0.8rem; align-items: center; min-height: 3.6rem; }
+.x-mbar > .x-seg { flex: none; flex-wrap: nowrap; }
+.x-mbar > .x-key { flex: none; }
+.x-mbar > .x-mnote { flex: 1 1 0; min-width: 0; }
 .x-mbar[hidden] { display: none; }
 .x-mt > .x-mk { color: #ffd9a6; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* трасс больше четырёх: сетка с прокруткой */
-.x-maps.many { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 24rem; overflow-y: auto; padding-right: 0.8rem; }
-.x-maps.many .x-mt > b { font-size: 2.8rem; }
-.x-maps.many .x-map { width: 10rem; height: 10rem; }
+.x-maps.many { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(5, 1fr); grid-auto-rows: minmax(11.2rem, 1fr); gap: 1rem; overflow-y: auto; }
+.x-maps.many .x-mt { left: 1.2rem; right: 0.8rem; bottom: 1.1rem; gap: 0.5rem; }
+.x-maps.many .x-mt > b { font-size: 2rem; line-height: 0.92; text-shadow: 0 0.1rem 0.9rem rgba(12, 5, 28, 0.95); }
+.x-maps.many .x-mt > span:not(.x-mk) { display: none; }
+.x-maps.many .x-mt > .x-mk { display: block; font-size: 1.3rem; line-height: 1; }
+.x-maps.many .x-mapc > .x-map { width: auto; height: min(9.4rem, 100% - 4.8rem); top: 0.8rem; margin-inline: auto 0.8rem; }
+.x-mnote { margin: 0 0 0 0.8rem; font: 600 1.4rem/1.3 var(--c); color: rgba(255, 255, 255, 0.82); text-wrap: balance; }
 /* условия: слева что, справа выбор, одной строкой */
 .x-set.x-cond { gap: 0.4rem; padding-block: 1.6rem; }
 .x-set.x-cond .x-grp { grid-template-columns: 15.6rem minmax(0, 1fr); align-items: center; }
@@ -753,18 +767,23 @@ body.w-menu #names { z-index: 0; }
 .x-set.x-cond .x-seg { grid-auto-columns: minmax(0, 1fr); }
 .x-set.x-cond > h3 { font-size: 2.1rem; margin: 0; }
 /* главная: два переключателя рядом с кнопкой гонки */
-.x-quick { position: absolute; left: calc(var(--edge) + 37.2rem); bottom: 4.6rem; display: grid; grid-auto-flow: column; gap: 1.8rem; }
-.x-quick .x-grp { gap: 0.8rem; }
-.x-quick .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 0 0.8rem rgba(8, 4, 18, 0.9); }
-.x-quick .x-seg { flex-wrap: nowrap; }
-.x-quick .x-opt { padding: 0 0.85rem; font-size: 1.3rem; }
+.x-quick { position: absolute; left: calc(var(--edge) + 37.2rem); bottom: 4rem; display: grid; gap: 0.8rem; }
+.x-quick .x-grp { grid-template-columns: 14.6rem auto; align-items: center; gap: 0.8rem; }
+.x-quick .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; text-shadow: 0 0 0.8rem rgba(8, 4, 18, 0.9); white-space: nowrap; }
+.x-quick .x-seg { display: grid; grid-template-columns: repeat(4, 6.9rem); gap: 0.4rem; }
+.x-quick .x-opt { padding: 0; font-size: 1.3rem; min-height: 3.2rem; }
 #menu[data-w='mode'] .x-act { flex-direction: column-reverse; align-items: flex-start; gap: 0.9rem; }
-@media (max-aspect-ratio: 8/5) { .x-quick { display: none; } }
+/* экран 16:10 и уже: рядом с кнопкой места нет, переключатели встают над ней */
+@media (max-aspect-ratio: 8/5) {
+  .x-quick { left: var(--edge); bottom: 16.4rem; }
+  .x-page[data-p='home'] .x-who { bottom: 25.6rem; }
+}
 .x-set.x-cond > h3:not(:first-child) { border-top: 1px solid var(--line); padding-top: 0.9rem; }
 .x-set { display: grid; align-content: space-between; gap: 0.6rem; }
 .x-set .x-grp { gap: 0.7rem; }
 .x-set .x-grp > .x-cap { color: #fff; font-weight: 700; font-size: 1.4rem; }
 .x-set .x-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.x-set .x-seg.mp { grid-auto-columns: auto; grid-template-columns: auto 1fr auto; }
 .x-set .x-opt { min-height: 4rem; padding: 0 0.6rem; }
 
 /* испытания дня */
@@ -806,8 +825,8 @@ body.w-menu #names { z-index: 0; }
 @media (max-aspect-ratio: 3/2) {
   .x-tab { padding: 0.4rem 1rem 0; font-size: 2.1rem; }
   .x-me span { display: none; }
-  .x-hero { --fs: 7.4rem; }
-  .x-who { max-width: 36rem; }
+  .x-hero { --fs: 6.4rem; }
+  .x-who { max-width: 40rem; }
   .x-act .x-key, #menu[data-w='home'] .x-act .x-key { min-width: 28rem; }
   #menu[data-w='shop'] #xsub { display: none; }
   .x-page[data-p='task'] .x-wing.l { width: calc(100vw - 32rem - 3 * var(--edge)); }
@@ -819,8 +838,13 @@ body.w-menu #names { z-index: 0; }
   .x-page[data-p='way'] .x-wing.l { width: 40rem; }
   .x-page[data-p='me'] .x-grid { grid-template-columns: 26rem repeat(4, 1fr); }
   .x-cell > b { font-size: 4.2rem; }
-  .x-page[data-p='map'] .x-grid { grid-template-columns: 1fr 34rem; }
-  .x-mt > b { font-size: 3.4rem; }
+  .x-page[data-p='map'] .x-grid { grid-template-columns: 1fr 46rem; }
+  .x-set.x-cond { padding-inline: 1.4rem; }
+  .x-set.x-cond .x-grp { grid-template-columns: 13.4rem minmax(0, 1fr); }
+  .x-set.x-cond .x-opt { font-size: 1.15rem; }
+  .x-set.x-cond .x-grp > .x-cap { font-size: 1.2rem; }
+  .x-mt > span { display: none; }
+  .x-mt > b { font-size: 2.8rem; }
   .x-mapc > .x-map { width: 12rem; height: 12rem; }
   .x-page[data-p='day'] .x-grid { grid-template-columns: repeat(3, 1fr) 26rem; }
   .x-day > b { font-size: 4rem; }

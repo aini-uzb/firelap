@@ -9,6 +9,7 @@
 //        --lazy             грузиться как у игрока (меню раньше остального), а не дожидаться всего
 //        --bootprof=имя     чем занят процессор во время загрузки, check/имя.prof.txt
 //        --slow=3           проверка на слабом процессоре: страница считает во столько раз медленнее, в __long копятся остановки длиннее 50 мс [когда, сколько]
+//        --peer=9123        проверка комнаты через свой сервер связи на этом компьютере (check/peerserver.mjs), без интернета
 //        --front            показать окно проверки на экране (нужно для замера скорости); без ключа части проверки идут за краем экрана
 // В своём скрипте: await snap('check/shots/a.png') сохраняет снимок окна прямо по ходу
 const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
@@ -21,6 +22,7 @@ const val = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length
 const isCheck = has('check') || !!val('js'), OUT = (val('out') || '').replace(/[^\w-]/g, '');
 let set = {};
 try { set = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8')); } catch {}
+if (isCheck && +val('peer')) set.peer = { host: '127.0.0.1', port: +val('peer'), path: '/', secure: false, config: { iceServers: [] } };
 
 // сохранение игрока лежит отдельно от игры; проверка его не трогает
 app.setPath('userData', isCheck && OUT ? path.join(app.getPath('temp'), 'polnyy-krug-check', OUT) : path.join(app.getPath('appData'), 'Polnyy krug' + (isCheck ? ' check' : has('second') ? ' 2' : '')));
@@ -67,7 +69,7 @@ function start() {
   const full = !isCheck && !has('window') && !has('second') && set.fullscreen !== false;
   const area = screen.getPrimaryDisplay().workAreaSize, [sw, sh] = (val('size') || '1280x720').split('x').map(Number);
   win = new BrowserWindow({
-    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
+    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, ...(isCheck ? {} : { minWidth: 960, minHeight: 540 }), show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
@@ -81,7 +83,13 @@ function start() {
   web.on('before-input-event', (e, k) => {
     if (k.type !== 'keyDown') return;
     if (k.key === 'F11' || (k.alt && k.key === 'Enter')) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
-    if (k.key === 'F5') { web.reloadIgnoringCache(); e.preventDefault(); }
+    // F5 перезапускает игру изнутри, тогда она успевает сказать друзьям в комнате, что сейчас вернётся. Не ответила: перезапускаем снаружи
+    if (k.key === 'F5' && !k.isAutoRepeat) {
+      const t = setTimeout(() => web.reloadIgnoringCache(), 1500);
+      web.once('did-start-navigation', () => clearTimeout(t));
+      web.executeJavaScript('location.reload()').catch(() => {});
+      e.preventDefault();
+    }
     if (k.key === 'F12') { web.toggleDevTools(); e.preventDefault(); }
   });
   const errs = [];
@@ -201,6 +209,7 @@ async function check(win, web, errs) {
         if (Date.now() - t > 180000) throw new Error('Игра не загрузилась за 3 минуты: ' + (await web.executeJavaScript('document.getElementById("lt")?.textContent')));
         await new Promise(q => setTimeout(q, 300));
       }
+      if (val('size')) await hand(win, web, 'size:' + val('size')); // окно с рамкой больше рабочего стола Windows ужимает: 1920x1080 становилось 1920x1010, и наезды на полном экране проверка не видела
       out.push('загрузка ' + ((Date.now() - t) / 1000).toFixed(1) + ' с');
       if (bp) await prof(web, bp);
       await web.executeJavaScript('window.__args=' + JSON.stringify(args) + ';window.snap=n=>new Promise(r=>{window.__snapQ={n,r}});0');

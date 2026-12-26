@@ -87,7 +87,7 @@
   }
   if (on('perf')) {
     set({ arm: [1, 7, 0] }); const H = g.HU, f = H.frame.bind(H); let t = 0, n = 0, mx = 0, warm = 1;
-    const parts = {}; for (const m of ['center', 'time', 'gauge', 'map', 'slots', 'bars', 'incoming', 'ring', 'lock', 'tags', 'marks', 'slow']) { const q = H[m].bind(H); parts[m] = 0; H[m] = (...a) => { const t0 = performance.now(); q(...a); parts[m] += performance.now() - t0; }; }
+    const parts = {}; for (const m of ['center', 'time', 'gauge', 'map', 'slots', 'bars', 'incoming', 'ring', 'lock', 'tags', 'marks', 'slow']) { if (!H[m]) continue; const q = H[m].bind(H); parts[m] = 0; H[m] = (...a) => { const t0 = performance.now(); q(...a); parts[m] += performance.now() - t0; }; }
     H.frame = d => { const a = performance.now(); f(d); const e = performance.now() - a; if (warm) { for (const k in parts) parts[k] = 0; return; } t += e; n++; mx = Math.max(mx, e); };
     for (let i = 0; i < 1000; i++) { warm = i < 100; if (i % 60 == 0) { const d = g.P.dmg; hit(g.riv[i % 7], i % 120 ? 0 : 1); g.P.dmg = Math.min(d + 0.05, 0.8); } g.P.arm = [1, 7, 0]; g.advance(1 / 60); g.draw(); await new Promise(raf); }
     H.frame = f; out.push(`приборы: в среднем ${(t / n).toFixed(3)} мс на кадр, худший ${mx.toFixed(2)} мс`); out.push(Object.entries(parts).map(([k, v]) => k + ' ' + (v / n).toFixed(3)).join(', '));

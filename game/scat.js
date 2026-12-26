@@ -84,6 +84,30 @@ const M = ['moss1', 'moss3', 'moss4', 'moss5', 'mosb13'],
       mid: [['clfba', 'clfaa'], ['clfaa']],
       fern: 0, thick: 0.4, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(lb*vec3(2.42,1.05,.58),lb*vec3(2.5,1.5,.95),smoothstep(.45,.62,texture2D(tN,vec2(vSw.y*.043,.4)).g));', top: '.330,.150,.072', foot: '.300,.135,.062', topK: [0.42, 0.45], leaf: 'vec3(2.3,1.38,.95)', shore: ['boula', 'nuba', 'slaba'],
     },
+    fan: {
+      zone: { start: [0.012, B, 0.7], cliff: [0.22, RR, 1.25], mount: [0.18, RR, 1.2], heath: [0.2, RR, 1.3], pine: [0.08, [...RR, 'stmpa', 'trnka'], 0.95], camp: [0.05, [...RR, 'stmpa'], 0.9], lake: [0.06, [...B, 'shora', 'nuba'], 0.9] },
+      big: [['clfca', 'mntsa', 'clfba', 'clfaa'], ['mntsa', 'clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['mntsa', 'clfaa']],
+      fern: 0, thick: 0.7, tint: '', top: '.074,.084,.030', foot: '.090,.082,.056', topK: [0.6, 0.45], leaf: 'vec3(1.12,1.04,.86)', shore: ['shora', 'boula', 'moss1'],
+    },
+    dry: {
+      zone: { start: [0.003, B, 0.5], box: [0, B, 0.5], hub: [0.01, B, 0.6], yard: [0, B, 0.5], sheds: [0, B, 0.5], rail: [0.02, B, 0.6] },
+      big: [['clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa'], ['clfba', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.3, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(lb),c,.6)*vec3(1.4,1.28,1.08);', top: '.170,.150,.080', foot: '.170,.150,.110', topK: [0.4, 0.35], leaf: 'vec3(1.5,1.25,.8)', shore: ['boula', 'nuba', 'slaba'],
+    },
+    salt: {
+      zone: { start: [0.002, B, 0.5], flat: [0.002, B, 0.5], dam: [0.02, B, 0.7], tech: [0.002, B, 0.5], works: [0.002, B, 0.5] },
+      big: [['clfba', 'clfaa'], ['clfba', 'mntsa', 'clfaa'], ['clfba', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.2, tint: 'float lb=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(lb),c,.4)*vec3(1.9,1.82,1.68);', top: '.360,.345,.315', foot: '.380,.365,.335', topK: [0.4, 0.35], leaf: 'vec3(1.6,1.35,.9)', shore: ['shora', 'boula', 'nuba'],
+    },
+    tash: {
+      zone: { start: [0.002, B, 0.5], alley: [0, B, 0.5], canal: [0, B, 0.5], park: [0.05, RR, 0.8], modern: [0, B, 0.5], ring: [0.004, B, 0.6] },
+      big: [['clfca', 'clfba', 'mntsa', 'clfaa'], ['clfca', 'clfba', 'clfaa'], ['clfba', 'clfca', 'clfaa']],
+      mid: [['clfba', 'clfaa'], ['clfaa']],
+      fern: 0, thick: 0.35, tint: '', top: '.060,.090,.026', foot: '.110,.100,.070', topK: [0.6, 0.45], leaf: '1.', shore: ['shora', 'boula', 'nuba'],
+    },
   };
 export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF, FW, FH, FS, CX, CZ, solid, L, straight, seed = 77 }) {
   const files = await scatLoad();
@@ -126,7 +150,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
     tSc = { value: tex(0, T.RGBA_BPTC_Format, 1) },
     tSn = { value: tex(one * H.layers, T.RED_GREEN_RGTC2_Format, 0) };
   // ---------- материалы
-  const { mrok } = layers(D.id, D.lay),
+  const { mrok } = layers(D.set ?? D.kin, D.lay),
     vp = 'attribute vec2 aL;varying vec2 vSu;varying vec3 vSw,vSn,vSk;',
     vert = '{mat4 m_=modelMatrix*instanceMatrix;vec4 w_=m_*vec4(transformed,1.);vSu=uv;vSw=w_.xyz;vSn=mat3(m_)*normal;vSk=vec3(aL,position.y*length(instanceMatrix[1].xyz));}',
     fp = 'uniform sampler2D tN;uniform highp sampler2DArray tSc,tSn;uniform vec4 uRn;varying vec2 vSu;varying vec3 vSw,vSn,vSk;vec3 gS=vec3(0.,1.,0.);float gSr=.9;',
@@ -140,7 +164,7 @@ export async function scatter({ S, D, trk, hAt, dAt, upAt, kc, K, farD, busy, uF
       u: groundU({ ...u }),
       vp,
       v: [['#include <begin_vertex>', '#include <begin_vertex>\n' + vert]],
-      fp: fp + groundWords(D.id),
+      fp: fp + groundWords(D.set ?? D.kin),
       f: [
         [
           '#include <color_fragment>',

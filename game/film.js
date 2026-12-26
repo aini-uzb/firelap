@@ -7,7 +7,7 @@ export function initFilm(g) {
     end = null,
     pre = null;
   // новое вступление увидит и тот, кто уже смотрел старое
-  const id = k => (k == 'intro' ? 'intro27' : k);
+  const id = k => (k == 'intro' ? 'intro28' : k);
   const video = k => {
     const v = el('video');
     v.preload = 'auto';
@@ -87,6 +87,8 @@ export function initFilm(g) {
       v.onended = v.onerror = () => end?.();
       if (v.error) end();
     });
+  // друг начал гонку: ролик закрывается сам
+  F.stop = () => end?.();
   // каждый ролик сам показывается один раз, дальше только по кнопке
   F.once = async (k, o) => {
     if (window.__noin || window.__auto || window.__test) return false; // проверкам ролики ни к чему
@@ -97,6 +99,6 @@ export function initFilm(g) {
     return ok;
   };
   // глава карьеры: once показывает один раз, иначе по кнопке
-  F.chapter = (k, m, once) => F[once ? 'once' : 'play']('map' + k, { cap: 'Глава ' + (k + 1), name: m.n, sub: m.s });
+  F.chapter = (k, m, once) => F[once ? 'once' : 'play']('map' + m.id, { cap: 'Глава ' + (k + 1), name: m.n, sub: m.s });
   return F;
 }

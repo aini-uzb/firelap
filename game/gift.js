@@ -118,7 +118,9 @@ export async function initGift(g) {
   draw();
 }
 
-// Перевод из своего кошелька друзьям в комнате. Деньги списываются сразу, а если друг не подтвердил, возвращаются
+// Перевод из своего кошелька друзьям в комнате. Деньги списываются сразу, а если друг не подтвердил, возвращаются.
+// Канал сохраняет порядок: подтверждение всегда приходит раньше прощания, поэтому друг, ушедший молча, денег не получил,
+// а если ушёл отправитель, его перевод дошёл раньше прощания
 export function initPay(g) {
   // g: store, add(n), cash(), hint(t), NET
   const N = g.NET,
@@ -133,19 +135,35 @@ export function initPay(g) {
     if (x != null) e.textContent = x;
     return e;
   };
+  // late: возвращённые переводы. Вдруг друг деньги взял, а его ответ потерялся: при встрече он назовёт номера, и мы сочтёмся
+  const S = g.store,
+    list = k => [S.get(k, [])].flat(),
+    back = w => {
+      S.set('sent', null);
+      S.set('late', (late = [...late.slice(-9), { id: w.id, v: w.v, n: w.n }]));
+      g.add(w.v);
+    };
+  let late = list('late');
   const done = ok => {
     const w = wait;
     if (!w) return;
     wait = null;
     clearTimeout(w.t);
-    if (ok) g.hint(w.n + ' получил ' + rub(w.v));
-    else {
-      g.add(w.v);
-      N.R?.presence({ pay: null }).catch(() => {});
+    N.R?.presence({ pay: null }).catch(() => {});
+    if (ok) {
+      S.set('sent', null);
+      g.hint(w.n + ' получил ' + rub(w.v));
+    } else {
+      back(w);
       g.hint(w.n + ' не ответил, деньги вернулись');
     }
     draw();
   };
+  // игру закрыли, пока перевод был в пути: деньги снова на счету
+  {
+    const w = S.get('sent', null);
+    if (w?.id && w.v > 0) back(w);
+  }
   const send = () => {
     const f = N.F.find(q => q.p == to),
       v = Math.floor(sum);
@@ -159,8 +177,9 @@ export function initPay(g) {
       return;
     }
     const id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    S.set('sent', { id, v, n: N.name(f) });
     g.add(-v);
-    wait = { id, v, n: N.name(f), p: f.p };
+    wait = { id, v, n: N.name(f), p: f.p, R: N.R, at: performance.now() };
     wait.t = setTimeout(() => done(false), 9000);
     N.R.presence({ pay: [f.p, v, id] }).catch(() => done(false));
     draw();
@@ -219,6 +238,17 @@ export function initPay(g) {
   }
   return {
     draw,
+    // номера взятых переводов: называем их при каждом входе в комнату
+    got: () => list('gifts').slice(-6),
+    // друг пропал из комнаты. w: 'me' вышел я сам, 'cut' связь оборвалась и комната сейчас ищется снова, иначе ушёл он
+    left(f, w) {
+      if (!wait || f.p != wait.p) return;
+      if (w == 'me') done(performance.now() - wait.at < 1000); // только что отправил и вышел: дошло раньше прощания. А если ответа нет давно, связь уже мертва и деньги никуда не ушли
+      else if (w == 'cut') {
+        clearTimeout(wait.t);
+        wait.t = setTimeout(() => done(false), 25000);
+      } else done(false);
+    },
     seen(f, p) {
       // пришло новое состояние друга: перевод мне или подтверждение моего
       const a = p.pay,
@@ -233,16 +263,31 @@ export function initPay(g) {
         a[1] > 0 &&
         a[1] < 1e9
       ) {
-        const L = g.store.get('gifts', []);
+        const L = S.get('gifts', []);
         if (!L.includes(a[2])) {
           L.push(a[2]);
-          g.store.set('gifts', L.slice(-40));
+          S.set('gifts', L.slice(-40));
           g.add(a[1]);
           g.hint(N.name(f) + ' дал тебе ' + rub(a[1]));
-          N.R?.presence({ pgot: a[2] }).catch(() => {});
+          N.R?.presence({ pgot: a[2], pgs: L.slice(-6) }).catch(() => {});
         }
       }
-      if (wait && f.p == wait.p && p.pgot === wait.id) done(true);
+      // после обрыва у друга новый адрес, поэтому узнаём по номеру перевода
+      const has = id => p.pgot === id || (Array.isArray(p.pgs) && p.pgs.includes(id));
+      if (wait && has(wait.id)) done(true);
+      else if (wait && f.p == wait.p) {
+        if (N.R && wait.R !== N.R) {
+          // вернулись в комнату после обрыва, подтверждения нет: просим ещё раз. Номер тот же, дважды друг не возьмёт
+          wait.R = N.R;
+          N.R.presence({ pay: [wait.p, wait.v, wait.id] }).catch(() => {});
+        }
+      }
+      const w = late.find(q => has(q?.id));
+      if (w) {
+        S.set('late', (late = late.filter(q => q !== w)));
+        g.add(-Math.min(w.v, g.cash()));
+        g.hint(w.n + ' всё-таки получил ' + rub(w.v));
+      }
     },
   };
 }

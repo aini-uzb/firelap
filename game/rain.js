@@ -124,8 +124,8 @@ export class Rain {
 
   // ---------- карта «что закрыто сверху»: один раз на загрузке город снимается отвесно сверху, как для теней
   masks() {
-    const n = LITE ? 1024 : 2048,
-      [cx, cz, ex] = this.area,
+    const [cx, cz, ex] = this.area,
+      n = this.city ? (LITE ? 2048 : 3072) : LITE ? 1024 : 2048, // город шире открытой карты: мельче клетка, иначе в тоннеле и под мостом рваный край
       l = (this.roofM = new T.DirectionalLight()),
       k = l.shadow.camera;
     l.castShadow = true;
@@ -158,9 +158,9 @@ export class Rain {
   // те же высоты процессору: где камера и машины под крышей, где с моста капает
   heights() {
     if (this.H || this.due) return;
-    const n = (this.hn = 1024),
+    const n = (this.hn = this.city && !LITE ? 2048 : 1024),
       r = this.r,
-      rt = (this.hrt = new T.WebGLRenderTarget(n, n, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter })),
+      rt = new T.WebGLRenderTarget(n, n, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }),
       m = new T.ShaderMaterial({
         vertexShader: VS,
         fragmentShader: '#include <packing>\nuniform sampler2D t;uniform float top;varying vec2 v;void main(){gl_FragColor=vec4(top-1.-unpackRGBAToDepth(textureLod(t,v,0.))*699.);}',
@@ -175,7 +175,11 @@ export class Rain {
     r.setRenderTarget(was);
     this.H = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++) this.H[i] = b[i * 4];
-    this.uRh.value = rt.texture;
+    // видеокарте хватает одной высоты на клетку: большую картинку сразу отпускаем
+    const t = new T.DataTexture(this.H, n, n, T.RedFormat, T.FloatType);
+    t.needsUpdate = true;
+    this.uRh.value = t;
+    rt.dispose();
     m.dispose();
   }
   // высота самого верхнего предмета над точкой
@@ -347,9 +351,9 @@ void main(){vec2 o=vec2(0.);for(int k=0;k<2;k++){float N=k==0?9.:14.;vec2 u=v*N,
         this.mat(
           `attribute vec4 a,b;uniform vec3 wv,cv;uniform float rk;varying vec2 q;varying vec4 c;varying float vz;
 void main(){q=position.xy;vec3 B=vec3(b.x,b.w,b.x),vel=vec3(wv.x,-9.2-2.4*a.w,wv.z);vec3 f=vec3(-iV[2].x,0.,-iV[2].z);vec3 o=eye+normalize(f+1e-4)*b.x*.36+vec3(0.,b.w*.12,0.);vec3 p=mod(a.xyz*B+vel*t-o,B)-B*.5+o;
- vec3 dv=(vel-cv)*.021;float L=length(dv);dv*=min(1.,1.5/L);vec4 v0=viewMatrix*vec4(p,1.),v1=viewMatrix*vec4(p-dv,1.);float D=-v0.z,D1=-v1.z;c=vec4(0.);vz=D;gl_Position=vec4(2.,2.,2.,1.);if(D<.35||D1<.35)return;float op=openS(p);if(op<.02)return;
+ vec3 dv=(vel-cv)*.021;float L=length(dv);dv*=min(1.,1.1/L);vec4 v0=viewMatrix*vec4(p,1.),v1=viewMatrix*vec4(p-dv,1.);float D=-v0.z,D1=-v1.z;c=vec4(0.);vz=D;gl_Position=vec4(2.,2.,2.,1.);if(D<.35||D1<.35)return;float op=openS(p);if(op<.02)return;
  vec2 ax=v0.xy/D-v1.xy/D1;float l=length(ax);ax=l>1e-5?ax/l:vec2(0.,1.);float w=max(b.y,.62*D/pxk);vec4 v=mix(v1,v0,q.x*.5+.5);v.xy+=vec2(-ax.y,ax.x)*q.y*w;vz=-v.z;
- float al=b.z*rk*op*min(1.,b.y/w*1.25)*smoothstep(.35,1.6,D)*smoothstep(b.x*.62,b.x*.42,length(p.xz-o.xz));c=vec4(rLit(p),al);gl_Position=projectionMatrix*v;}`,
+ float al=b.z*rk*op*sqrt(.24/max(.24,min(L,1.5)))*min(1.,b.y/w*1.25)*smoothstep(.35,1.6,D)*smoothstep(b.x*.62,b.x*.42,length(p.xz-o.xz));c=vec4(rLit(p),al);gl_Position=projectionMatrix*v;}`,
           `varying vec2 q;varying vec4 c;varying float vz;void main(){if(ez(gl_FragCoord.xy*rs)<vz)discard;float x=q.x*.5+.5,y=1.-q.y*q.y;float s=y*smoothstep(0.,.35,x)*smoothstep(1.,.9,x)*c.a;if(s<.003)discard;gl_FragColor=vec4(c.rgb*s*ek,s*.30);}`,
           { ...this.R, rk: { value: 0 } },
         ),
@@ -370,10 +374,10 @@ void main(){q=position.xy;vec3 B=vec3(b.x,b.w,b.x),vel=vec3(wv.x,-9.2-2.4*a.w,wv
       new T.Mesh(
         g,
         this.mat(
-          `attribute vec4 a;uniform vec4 gp;uniform vec3 g0;varying vec2 q;varying vec3 c;varying float vz,ag,sd;
+          `attribute vec4 a;uniform vec4 gp;uniform vec3 g0,cv;varying vec2 q;varying vec3 c;varying float vz,ag,sd;
 void main(){q=position.xy;vz=0.;c=vec3(0.);float S=a.w,T=t*(2.6+1.6*a.z)+a.z*37.,n=floor(T);ag=T-n;vec2 h=fract(a.xy+vec2(h1(n+a.x*91.),h1(n*1.7+a.y*57.)));vec3 f=normalize(vec3(-iV[2].x,0.,-iV[2].z)+1e-4);vec2 o=eye.xz+f.xz*S*.55;vec2 p=mod(h*S-o,S)-S*.5+o;sd=h1(n+a.z*13.);
  gl_Position=vec4(2.,2.,2.,1.);vec3 w=vec3(p.x,gp.x+dot(p-g0.xz,gp.yz),p.y);vec4 k=viewMatrix*vec4(w,1.);if(-k.z<1.2)return;vec2 u=k.xy*pj/-k.z*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return;vec3 W=wp(u,ez(u));if(distance(W.xz,p)>1.1||W.y>w.y+2.)return;vec3 W2=wp(u+vec2(0.,3.*rs.y),ez(u+vec2(0.,3.*rs.y)));if(abs(W2.y-W.y)>length(W2.xz-W.xz)*.9+.004)return;w=W;if(openS(w+vec3(0.,1.,0.))<.5)return;
- k=viewMatrix*vec4(w,1.);float D=-k.z,s=.026+.040*a.z*a.z,s0=s;s=max(s,1.9*D/pxk);k.xy+=vec2(q.x,q.y+.80)*s;vz=D-.05;c=rLit(w+vec3(0.,.1,0.))*(s0/s)*smoothstep(1.2,3.,D)*smoothstep(S*.5,S*.36,length(p-o));gl_Position=projectionMatrix*k;}`,
+ k=viewMatrix*vec4(w,1.);float D=-k.z,s=.026+.040*a.z*a.z,s0=s;s=max(s,1.9*D/pxk);k.xy+=vec2(q.x,q.y+.80)*s;vz=D-.05;c=rLit(w+vec3(0.,.1,0.))*(s0/s)*mix(.62,.20,smoothstep(6.,38.,length(cv)))*smoothstep(1.2,3.,D)*smoothstep(S*.5,S*.36,length(p-o));gl_Position=projectionMatrix*k;}`,
           `uniform sampler2D tWa;varying vec2 q;varying vec3 c;varying float vz,ag,sd;void main(){if(ez(gl_FragCoord.xy*rs)<vz)discard;vec2 p=clamp(q*.5+.5,.02,.98);float f=ag*7.99,i=floor(f),k=f-i,v=step(.5,sd)*2.;if(fract(sd*8.)>.5)p.x=1.-p.x;
  float a=texture2D(tWa,vec2(.5+(mod(i,4.)+p.x)*.125,(v+floor(i*.25)+1.-p.y)*.25)).r,s=min(1.,a*1.6)*(1.-ag*.5);if(s<.02)discard;gl_FragColor=vec4(c*s*.85*ek,s*.22);}`,
           { ...this.R, tWa: this.tW, gp: this.gp, g0: { value: new T.Vector3() } },
@@ -464,7 +468,7 @@ void main(){q=position.xy;cl=vec4(0.);vz=0.;float T=t-a.w,u=T/max(b.w,.001);ag=u
  vz=D;cl.rgb=rLit(p)+d.yzw*(1.-u);cl.a=c.z*smoothstep(ty==0?2.2:.9,ty==0?8.:2.6,D)*(ty==0?min(1.,u*7.)*(1.-u)*(1.-u):(1.-u));if(cl.a<.004)return;gl_Position=projectionMatrix*o;}`,
           `uniform sampler2D tWa;varying vec2 q;varying vec4 cl;varying float vz,ag,sd;flat varying int ty;void main(){float Z=ez(gl_FragCoord.xy*rs),sf=clamp((Z-vz)/(ty==0?.7:.12),0.,1.);if(sf<=0.)discard;float r=dot(q,q),s,A;
  if(ty==0){if(r>1.)discard;float n=textureLod(nse,q*.21+vec2(sd*7.,sd*3.+ag*.12),0.).r*.65+textureLod(nse,q*.55+vec2(sd*3.,-ag*.3),0.).g*.45;s=smoothstep(.10,.75,(1.-r)*(.45+n)-.18)*cl.a*sf;A=s*.62;}
- else{float i=floor(sd*3.99);vec2 u=clamp(q*.5+.5,.01,.99);vec2 w=texture2D(tWa,vec2((mod(i,2.)+u.y)*.25,(floor(i*.5)+1.-u.x)*.5)).rg;s=mix(w.r,w.g,smoothstep(.05,.75,ag))*cl.a*sf;A=s*.40;}
+ else{float i=floor(sd*3.99);vec2 u=clamp(q*.5+.5,.01,.99);vec2 w=texture2D(tWa,vec2((mod(i,2.)+u.y)*.25,(floor(i*.5)+1.-u.x)*.5)).rg;s=mix(w.r,w.g,smoothstep(.0,.55,ag))*smoothstep(1.,.35,r)*cl.a*sf;A=s*.45;}
  if(s<.004)discard;gl_FragColor=vec4(cl.rgb*s*ek,A);}`,
           { ...this.R, tWa: this.tW },
         ),
@@ -534,16 +538,16 @@ void main(){q=position.xy;cl=vec4(0.);vz=0.;float T=t-a.w,u=T/max(b.w,.001);ag=u
         q = Math.min(1, v / 50),
         far = D > 45 ? 0.5 : 1;
       // хвост водяной пыли за машиной: у своей ниже и реже, чтобы не закрывать дорогу
-      c.wmT = (c.wmT || 0) + dt * (me ? 9 : 17) * q * (0.6 + 0.4 * K) * far * this.lv.k;
+      c.wmT = (c.wmT || 0) + dt * (me ? 13 : 17) * q * (0.6 + 0.4 * K) * far * this.lv.k;
       while (c.wmT > 1) {
         c.wmT--;
         const h = V.g.hubs[2 + ((rnd() * 2) | 0)],
           x = c.x + s * (h[1] - 0.45) + k * h[0],
           z = c.z + k * (h[1] - 0.45) - s * h[0];
-        this.drop(0, x, y + 0.18, z, c.vx * 0.62 + (rnd() - 0.5) * 2, 0.7 + rnd() * 1.4, c.vz * 0.62 + (rnd() - 0.5) * 2, 0.55 + rnd() * 0.5 + 0.2 * q, 0.22, (me ? 0.75 : 1.35) * (0.7 + 0.6 * q), (me ? 0.16 : 0.24) * (0.5 + 0.5 * K) * (0.4 + 0.6 * q), y, red);
+        this.drop(0, x, y + 0.18, z, c.vx * 0.62 + (rnd() - 0.5) * 2, 0.7 + rnd() * 1.4, c.vz * 0.62 + (rnd() - 0.5) * 2, 0.55 + rnd() * 0.5 + 0.2 * q, 0.22, (me ? 0.75 : 1.35) * (0.7 + 0.6 * q), (me ? 0.13 : 0.24) * (0.5 + 0.5 * K) * (0.4 + 0.6 * q), y, red);
       }
       // струи с протектора
-      c.wsT = (c.wsT || 0) + dt * (me ? 26 : 20) * q * far * this.lv.k;
+      c.wsT = (c.wsT || 0) + dt * (me ? 34 : 22) * q * far * this.lv.k;
       while (c.wsT > 1) {
         c.wsT--;
         const i = 2 + ((rnd() * 2) | 0),
@@ -551,7 +555,7 @@ void main(){q=position.xy;cl=vec4(0.);vz=0.;float T=t-a.w,u=T/max(b.w,.001);ag=u
           x = c.x + s * (h[1] - 0.3) + k * h[0],
           z = c.z + k * (h[1] - 0.3) - s * h[0],
           b = v * (0.1 + 0.16 * rnd());
-        this.drop(1, x, y + 0.1, z, c.vx - s * b * 2 + (rnd() - 0.5) * 2, 1.2 + rnd() * 2.6 * q + 0.6, c.vz - k * b * 2 + (rnd() - 0.5) * 2, 0.28 + rnd() * 0.25, 0.12, 0.42 + 0.4 * q, 0.5, y);
+        this.drop(1, x, y + 0.1, z, c.vx - s * b * 2 + (rnd() - 0.5) * 2, 1.2 + rnd() * 2.6 * q + 0.6, c.vz - k * b * 2 + (rnd() - 0.5) * 2, 0.24 + rnd() * 0.22, 0.16, 0.6 + 0.6 * q, (me ? 0.2 : 0.3) + 0.12 * rnd(), y);
       }
       // лужа: вода встаёт стеной в обе стороны
       if (D > 60) continue;

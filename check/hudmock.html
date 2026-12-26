@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru"><head><base href="/"><meta charset="utf-8"><title>Макет приборов без игры</title>
+<style>@layer neo, fix, old;@import url(/base.css) layer(old);@import url(/cyber.css) layer(old);@import url(/neon.css) layer(old);</style>
+<link rel="stylesheet" href="/blur.css"><link rel="stylesheet" href="/fire.css"><link rel="stylesheet" href="/hud.css"><link rel="stylesheet" href="/scene.css"><link rel="stylesheet" href="/logo.css">
+<style>body{margin:0;background:#111 center/cover no-repeat}#gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}</style></head><body>
+<canvas id="gl"></canvas><div id="names"></div><div id="dead"><em></em><b></b><small></small><u></u></div><div id="kcT"><em></em><b></b><small></small></div><div id="hud"><div id="turn"></div><div id="msg"></div><div id="feed"></div><div id="toast" role="status"></div></div>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+// Приборы гонки поверх готового снимка, без самой игры: правишь hud.js, hud.css, hudgl.js и сразу видишь. Снимает check/hudmock.mjs (Chrome без окна).
+// ?s=состояние&f=подложка&k=крупность&t=секунд
+import * as T from 'three';
+const Q = new URLSearchParams(location.search), $ = i => document.getElementById(i), s = Q.get('s') || 'full', TT = +(Q.get('t') || 1.2);
+if (Q.get('f')) document.body.style.backgroundImage = `url(/check/shots/${Q.get('f')})`;
+if (Q.get('k')) document.documentElement.style.fontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * +Q.get('k') + 'px';
+const { Hud } = await import('/hud.js'), M_ = await import('/modes.js').catch(() => ({ MODES: [{ id: 'race' }] })), PK_ = await import('/perk.js');
+const cv = $('gl'); cv.width = innerWidth; cv.height = innerHeight; const r = new T.WebGLRenderer({ canvas: cv, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); r.setSize(innerWidth, innerHeight, false); r.setClearColor(0, 0);
+const speed = +(Q.get('v') || 45), W = innerWidth, H = innerHeight, cam = new T.PerspectiveCamera(56 + speed * 0.13, W / H, 0.1, 900);
+// камера как у погони: чем быстрее, тем дальше машина. Q.b низ машины в долях высоты
+const N = 4000, ds = 2, L = N * ds, x = new Float32Array(N), z = new Float32Array(N); for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; x[i] = Math.sin(a) * 900 + 120 * Math.sin(a * 5); z[i] = Math.cos(a) * 900 + 90 * Math.cos(a * 7); }
+const trk = { N, ds, L, x, z, free: true, gr: { BR: [{ roof: 0, n: 60, st: 4, len: 240, s0: 120, pts: Array.from({ length: 61 }, (_, k) => [x[60 + k] + 26 * Math.sin((k / 60) * 3.14), z[60 + k] + 20 * Math.sin((k / 60) * 3.14)]) }] }, ramps: [], cor: [], dia: [] };
+const frame = (t, q, o = {}) => { const i = ((Math.floor(q / ds) % N) + N) % N, j = (i + 1) % N, dx = x[j] - x[i], dz = z[j] - z[i], l = Math.hypot(dx, dz); return Object.assign(o, { x: x[i], z: z[i], tx: dx / l, tz: dz / l }); };
+const NM = (Q.get('n') || 'Ты,NightFox,Inferno,Odin,Shark,Vega,Cipher,Hunter').split(','), COL = ['ff2a2a', 'ff7a1a', '2a9bff', 'e8e8f0', '35e08c', 'ffd21a', 'b04aff', '20d6c8'];
+const mk = (i, s_, d) => { const f = frame(trk, s_); return { i, vi: i - 1, name: i ? NM[i] : undefined, s: s_, d, dist: s_, x: f.x + f.tz * d, z: f.z - f.tx * d, yaw: Math.atan2(f.tx, f.tz), v: 45, dmg: 0, arm: [], r: 0 }; };
+const P = Object.assign(mk(0, 200, 0), { speed, rpm: 6200, gear: 4, nos: 0.6, dmg: 0.2, arm: [1, 7, 0], mag: 2, lapN: 1, pk: PK_.PERK ? Object.values(PK_.PERK)[+(Q.get('pk') || 2)] : null, pkC: 0, slide: 0 });
+const riv = [[45, -3], [90, 3], [-30, 2], [140, 0], [200, 2], [260, -2], [330, 0]].map(([a, d], i) => mk(i + 1, 200 + a, d)); riv[0].dmg = 0.35; riv[3].dmg = 0.6;
+const RUN = { out: 14.2, left: 38, score: 12450, mult: 5, gate: 12, kill: 3, tram: 5, lives: 2, top: 301 }, AR = { on: true, threats: [], lock: null, art() {} }, live = { st: 'race', KC: null, ph: false, camI: 0, bk: false };
+const im = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(i => new Promise(q => { const e = new Image(); e.onload = () => q(e); e.onerror = () => q(null); e.src = `/check/shots/lico_${i}.png`; })));
+const snd = new Proxy({}, { get: (t, k) => (k == 'UIS' ? new Proxy({}, { get: () => () => {} }) : () => {}) }), fmt = t => { t = Math.max(0, t); return Math.floor(t / 60) + ':' + (t % 60).toFixed(3).padStart(6, '0').replace('.', ','); };
+const mode = M_.MODES.find(m => m.id == (Q.get('m') || 'race')) || { id: 'race' };
+const g = { $, gl: r, cam, snd, calm: false, touch: false, fmt, frame, city: true, gate: 430, y: () => 0, lookB: () => live.bk, car: () => '#ff3a3a', col: c => COL[c.i], ranking: () => [P, ...riv].filter(c => !c.out).sort((a, b) => b.dist - a.dist), laps: () => +(Q.get('laps') ?? 3), smk: () => 14, slot() {}, drop() {},
+  face: c => { const i = im[c.i]; if (!i) return null; const e = document.createElement('canvas'); e.width = 288; e.height = 126; e.getContext('2d').drawImage(i, 0, 0); return e; },
+  feed: (t, c = '') => { const f = $('feed'), e = t.nodeType ? t : Object.assign(document.createElement('div'), { textContent: t, className: c }); f.append(e); while (f.children.length > 3) f.firstChild.remove(); },
+  P, riv, AR, trk, RUN, M: mode, pv: { g: { L: [2.35, -2.25], H: 1.25 } }, PK: { ready: c => 1 - (c.pkC || 0) / 10, live: () => false }, lapT: 43.182, lapsT: [], bestS: 81.2, bestG: null, curG: [], boss: null };
+for (const k in live) Object.defineProperty(g, k, { get: () => live[k] });
+const HU = new Hud(g); window.HU = HU; await new Promise(q => setTimeout(q, 700));
+const bot = +(Q.get('b') || 0.83), pose = () => { const f = frame(trk, P.s), sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), R = 4.4 + 2.2 + speed * 0.012; cam.position.set(P.x - sy * R, 1.75, P.z - cy * R); cam.lookAt(P.x + sy * 9, 0.9, P.z + cy * 9); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); };
+pose(); const pr = HU.pr.bind(HU), rear = [P.x + Math.sin(P.yaw) * -2.3, P.z + Math.cos(P.yaw) * -2.3]; HU.pr = (a, b, c) => { const o = pr(a, b, c); if (b < 0.3 && Math.hypot(a - rear[0], c - rear[1]) < 0.4) { HU.px = W / 2; HU.py = bot * H; } return o; };
+const msg = (a, b) => (HU.say ? HU.say(a, b, 9) : ($('msg').replaceChildren(a, ...(b ? [Object.assign(document.createElement('small'), { textContent: b })] : [])), ($('msg').style.opacity = 1)));
+const S = {
+  empty() { P.arm = []; }, full() { P.arm = [0, 5, 12]; P.mag = 3; }, base() {}, shield() { P.arm = [5]; P.sh = 5; P.nos = 1; setTimeout(() => (P.sh = 3.2), 300); }, nitro() { P.arm = [2, 13]; P.nosOn = true; P.nosM = 2; P.nos = 0.45; }, one() { P.arm = [15]; P.nos = 1; },
+  low() { P.arm = [3]; P.dmg = 0.8; P.nos = 0.06; }, hit() { HU.hit(riv[2], 1, 1, riv[2].name); }, emp() { P.emp = 2; HU.hit(riv[0], 2, 0.5, riv[0].name); msg('Мотор заглох', 'Odin, разряд'); },
+  threat() { AR.threats.push({ x: riv[2].x, z: riv[2].z, t: 0.8, k: 1 }); }, lock() { AR.lock = riv[0]; }, back() { document.body.classList.add('lb'); live.bk = true; },
+  feed() { HU.kill(riv[4], riv[5], 1); HU.kill(P, riv[1], 12); HU.kill(riv[0], P, 0); }, crowd() { this.feed(); this.hit(); msg('Последний круг', 'Лучший круг 1:21,200'); if (HU.say) HU.say('Серия прыжков', 'Задание выполнено, 7 из 29', 3, { p: 1, w: 30, c: 'gold' }); else { $('toast').innerHTML = '<b>Серия прыжков</b><span>Задание выполнено, 7 из 29</span>'; $('toast').classList.add('on'); } if (HU.cue) HU.cue('← Тормози', 'hot'); else { $('turn').textContent = '← 120 м'; $('turn').style.opacity = 1; } },
+  turn() { if (HU.cue) HU.cue('← Тормози', 'hot'); else { $('turn').textContent = '← 120 м'; $('turn').style.opacity = 1; } }, msg() { msg('Последний круг', '1:21,200'); },
+  dead() { live.st = 'race'; P.wr = { p: [0, 0, 0] }; P.wrT = 1.4; document.body.classList.add('dead'); document.documentElement.style.setProperty('--wc', '#ff2e7e'); $('dead').style.setProperty('--wc', '#ff2e7e'); HU.kill(riv[2], P, 1); HU.card($('dead'), '#ff2b3d', 'Тебя сбил', riv[2].name, 1, 'Таран', riv[2], P); },
+  lamps() { P.speed = 0; const d = document.createElement('div'); d.id = 'lamps'; const n = +(Q.get('l') || 3); if (n > 5) d.className = 'grn'; for (let i = 0; i < 5; i++) { const e = document.createElement('i'); if (i < n) e.className = 'y'; d.append(e); } document.body.append(d); },
+  friend() { riv[0].isNet = riv[1].isNet = 1; riv[0].nm = 'NightFox: Давай ещё раз'; riv[1].nm = 'Inferno  +90 м'; if (Q.get('lk')) AR.lock = riv[0]; },
+  // таблица итогов: та же разметка, что собирает board() в scene.js
+  fin() { $('hud').hidden = true; const d = document.createElement('div'), row = (n, i) => `<div class="${i == +(Q.get('p') || 7) ? 'me' : ''}"><span>${i}</span><b>${n}</b><span>${i == 7 ? 'лучший круг 1:21,200' : ''}</span><span>+${i},182</span></div>`; d.id = 'over'; d.className = 'x-modal fin ok'; document.body.classList.add('w-over');
+    d.innerHTML = `<div class="x-glass"><div class="x-wing l"><h2 class="x-name">2-е место</h2><div class="x-pane"><div class="x-paid"><div><span>За звёзды</span><b>260 ₽</b></div></div><b class="x-sum">+640 ₽</b></div></div><div class="x-wing r"><h3>Таблица заезда</h3><div class="x-pane x-res"><div class="x-pod"></div>${NM.slice(3).map((n, i) => row(n, i + 4)).join('')}</div></div></div>`; document.body.append(d);
+    [1, 2, 3].forEach(n => { const e = document.createElement('div'); e.className = 'p' + n + (n == 2 ? ' me' : ''); e.append(g.face(n == 2 ? P : riv[n]) || '', Object.assign(document.createElement('b'), { textContent: n }), Object.assign(document.createElement('span'), { textContent: n == 2 ? 'Ты' : ['Абдурахмон М', '', 'NightFox'][n - 1] }), Object.assign(document.createElement('small'), { textContent: n > 1 ? '+1,182' : '2:41,300' })); d.querySelector('.x-pod').append(e); }); },
+  tut() { document.body.classList.add('tr_'); P.arm = []; const d = document.createElement('div'); d.id = 'tut'; d.innerHTML = '<div class="th"><i>3 из 9</i><b>Занос</b></div><div class="tk_"><kbd>Пробел</kbd><kbd>A</kbd></div><p>Набери скорость, зажми Пробел и руль. Занос копит нитро</p><div class="tb"><button>Дальше</button></div><u><s style="transform:scaleX(.6);transform-origin:0 50%;display:block;height:100%"></s></u>'; document.body.append(d); },
+  crash() { P.wr = { p: [0, 0, 0] }; P.wrT = 1.4; document.body.classList.add('dead'); $('dead').style.setProperty('--wc', '#dff6ff'); HU.card($('dead'), '#ff9a1f', 'Авария', 'Сам врезался', null, 'Возвращаем на дорогу', null, P); },
+  kill() { live.KC = { c: riv[0] }; document.body.classList.add('kc'); HU.kill(P, riv[0], 1); HU.card($('kcT'), '#2fe07f', 'Ты сбил', riv[0].name, 1, 'Таран, +80 ₽', P, riv[0]); },
+};
+HU.reset(); S[s]?.(); const t0 = performance.now(); let last = t0;
+// цена: машины едут, цифры меняются, каждые две секунды событие; мерим только приборы
+const CST = +(Q.get('cost') || 0), C_ = { t: 0, max: 0, k: 0, n: 0, all: 0, calls: 0 };
+const ride = dt => { const k = C_.all++, T = k / 60; P.speed = speed + 9 * Math.sin(T); P.rpm = 5200 + 2600 * Math.sin(T * 1.7); P.nosOn = T % 6 > 3; P.nosM = 1; P.nos = 0.5 + 0.45 * Math.cos(T); g.lapT += dt;
+  for (const c of [P, ...riv]) { c.s += (c == P ? P.speed : speed + 6 * Math.sin(T * 0.7 + c.i)) * dt; c.dist = c.s; const f = frame(trk, c.s), u = (c.s / ds) % 1; c.x = f.x + f.tx * u * ds + f.tz * c.d; c.z = f.z + f.tz * u * ds - f.tx * c.d; c.yaw = Math.atan2(f.tx, f.tz); } pose();
+  if (k % 120 == 0) HU.kill(riv[k % 7], riv[(k + 3) % 7], 1); if (k % 170 == 0) HU.hit(riv[2], 1, 0.5, riv[2].name); if (k % 300 == 0) msg('Последний круг', '1:21,200'); AR.lock = k % 400 < 200 ? riv[0] : null; };
+const go = () => { const n = performance.now(), dt = Math.min(0.1, (n - last) / 1000); last = n; if (CST) ride(1 / 60); const a = performance.now(); HU.frame(CST ? 1 / 60 : dt); r.setRenderTarget(null); r.info.autoReset = false; r.info.reset(); r.clear(); HU.draw(); const e = performance.now() - a; if (CST && C_.all > 60) { C_.t += e; C_.k++; C_.max = Math.max(C_.max, e); C_.n += HU.gl.n; C_.calls = r.info.render.calls; } window.__cost = { ms: C_.t / C_.k, max: C_.max, calls: C_.calls, n: C_.n / C_.k, all: C_.all }; window.__done = CST ? C_.all >= CST : n - t0 > TT * 1000; requestAnimationFrame(go); }; go();
+window.__ok = 1;
+</script></body></html>

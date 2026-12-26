@@ -1,0 +1,10 @@
+// Очередь сообщений в гонке по шагам и 4000 кадров наугад: одновременно не больше двух строк. Запуск: EV="$(cat check/hudmsg.js)" node check/hudmock.mjs папка "q|1920x1080|s=base&t=.3"
+(async()=>{const H=HU,o=[],c=()=>(+msg.style.opacity?msg.textContent:'')+' | '+[...feed.children].filter(e=>!e.getAnimations().some(a=>a.effect.getKeyframes().at(-1)?.opacity==='0')).map(e=>e.textContent).join(' ; ')+' | '+(turn.style.opacity=='1'?turn.textContent:'');const T=(s)=>{for(let i=0;i<s*60;i++)H.tick(1/60)};let mx=0;const cnt=()=>{const n=(H.S1||turn.style.opacity=='1'?1:0)+H.NL.length;mx=Math.max(mx,n);return n};
+H.clear();H.cue('← Тормози','hot');T(.3);o.push('подсказка: '+c());
+H.say('Последний круг','1:21');T(.2);o.push('круг: '+c());H.say('Щит выдержал','x',1);o.push('щит не перебил: '+c());
+H.say('Мотор заглох','Odin',1.6);o.push('опасность перебила: '+c());T(1.9);o.push('круг вернулся: '+c());T(3);o.push('подсказка вернулась: '+c());
+H.say('Серия прыжков','Задание',3,{p:1,w:30,c:'gold'});T(.3);o.push('задание: '+c());H.say('Последний круг','1:22');T(.1);o.push('круг перебил: '+c());T(3);o.push('задание досказано: '+c());T(4);
+H.note('Впритирку','t');H.note('Впритирку','t');cnt();o.push('повтор: '+c());H.kill(H.g.riv[1],H.g.riv[2],1);cnt();H.kill(H.g.P,H.g.riv[3],1);cnt();o.push('сбил: '+c());H.note('Капот открылся','r');cnt();o.push('плохое: '+c());H.kill(H.g.riv[1],H.g.riv[2],1);cnt();o.push('чужие не влезли: '+c());
+H.say('Шипы!','Колёса пробиты');cnt();o.push('с серединой одна: '+c());H.note('Впереди заслон','r');o.push('заслон: '+c());H.note('Нитро','g');T(6);o.push('пусто: '+c());
+for(let i=0;i<4000;i++){const r=Math.random();r<.03?H.say('Msg'+(i%7),'',1+Math.random()*2,{p:1+(Math.random()*5|0),w:Math.random()*3}):r<.09?H.note('n'+(i%9),'rgt '[Math.random()*4|0].trim()):r<.1&&H.kill(H.g.riv[i%7],i%3?H.g.riv[(i+1)%7]:H.g.P,1);i%400==0&&H.cue(i%800?'':'← Тормози','hot');H.tick(1/60);cnt()}
+o.push('больше всего строк сразу за 4000 кадров наугад: '+mx+(mx>2?' ПЛОХО':' хорошо'));return o})()

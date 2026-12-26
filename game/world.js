@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, fx, SHD, LITE, LOW, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
+import { U, fx, SHD, LITE, LOW, ULTRA, RAINU, rainU, CSH, cshU, thriftShadow } from './gfx.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat } from './surf.js';
 import { wild, rise, zoneAt } from './wild.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, rampH, outside } from './sim.js';
@@ -1213,15 +1213,23 @@ const depthOnly = (key, o, alphaTest, map = null) => {
   return m;
 };
 // leaf: { k, c, t } своя краска кроны у карты: имя, множитель цвета, просвет на солнце
-export function forest(trees, { A, Q, add, S, leaf = null }) {
+// ночью ближние фонари освещают кроны сбоку и снизу: свет считается по вершинам, в тени и вдали от ламп крона тёмная. Лампы те же, что в воздухе (U.lA)
+const CROWN_N = `vLp=0.;if(uNi>.05){vLp=.075-.045*vCn.y;for(int i=0;i<8;i++){vec4 l=uLA[i];if(l.w<=0.)continue;vec3 d=l.xyz-P_;float r2=dot(d,d);vLp+=max(dot(vCn,d)*inversesqrt(r2)*.6+.42,0.)*smoothstep(-2.5,2.,d.y)*l.w*smoothstep(170.,115.,length(l.xz))*46./(r2+9.);}vLp*=uNi;}`;
+export function forest(trees, { A, Q, add, S, leaf = null, lamps = 0 }) {
   const lit = leaf ? `{vec3 lc=vec3(${leaf.c});diffuseColor.rgb*=lc;reflectedLight.directDiffuse*=lc;reflectedLight.indirectDiffuse*=lc;reflectedLight.directSpecular*=.22;` + CROWN_L.slice(1).replace('.12,.155,.028', leaf.t) : CROWN_L,
-    lk = leaf ? leaf.k : '';
+    lk = (leaf ? leaf.k : '') + (lamps ? 'N' : ''),
+    nU = lamps ? { uNi: U.night, uLA: U.lA } : {},
+    nV = lamps ? 'uniform float uNi;uniform vec4 uLA[8];varying float vLp;' : '',
+    nP = lamps ? 'varying float vLp;' : '',
+    nF = lamps ? '\nreflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.72,.42)*vLp;' : '',
+    nW = p => (lamps ? [['#include <project_vertex>', '#include <project_vertex>\n{vec3 P_=' + p + '-uCam;' + CROWN_N + '}']] : []);
   const sp = A.trees,
     M4 = new T.Matrix4(),
     q0 = new T.Quaternion(),
     Y = new T.Vector3(0, 1, 0),
     V = (x, y, z) => new T.Vector3(x, y, z);
-  const near = Q.lo ? 0 : 36;
+  const near = Q.lo ? 0 : ULTRA ? 62 : 36,
+    IGN = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))'; // точечный рисунок смены: картинка и настоящая крона меняются местами на пяти метрах, а не щелчком
   U.nearR = { value: near };
   let iaA,
     sift = null; // большой лес: каждые несколько кадров в списке только то, что впереди, ближние первыми
@@ -1373,27 +1381,29 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
       };
       sift.all = all;
     }
-    const vp = 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT;varying vec2 vI;';
+    const vp = 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT,vFd;varying vec2 vI;';
     const pos = dir => `vec3 to=${dir};to.y=0.;to=normalize(to);vec3 rt=normalize(cross(vec3(0.,1.,0.),to));vRt=rt;vFw=to;vT=iB.z;
      float az=atan(to.x,to.z)-iB.y;float col=mod(floor(az/1.5707963+.5),4.);vI=vec2((col+uv.x)/4.,1.-(iB.x+1.-uv.y)/8.);
      {vec2 q=vec2(position.x*1.15,(position.y-1.15)/.88);vCn=rt*q.x+vec3(0.,1.,0.)*q.y+to*.45;}
      vec3 transformed=iA.xyz+(rt*position.x+vec3(0.,1.,0.)*position.y)*iA.w;`;
     const m = fx(new T.MeshStandardMaterial({ roughness: 0.95, alphaTest: 0.42, side: 2 }), {
       key: (sift ? 'impS' : 'imp') + lk,
-      u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN } },
-      vp,
+      u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA }, tIN: { value: A.impN }, ...nU },
+      vp: nV + vp,
       v: [
         [
           '#include <begin_vertex>',
-          pos('cameraPosition-iA.xyz') + 'if(distance(uCam.xz,iA.xz)<uNear&&iB.x<5.5)transformed=vec3(0.,-999.,0.);',
+          pos('cameraPosition-iA.xyz') + '{float d_=distance(uCam.xz,iA.xz);vFd=iB.x<5.5?clamp((d_-uNear)*.2+1.,0.,1.):1.;if(vFd<=0.)transformed=vec3(0.,-999.,0.);}',
         ],
         ['#include <shadowmap_vertex>', CROWN_V('iA.w*.95')],
+        ...nW('transformed'),
       ],
-      fp: 'uniform sampler2D tI,tIN;varying vec3 vRt,vFw,vCn;varying float vT;varying vec2 vI;',
+      fp: nP + 'uniform sampler2D tI,tIN;varying vec3 vRt,vFw,vCn;varying float vT,vFd;varying vec2 vI;',
       f: [
         [
           '#include <map_fragment>',
-          '{vec4 c=texture2D(tI,vI);float mip=max(0.,.5*log2(max(dot(dFdx(vI*vec2(2048.,4096.)),dFdx(vI*vec2(2048.,4096.))),dot(dFdy(vI*vec2(2048.,4096.)),dFdy(vI*vec2(2048.,4096.))))));c.a*=1.+mip*.28;diffuseColor=vec4(pow(c.rgb,vec3(1.))*mix(vec3(.80,.66,.95),vec3(1.25,.80,.75),vT*vT)*(.34+.66*smoothstep(-.7,.75,texture2D(tIN,vI).y*2.-1.)),c.a);}',
+          `if(vFd<1.&&${IGN}>=vFd)discard;` +
+            '{vec4 c=texture2D(tI,vI);float mip=max(0.,.5*log2(max(dot(dFdx(vI*vec2(2048.,4096.)),dFdx(vI*vec2(2048.,4096.))),dot(dFdy(vI*vec2(2048.,4096.)),dFdy(vI*vec2(2048.,4096.))))));c.a*=1.+mip*.28;diffuseColor=vec4(pow(c.rgb,vec3(1.))*mix(vec3(.80,.66,.95),vec3(1.25,.80,.75),vT*vT)*(.34+.66*smoothstep(-.7,.75,texture2D(tIN,vI).y*2.-1.)),c.a);}',
         ],
         [
           '#include <normal_fragment_maps>',
@@ -1401,7 +1411,7 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
         ],
         [
           '#include <lights_fragment_end>',
-          '#include <lights_fragment_end>\n' + lit,
+          '#include <lights_fragment_end>\n' + lit + nF,
         ],
         ...(sift ? [thriftShadow(0)] : []),
       ],
@@ -1416,10 +1426,10 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
         g,
         depthOnly('zimp', {
           u: { uCam: U.cam, uNear: U.nearR, tI: { value: A.impA } },
-          vp: 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT;varying vec2 vI;',
-          v: [['#include <begin_vertex>', pos('cameraPosition-iA.xyz') + 'if(distance(uCam.xz,iA.xz)<uNear&&iB.x<5.5)transformed=vec3(0.,-999.,0.);']],
-          fp: 'uniform sampler2D tI;varying vec2 vI;',
-          f: [['#include <map_fragment>', '{vec4 c=texture2D(tI,vI);float mip=max(0.,.5*log2(max(dot(dFdx(vI*vec2(2048.,4096.)),dFdx(vI*vec2(2048.,4096.))),dot(dFdy(vI*vec2(2048.,4096.)),dFdy(vI*vec2(2048.,4096.))))));diffuseColor.a=c.a*(1.+mip*.28);}']],
+          vp: 'attribute vec4 iA,iB;uniform vec3 uCam;uniform float uNear;varying vec3 vRt,vFw,vCn;varying float vT,vFd;varying vec2 vI;',
+          v: [['#include <begin_vertex>', pos('cameraPosition-iA.xyz') + '{float d_=distance(uCam.xz,iA.xz);vFd=iB.x<5.5?clamp((d_-uNear)*.2+1.,0.,1.):1.;if(vFd<=0.)transformed=vec3(0.,-999.,0.);}']],
+          fp: 'uniform sampler2D tI;varying vec2 vI;varying float vFd;',
+          f: [['#include <map_fragment>', `if(vFd<1.&&${IGN}>=vFd)discard;` + '{vec4 c=texture2D(tI,vI);float mip=max(0.,.5*log2(max(dot(dFdx(vI*vec2(2048.,4096.)),dFdx(vI*vec2(2048.,4096.))),dot(dFdy(vI*vec2(2048.,4096.)),dFdy(vI*vec2(2048.,4096.))))));diffuseColor.a=c.a*(1.+mip*.28);}']],
         }, 0.42),
       );
       z.frustumCulled = false;
@@ -1461,7 +1471,8 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
     }
   }
   // ближние деревья настоящей геометрией
-  const near3 = [];
+  const near3 = [],
+    cap3 = ULTRA ? 110 : 40;
   if (near) {
     for (let k = 0; k < 6; k++) {
       const t = sp[k];
@@ -1490,41 +1501,45 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
               '#include <begin_vertex>\n' + SWAY + 'vCn=mat3(instanceMatrix)*((position-vec3(0.,uR*1.15,0.))/(uR*.88))/length(instanceMatrix[0].xyz);}',
             ],
             ['#include <shadowmap_vertex>', CROWN_V('uR*.95*length(instanceMatrix[0].xyz)')],
+            ...nW('(instanceMatrix*vec4(transformed,1.)).xyz'),
+            // в красном канале цвета у стоящих лежит метка +8; у упавшего дерева её нет, оно не тает
+            ['#include <color_vertex>', '#include <color_vertex>\nvFd=0.;\n#ifdef USE_INSTANCING_COLOR\nif(instanceColor.r>4.){vColor.r=instanceColor.r-8.;vFd=clamp((distance(uCam.xz,instanceMatrix[3].xz)-uNear)*.2+1.,0.,1.);}\n#endif'],
           ],
-          vp: 'uniform float uTime,uR;uniform vec4 uGust;varying vec3 vCn;',
-          fp: 'varying vec3 vCn;',
-          u: { uTime: U.time, uGust: U.gust, uR: { value: t.R } },
+          vp: nV + 'uniform float uTime,uR,uNear;uniform vec3 uCam;uniform vec4 uGust;varying vec3 vCn;varying float vFd;',
+          fp: nP + 'varying vec3 vCn;varying float vFd;',
+          u: { uTime: U.time, uGust: U.gust, uR: { value: t.R }, uCam: U.cam, uNear: U.nearR, ...nU },
           f: [
             ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(normal*faceDirection*.55+(viewMatrix*vec4(normalize(vCn+vec3(0.,.15,0.)),0.)).xyz*.65);'],
             // ветка у самой камеры тает и не закрывает машину
             [
               '#include <map_fragment>',
-              '#include <map_fragment>\n{float nd=length(vViewPosition);if(nd<3.6&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(1.6,3.6,nd))discard;}',
+              `#include <map_fragment>\nif(vFd>0.&&${IGN}<vFd)discard;` +
+                '{float nd=length(vViewPosition);if(nd<3.6&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(1.6,3.6,nd))discard;}',
             ],
             [
               '#include <lights_fragment_end>',
-              '#include <lights_fragment_end>\n' + lit,
+              '#include <lights_fragment_end>\n' + lit + nF,
             ],
             ...(sift ? [thriftShadow(1)] : []),
           ],
         },
       );
       lm.alphaToCoverage = true;
-      const cap = 40,
+      const cap = cap3,
         B = new T.InstancedMesh(t.B, bm, cap),
         L = new T.InstancedMesh(t.L, lm, cap);
       if (sift) {
         L.pre = new T.InstancedMesh(
           t.L,
           depthOnly('zleaf', {
-            u: { uTime: U.time, uGust: U.gust },
-            vp: 'uniform float uTime;uniform vec4 uGust;varying float vNd;',
+            u: { uTime: U.time, uGust: U.gust, uCam: U.cam, uNear: U.nearR },
+            vp: 'uniform float uTime,uNear;uniform vec3 uCam;uniform vec4 uGust;varying float vNd,vFd;',
             v: [
-              ['#include <begin_vertex>', '#include <begin_vertex>\n' + SWAY + '}'],
+              ['#include <begin_vertex>', '#include <begin_vertex>\nvFd=clamp((distance(uCam.xz,instanceMatrix[3].xz)-uNear)*.2+1.,0.,1.);' + SWAY + '}'],
               ['#include <project_vertex>', '#include <project_vertex>\nvNd=length(mvPosition.xyz);'],
             ],
-            fp: 'varying float vNd;',
-            f: [['#include <map_fragment>', '#include <map_fragment>\nif(vNd<3.6&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(1.6,3.6,vNd))discard;']],
+            fp: 'varying float vNd,vFd;',
+            f: [['#include <map_fragment>', `#include <map_fragment>\nif(vFd>0.&&${IGN}<vFd)discard;` + 'if(vNd<3.6&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>smoothstep(1.6,3.6,vNd))discard;']],
           }, 0.45, A['leaf_' + t.lt]),
           cap,
         );
@@ -1561,13 +1576,13 @@ export function forest(trees, { A, Q, add, S, leaf = null }) {
           for (const t of L) {
             const dx = t.x - cam.x,
               dz = t.z - cam.z;
-            if (dx * dx + dz * dz > (near + 3) ** 2 || dx * dirx + dz * dirz < -11 || n[t.k] >= 40) continue;
+            if (dx * dx + dz * dz > (near + 3) ** 2 || dx * dirx + dz * dirz < -11 || n[t.k] >= cap3) continue;
             M4.compose(V(t.x, t.y, t.z), q0.setFromAxisAngle(Y, t.r), V(t.s, t.s, t.s));
             near3[t.k][0].setMatrixAt(n[t.k], M4);
             near3[t.k][1].setColorAt(
               n[t.k],
               CL.setRGB(
-                lerp(0.8, 1.25, t.t * t.t) * 0.86,
+                8 + lerp(0.8, 1.25, t.t * t.t) * 0.86,
                 lerp(0.66, 0.8, t.t * t.t) * 0.86,
                 lerp(0.95, 0.75, t.t * t.t) * 0.86,
                 T.LinearSRGBColorSpace,
