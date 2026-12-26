@@ -1436,7 +1436,7 @@ export function initMenu(g) {
         rp = performance.now() + 400;
         return;
       }
-      const p = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+      const p = KB.gamepad(); // тот, на котором нажимают: пустышки в списке пропускает
       if (!p) return void (pb = Z); // геймпад вернулся: зажатые на нём кнопки не считаются новыми
       const B = i => !!p.buttons[i]?.pressed,
         X = p.axes[0] || 0,
