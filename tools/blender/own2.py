@@ -531,6 +531,23 @@ def scoop(P, frm='e30', r='Zkhd8_'):
     return 'ковш капота: %d деталей, ошибка посадки %.1f мм' % (len(K), e * 1000)
 
 
+def relip(P, ids=(1, 2, 3, 5, 7), th=.015):
+    """M6: губы были посажены на днище (середина на 6 см ниже бампера, у углов рваный скачок); переложены по нижнему краю бампера"""
+    X = np.array([0, .1, .2, .3, .35, .4, .45, .5, .55, .6, .65, .7, .75, .8, .85, .9, .95, 1.1]); LOW = np.array([.177, .178, .178, .179, .180, .184, .190, .192, .191, .189, .187, .184, .180, .177, .174, .172, .172, .172]); NOSE = np.array([2.53, 2.525, 2.515, 2.495, 2.48, 2.465, 2.45, 2.43, 2.41, 2.39, 2.36, 2.33, 2.30, 2.26, 2.20, 2.11, 2.01, 1.99])
+    w = np.random.default_rng(0).dirichlet([1, 1, 1], 40); S = lambda k: np.einsum('ij,tjk->tik', w, tris(P[k]).astype('f8')).reshape(-1, 3); g = np.arange(0, 1.0, .005); G = {}
+    for l in ('L0', 'L1'):
+        if f'{l}_Zksl1_k' not in P: continue
+        s = S(f'{l}_Zksl1_k'); fr = np.array([s[np.abs(np.abs(s[:, 0]) - x) < .02][:, 2].max() if (np.abs(np.abs(s[:, 0]) - x) < .02).any() else np.nan for x in g]); f = np.isfinite(fr); F1 = np.interp(g, g[f], fr[f])
+        for i in ids:
+            k0 = f'{l}_Zksl{i}_k'
+            if k0 not in P: continue
+            s = S(k0); ax = np.abs(s[:, 0]); lo = np.array([s[np.abs(ax - x) < .006][:, 1].min(initial=9) for x in g]); f = lo < 5; lo = np.interp(g, g[f], lo[f])
+            for k in [k for k in P if k.startswith(f'{l}_Zksl{i}_')]:
+                p = P[k]['P'].astype('f8'); x = np.abs(p[:, 0]); m = np.interp(x, g, lo); d = np.interp(x, X, LOW) + .003 - th - m; h = np.clip(1 - (p[:, 1] - m - .06) / .2, 0, 1); p[:, 1] += d * h
+                a = np.interp(x, g, F1); z0 = a - .08; dz = np.maximum(np.interp(x, X, NOSE) - .012 - a, 0); p[:, 2] += h * dz * np.clip((p[:, 2] - z0) / .08, 0, 1); P[k] = {**P[k], 'P': p.astype('f4')}
+    return 'губы переложены: ' + ' '.join(map(str, ids))
+
+
 SHIFT = dict(amggt=[(r'_Zksl6_', -.14)], sl65=[(r'_Zw_', .014)]) # губа висела поперёк решётки; крыло врезалось низом в крышку
 
 
@@ -566,7 +583,7 @@ def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += [loose(P, LOOSE[i])] if i in LOOSE else []; shift(P, SHIFT.get(i, [])); r += [under_wing(P)] if i == 'sl65' else [scoop(P)] if i == 'b1m' else [tail(P, 1.06)] if i == 'e30' else []; r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += [loose(P, LOOSE[i])] if i in LOOSE else []; shift(P, SHIFT.get(i, [])); r += [under_wing(P)] if i == 'sl65' else [scoop(P)] if i == 'b1m' else [tail(P, 1.06)] if i == 'e30' else [relip(P)] if i == 'm6' else []; r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
