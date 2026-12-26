@@ -291,7 +291,11 @@ export function initAccount(g) {
           key('Сменить пароль', () => ((mode = 'pass'), draw())),
           key('Выйти из аккаунта', () => {
             g.save?.();
-            Acc.guest();
+            try {
+              Acc.guest();
+            } catch (e) {
+              return say(e.message);
+            }
             go();
           }),
         );
