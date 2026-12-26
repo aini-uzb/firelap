@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { frame, groundY, HALF } from './sim.js';
+import { forkAt, unfork } from './forks.js';
 
 const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
   F = {},
@@ -155,7 +156,9 @@ export class Police {
     if (!A?.on || c.wr) return false;
     c.arm = [k];
     c.dmK = POW[cl(this.hk.lvl() | 0, 0, 3)];
+    this.fk?.off();
     const ok = A.fire(c, back, tg, 0);
+    this.fk?.on();
     c.arm = [];
     return ok;
   }
@@ -163,8 +166,20 @@ export class Police {
     const G = this.T.gr;
     return !G?.see || G.see(c.x, c.z, P.x, P.z, 0) >= 1;
   }
+  // на второй дороге развилки места считают от её середины: строй и коробка работают там так же
   step(dt) {
     if (!this.on) return;
+    const { P, riv } = this.hk;
+    this.fk = unfork(this.T, P, riv);
+    this.fk?.on();
+    try {
+      this.step_(dt);
+    } finally {
+      this.fk?.off(1);
+      this.fk = null;
+    }
+  }
+  step_(dt) {
     const { P, riv, trk: T_, AR } = this.hk,
       lv = cl(this.hk.lvl() | 0, 0, 3),
       R = this.R,
@@ -305,7 +320,7 @@ export class Police {
       this.drT = 0.4;
       if (fr && fr.rl_ > 15 && fr.rl_ < 75 && !cut && !this.box) {
         const q = R();
-        if (AR?.on && q < 0.55 ? this.shoot(fr, [14, 10, 4][(R() * (lv > 0 ? 3 : 2)) | 0], 1, null) : this.lay(fr.s - 4, cl(P.d, -HALF + 2.4, HALF - 2.4) - 2.5, cl(P.d, -HALF + 2.4, HALF - 2.4) + 2.5, 0.3)) {
+        if (AR?.on && (q < 0.55 || this.fk) ? this.shoot(fr, [14, 10, 4][(R() * (lv > 0 ? 3 : 2)) | 0], 1, null) : this.lay(fr.s - 4, cl(P.d, -HALF + 2.4, HALF - 2.4) - 2.5, cl(P.d, -HALF + 2.4, HALF - 2.4) + 2.5, 0.3)) {
           this.drops++;
           this.drT = DROP[lv] * (0.75 + 0.5 * R());
         }
@@ -319,7 +334,9 @@ export class Police {
       this.waT = ok ? WALL[lv] * (0.8 + 0.4 * R()) : 1.5;
       if (ok) this.hk.feed('Впереди заслон', 'r');
     }
+    this.fk?.off();
     this.cross(dt, P, lv);
+    this.fk?.on();
   }
   // нет ли поблизости другой цепи
   clear(s, r) {
@@ -331,7 +348,7 @@ export class Police {
       const s = (((P.s + g) % T_.L) + T_.L) % T_.L,
         i = Math.floor(s / T_.ds) % T_.N;
       if (Math.abs(T_.lk[i]) > 0.004 || Math.abs(T_.lk[(i + T_.N - 14) % T_.N]) > 0.006 || T_.inTun?.(s) || s < 40 || s > T_.L - 40) continue;
-      if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - s)) < 55) || !this.clear(s, 120)) continue;
+      if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - s)) < 55) || !this.clear(s, 120) || (this.fk && forkAt(T_, s) == this.fk.F)) continue;
       if (this.hk.PL?.cars.some(c => c.pol && Math.abs(this.wrap(c.s - s)) < 60)) continue;
       const w = GAP[lv],
         k = HALF - w / 2 - 0.2,

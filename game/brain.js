@@ -2,6 +2,7 @@
 // Все варианты сравниваются в одних единицах: сколько секунд они стоят. Соперник видит то же, что видно с его места:
 // где машины сейчас и как они движутся. Что игрок нажмёт дальше, он не знает.
 import { HALF, MASS, DOWN, clamp, lerp, sstep } from './sim.js';
+import { forkPlans } from './forks.js';
 
 const G = 9.81,
   LN = 7; // постоянных полос в таблице скоростей
@@ -34,7 +35,7 @@ export function plan(T) {
   if (T.ai) return T.ai;
   const N = T.N,
     ds = T.ds,
-    lim = HALF - 1.45,
+    lim = (T.fw ?? HALF) - 1.45, // fw полуширина второй дороги развилки
     W = (T.city ? 1.98 : 1.86) * G,
     q = ((T.city ? 1.98 : 1.86) * DOWN) / MASS;
   // лучшая линия: наименьшая кривизна внутри полотна. Широкий вход, вершина, широкий выход; от грубой сетки к мелкой
@@ -146,7 +147,9 @@ export function plan(T) {
     for (let s = D.s0; s < D.s1; s += ds) t += ds / Math.min(top, V[l][Math.floor((((s % T.L) + T.L) % T.L) / ds) % N] * g);
     return t - D.L / Math.min(74, 40 + 30 * c.skill);
   };
-  return (T.ai = { line, L, K, V, S, lim, gain });
+  T.ai = { line, L, K, V, S, lim, gain, hw: T.fw ?? HALF };
+  forkPlans(T, plan); // у второй дороги развилки свои линия и скорости
+  return T.ai;
 }
 // какую скорость держит дорога в точке i на отступе d от середины
 export function vAt(A, l, i, d) {
@@ -198,7 +201,7 @@ export function decide(c, cars, o) {
     ch = c.soul || PLAIN,
     H = WIT.far[l],
     now = o.t,
-    lim = HALF - 1.25,
+    lim = A.hw - 1.25,
     i0 = Math.floor(c.s / T.ds),
     wr = g => (g > L / 2 ? g - L : g < -L / 2 ? g + L : g),
     tac = (c.tac ||= { kind: 'line', w: 0, rel: 1, t: 0, till: 0, v: 1e9, a: '', b: '' }),

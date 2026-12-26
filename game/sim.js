@@ -1678,7 +1678,7 @@ export class Rival {
     }
   }
   step(dt, go, cars, t) {
-    if (this.T.forks && !this.fkIn) return forkStep(this, dt, go, cars, t, frame);
+    if (this.T.forks && !this.fkIn) return forkStep(this, dt, go, cars, t, frame, A_);
     if (this.wr) {
       this.rf = null;
       return this.stepWreck(dt);

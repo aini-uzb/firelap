@@ -153,6 +153,21 @@ export function split(T, a, b) {
   const F = forkAt(T, a.s);
   return !!F && forkAt(T, b.s) == F && !!lane(T, a.s, a.d) != !!lane(T, b.s, b.d);
 }
+// ты на второй дороге: on() пересчитывает отступы, твой и экипажей, от её середины, off() возвращает настоящие; в конце off(1) и места экипажам переводит обратно
+export function unfork(T, P, riv) {
+  const F = T.forks && lane(T, P.s, P.d) && forkAt(T, P.s);
+  if (!F) return null;
+  const A = [P, ...riv].filter(c => c.s != null && at(F, ((c.s % T.L) + T.L) % T.L, T.L) >= 0).map(c => [c, c.d, midAt(T, F, c.s)]);
+  return {
+    F,
+    on: () => A.forEach(q => (q[0].d = q[1] - q[2])),
+    off: end =>
+      A.forEach(([c, d, m]) => {
+        c.d = d;
+        if (end && c.hunt && c.ord?.d != null) c.ord.d += m;
+      }),
+  };
+}
 // собрать развилки карты. vmax(кривизна) даёт скорость поворота, как у главной дороги
 export function makeForks(D, T, wl, wr) {
   if (!D.forks?.length) return;
@@ -272,13 +287,31 @@ export function forkSpeeds(T, MASS, DOWN) {
     F.gain = t0 - t1;
   }
 }
+// линия и скорости соперников на второй дороге: та же голова, что и для главной (brain.js), только середина другая
+export function forkPlans(T, plan) {
+  for (const F of T.forks || []) {
+    const q = { N: T.N, ds: T.ds, L: T.L, fw: F.w, line: F.line, ty: T.ty };
+    for (const k of ['x', 'z', 'tx', 'tz', 'k']) q[k] = T[k].slice();
+    for (let k = 0; k <= F.M; k++) {
+      const i = (F.I + k) % T.N,
+        p = F.pts[k];
+      q.x[i] = p[0];
+      q.z[i] = p[1];
+      q.tx[i] = p.t[0];
+      q.tz[i] = p.t[1];
+      q.k[i] = F.lk[i] / 0.93;
+    }
+    F.ai = plan(q);
+  }
+}
 // ---------- соперник на второй дороге: на время шага всё вокруг него считается от её середины, поэтому обгоны, ограда и линия работают как на главной
-const KEY = ['line', 'lk', 'v', 'vb', 'wl', 'wr', 'ramps'],
+const KEY = ['line', 'lk', 'v', 'vb', 'wl', 'wr', 'ramps', 'ai'],
   sv = {},
   od = [];
-export function forkStep(c, dt, go, cars, t, frame) {
+export function forkStep(c, dt, go, cars, t, frame, plan) {
   const T = c.T,
     L = T.L;
+  if (!T.ai) plan(T);
   let q = c.fk;
   const inn = () => {
     c.fkIn = 1;
@@ -319,6 +352,10 @@ export function forkStep(c, dt, go, cars, t, frame) {
     }
   }
   if (!q?.on || rel(q.F) < 0) {
+    // ты на второй дороге, экипаж на главной: своё место в строю держит у её края, а не за оградой острова
+    const w = c.hunt && c.ord?.d,
+      G = w && forkAt(T, c.s);
+    if (G && Math.abs(midAt(T, G, c.s)) > G.w) c.ord.d = cl(w, 1.4 - T.half, T.half - 1.4);
     inn();
     // на главной дороге рядом с островом: толкнули боком, дальше ограды не уедет
     const F = forkAt(T, c.s);
@@ -348,7 +385,7 @@ export function forkStep(c, dt, go, cars, t, frame) {
   od.length = 0;
   sft(c, o0);
   const od_ = c.ord?.d;
-  if (od_ != null) c.ord.d = od_ - o0;
+  if (od_ != null) c.ord.d = cl(od_ - o0, 1.4 - F.w, F.w - 1.4);
   for (const e of cars) if (e !== c) sft(e);
   for (const e of T.haz || []) sft(e);
   for (const e of T.hzS || []) sft(e);
