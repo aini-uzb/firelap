@@ -13,7 +13,7 @@ export function plan(c) {
   const { trk, hAt, dAt, farD, clear, K: GK, R, Z, P, fr, wd, spot, put, S, KW, KH, kx, kz } = c,
     L = trk.L,
     ds = trk.ds,
-    o = { over: [], box: [], crane: [], rail: [], mast: [], truck: [], stak: [], port: [], spur: [], lamps: [], far: [], trees: [] },
+    o = { over: [], box: [], crane: [], rail: [], mast: [], truck: [], stak: [], port: [], spur: [], lamps: [], far: [], trees: [], semi: [], pal: [[], []], fork: [] },
     hold = (x, z, r) => {
       S.push({ t: '-', x, z, y: hAt(x, z), ry: 0, a: r * 0.7, b: r * 0.7, r, deep: 1, o: {} });
       clear.push([x, z, r + 1]);
@@ -98,6 +98,31 @@ export function plan(c) {
   if (Z.yard)
     for (let s = Z.yard.s0 + 60, i = 0; s < end(Z.yard) - 60; s += 150, i++)
       shed(s, i % 2 ? 1 : -1, 66, { w: 58, d: 28, H: 11, c: P([0xd9d5ca, 0xb9c2c6]), ac: P([0xd0741c, 0x2a5d8a]), n: (R() * 40) | 0 });
+  // двор склада: полуприцепы задом к воротам, поддоны с грузом, вилочные погрузчики
+  for (const e of S) {
+    if (e.t != 'shed') continue;
+    const { w, d } = e.o.h,
+      m = Math.floor(w / 6.4),
+      s = Math.sin(e.ry),
+      q = Math.cos(e.ry),
+      go = (x, z) => [e.x + q * x + s * z, e.z - s * x + q * z];
+    for (let i = 0; i < m; i++) {
+      const x = -w / 2 + ((i + 0.5) * w) / m,
+        [X, Q] = go(x, d / 2 + 7.4),
+        [X1, Q1] = go(x, d / 2 + 14.6),
+        r = R();
+      if (r < 0.42 && off(X1, Q1, 1.2) && off(X, Q, 3) && !S.some(k => k !== e && Math.hypot(k.x - X, k.z - Q) < k.r + 6)) (o.semi.push([X, hAt(X, Q), Q, e.ry + Math.PI, (R() * 4) | 0]), clear.push([X, Q, 9]));
+      else if (r < 0.72)
+        for (let j = 0; j < 3; j++) {
+          const [a, b] = go(x - 1.6 + j * 1.6 + R() * 0.3, d / 2 + 2.2 + R() * 1.4);
+          if (R() < 0.75 && off(a, b, 1.5)) o.pal[(R() * 2) | 0].push([a, hAt(a, b), b, e.ry + (R() - 0.5) * 0.3]);
+        }
+      else if (r < 0.84) {
+        const [a, b] = go(x, d / 2 + 6 + R() * 3);
+        if (off(a, b, 2)) o.fork.push([a, hAt(a, b), b, e.ry + R() * 6]);
+      }
+    }
+  }
   // ---------- контейнеры рядами вдоль дороги: три ряда, проезд, ещё три
   const pile = (x, z, ry, n, far) => {
       const y = hAt(x, z);
@@ -460,6 +485,47 @@ export function build({ B, k, PL, X, form, list, M4, hAt, add, trk, solid }) {
       null,
       700,
     ),
+  );
+  // полуприцеп на опорах у ворот, поддоны, вилочный погрузчик
+  for (let c = 0; c < 4; c++)
+    list(
+      form(b => {
+        can(b, PAL[(c * 3 + 1) % 8], 1.22, c, 1);
+        b.box(-0.45, 0.45, 0.75, 1.22, -6, 6, 0x2b3034, MET);
+        for (const e of [-0.8, 0.8]) (b.box(e - 0.08, e + 0.08, 0, 1.22, 3.6, 3.76, 0x5a6167, MET), b.box(e - 0.2, e + 0.2, 0, 0.06, 3.5, 3.86, 0x5a6167, MET));
+        for (const z of [-5.2, -4]) for (const e of [-0.98, 0.98]) (b.box(e - 0.17, e + 0.17, 0.02, 1, z - 0.36, z + 0.36, 0x17191b, MAT), b.box(e - 0.16, e + 0.16, 0.16, 0.86, z - 0.49, z + 0.49, 0x17191b, MAT));
+      }),
+      X.semi.filter(q => q[4] == c).map(q => M4(...q.slice(0, 4))),
+      null,
+      600,
+    );
+  for (const v of [0, 1])
+    list(
+      form(b => {
+        const w = 0xa8824f;
+        for (const y of v ? [0, 0.16, 0.32, 0.48, 0.64, 0.8, 0.96] : [0]) {
+          for (const z of [-0.5, 0, 0.5]) b.box(-0.6, 0.6, y, y + 0.09, z - 0.06, z + 0.06, 0x8a6a40, MAT, 51);
+          b.box(-0.6, 0.6, y + 0.09, y + 0.13, -0.55, 0.55, w, MAT);
+        }
+        if (!v) (b.box(-0.55, 0.55, 0.13, 1.25, -0.5, 0.5, 0xc9c0a8, PNT), b.box(-0.57, 0.57, 0.5, 0.62, -0.52, 0.52, 0x2a5d8a, PNT, 51), b.box(-0.3, 0.45, 1.25, 1.75, -0.4, 0.3, 0xb08a5a, MAT));
+      }),
+      X.pal[v].map(q => M4(...q)),
+      null,
+      320,
+    );
+  list(
+    form(b => {
+      const c = 0xd0741c;
+      b.box(-0.55, 0.55, 0.3, 1.1, -1.3, 0.5, c, PNT);
+      b.box(-0.5, 0.5, 1.1, 1.3, -1.3, -0.5, 0x2b3034, PNT);
+      for (const e of [-0.5, 0.5]) (b.bar(e, 1.1, 0.45, e, 2.1, 0.2, 0.07, 0x2b3034, MET), b.bar(e, 1.3, -1.1, e, 2.1, -0.7, 0.07, 0x2b3034, MET), b.box(e * 0.8 - 0.05, e * 0.8 + 0.05, 0.1, 2.6, 0.62, 0.74, 0x5a6167, MET), b.box(e * 0.6 - 0.06, e * 0.6 + 0.06, 0.1, 0.16, 0.74, 1.8, 0x5a6167, MET));
+      b.box(-0.56, 0.56, 2.1, 2.16, -0.8, 0.3, 0x2b3034, PNT);
+      b.box(-0.08, 0.08, 2.16, 2.32, -0.3, -0.14, 0xffa02e, NEO);
+      for (const z of [-0.95, 0.25]) for (const e of [-0.58, 0.58]) (b.box(e - 0.1, e + 0.1, 0, 0.5, z - 0.18, z + 0.18, 0x17191b, MAT), b.box(e - 0.09, e + 0.09, 0.09, 0.41, z - 0.25, z + 0.25, 0x17191b, MAT));
+    }),
+    X.fork.map(q => M4(...q)),
+    null,
+    320,
   );
   list(
     stak,
