@@ -12,7 +12,21 @@ for (const m of mapS.split(',').map(Number)) {
       const riv = R.start({ seed, lvl: lv, arm: 1, tr: 1, mode: 'hunt' }), P = R.P, S = R.S, T = R.trk, L = T.L, PO = R.PO, HF = R.HALF,
         w = g => (g > L / 2 ? g - L : g < -L / 2 ? g + L : g),
         q = { hang: 0, h25: 0, near: 1e9, tp: 0, box: 0, F: 0, B: 0, S: 0, n: 0, trap: 0, trapM: 0, wr: 0, pv: 0, pn: 0, nan: 0, fk: 0, sp: 0, fb: 0, jump: 0, see: 0 };
-      let pw = 0, tr_ = 0, nb = 0;
+      let pw = 0, tr_ = 0;
+      const seenB = new Set(), seenZ = new Set(), pil = S.pilot;
+      q.ttB = []; q.ttD = []; q.dh = 0; q.dn = 0; q.gh = 0;
+      // водитель, который видит цепь и ловушку, полсекунды соображает и целит в проезд. Скорость не сбрасывает
+      S.pilot = (P_, I, pace, off) => {
+        const z = PO.belts.filter(b => !b.hit && b.t > 0.5 && b.g > 0 && b.g < P.speed * 3.4 + 20).sort((a, b) => a.g - b.g)[0];
+        if (z) {
+          const i = Math.floor((((P.s + 7 + P.speed * 0.42) % L) + L) % L / T.ds) % T.N, hw = z.hw - 1.5;
+          let to;
+          if (z.crew && PO.gate && Math.abs(w(PO.gate[0] - z.s)) < 2) to = PO.gate[1];
+          else { const a = z.d0 - z.mid - 1.7, b = z.d1 - z.mid + 1.7, p = P.d - z.mid; to = a < -hw ? b : b > hw ? a : Math.abs(p - a) < Math.abs(p - b) ? a : b; }
+          off = to - T.line[i];
+        }
+        return pil(P_, I, pace, off);
+      };
       const st = new Map();
       P.fkP = +second == 2 ? seed % 2 : +second;
       S.endMode = () => {};
@@ -24,8 +38,9 @@ for (const m of mapS.split(',').map(Number)) {
         if (P.wr) { if (!pw) q.wr++; pw = 1; } else { pw = 0; q.pv += P.speed; q.pn++; }
         const on2 = T.forks && forkAt(T, P.s) && lane(T, P.s, P.d);
         if (on2 && !P.wr) q.fk++;
-        if (PO.belts.length > nb && on2) for (const z of PO.belts.slice(nb)) if (z.mid) q.fb++;
-        nb = PO.belts.length;
+        for (const z of PO.belts) if (!seenB.has(z)) { seenB.add(z); if (z.mid && on2) q.fb++; (z.crew ? q.ttB : q.ttD).push(w(z.s - P.s) / Math.max(P.speed, 8)); if (!z.crew) q.dn++; }
+        for (const z of PO.belts) if (z.hit && !z.hh) { z.hh = 1; const in_ = P.d > z.d0 - 0.75 && P.d < z.d1 + 0.75; if (in_) z.crew ? q.gh++ : q.dh++; }
+        for (const z of R.AR.mines || []) if (!seenZ.has(z)) { seenZ.add(z); if (z.c?.hunt) { const g = w((z.s ?? 0) - P.s); if (g > 0 && g < 400) q.ttD.push(g / Math.max(P.speed, 8)); } }
         riv.forEach((c, j) => {
           if (!Number.isFinite(c.x + c.v + c.d)) q.nan++;
           if (c.out) return;
@@ -63,10 +78,12 @@ for (const m of mapS.split(',').map(Number)) {
           if (!ok) { q.trap++; tr_++; q.trapM = Math.max(q.trapM, tr_); } else tr_ = 0;
         }
       }
+      S.pilot = pil;
       A.push({ ...q, trap: q.trap / 60, trapM: q.trapM / 60, boxs: q.box / 60, box: PO.boxes, F: (q.F / q.n) * riv.length, B: (q.B / q.n) * riv.length, S: (q.S / q.n) * (riv.length - 2), v: (q.pv / q.pn) * 3.6, sh: PO.shots, drop: PO.drops, hits: PO.hits, past: PO.past, fk: q.fk / 60, sp: q.sp / 60 });
     }
+    const mi = k => { const a = A.flatMap(x => x[k]).sort((a, b) => a - b); return a.length ? a[0].toFixed(1) + '/' + a[a.length >> 1].toFixed(1) : '-'; };
     const md = k => { const a = A.map(x => x[k]).sort((a, b) => a - b); return a[a.length >> 1]; }, mx = k => Math.max(...A.map(x => x[k])), mn = k => Math.min(...A.map(x => x[k])), su = k => A.reduce((a, x) => a + x[k], 0);
-    console.log(`${nm[m]} ур.${lv}: зависание до ${mx('hang').toFixed(1)} с (дольше 2,5 с: ${su('h25')}), переставлены ${md('tp')}, ближе всего спереди ${mn('near') > 1e8 ? '-' : mn('near').toFixed(0)} м, вышли в кадре ближе 120 м ${su('see')}, скачок ${mx('jump').toFixed(1)} м, впереди ${(md('F') * 100).toFixed(0)}% сзади ${(md('B') * 100).toFixed(0)}% сбоку ${(md('S') * 100).toFixed(0)}%, коробок ${md('box')} (${md('boxs').toFixed(1)} с), заперт ${md('trap').toFixed(1)} с подряд до ${mx('trapM').toFixed(1)}, аварий ${md('wr')}, ${md('v').toFixed(0)} км/ч, выстр ${md('sh')}, сброс ${md('drop')}, шипы ${su('hits')} мимо ${su('past')}${T_(m) ? `, я на второй дороге ${su('fk').toFixed(0)} с, врозь ${su('sp').toFixed(0)} с, цепей на второй ${su('fb')}` : ''}, NaN ${mx('nan')}`);
+    console.log(`${nm[m]} ур.${lv}: зависание до ${mx('hang').toFixed(1)} с (дольше 2,5 с: ${su('h25')}), переставлены ${md('tp')}, ближе всего спереди ${mn('near') > 1e8 ? '-' : mn('near').toFixed(0)} м, вышли в кадре ближе 120 м ${su('see')}, скачок ${mx('jump').toFixed(1)} м, впереди ${(md('F') * 100).toFixed(0)}% сзади ${(md('B') * 100).toFixed(0)}% сбоку ${(md('S') * 100).toFixed(0)}%, коробок ${md('box')} (${md('boxs').toFixed(1)} с), заперт ${md('trap').toFixed(1)} с подряд до ${mx('trapM').toFixed(1)}, аварий ${md('wr')}, ${md('v').toFixed(0)} км/ч, выстр ${md('sh')}, сброс ${md('drop')}, шипы ${su('hits')} мимо ${su('past')}${T_(m) ? `, я на второй дороге ${su('fk').toFixed(0)} с, врозь ${su('sp').toFixed(0)} с, цепей на второй ${su('fb')}` : ''}, NaN ${mx('nan')}; до цепи наряда ${mi('ttB')} с, до сброшенного под колёса ${mi('ttD')} с (меньше/половина); объезжающий водитель: цепь наряда ${su('gh')} раз, сброс ${su('dh')} из ${su('dn')}`);
   }
 }
 function T_(m) { return m > 3; }

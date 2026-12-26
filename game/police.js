@@ -89,6 +89,7 @@ export class Police {
     this.belts.length = 0;
     this.shT = 5;
     this.drT = 9;
+    this.dz = 0;
     this.beT = 11;
     this.waT = 19;
     this.roT = 0;
@@ -244,7 +245,12 @@ export class Police {
     }
     this.sl -= dt;
     this.pit -= dt;
-    const slam = this.sl < 0 && !calm;
+    // ты встал: берут в кольцо, одна сторона открыта, уехать ещё можно
+    if (P.speed < 6 && !calm && !gt) this.held = Math.min(1.5, (this.held || 0) + dt);
+    else this.held = Math.max(0, (this.held || 0) - dt * 3);
+    const hold = this.held > 0.6;
+    if (hold && !(this.box > 0)) this.door = pd > 0 ? -1 : 1;
+    const slam = this.sl < 0 && !calm && !hold;
     for (const c of A) {
       const o = (c.ord ||= {}),
         g = c.rl_;
@@ -265,6 +271,8 @@ export class Police {
           if (g < 13) o.v = this.boV;
         }
         if (this.box > 0) o.d = pd - this.door * 0.7;
+        // перед ловушкой заметно уходит вперёд: видно, что сейчас бросит, и есть больше секунды, чтобы объехать
+        if (this.dz > 0 && !gt && !this.box) o.g = Math.max(27, P.speed * 1.65 + 12);
         if (gt) {
           // проскакивает проезд заранее и дальше держится в стороне от него
           const u = this.wrap(gt[0] - c.s);
@@ -282,7 +290,10 @@ export class Police {
           if (this.pit < -1.6) this.pit = [99, 9, 6.5, 5][lv] * (0.7 + 0.6 * R());
         }
         if (this.pit < -7) this.pit = 4;
-        if (gt) o.g = -20;
+        if (gt) {
+          o.g = -20;
+          o.ram = 0; // у самого проезда не толкают: шипы и таран вместе не обойти
+        }
       } else if (c.role == 'X') {
         o.g = -24 - 5 * (c.vi % 2);
         o.d = pd * 0.5 + (c.vi % 2 ? 2 : -2);
@@ -309,6 +320,17 @@ export class Police {
           this.sl_ = 1;
         }
       }
+      if (hold) {
+        o.ram = 0;
+        o.v = null;
+        o.g = { F: 6.4, B: -6.2, L: 0.6, R: 0.6 }[c.role] ?? -13;
+        if (c.role == 'F' || c.role == 'B') o.d = pd;
+        else if (c.role != 'X') {
+          const s = c.role == 'L' ? 1 : -1;
+          o.d = pd + s * 2.9;
+          if (s == this.door || Math.abs(o.d) > this.hw - 0.9) o.g = -13;
+        }
+      }
       if (c.oth_) {
         // остров между вами: едет по своей и ждёт там, где дороги сойдутся
         o.d = c.d - c.dr;
@@ -321,7 +343,7 @@ export class Police {
       this.sl = SLAM[lv] * (0.75 + 0.5 * R());
     } else if (this.sl < -3) this.sl = 0.5;
     // стрельба: бьёт тот, у кого есть линия
-    if ((this.shT -= dt) < 0 && !calm && AR?.on) {
+    if ((this.shT -= dt) < 0 && !calm && !gt && AR?.on) {
       const c = A.filter(c => c.rl_ < -8 && c.rl_ > -150 && !(c.emp > 0) && this.sees(c, P)).sort((a, b) => b.rl_ - a.rl_)[0],
         f = A.find(c => c.rl_ > 9 && c.rl_ < 70 && this.sees(c, P)),
         k = GUNS[lv][(R() * GUNS[lv].length) | 0],
@@ -333,20 +355,29 @@ export class Police {
       } else this.shT = 0.35;
     }
     // передний сбрасывает под колёса: сеть, масло, мина или своя короткая цепь
-    if ((this.drT -= dt) < 0 && !calm) {
-      this.drT = 0.4;
-      if (fr && fr.rl_ > 15 && fr.rl_ < 75 && !cut && !this.box) {
+    const far1 = Math.max(28, P.speed * 1.45); // столько метров до ловушки, чтобы заметить её и перестроиться
+    if ((this.drT -= dt) < 0 && !calm && !gt && !cut && !this.box && fr && fr.rl_ > 6 && !(this.dz > 0)) {
+      this.dz = 5.5; // готовится: 5,5 секунды, чтобы оторваться
+      this.hk.feed('Перехватчик готовит ловушку', 'r');
+    }
+    if (this.dz > 0) {
+      this.dz -= dt;
+      if (calm || gt || cut || !fr || this.box > 0 || this.dz <= 0) {
+        this.dz = 0;
+        this.drT = 3;
+      } else if (fr.rl_ > far1 && fr.rl_ < far1 + 70 && this.easy(this.T.lk, this.T.v, Math.floor((((fr.s % this.T.L) + this.T.L) % this.T.L) / this.T.ds) % this.T.N, 60, 17)) {
         const q = R();
         if (AR?.on && q < 0.55 ? this.shoot(fr, [14, 10, 4][(R() * (lv > 0 ? 3 : 2)) | 0], 1, null) : this.lay(fr.s - 4, cl(pd, -this.hw + 2.4, this.hw - 2.4) - 2.5, cl(pd, -this.hw + 2.4, this.hw - 2.4) + 2.5, 0.3, 0, this.mid(fr.s - 4))) {
           this.drops++;
+          this.dz = 0;
           this.drT = DROP[lv] * (0.75 + 0.5 * R());
         }
       }
-    }
+    } else if (this.drT < 0) this.drT = 0.3;
     // наряд впереди раскатывает цепь через всю дорогу, проезд один
     if ((this.beT -= dt) < 0 && !calm) this.beT = this.line(P, lv) ? BELT[lv] * (0.8 + 0.4 * R()) : 1.2;
     if (this.hk.city && (this.waT -= dt) < 0 && !calm) {
-      const ok = this.clear(P.s + 325, 95) && this.hk.PL.block(P);
+      const ok = this.clear(P.s + 325, 95) && this.hk.PL.block(P, i => this.easy(this.T.lk, this.T.v, i, 110, 14));
       if (ok?.length) this.gate = ok;
       this.waT = ok ? WALL[lv] * (0.8 + 0.4 * R()) : 1.5;
       if (ok) this.hk.feed('Впереди заслон', 'r');
@@ -356,6 +387,15 @@ export class Police {
   // нет ли поблизости другой цепи
   clear(s, r) {
     return !this.belts.some(b => Math.abs(this.wrap(b.s - s)) < r);
+  }
+  // перед цепью len метров, где машина не прижата поворотом: у неё остаётся сцепление, чтобы перестроиться в проезд
+  easy(lk, v, i, len, g) {
+    const { N, ds } = this.T;
+    for (let q = -2; q < len / ds; q++) {
+      const j = (i - q + N) % N;
+      if (Math.abs(lk[j]) * v[j] ** 2 > g) return false;
+    }
+    return true;
   }
   line(P, lv) {
     const T_ = this.T;
@@ -368,7 +408,7 @@ export class Police {
         hw = c0 ? K.w : HALF;
       // на развилке ставят только на ту дорогу, которую ты уже выбрал: перед самым выбором это было бы нечестно
       if (K && (K != this.F2 || !this.far(K, P.s) || !this.far(K, s))) continue;
-      if (Math.abs(lk[i]) > 0.004 || Math.abs(lk[(i + T_.N - 14) % T_.N]) > 0.006 || T_.inTun?.(s) || s < 40 || s > T_.L - 40) continue;
+      if (Math.abs(lk[i]) > 0.004 || !this.easy(lk, c0 ? K.v : T_.v, i, 110, 14) || T_.inTun?.(s) || s < 40 || s > T_.L - 40) continue;
       if (T_.ramps?.some(r => Math.abs(this.wrap(r.s - s)) < 55) || !this.clear(s, 120)) continue;
       if (this.hk.PL?.cars.some(c => c.pol && Math.abs(this.wrap(c.s - s)) < 60)) continue;
       const w = GAP[lv],
