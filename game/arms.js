@@ -211,7 +211,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       sx = Math.sin(h),
       sz = Math.cos(h);
     for (const o of this.hk.cars()) {
-      if (o === c || o.wr || o.out || o.hid || o.ghost > 0) continue;
+      if (o === c || o.wr || o.out || o.hid || o.ghost > 0 || o.smk > 0) continue;
       const dx = o.x - c.x,
         dz = o.z - c.z,
         D = Math.hypot(dx, dz);
@@ -434,8 +434,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       return;
     }
     if (k == 9) {
-      c.fan = 4.5;
-      c.ghost = Math.max(c.ghost || 0, 4.5);
+      const t = back > 1 ? back - 1 : 4.5; // больше единицы: изюминка друга, длительность пришла по сети
+      c.fan = t;
+      c.ghost = Math.max(c.ghost || 0, t);
       return;
     }
     if (k == 10) {
@@ -477,10 +478,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       sz = Math.cos(c.yaw),
       y = this.hk.y(c);
     if (k == 5) {
-      c.sh = back ? 4.5 : 6;
+      c.sh = back > 1 ? back - 1 : back ? 4.5 : 6;
       c.shT = 0;
       c.shH = 0;
-      if (back) this.waves.push({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) });
+      if (back === 1) this.waves.push({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) });
     } else if (k == 6)
       this.waves.push({ c, bk: back ? 1 : 0, t: 0, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) });
     else if (k == 4) {
@@ -581,7 +582,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (k < 3) this.volley(c, k, this.tgt(c, k, back), back, 1);
     else if (k == 7) this.addZones(c, z);
     else if (k != 3 && k < ARMS.length) this.use(c, k, back, null, 1);
-    this.hk.shot(c, k, null, back);
+    this.hk.shot(c, k, null, back > 1 ? 0 : back);
   }
   blockd(c, k, x, y, z) {
     c.shH = 1;
@@ -813,7 +814,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const t = this.aim(c, back, maxD * SEE[lv], cone);
     if (lv < 1) return t;
     const m = this.hk.cars()[0];
-    if (!m.me || t === m || m.wr || m.out || m.hid || m.ghost > 0) return t;
+    if (!m.me || t === m || m.wr || m.out || m.hid || m.ghost > 0 || m.smk > 0) return t;
     const g = (m.dist - c.dist) * (back ? -1 : 1),
       far = [260, 420, 1100][k] ?? maxD * SEE[lv];
     if (!(g > 5) || g > far) return t;
@@ -851,7 +852,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (g < -T_.L / 2) g += T_.L;
         return g;
       },
-      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0);
+      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0);
     // защита: щит, фантом или волна против снаряда, иначе рывок в сторону
     for (const p of this.shots) {
       if (p.tg !== c || p.c === c) continue;
@@ -1517,7 +1518,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         sx = Math.sin(P.yaw),
         sz = Math.cos(P.yaw);
       let b = null,
-        bl = 6.4;
+        bl = P.mag > 0 ? 16 : 6.4;
       if (go_)
         for (const e of this.items) {
           const up = (P.alt || 0) - (e.h || 0);
@@ -1544,7 +1545,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           continue;
         }
         const la = (e.x - P.x) * sz - (e.z - P.z) * sx,
-          m = Math.max(-4.6, Math.min(4.6, -la * 0.92)),
+          Mx = P.mag > 0 ? 15 : 4.6, // магнит тянет со всей дороги
+          m = Math.max(-Mx, Math.min(Mx, -la * 0.92)),
           k = Math.min(1, dt * 9);
         // взлетел над ним: поднимается навстречу
         e.oy = (e.oy || 0) + (Math.max(0, Math.min(6.5, (P.alt || 0) - (e.h || 0))) - (e.oy || 0)) * Math.min(1, dt * 11);

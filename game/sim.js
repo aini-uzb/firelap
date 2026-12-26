@@ -686,7 +686,7 @@ export class Car {
     const sp = Math.hypot(u, w),
       help = this.tc,
       DF = DOWN * this.aero * u * Math.abs(u),
-      offK = T.free ? 0.92 : this.off; // в городе off занято: там лежит расстояние до середины дороги
+      offK = this.pkOT > 0 ? 1.7 : T.free ? 0.92 : this.off; // в городе off занято: там лежит расстояние до середины дороги
     // руль: чем быстрее едешь, тем меньше угол; помощник чуть доворачивает в занос
     const beta = sp > 5 && u > 0 ? Math.atan2(w, u) : 0,
       mg = 2.06 * this.gripK * (this.wet || 1) * (this.ws[0] > 1 ? offK : 1) * (MU[this.ws[0]] / MU[0]) * (G + DF / MASS),

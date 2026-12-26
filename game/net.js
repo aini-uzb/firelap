@@ -246,7 +246,7 @@ export class Net {
             m = num(e[0]);
             const k = clamp(num(e[1]) | 0, 0, 15),
               z = (Array.isArray(e[3]) ? e[3] : []).slice(0, 12).map(v => num(v));
-            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, e[2] ? 1 : 0, z);
+            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, Math.max(0, Math.min(6, +e[2] || 0)), z);
           }
         f.as = m;
       } else if (f.as == null) f.as = 0;
@@ -358,7 +358,7 @@ export class Net {
   }
   arm(k, b, z) {
     this.aq = (this.aq || []).slice(-3);
-    this.aq.push([(this.an = (this.an || 0) + 1), k, b ? 1 : 0, (z || []).map(v => +v.toFixed(1))]);
+    this.aq.push([(this.an = (this.an || 0) + 1), k, +(+b || 0).toFixed(1), (z || []).map(v => +v.toFixed(1))]);
     this.R?.presence({ a: this.aq }).catch(() => {});
   }
   // попадания идут очередью: несколько подряд не затирают друг друга

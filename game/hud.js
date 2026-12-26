@@ -2,6 +2,7 @@
 // Правила скорости: страница меняется только когда изменилось значение, движение только через transform,
 // рисунки (canvas) перерисовываются по ключу, пустой рисунок не трогается совсем.
 import { ARMS } from './arms.js';
+import { ICON, kindOf } from './perk.js';
 import { ART, GLYPH, mark as emblem, markURL, rgb } from './tile.js';
 import { FPS, FR, SZ } from './arm_map.js';
 import { HudGL, K } from './hudgl.js';
@@ -150,6 +151,9 @@ export class Hud {
         x.addEventListener('pointerdown', q => (q.preventDefault(), q.stopPropagation(), g.drop(i)));
         return e;
       });
+    // изюминка машины: круглый значок слева от плиток, обводка копится до готовности
+    this.pk = mk('div', 'vz-pk', R);
+    this.pk.hidden = this.pk._h = true;
     this.bk_ = mk('div', 'vz-back', R, 'Взгляд назад');
     this.du = g.$('dead').querySelector(':scope > u');
     this.fr = 0;
@@ -564,6 +568,7 @@ export class Hud {
       A = this.al,
       emp = P.emp > 0 && !calm ? 0.45 + 0.55 * +(Math.sin(this.fr * 1.7) * Math.sin(this.fr * 0.61) > -0.2) : 1,
       tilt = 0.3;
+    this.perkStep(X0, Y0);
     if (on && A > 0)
       for (let i = 0; i < 3; i++) {
         const f = (this.gh || (this.gh = [1, 1, 1]))[i],
@@ -673,6 +678,38 @@ export class Hud {
         prop(e, 'width', s.toFixed(0) + 'px');
         prop(e, 'height', s.toFixed(0) + 'px');
       });
+  }
+  perk(w) {
+    const e = this.pk;
+    if (this.g.calm || !e) return;
+    e.classList.remove('full', 'go');
+    void e.offsetWidth;
+    e.classList.add(w);
+  }
+  // значок изюминки едет вместе с плитками
+  perkStep(X0, Y0) {
+    const { P, PK, st, KC, ph } = this.g,
+      p = P.pk,
+      e = this.pk,
+      on = !!p && st == 'race' && !P.wr && !KC && !ph && this.al > 0;
+    show(e, on);
+    if (!on) return;
+    if (this.pkI !== p) {
+      this.pkI = p;
+      e.innerHTML = `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21.5"/><circle class="r" cx="24" cy="24" r="21.5" pathLength="100"/><path transform="translate(12 12)" d="${ICON[kindOf(p)]}"/></svg>`;
+      this.pkR = e.querySelector('.r');
+      this.pkV = -1;
+    }
+    e.style.transform = `translate(${(X0 - 16.8 * this.u).toFixed(1)}px,${(Y0 - 2.7 * this.u).toFixed(1)}px)`;
+    const r = PK.ready(P),
+      v = Math.round(r * 50) * 2,
+      l = PK.live(P);
+    if (v != this.pkV) {
+      this.pkV = v;
+      this.pkR.style.strokeDashoffset = 100 - v;
+    }
+    cls(e, 'ok', r >= 1);
+    cls(e, 'on', l);
   }
   arrange(a) {
     const I = this.it,

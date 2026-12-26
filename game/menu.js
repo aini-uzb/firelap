@@ -2,6 +2,7 @@
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
 import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
+import { PERK, ICON, kindOf } from './perk.js';
 import { initPages, MAPS } from './pages.js';
 import { Fx, glowLine, ring } from './glow.js';
 
@@ -257,12 +258,13 @@ export function initMenu(g) {
     carN = el('h2', 'x-name'),
     carK = el('p', 'x-kind'),
     carS = el('p', 'x-text'),
+    carP = el('div', 'x-perk'), // изюминка машины и её конёк
     carBy = el('p', 'x-by'), // кто сделал модель: этого требует её лицензия
     barB = el('div', 'x-stats');
   barB.append(...bars.map(b => b.d));
   {
     const p = el('div', 'x-pane');
-    p.append(carN, carK, carS, barB, carBy);
+    p.append(carN, carK, carS, carP, barB, carBy);
     fill('car', 'l', p);
   }
   const carPaint = el('div'),
@@ -436,16 +438,19 @@ export function initMenu(g) {
     });
     $('xgo').classList.toggle('poor', p > 0);
   };
-  M.stBars = c => {
-    // пять характеристик: заводские числа и купленные улучшения
-    const u = g.upOf;
+  M.stBars = (c, up = g.upOf) => {
+    // пять характеристик: заводские числа и купленные улучшения. До сотни дорастает только конёк машины,
+    // остальное упирается в её характер: на полной прокачке машины остаются разными
+    const f = PERK[c.id]?.u,
+      u = k => up(k) / UPM,
+      top = { w: 0, e: 1, k: 1, m: 1, n: 1, t: 2, h: 2, b: 2, d: 3, a: 4 }[f];
     return [
-      u('w') * 1.6 + u('e') * 0.8,
-      (u('e') + u('k') * 0.6 + u('m') * 0.6) * 1.7,
-      (u('t') + u('h')) * 2.2,
-      u('d') * 3.4,
-      u('a') * 3.6,
-    ].map((v, i) => Math.min(100, c.st[i] + v));
+      u('w') * 0.65 + u('e') * 0.35,
+      u('e') * 0.45 + u('k') * 0.3 + u('m') * 0.25,
+      u('t') * 0.5 + u('h') * 0.3 + u('b') * 0.2,
+      u('d'),
+      u('a'),
+    ].map((v, i) => c.st[i] + ((i == top ? 100 : c.st[i] + (97 - c.st[i]) * 0.5) - c.st[i]) * v);
   };
   M.cars = () => {
     const c = CARS[g.want()],
@@ -455,6 +460,14 @@ export function initMenu(g) {
     carN.textContent = c.name;
     carK.textContent = c.kind;
     carS.textContent = c.sub;
+    {
+      const k = PERK[c.id];
+      carP.hidden = !k;
+      if (k) {
+        carP.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICON[kindOf(k)]}"/></svg>`;
+        carP.append(el('b', '', k.n), el('span', '', k.t[0].toUpperCase() + k.t.slice(1) + '. Клавиша V'), el('i', '', 'Конёк: ' + UPS.find(u => u[0] == k.u)[1].toLowerCase() + ', прокачка сильнее в полтора раза'));
+      }
+    }
     carBy.replaceChildren();
     carBy.hidden = !c.by;
     if (c.by) {

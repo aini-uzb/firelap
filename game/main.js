@@ -27,6 +27,7 @@ import { glowLine } from './glow.js';
 import { initShop } from './shop.js';
 import { el as node_, key as plank, tier, rub, many } from './glass.js';
 import { MODES, TASKS, EXTRA, starsOf, CAREER, UPS, upCost, UPM } from './modes.js';
+import { Perks, PERK, FAVK, ICON, kindOf } from './perk.js'; // изюминка каждой машины
 import { buildLand } from './land.js';
 import { buildCity } from './city.js';
 import * as FAST from './fast.js';
@@ -235,7 +236,8 @@ const RV = [
   ],
   RC = RV.map(v => v[1]),
   RV0 = RV.map(v => [...v]); // прежний состав: на его места в свободном заезде встают новые машины (garage.js)
-let GAR = null,
+let PKS = null, // изюминки машин: perk.js
+  GAR = null,
   WANT = null, // какую машину везём к витрине
   BRW = null; // сборщик шейдеров: нужен и после загрузки, когда привозят новую машину
 // новые машины покупаются, прежние шесть открыты сразу
@@ -707,6 +709,7 @@ async function boot() {
     RN.over();
   };
   AR = new Arms(scene, trk, U, ARH);
+  PKS = new Perks(PKH);
   if (trk.free) {
     const G_ = trk.gr;
     CarView.gv = (x, z, y) => {
@@ -1909,6 +1912,7 @@ function grid() {
     AR.dn = CUR?.net && CUR.dn ? 2.6 : 1;
     P.arm = [];
   }
+  PKS?.reset();
   HU?.reset();
   P.emp = P.sh = P.shH = P.fan = P.icy = 0;
   if (KC) kcEnd();
@@ -1938,9 +1942,11 @@ const LAPS = () => (M.id == 'race' ? CF('laps') : CUR?.laps && M.laps ? CUR.laps
 const NETPH = { power: 1.24, aero: 1.35, drag: 0.88, gripK: 1.04, off: 0.9, turnK: 0.7, driftK: 1.08, driftA: 1.05, tough: 1, ram: 1 };
 // в комнате у всех одна и та же основа под разными кузовами, а купленные улучшения действуют
 // u: ступень улучшения, q: ползунок настройки. Теми же формулами мастерская показывает числа
-function ride(u, q, ph) {
+function ride(u0, q, ph, id = CARS[OPT.car].id) {
   const N = !!CUR?.net,
-    b = ph || (N ? NETPH : CARS[OPT.car].ph);
+    b = ph || (N ? NETPH : CARS[OPT.car].ph),
+    fav = PERK[id]?.u, // конёк машины: это улучшение у неё сильнее в полтора раза
+    u = k => u0(k) * (k == fav ? FAVK : 1);
   return {
     sens: ([0.72, 1, 1.4][OPT.sens] ?? 1) * (1 + 0.05 * u('h')) * (1 + 0.15 * q('ts')),
     power: (b.power || 1) * (1 + 0.045 * u('e') + 0.018 * u('k') + 0.018 * u('m')) * (1 - 0.05 * q('tg')),
@@ -1961,6 +1967,7 @@ function ride(u, q, ph) {
   };
 }
 function tune() {
+  PKS?.clear(P);
   const s = UI2 ? UI2.styleOf(CARS[OPT.car]) : {};
   Object.assign(P, ride(upOf, k => s[k] || 0));
   P.wet = GRIP[RN?.wx || 0];
@@ -1977,7 +1984,7 @@ function rivalTune(c, lv, i) {
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
   c.up = {};
   UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
-  const R = (c.rd = ride(q => c.up[q], () => 0, k?.ph && k.ph.power ? k.ph : NETPH));
+  const R = (c.rd = ride(q => c.up[q], () => 0, k?.ph && k.ph.power ? k.ph : NETPH, k?.id || ''));
   c.pw = R.power;
   c.dragK = R.drag;
   c.crn = Math.sqrt(R.gripK / 1.08);
@@ -2975,6 +2982,7 @@ addEventListener('keydown', e => {
   if (KC && KC.t > 0.35 && /^(Enter|Space)$/.test(e.code)) kcEnd();
   if (e.code == 'KeyQ') swapArm();
   if (e.code == 'KeyZ') dropArm();
+  if (e.code == 'KeyV') perkGo();
   if (e.code == 'KeyF' && !CUR?.net && st == 'race') UI2.photo(UI2.ph.on ? 0 : 1);
   {
     const m = /^Digit([1-6])$/.exec(e.code);
@@ -3136,6 +3144,7 @@ function input() {
       ed(12, swapArm);
       ed(13, () => dropArm());
       ed(8, () => P.wr || reset());
+      ed(10, perkGo);
     }
     if (st == 'race' || st == 'grid') ed(9, () => pause());
   }
@@ -4812,6 +4821,129 @@ function doubleNos(f) {
     if (D < 11) ARH.wave(c, P, dx / D, dz / D, 0.55);
   }
 }
+// ---------- изюминка машины: perk.js решает, что и когда, здесь только руки: оружие, звук и картинка
+const perkGo = () => {
+  if (st != 'race' || P.wr || !PKS || KC || halt()) return;
+  if (!PKS.go(P)) snd.UIS.empty();
+};
+const PKH = {
+  cars: () => [P, ...riv],
+  idOf: c => (c === P ? CARS[OPT.car].id : c.isNet ? null : CARS[RV[c.vi]?.[0]]?.id),
+  lvl: () => CF('lvl') | 0,
+  steer: () => I.st,
+  spin: c => spin360(c),
+  armed: () => !!AR?.on,
+  gap: (a, b) => AR.gapTo(a, b),
+  // щит и призрак короче обычных. Другу уходит то же самое с длительностью
+  shield(c, t) {
+    c.sh = Math.max(c.sh || 0, t);
+    c.shT = c.shH = 0;
+    if (c === P && CUR?.net) NET.arm(5, 1 + t, null);
+  },
+  ghost(c, t) {
+    c.fan = Math.max(c.fan || 0, t);
+    c.ghost = Math.max(c.ghost || 0, t);
+    if (c === P && CUR?.net) NET.arm(9, 1 + t, null);
+  },
+  cast(c, k, b) {
+    const me = c === P;
+    let z = null;
+    if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
+    else if (k == 7) z = AR.storm(c, b);
+    else AR.use(c, k, b, null);
+    if (Math.hypot(c.x - P.x, c.z - P.z) < 170) snd.arm(k, 0.8, me ? null : c, b);
+    castFx(c, k, b);
+    if (me && CUR?.net) NET.arm(k, b, z);
+  },
+  // всё, что летит в машину, теряет её из виду
+  jam(c) {
+    let n = 0;
+    for (const p of [...AR.shots, ...AR.q]) {
+      if (p.tg !== c) continue;
+      n++;
+      p.tg = null;
+      p.fr = 0;
+      p.win = null;
+      if (p.x == null) continue;
+      p.l = Math.min(p.l, 0.7);
+      p.h += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
+      VX.pop(p.x, p.y, p.z, p.k, 1.1);
+    }
+    return n;
+  },
+  threat: c => AR.shots.some(p => p.tg === c && Math.hypot(p.x - c.x, p.z - c.z) < 36),
+  side: c => [P, ...riv].some(o => o !== c && !o.wr && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 4.6),
+  near(c, k, b) {
+    const ok = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0),
+      g = o => AR.gapTo(c, o) * (b ? -1 : 1);
+    if (k == 6) return [P, ...riv].find(o => ok(o) && Math.hypot(o.x - c.x, o.z - c.z) < 14 && (!b || g(o) > 0));
+    if (k == 7) return [P, ...riv].find(o => ok(o) && o.dist > c.dist + 25);
+    if (k == 10 || k == 14) return [P, ...riv].find(o => ok(o) && g(o) > 8 && g(o) < 55 && Math.abs((o.d || 0) - (c.d || 0)) < 5);
+    return AR.pick(c, k, b, { 2: 420, 13: 70, 15: 210 }[k] || 100, k == 13 ? 0.17 : 0.55, CF('lvl') | 0);
+  },
+  straight(c) {
+    const i = Math.floor(c.s / trk.ds);
+    if (!(c.v > 9)) return false;
+    for (let q = 0; q < c.v * 1.6; q += 8) if (Math.abs(trk.lk[(i + Math.round(q / trk.ds)) % trk.N]) > 0.0035) return false;
+    return true;
+  },
+  full(c) {
+    HU?.perk('full');
+    snd.UIS.slotin();
+  },
+  fx(c, p, C, kind) {
+    const D = Math.hypot(c.x - P.x, c.z - P.z),
+      me = c === P,
+      y = yOf(c);
+    if (D > 170) return;
+    if (!p.arm) {
+      VX.hoop(c.x, y + 0.7, c.z, c.yaw, 1.1, 2.6, C, 0.34, 0.05, { vx: c.vx, vz: c.vz });
+      VX.ring(c.x, y, c.z, p.hop ? 9 : 6, C.map(v => v * 0.45), 0.4, { vx: c.vx * 0.5, vz: c.vz * 0.5 });
+      VX.sp(c.x, y + 0.25, c.z, c.vx * 0.6, c.vz * 0.6, 18, 8, C, y + 0.02, 0.5, 0.4);
+    }
+    if (p.hop) VX.dust(c.x, y + 0.1, c.z, 9, 6, 0.8, 0.8);
+    const at = me ? null : { x: c.x, z: c.z };
+    if (p.dash && !p.dash[2]) snd.play('non2', me ? 0.8 : 0.4, at || {});
+    if (p.hop) snd.play('non2', me ? 0.65 : 0.35, { r: 1.3, ...(at || {}) });
+    if (p.sh && D < 90) snd.arm(5, 0.7, me ? null : c, 0);
+    if (p.gh && D < 90) snd.arm(9, 0.7, me ? null : c, 0);
+    if (p.side) snd.play('f_chirp0', 0.7, at || {});
+    if (!me) return;
+    snd.UIS.whoosh(0.7);
+    rumble(0.6, 0.5, 200);
+    feed(p.n, 't');
+    HU?.perk('go');
+    stat('perk', 1);
+    if (TUT?.on) TG.perk = 1;
+  },
+  kick(c, a) {
+    if (c === P && !calm) {
+      shake = Math.min(1, shake + Math.min(0.5, a * 0.018));
+      camUpdate.kick = 1;
+    }
+    if (c.pk?.dash?.[2]) snd.play('non2', c === P ? 0.95 : 0.4, c === P ? {} : { x: c.x, z: c.z });
+  },
+  flame(c, dt) {
+    const v = VX.hk.vOf(c);
+    if (v) v.fire = Math.max(v.fire || 0, 1.3);
+  },
+  hover(c, dt) {
+    if (Math.hypot(c.x - P.x, c.z - P.z) > 90 || Math.random() > dt * 45) return;
+    const y = yOf(c);
+    VX.embers(c.x + (Math.random() - 0.5) * 1.6, y + 0.1, c.z + (Math.random() - 0.5) * 3, 2, 2.5, [0.6, 0.9, 2.6], c.vx * 0.8, c.vz * 0.8);
+  },
+  smoke(c, dt) {
+    if (Math.hypot(c.x - P.x, c.z - P.z) > 150) return;
+    c.smQ = (c.smQ || 0) + dt * 40;
+    const sx = Math.sin(c.yaw),
+      sz = Math.cos(c.yaw),
+      y = yOf(c);
+    for (; c.smQ > 1; c.smQ--) {
+      const s = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9);
+      puff(c.x - sx * 2.2 + sz * s, y + 0.35, c.z - sz * 2.2 - sx * s, c.vx * 0.25 + sz * s * 2, c.vz * 0.25 - sx * s * 2, 1.15, c === P ? 0.34 : 0.5, [0.55, 0.52, 0.6], 1.7);
+    }
+  },
+};
 function dropArm(j = 0) {
   if (st != 'race' || P.wr || !AR?.on) return;
   const k = AR.drop(P, j);
@@ -5120,6 +5252,7 @@ function step(dt) {
   nitroFx(dt);
   airStep(dt);
   spinStep(dt);
+  PKS?.step(dt, st == 'race');
   effects(dt);
   vfxStep(dt);
 }
@@ -7087,6 +7220,7 @@ function makeHud() {
     pv: () => pv,
     riv: () => riv,
     AR: () => AR,
+    PK: () => PKS,
     trk: () => trk,
     st: () => st,
     KC: () => KC,
@@ -7390,6 +7524,10 @@ window.__g = {
   get AR() {
     return AR;
   },
+  get PKS() {
+    return PKS;
+  },
+  perkGo,
   fireArm,
   get loose() {
     return loose;

@@ -6,6 +6,7 @@ import { best, PARTS, listOf, priceOf, owned, addOwn, anchor, refit } from './pa
 import { icon } from './icons.js';
 import { Shots, setRim } from './shot.js';
 import { DEF, KDF, COL, NEO, FIN, RIMS, LIV, LET, FLM, XM, TINT, LAMP } from './ui2.js';
+import { PERK } from './perk.js';
 
 // разделы: ключ, название, сторона, место на машине. Порядок такой, как эти места видны на машине сверху вниз:
 // слева то, что ближе к носу, справа то, что ближе к корме, тогда линии почти не пересекаются
@@ -333,6 +334,7 @@ export function initShop(g, MENU) {
           if (part(sec) && best(id(), sec, it.id)) b.append(el('i', 'x-fit', 'Для этой машины'));
         }
         if (sec == 'up') b.append(icon(it.id));
+        if (sec == 'up' && PERK[id()]?.u == it.id) b.append(el('i', 'x-fit', 'Конёк: сильнее в 1,5 раза'));
         b.append(el('b', '', it.name));
         if (sec == 'up') b.lv = b.appendChild(cells(UPM));
         b.append(el('span'));
