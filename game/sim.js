@@ -1597,9 +1597,10 @@ export class Rival {
         dz = c.z - this.z,
         g = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw),
         l = dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw);
-      if (g < -4 || g > 7 + this.v * 0.5 || Math.abs(l) > 2.5) continue;
-      side = l > 0 || (l == 0 && this.ph > 5) ? -1 : 1;
-      if (g > 0 && g < 8 && Math.abs(l) < 2) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) - 0.5 + (g - 6) * 1.2);
+      if (g < -4 || g > 7 + this.v * 0.5 || Math.abs(l) > 3.4) continue;
+      if (Math.abs(l) < 2.3) side = l > 0 || (l == 0 && this.ph > 5) ? -1 : 1;
+      // во второй половине все съезжаются к выходу: там идут уже друг за другом
+      if (g > 0 && g < 9 && Math.abs(l) < (r.u > r.D.L * 0.45 ? 3.4 : 2)) v0 = Math.min(v0, (c.speed ?? c.v ?? 0) - 0.5 + (g - 6) * 1.2);
     }
     r.o += clamp((side ? clamp(r.o + side * 2.6, -3, 3) : clamp(r.o, -3, 3)) - r.o, -3.4 * dt, 3.4 * dt);
     this.v = Math.max(0, this.v + clamp(v0 - this.v, -14 * dt, 7 * this.edge ** 2 * dt));
@@ -1617,7 +1618,7 @@ export class Rival {
     e = Math.atan2(Math.sin(e), Math.cos(e));
     this.yaw += e * Math.min(1, dt * 9);
     this.steer = clamp(e * 2, -0.4, 0.4);
-    const o = r.o * (1 - sstep(0.75, 1, r.u / r.D.L));
+    const o = r.o * (1 - 0.8 * sstep(0.8, 1, r.u / r.D.L));
     this.x = x + Math.cos(yaw) * o;
     this.z = z - Math.sin(yaw) * o;
     const g = T.plat(this.x, this.z, this.alt);
@@ -1684,7 +1685,7 @@ export class Rival {
       if (!this.cut)
         for (const D of T.dia) {
           const g = far(D);
-          if (g > 0 && g < 60 + this.v * 1.3) {
+          if (g > 0 && g < 90 + this.v * 2.6) {
             this.cut = { D, on: this.R() < this.cutP };
             break;
           }
@@ -1693,7 +1694,7 @@ export class Rival {
       if (q) {
         const g = far(q.D),
           e = this.d - q.D.d0;
-        if (g < -16 || g > 220) this.cut = null;
+        if (g < -16 || g > 480) this.cut = null;
         else if (q.on) {
           turn = g;
           if (g <= 0.2 && this.air < 0.05 && this.v > (this.leg ? 6 : 18) && Math.abs(e) < (this.leg ? 5 : 3.6)) {
@@ -1846,7 +1847,7 @@ export class Rival {
       }
       if (me && !this.hunt && this.block && pg < -3.5 && pg > -20 && me.speed > this.v - 1 && Math.abs(T.lk[i]) < 0.012)
         want = lerp(want, clamp(me.d, -HALF + 1.3, HALF - 1.3), this.block);
-      if (turn < 1e9) want = lerp(want, this.cut.D.d0 + (((this.ph * 7) % 3) - 1) * 0.8, 1 - sstep(30 + this.v * 0.5, 50 + this.v * 1.2, turn)); // к съезду
+      if (turn < 1e9) want = lerp(want, this.cut.D.d0 + (((this.ph * 7) % 3) - 1) * 0.8, 1 - sstep(40 + this.v * 1.5, 80 + this.v * 2.4, turn)); // к съезду
       const ramming = this.ram > 0 && me;
       if (ramming) this.ram -= dt;
       // от летящего снаряда виляет
@@ -1967,7 +1968,7 @@ export class Rival {
       this.ax += (a - this.ax) * Math.min(1, dt * 10);
       this.brk = a < -3 ? 1 : 0;
       if (this.dodge > 0) this.dodge -= dt;
-      const mv = Math.min(ramming ? 7.5 : this.dodge > 0 ? 6.5 : this.pro ? 4.4 : 3.4, this.v * (ramming || this.dodge > 0 ? 0.2 : 0.1));
+      const mv = Math.min(ramming ? 7.5 : this.dodge > 0 ? 6.5 : turn < 60 + this.v * 1.5 ? 6 : this.pro ? 4.4 : 3.4, this.v * (ramming || this.dodge > 0 ? 0.2 : 0.1));
       const dd = clamp((want - this.d) * 1.7 * K, -mv * K, mv * K);
       this.dv += clamp(dd - this.dv, (ramming || this.dodge > 0 ? -24 : -9) * K * dt, (ramming || this.dodge > 0 ? 24 : 9) * K * dt);
     } else this.v *= 1 - dt;

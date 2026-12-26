@@ -1,7 +1,7 @@
 // Клавиши: каждое действие переназначается, занятая клавиша меняется местами, в гонке слушается новая, а прежняя молчит
 (async () => {
   const { g, $, w, say, bad, is, yes, run, get, vis, cut, end } = (await import('./check/qa_lib.js')).qa();
-  const { KB } = await import('./game/keys.js');
+  const KB = g.KY;
   const P = g.P, ev = (t, c) => (document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body).dispatchEvent(new KeyboardEvent(t, { code: c, key: c, bubbles: true, cancelable: true })),
     K = c => (ev('keydown', c), ev('keyup', c)), D = c => ev('keydown', c), U = c => ev('keyup', c), M = c => snap('key:' + c);
   const q = k => document.querySelector(`#sets [data-k="${k}"]`), line = () => document.querySelector('.x-kbtop .x-text')?.textContent || '';

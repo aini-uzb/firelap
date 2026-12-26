@@ -3068,13 +3068,13 @@ const xDown = () => {
 let lkB = false;
 // действие по клавише: какая что делает, решает игрок (keys.js, раздел «Клавиши» в настройках)
 const ACT = {
-  nos: nosTap,
-  cam: nextCam,
+  nos: () => nosTap(),
+  cam: () => nextCam(),
   fire: () => fireArm(),
-  back: xDown,
-  swap: swapArm,
+  back: () => xDown(),
+  swap: () => swapArm(),
   drop: () => dropArm(),
-  perk: perkGo,
+  perk: () => perkGo(),
   photo: () => !CUR?.net && st == 'race' && UI2.photo(UI2.ph.on ? 0 : 1),
   pause: () => UI2?.setsOpen() || pause(), // под открытыми настройками пауза не снимается
   reset: () => st == 'race' && !P.wr && reset(),
@@ -7736,6 +7736,7 @@ window.__g = {
     return PKS;
   },
   perkGo,
+  KY,
   fireArm,
   get loose() {
     return loose;
