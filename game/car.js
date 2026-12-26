@@ -1152,7 +1152,7 @@ export class CarView {
           '#include <opaque_fragment>',
           '{float mL=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));if(mL>.7)outgoingLight*=(.7+1.3*(1.-exp((.7-mL)/1.3)))/mL;}\n#include <opaque_fragment>',
         ],
-        ['#include <color_fragment>', '#include <color_fragment>\n' + LIVGL + DEC + '}'],
+        ['#include <color_fragment>', '#include <color_fragment>\n' + LIVGL + DEC],
         [
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\n{float nv=clamp(dot(normalize(vViewPosition),normal),0.,1.);diffuseColor.rgb*=mix(.50,1.22,nv*nv*(1.5-.5*nv));if(uNight>.05){vec3 vd=normalize(vViewPosition),nn=normalize(clearcoatNormal),rv=reflect(-vd,nn);vec3 wr=(vec4(rv,0.)*viewMatrix).xyz,wp=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;float cf=clamp(clearcoat,0.,1.),fr=.045+.955*pow(1.-clamp(dot(nn,vd),0.,1.),4.2);vec3 st=street(wp,wr,.05);totalEmissiveRadiance+=st*(fr*cf+diffuseColor.rgb*(.10+.42*metalness))*(1.-min(0.,1.)*.8);}}',
