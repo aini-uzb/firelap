@@ -1657,7 +1657,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     this.boomFx(p.x, p.y, p.z, p.vk ?? p.k, o ? 1 : 0.5);
     if (!o) return void hk.miss(p);
-    if (o.sh > 0) this.blockd(o, p.k, p.x, p.y, p.z);
+    if (o.sh > 0) this.blockd(o, p.vk ?? p.k, p.x, p.y, p.z);
     else if (!p.vis) hk.hit(o, p.k, p.c, p);
   }
   // дракон догнал машину

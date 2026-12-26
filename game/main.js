@@ -4509,7 +4509,7 @@ const ARH = {
     snd.block(k, c === P ? null : c);
     if (c === P) {
       shake = Math.min(1, shake + 0.25);
-      msg('Щит выдержал', ARMS[k].n + ' не прошёл', 1.1);
+      msg('Щит выдержал', ARMS[k].n + (/^(Таран|Разряд|Рой|Луч|Дракон|Щит)$/.test(ARMS[k].n) ? ' не прошёл' : ' не прошла'), 1.1);
       stat('blk', 1);
     } else if (d < 90) feed(c.name + ' закрылся щитом');
   },

@@ -389,7 +389,7 @@ export class Vfx {
       L = this.L;
     if (b.tx != null) {
       const th = (b.th ||= [1, 1, 1]);
-      for (let i = b.hp; i < Math.min(3, b.hp + Math.max(e.k, a.com > 0 ? 3 : 0)); i++) th[i] = 2.6;
+      for (let i = b.hp; i < Math.min(3, b.hp + Math.max(e.k, a.com > 0 ? 3 : 0)); i++) th[i] = 2.4;
       b.hx = cl(((x - b.x) * b.tz - (z - b.z) * b.tx) / b.w, -1, 1);
       b.ht = Math.max(b.ht || 0, 0.3);
     }
@@ -954,7 +954,7 @@ export class Vfx {
       {
         // нити: горит столько, сколько сетка ещё удержит; погасшая вспыхивает и темнеет
         const th = (w.th ||= [1, 1, 1]);
-        for (let i = 0; i < 3; i++) th[i] = i < w.hp ? 1 : th[i] * Math.exp(-dt * 7);
+        for (let i = 0; i < 3; i++) th[i] = i < w.hp ? 1 : th[i] * Math.exp(-dt * 17); // ракеты роя идут через 0,08 с: каждая нить успевает погаснуть до следующей
       }
       if (w.t < 0) {
         // полёт: узел светит дорогу, за кольями тянутся ленты, внутри трещат разряды
