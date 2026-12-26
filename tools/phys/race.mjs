@@ -33,7 +33,7 @@ const cut = (head, end = '\n}') => {
   return main.slice(a + 1, b + end.length);
 };
 const FN = ['ride', 'rivalTune', 'wreckCar', 'hurt', 'clash', 'impact', 'crashMe', 'respawn', 'killOf', 'armMe', 'modeStep', 'legends', 'dodge', 'grid', 'step', 'endMode', 'trick', 'blast', 'unstick', 'reset', 'ranking', 'endRace', 'finish', 'payout'].filter(n => main.includes('\nfunction ' + n + '('));
-const HEAVY = ['endMode', 'endRace', 'finish', 'payout'], // настоящий итог заезда: только для проверки правил (pravila.mjs)
+const HEAVY = ['endMode', 'endRace', 'finish', 'wayNext', 'payout'], // настоящий итог заезда: только для проверки правил (pravila.mjs)
   mkBody = rules => [
   cut('const NETPH', '};'),
   cut('const FULL = ', ';'),

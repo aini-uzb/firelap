@@ -5094,6 +5094,7 @@ const POH = {
   },
   city: CITY,
   lvl: () => CF('lvl'),
+  soft: () => (CUR && !CUR.net ? 1 : 0), // ступень карьеры без звезды не пускает дальше: огонь и удары реже и слабее
   feed: (t, c) => feed(t, c),
   // наехал на цепь: колёса пробиты, машину тянет и носит
   pierce(b, dmg, t) {
@@ -5967,6 +5968,13 @@ function finish() {
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);
   else SC.finish({ big: win ? '1' : pl ? pl[1] : fin.t, small: win ? fin.t : pl ? 'место' : fin.s ? 'Звёзд: ' + fin.s + ' из 3' : 'Без звёзд', kind: fin.kind });
 }
+// куда ведёт «Дальше» после ступени i: следующая в этой главе. Глава пройдена: первая непройденная за ней, потом пропущенная раньше, иначе просто следующая
+function wayNext(i) {
+  const n = CAREER[i + 1] ? i + 1 : -1;
+  if (n > 0 && (CAREER[n].map | 0) == (CAREER[i].map | 0)) return n;
+  const L = [...CAREER.keys()].filter(q => !CAR_[q]);
+  return L.find(q => q > i) ?? L[0] ?? n;
+}
 // деньги за заезд и шаг карьеры
 function payout() {
   const st_ = fin.s * [180, 260, 360, 480][CF('lvl')],
@@ -5985,14 +5993,14 @@ function payout() {
       }
       if (!was) {
         stat('car5', Object.keys(CAR_).length, 1);
-        const n = CAREER[i + 1],
-          j = CAREER.findIndex((_, q) => !CAR_[q]);
+        const j = wayNext(i),
+          n = CAREER[j];
         fin.up_ =
-          n && (n.map | 0) == OPT.map
+          n && j == i + 1 && (n.map | 0) == (CUR.map | 0)
             ? { k: 'way', t: n.n, s: n.t, n: i + 2 }
-            : j < 0
+            : !n || CAR_[j]
               ? { k: 'way', t: 'Карьера пройдена', s: 'Все ступени позади', n: CAREER.length }
-              : { k: 'way', t: 'Глава пройдена', s: 'Дальше «' + CAREER[j].n + '»', n: j + 1 };
+              : { k: 'way', t: 'Глава пройдена', s: 'Дальше «' + n.n + '»', n: j + 1 };
       }
     } else fin.up = 'Нужна хотя бы одна звезда';
   }
@@ -6076,8 +6084,8 @@ function board() {
   }
   const T_ = [],
     pod = [],
-    nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
-    nx = nx_ || null,
+    to = CUR && !CUR.net && fin.s > 0 ? wayNext(CAREER.indexOf(CUR)) : -1,
+    nx = CAREER[to] || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
     tm = plank('В меню', null, '', 'home');
   ag.id = 'again';
@@ -6103,7 +6111,7 @@ function board() {
       ...(nx
         ? [
             plank('Дальше', () => {
-              const i = CAREER.indexOf(CUR) + 1;
+              const i = to;
               OPT.stage = i;
               save();
               if ((CAREER[i].map | 0) != OPT.map) return travel({ stage: i }, CAREER[i].map | 0); // следующая ступень на другой карте
@@ -6979,7 +6987,7 @@ function draw() {
     const f = FO.f;
     if (f && f.tx != null) {
       U.rdP.value.set(f.x, trk.gy ? trk.gy(f.x, f.z) : f.y, f.z, f.s);
-      U.rdT.value.set(f.tx, f.tz, 0, 0);
+      U.rdT.value.set(f.tx, f.tz, CITY ? 0 : trk.land.lamp ? 1 : 2, 0);
     }
   }
   W.update(cam.position, d3.x, d3.z);
@@ -7150,7 +7158,7 @@ function todSet() {
   setPost();
   // лампу не выключаем, а гасим: число ламп зашито в шейдеры, и смена пересобирала бы их все прямо в гонке
   spot.visible = true;
-  spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : 1.25); // в лесу фонарей нет, дорогу показывают только фары
+  spot.intensity = n < 2 ? 0 : (n == 3 ? 78 : 118) * (CITY ? 0.75 : n == 2 && !trk.land.lamp ? 2.2 : 1.6); // на открытых картах фонарей нет: дорогу, обочину и деревья показывают только фары
   U.night.value = (w ? [CITY ? 0.42 : 0.2, 0.58, 1, 0.9] : [0, 0.42, 1, 0.86])[n]; // в дождь и днём горят фонари, витрины и вывески
   U.wet.value = w ? 0.95 : [0, 0.2, 0.68, 0.72][n];
   if (w) RN.amb.set(...Z.rn);

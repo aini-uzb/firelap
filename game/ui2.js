@@ -6,6 +6,7 @@ import { el as D, key, seg, flip, range, group, cl, rub } from './glass.js';
 import { BY } from './civ.js';
 import { PARTS } from './parts.js';
 import { TRACKS } from './tracks.js';
+import { pack, unpack, undo, hasUndo, about, parse } from './saves.js'; // перенос прогресса: заменяется целиком, прежний можно вернуть
 import { keyPage, stop as keyStop, listening } from './keyui.js';
 export const DEF = {
   col: null,
@@ -545,54 +546,43 @@ export function initUI2(g) {
     ['Клавиши', []],
   ];
   const ORD = [0, 1, 2, 4, 5, 6, 3]; // где раздел стоит в списке: «Клавиши» сразу под «Управлением»
-  // весь прогресс одной строкой: деньги, машины, обвес, задания, карьера, рекорды, настройки
-  const pack = () => {
-    const o = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k.startsWith('pk_') && !/^pk_(acc|me)$/.test(k)) o[k] = localStorage.getItem(k);
-    }
-    return JSON.stringify({ game: 'polny-krug', v: 1, at: Date.now(), data: o });
-  };
-  const unpack = t => {
-    let j;
-    try {
-      j = JSON.parse(t);
-    } catch {
-      throw Error('Это не сохранение: файл или код повреждён');
-    }
-    if (j?.game != 'polny-krug' || !j.data || typeof j.data != 'object') throw Error('Это не сохранение от этой игры');
-    const L = Object.entries(j.data).filter(([k, v]) => /^pk_[A-Za-z0-9_]{1,24}$/.test(k) && !/^pk_(acc|me)$/.test(k) && typeof v == 'string' && v.length < 4e5);
-    for (const [, v] of L)
-      try {
-        JSON.parse(v);
-      } catch {
-        throw Error('Сохранение повреждено');
-      }
-    if (!L.length) throw Error('Сохранение пустое');
-    for (const [k, v] of L) localStorage.setItem(k, v);
-    window.__pkSaved?.();
-  };
   function savUI(r) {
     save();
     const t = D('textarea', 'x-in x-code2'),
       b = D('div', 'x-keys'),
       f = D('input'),
-      m = D('p', 'x-text', '');
+      m = D('div', 'x-text', '');
     t.value = pack();
     t.setAttribute('aria-label', 'Код сохранения');
     f.type = 'file';
     f.accept = '.json,application/json';
     f.hidden = true;
     const B = (n, fn, c = '') => b.append(key(n, fn, 'sm ' + c)),
+      again = t => {
+        g.hint(t);
+        setTimeout(() => location.reload(), 500);
+      },
+      // сначала показать, что внутри, и спросить: загрузка заменяет весь прогресс
       load = x => {
+        let q;
         try {
-          unpack(x);
-          g.hint('Прогресс загружен');
-          setTimeout(() => location.reload(), 500);
+          q = about(parse(x));
         } catch (e) {
           m.textContent = e.message;
+          return;
         }
+        const w = D('div', 'x-keys'),
+          yes = key('Заменить', () => {
+            try {
+              unpack(x);
+              again('Прогресс загружен');
+            } catch (e) {
+              m.textContent = e.message;
+            }
+          }, 'sm main');
+        w.append(yes, key('Отмена', () => m.replaceChildren(), 'sm'));
+        m.replaceChildren(`Внутри: ${rub(q.cash)}, карьера ${q.career} из ${g.CAREER.length}, задания ${q.tasks} из ${g.TASKS.length}. Заменить свой прогресс этим? Прежний можно будет вернуть`, w);
+        yes.focus();
       };
     B('Скачать файл', () => {
       const u = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })),
@@ -619,6 +609,7 @@ export function initUI2(g) {
     });
     B('Загрузить файл', () => f.click());
     B('Загрузить код из поля', () => load(t.value.trim()));
+    if (hasUndo()) B('Вернуть прежний', () => undo() && again('Прежний прогресс вернулся'));
     f.onchange = async () => {
       if (f.files[0]) load(await f.files[0].text());
     };

@@ -3,7 +3,7 @@
 // Мир идёт только по нашей команде. Состояния: список имён в ST ниже; slova прогоняет все надписи с самыми длинными именами. Итог: число пересечений, обрезков, наездов на машину и на дорогу.
 (async () => {
   const g = __g, [p, sz, only, shot, car] = (window.__args || 'ha;').split(';'), $ = i => document.getElementById(i), w = t => new Promise(q => setTimeout(q, t)), out = [], bad = [];
-  const args_ = !!only && 1, SZ = (sz || '1920x1080,1280x720,2560x1080,1920x1080*1.3').split(','), CAP = (shot ?? '1920x1080').split(','), ON = (only || '').split(',').filter(Boolean);
+  const args_ = !!only && 1, SZ = (sz || '1920x1080,1280x720,2560x1080,1920x1080*1.3').split(','), CAP = (shot ?? '1920x1080').split(','), ON = only == 'vse' ? [] : (only || '').split(',').filter(Boolean);
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); document.querySelectorAll('#how').forEach(e => (e.hidden = true));
   window.__noin = 1; window.__auto = 0.95;
   const raf = window.requestAnimationFrame.bind(window); let held = null; window.requestAnimationFrame = f => { held = f; return 0; };
@@ -46,10 +46,12 @@
   // сколько точек машины закрыто рамкой, в сотых
   const hide = (b, me) => { let n = 0; const Q = me.Q; for (let k = 0; k < Q.length; k += 2) if (Q[k] > b[0] + 2 && Q[k] < b[2] - 2 && Q[k + 1] > b[1] + 2 && Q[k + 1] < b[3] - 2) n++; return (n * 200) / Q.length; };
   const over = (a, b, m = 1) => { const x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return x > m && y > m ? x * y : 0; };
-  let N = { pair: 0, car: 0, road: 0, cut: 0, small: 0, st: 0 };
+  let N = { pair: 0, car: 0, road: 0, cut: 0, small: 0, none: 0, st: 0 };
   const SKIP = [];
   const look = n => {
     N.st++; const L = boxes(), W = innerWidth, H = innerHeight, me = mine(), E = [];
+    // место и время в гонке видны всегда: пустой угол не должен сойти за чистый кадр
+    if (g.st == 'race' && !g.P.wr && !g.KC && $('over').hidden && !document.body.classList.contains('tr_') && !g.OPT.mode && !g.CUR) for (const q of ['место', 'время']) if (!L.some(l => l[0].startsWith(q))) { N.none++; E.push('не видно: ' + q); }
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { if (/тебя сбил|ты сбил/.test(L[i][0]) && /тебя сбил|ты сбил/.test(L[j][0])) { if (over(L[i][1], L[j][1], 3)) { N.pair++; E.push(`налезает ${L[i][0]} + ${L[j][0]}`); } continue; } if (SKIP.some(q => q.test(L[i][0] + '|' + L[j][0]))) continue; if (over(L[i][1], L[j][1])) { N.pair++; E.push(`налезает ${L[i][0]} [${L[i][1].map(Math.round)}] + ${L[j][0]} [${L[j][1].map(Math.round)}]`); } }
     for (const [a, r] of L) {
       const hd = me && !/имя|кто попал/.test(a) ? hide(r, me) : 0; if (hd > 0) { N.car++; E.push(`на машине ${a}: закрыто ${hd.toFixed(1)}% машины`); }
@@ -131,7 +133,7 @@
     async druzya() { const R = g.riv, F = [[0, 'Абдурахмон М: Давай ещё раз'], [1, 'Александр_Шт  +90 м'], [2, 'Гость']]; set({ arm: [] }, [[30, -4], [90, 3], [-14, 3], [140, 0]]); F.forEach(([i, t]) => { R[i].isNet = 1; R[i].nm = t; }); step(30, calmR); await see('26_druzya', 1); g.P.arm = [1, 5]; step(50, calmR); await see('26_druzya2', 1); F.forEach(([i]) => { R[i].isNet = 0; R[i].nm = ''; }); },
     // учебный заезд: каждый шаг по очереди
     async urok() {
-      g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); await w(30); } step(20); await w(300); $('over').hidden = true; g.TUT.hide(); race(0);
+      g.TUT.open(); await w(100); document.querySelector('#how .x-key.main').click(); await w(400); for (let i = 0; i < 1200 && g.st != 'race'; i++) g.advance(1 / 60); for (let i = 0; i < 9 && g.TUT.on; i++) { step(30); await see('70_urok' + (i + 1)); document.querySelector('#tut .tb button').click(); await w(30); } step(20); await w(300); $('over').hidden = true; g.TUT.hide(); document.body.classList.remove('tr_'); race(0);
     },
     async kamery() { for (let i = 1; i < 4; i++) { g.setCam(i); set({ arm: [0, 5, 12], mag: 3 }); await see('25_kamera' + i); } g.setCam(0); step(5); },
     async pauza() { race(0); set(); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); await see('23_pauza'); $('pbook')?.click(); await w(400); await see('24_arsenal'); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); if (!$('over').hidden) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(100); step(5); },
@@ -161,6 +163,6 @@
   }
   document.documentElement.style.fontSize = '';
   window.requestAnimationFrame = raf; if (held) raf(held);
-  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}, мельче 10 точек ${N.small}`;
-  return { ok: !(N.pair + N.car + N.road + N.cut + N.small), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
+  const sum = `кадров проверено ${N.st}: пересечений ${N.pair}, на своей машине ${N.car}, на дороге впереди ${N.road}, обрезано или за краем ${N.cut}, мельче 10 точек ${N.small}, пропало место или время ${N.none}`;
+  return { ok: !(N.pair + N.car + N.road + N.cut + N.small + N.none), итог: sum, out: [...out, sum, ...bad.map(t => 'ПЛОХО: ' + t)] };
 })();

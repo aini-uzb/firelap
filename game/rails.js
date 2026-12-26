@@ -4,6 +4,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fenceMat, FCOL } from './surf.js';
 import { rng } from './sim.js';
+import { U } from './gfx.js';
 export const LEN = 4.06;
 // насколько дальше края стоит середина секции, чтобы лицо было вплотную к борту машины
 export const OFF = { guard: 0.17, wood: 0.17, stone: 0.24, conc: 0.27, steel: 0.13 };
@@ -75,6 +76,17 @@ const lump = (w, h, d, x, y, z, R) => {
   g.computeVertexNormals();
   return g.translate(x, y, z);
 };
+// световозвращатель на каждой секции: днём оранжевый прямоугольник, ночью горит от своих фар. Вдали он растёт до пары точек экрана, чтобы не мигал
+const RC = 0xe0541a,
+  RZ = 1.5,
+  RY = 0.674,
+  RFV = `
+vRf=step(.7,color.r)*step(color.b,.05);
+#ifdef USE_INSTANCING
+if(vRf>.5&&uNight>.3){float rd=distance(cameraPosition,(modelMatrix*instanceMatrix*vec4(position,1.)).xyz),rk=clamp(rd*.02-.5,0.,2.6);transformed.yz+=(position.yz-vec2(${RY},${RZ}))*rk;transformed.x-=min(rk,1.)*.06;}
+#endif
+`,
+  RFC = `if(vRf>.5){float rd=length(vViewPosition);totalEmissiveRadiance+=vec3(1.,.22,.02)*2.8*smoothstep(.35,1.,uNight)*exp(-rd*.011)*smoothstep(.62,.92,vViewPosition.z/rd)*smoothstep(4.,12.,rd);}`;
 const SHAPE = {
   guard: () => [
     ext(WAVE, 0xb9bfc4, 12),
@@ -85,7 +97,7 @@ const SHAPE = {
       col(B(0.09, 0.92, 0.012, 0.095, 0.42, z + 0.055), 0x6c757b),
       col(B(0.06, 0.2, 0.07, 0.015, 0.674, z), 0x8a9297),
     ]),
-    col(B(0.014, 0.07, 0.11, -0.036, 0.674, 1.5), 0xe0541a),
+    col(B(0.014, 0.07, 0.11, -0.036, RY, RZ), RC),
   ],
   // деревянный отбойник: толстые брёвна на стойках, внутри стальная полоса. Держит машину на любой скорости
   wood: () => [
@@ -94,6 +106,7 @@ const SHAPE = {
       col(B(0.02, 0.24, LEN + 0.01, 0.03, y, 0, 8), 0x43484d),
     ]),
     ...[-1.015, 1.015].flatMap(z => [col(B(0.2, 1.3, 0.2, 0.15, 0.32, z), 0x64442a), col(B(0.23, 0.04, 0.23, 0.15, 0.985, z), 0x43484d)]),
+    col(B(0.05, 0.07, 0.11, -0.11, RY, RZ), RC),
   ],
   stone: () => {
     const R = rng(77),
@@ -107,6 +120,7 @@ const SHAPE = {
       }
     }
     for (let z = -LEN / 2 + 0.16; z < LEN / 2; z += 0.31) G.push(col(lump(0.46, 0.2, 0.3, 0.13, 0.99, z, R), [0x99907f, 0x837c6e][(R() * 2) | 0]));
+    G.push(col(B(0.06, 0.07, 0.11, -0.09, RY, RZ), RC));
     return G;
   },
   conc: () => [
@@ -126,6 +140,7 @@ const SHAPE = {
       0xa9a59c,
       1,
     ),
+    col(B(0.014, 0.07, 0.11, -0.106, RY, RZ), RC),
   ],
   steel: () => [
     col(B(0.34, 0.3, LEN, 0.1, 0.13, 0), 0x8d9296),
@@ -133,11 +148,14 @@ const SHAPE = {
     tube(0.02, 0.76, 0.034, 0xb9bfc4),
     tube(0.03, 1.14, 0.058, 0xc9ced2),
     ...[-1.52, 0.5].flatMap(z => [col(B(0.05, 1.1, 0.13, 0.09, 0.62, z), 0x6f777d), col(B(0.13, 0.03, 0.2, 0.09, 0.27, z), 0x5d656b)]),
+    col(B(0.012, 0.3, 0.05, -0.02, 0.63, RZ), 0x6f777d),
+    col(B(0.014, 0.07, 0.11, -0.032, RY, RZ), RC),
   ],
 };
 // put(форма, материал, список матриц) кладёт секции в мир и отдаёт [сетка, номер] каждой
 export function rails(SEC, put) {
-  const vf = (p, o) => fenceMat({ vertexColors: true, roughness: 0.62, metalness: 0.15, ...p }, o),
+  const vf = (p, o) =>
+      fenceMat({ vertexColors: true, roughness: 0.62, metalness: 0.15, ...p }, { ...o, key: 'r' + o.key, col: o.col + RFC, u: { uNight: U.night }, vp: 'uniform float uNight;varying float vRf;', v: RFV, fp: 'uniform float uNight;varying float vRf;' }),
     iron = vf({ roughness: 0.4, metalness: 0.72 }, { key: 'm', col: FCOL.steel }),
     mat = {
       guard: iron,

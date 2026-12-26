@@ -3,7 +3,7 @@ import { K } from './block.js';
 import { lerp, rng } from './sim.js';
 import { E2, adit } from './forks.js';
 import { road } from './tunnel.js';
-const { MET, NEO, CLO, WOOD, STN, CON } = K,
+const { MET, NEO, CLO, WOOD, STN, CON, ROCK } = K,
   TAU = Math.PI * 2;
 export function plan(c) {
   const { trk, clear, R, Z, P, spot, put, few, house } = c,
@@ -86,7 +86,7 @@ export function build({ B, k, PL, trk, solid, M4, hAt }) {
       Q(X(0, L[0], 6.65), X(0, L[0], 7.25), X(0, W[0], 6.6), X(0, W[0], 6), [-f.tx, 0, -f.tz], 0xa39e92, CON);
       Q(X(m, L[0], 6.65), X(m, L[0], 7.25), X(m, W[0], 6.6), X(m, W[0], 6), [f.tx, 0, f.tz], 0xa39e92, CON);
       // верх плиты: земля и камень, дальше заходит в склон
-      Q(P(0, L[0] + 7, 9.4), P(1, L[1] + 7, 9.4), P(1, L[1], 8.35), P(0, L[0], 8.35), [0, 1, 0], 0x5b6238, CLO);
+      Q(P(0, L[0] + 7, 9.4), P(1, L[1] + 7, 9.4), P(1, L[1], 8.35), P(0, L[0], 8.35), [0, 1, 0], 0x5b6238, ROCK);
       Q(P(0, L[0], 8.35), P(1, L[1], 8.35), P(1, W[1] - 0.9, 7.5), P(0, W[0] - 0.9, 7.5), [0, 1, 0], i % 2 ? 0x6e6c52 : 0x646448, STN);
       // наружный край плиты
       Q(P(0, W[0] - 0.9, 6.35), P(1, W[1] - 0.9, 6.35), P(1, W[1] - 0.9, 7.5), P(0, W[0] - 0.9, 7.5), rt, 0xb9b3a4, CON);
@@ -165,7 +165,7 @@ export function build({ B, k, PL, trk, solid, M4, hAt }) {
           H = V(s, i, j + 1);
         Q(A, D, E, H, [c[0] - (A[0] + E[0]) / 2, c[1] - (A[1] + E[1]) / 2, c[2] - (A[2] + E[2]) / 2], [0x6e665a, 0x7a7164, 0x655e53][(i + j * 2) % 3], STN);
       }
-      // снаружи: стенка на острове и насыпь, что уходит в склон
+      // снаружи: стенка на острове и насыпь, что уходит в склон. Насыпь каменная со мхом: ткань ночью светилась полосой
       const sg = F.sg,
         V = (t, u, h) => at_(t, u * sg, h),
         w = W + 0.95,
@@ -176,9 +176,9 @@ export function build({ B, k, PL, trk, solid, M4, hAt }) {
           return Math.max(-0.6, hAt(p[0], p[2]) - p[1] - 0.25);
         };
       Q(V(s, -w, -0.6), V(e, -w, -0.6), V(e, -w, 6.6), V(s, -w, 6.6), inn, [0x8d8474, 0x958b7a, 0x857c6c][i % 3], STN);
-      Q(V(s, -w, 6.6), V(e, -w, 6.6), V(e, 0, 7.7), V(s, 0, 7.7), [inn[0], 2, inn[2]], i % 2 ? 0x515a30 : 0x596236, CLO);
-      Q(V(s, 0, 7.7), V(e, 0, 7.7), V(e, w, 7.3), V(s, w, 7.3), [0, 1, 0], i % 2 ? 0x596236 : 0x515a30, CLO);
-      Q(V(s, w, 7.3), V(e, w, 7.3), V(e, w + 9, far(e)), V(s, w + 9, far(s)), [out[0], 1, out[2]], 0x59603a, CLO);
+      Q(V(s, -w, 6.6), V(e, -w, 6.6), V(e, 0, 7.7), V(s, 0, 7.7), [inn[0], 2, inn[2]], i % 2 ? 0x515a30 : 0x596236, ROCK);
+      Q(V(s, 0, 7.7), V(e, 0, 7.7), V(e, w, 7.3), V(s, w, 7.3), [0, 1, 0], i % 2 ? 0x596236 : 0x515a30, ROCK);
+      Q(V(s, w, 7.3), V(e, w, 7.3), V(e, w + 9, far(e)), V(s, w + 9, far(s)), [out[0], 1, out[2]], 0x59603a, ROCK);
       // крепь: стойки и перекладина через секцию, под перекладиной лампа
       if (i % 2 == 0 && i > 0) {
         for (const q of [-1, 1]) B.bar(...at_(s, q * (W - 0.32), -0.4), ...at_(s, q * (W - 0.5), 4.5), 0.3, 0x5a4632, WOOD);

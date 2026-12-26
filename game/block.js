@@ -39,6 +39,7 @@ K.PERF = 1 + 4 / 16; // лист в дырочку
 K.NET = 1 + 5 / 16; // сетка-рабица
 K.GLC = 3 + 1 / 16; // стекло жилого окна: за ним тёмная комната и штора
 K.XBR = 1 + 6 / 16; // косая решётка
+K.INK = 6 + 1 / 16; // надпись краской по железу: картинка улицы, но доска ночью сама не светится
 K.WIRE = 1 + 7 / 16; // провод: лента, которую шейдер поворачивает к камере и держит не тоньше точки кадра, вдали она тает, а не рябит
 const S16 = 65535;
 class Buf {
@@ -472,11 +473,11 @@ export function blockMat(A, lamps = 1, rich = 0, uDl = null) {
         '#include <color_fragment>',
         `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
        ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)==15){bA=min(1.,vBu.y);if(bA<.06)discard;bR=.6;bM=.3;}else if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
-       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
+       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'if((int(vColor.a*255.+.5)&15)<9)bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
        else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
-       else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}
+       else if(k==13){float fz=abs(dot(normalize(vNormal),normalize(vViewPosition)));bE=(c*(.42+.60*fz*fz)+vec3(.5,.2,.03)*pow(fz,5.)*.35)*(.08+1.35*uNight)*(1.-.22*pow(.5+.5*cos(vB.y*112.),4.)*(1.-smoothstep(14.,40.,D)));bR=.8;}
        else if(k==5){bE=c*(.9+4.6*uNight);bR=.4;}
-       else if(k==11){bE=c*uNight*1.1;c*=.25;bR=.2;}
+       else if(k==11){vec3 w_=vec3(1.);if(D<170.&&vBu.x+vBu.y>1e-4){float cx=dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),v_=clamp(vBu.y,0.,1.),h1=fract(sin(floor(cx/3.1)*127.1)*437.58),h2=fract(sin(floor(cx/.74)*311.7)*437.58),f_=abs(fract(cx/.74)-.5),hh=h2>.82?(f_<.10?.60-5.*f_*f_:f_<.25?.48-4.*(f_-.10)*(f_-.10):0.):.07+.26*h2,aw=max(fwidth(v_),.015),e_=(.34+.62*smoothstep(.05,.95,v_))*(.62+.60*h1);e_*=mix(1.,.30,(1.-smoothstep(hh-aw,hh+aw,v_))*step(.22,h2));w_=mix(w_,e_*mix(vec3(1.,.92,.82),vec3(.96,1.,1.08),step(.7,h1)),1.-smoothstep(70.,170.,D));}bE=c*w_*uNight*1.1;c*=.25;bR=.2;}
        else if(k==3){bR=.07;bM=.35;${rich ? `{float cx=dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4));vec3 q=texture2D(tN,vec2(cx*.11,vB.y*.043)).rgb;c*=.35+.55*q.g;if((int(vColor.a*255.+.5)&15)==9){vec2 ce=vec2(floor(cx/1.3),floor(vB.y/2.9+q.r*.0));float h=fract(sin(dot(ce,vec2(127.1,311.7)))*43758.5453),f=fract(cx/1.3),aw=max(fwidth(cx)/1.3,.004),cu=(1.-smoothstep(h*1.3-.25-aw,h*1.3-.25+aw,h>.5?f:1.-f))*step(D,160.);c=mix(c,mix(vec3(.42,.38,.31),vec3(.30,.34,.38),step(.6,fract(h*7.)))*(.70+.30*sin(cx*34.)*(1.-smoothstep(15.,45.,D))),cu*.75);bR=mix(.07,.2,cu);bE=vec3(1.,.72,.42)*.55*uNight*step(.62,fract(h*13.7))*mix(.6,1.,cu);}}` : ''}}
        else if(k==12){float a_=abs(vBu.x-.5)*2.,r_=fract(vBu.y*17.-a_*1.3);if(D<120.&&a_>.10&&r_>.62)discard;c*=(.55+.6*a_)*(.75+.4*r_);bR=.6;bE=c*.0;}
        else{

@@ -8,10 +8,10 @@
   window.__noin = 1; window.__auto = 0; g.OPT.kc = 0; g.OPT.tr = 0;
   const page = () => { g.UI2.openSets(); [...document.querySelectorAll('#sets .x-wing.l .x-key')].find(b => b.textContent.includes('Клавиши')).click(); };
   const bind = async (k, c) => { q(k).click(); await w(5); K(c); await w(5); };
-  KB.reset(); g.tabTo('home'); page(); await w(500); cut('страница клавиш', $('sets')); await snap('keys_1'); say('раздел «Клавиши» открыт: ' + document.querySelectorAll('.x-kbr').length + ' действий');
+  KB.reset(); g.tabTo('home'); page(); await w(500); cut('страница клавиш', $('sets')); await snap('check/shots/keys_1.png'); say('раздел «Клавиши» открыт: ' + document.querySelectorAll('.x-kbr').length + ' действий');
   yes('кнопка сброса спит, пока всё обычное', document.querySelector('.x-reset').disabled);
-  q('fire0').click(); await w(200); await snap('keys_2'); is('ждёт клавишу', [q('fire0').textContent, KB.wait], ['Жми', true]); K('Escape'); is('Esc: без перемен, окно на месте', [q('fire0').textContent, KB.wait, $('sets').hidden], ['E', false, false]);
-  await bind('fire0', 'KeyQ'); is('Q занята: поменялись', [KB.keys('fire'), KB.keys('swap')], [['KeyQ', 'ControlRight'], ['KeyE']]); say(line()); await snap('keys_3');
+  q('fire0').click(); await w(200); await snap('check/shots/keys_2.png'); is('ждёт клавишу', [q('fire0').textContent, KB.wait], ['Жми', true]); K('Escape'); is('Esc: без перемен, окно на месте', [q('fire0').textContent, KB.wait, $('sets').hidden], ['E', false, false]);
+  await bind('fire0', 'KeyQ'); is('Q занята: поменялись', [KB.keys('fire'), KB.keys('swap')], [['KeyQ', 'ControlRight'], ['KeyE']]); say(line()); await snap('check/shots/keys_3.png');
   await bind('fire0', 'KeyE'); is('вернул назад', [KB.keys('fire'), KB.keys('swap')], [['KeyE', 'ControlRight'], ['KeyQ']]);
   await bind('perk1', 'KeyR'); is('пустая ячейка забирает клавишу', [KB.keys('perk'), KB.keys('reset')], [['KeyV', 'KeyR'], []]); yes('сказано, что клавиши больше нет', /больше нет/.test(line()), line()); is('пустое действие видно', q('reset0').textContent, 'Нет');
   q('perk1').click(); K('Delete'); is('Delete убирает', KB.keys('perk'), ['KeyV']); await bind('reset0', 'KeyR'); is('R снова своя', KB.keys('reset'), ['KeyR']);
@@ -23,7 +23,7 @@
   // всё подряд на новые клавиши
   const NEW = { gas: 'KeyI', brk: 'KeyK', lf: 'KeyJ', rt: 'KeyL', hb: 'KeyU', nos: 'KeyO', fire: 'Numpad1', back: 'Numpad2', swap: 'Numpad3', drop: 'Numpad4', perk: 'Numpad5', look: 'Numpad6', cam: 'Numpad7', reset: 'Numpad8', pause: 'Numpad9', photo: 'Numpad0', mute: 'NumpadAdd', s1: 'KeyT', s2: 'KeyY', s3: 'KeyG', s4: 'KeyH', s5: 'Comma', s6: 'Period' };
   KB.reset(); g.UI2.closeSets(); page(); for (const [a, c] of Object.entries(NEW)) { q(a + '1')?.classList.contains('none') || (q(a + '1').click(), K('Delete')); await bind(a + '0', c); if (String(KB.keys(a)) != c) bad(a + ' не назначилось: ' + KB.keys(a)); }
-  is('назначены все действия', KB.ALL.length, Object.keys(NEW).length); await w(200); await snap('keys_4'); is('сохранено', Object.keys(get('keys').k).length, KB.ALL.length); g.UI2.closeSets();
+  is('назначены все действия', KB.ALL.length, Object.keys(NEW).length); await w(200); await snap('check/shots/keys_4.png'); is('сохранено', Object.keys(get('keys').k).length, KB.ALL.length); g.UI2.closeSets();
   // в гонке
   g.OPT.mode = 0; g.setCur(null); g.start(); run(14, () => g.st == 'race'); g.riv.forEach(c => { c.arm = []; c.fcd = 999; c.place(-400, 0); });
   const at = (s, v) => { P.wr = null; P.dmg = 0; P.ghost = 0; P.place(s, 0); P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.speed = v; P.om.fill(v / 0.362); P.gear = Math.max(2, Math.ceil(v / 13)); };
@@ -36,6 +36,6 @@
   K('Escape'); is('Esc всегда пауза', g.UX.pausedNow(), true); page(); q('gas0').click(); K('KeyI'); is('на паузе настройки работают, машина стоит', [KB.keys('gas'), g.UX.pausedNow()], [['KeyI'], true]); g.UI2.closeSets(); K('Escape');
   // настоящие нажатия, не из страницы
   await M('Escape'); await w(100); is('настоящий Esc', g.UX.pausedNow(), true); $('tomenu').click(); await w(900);
-  g.TUT.open(); await w(400); await snap('keys_5'); cut('как играть с новыми клавишами', $('how')); g.TUT.close(); page(); document.querySelector('.x-reset').click(); await w(100); yes('всё вернулось', KB.same(), JSON.stringify(get('keys'))); [...document.querySelectorAll('.x-kbtop .x-opt')][1].click(); await w(300); await snap('keys_6'); cut('геймпад', $('sets')); [...document.querySelectorAll('.x-kbtop .x-opt')][0].click(); g.UI2.closeSets(); KB.reset();
+  g.TUT.open(); await w(400); await snap('check/shots/keys_5.png'); cut('как играть с новыми клавишами', $('how')); g.TUT.close(); page(); document.querySelector('.x-reset').click(); await w(100); yes('всё вернулось', KB.same(), JSON.stringify(get('keys'))); [...document.querySelectorAll('.x-kbtop .x-opt')][1].click(); await w(300); await snap('check/shots/keys_6.png'); cut('геймпад', $('sets')); [...document.querySelectorAll('.x-kbtop .x-opt')][0].click(); g.UI2.closeSets(); KB.reset();
   return end();
 })()

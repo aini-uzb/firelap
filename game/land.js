@@ -1,7 +1,7 @@
 // Открытая карта: холмы, озёра и дорога из lands.js, собранные в мир. Рельеф считает ground.js, краски в landmat.js, ограда в rails.js, обустройство трассы в stage.js, постройки и участки в hamlet.js.
 // Земля это пять сеток на всю карту: плитки по 160 м, чем дальше от камеры, тем реже, высоту берёт шейдер из картинки. Дорога, обочина и поребрик режутся на куски по длине, рисуются только видимые
 import * as T from 'three';
-import { U, fx, LITE, RICH } from './gfx.js';
+import { U, fx, LITE, RICH, ULTRA } from './gfx.js';
 import { field, FS } from './ground.js';
 import { landMats } from './landmat.js';
 import { rails, OFF, SOUND, LEN } from './rails.js';
@@ -663,6 +663,7 @@ export async function buildLand(trk, A, Q) {
     Q,
     add,
     S,
+    lamps: ULTRA && !!D.lamp,
     // у моря хвоя тёмная, а не салатовая; в каньоне листва сухая
     leaf: { sea: { k: 'Sea', c: '.68,.60,.70', t: '.048,.052,.016' }, red: { k: 'Red', c: '.92,.90,.86', t: '.090,.092,.026' } }[D.kin],
   });
@@ -727,8 +728,32 @@ export async function buildLand(trk, A, Q) {
       s = SEC[d > 0 ? 0 : 1][i >> 1];
     return { k: SOUND[s?.id || s?.k] || 'metal', gap: 0.07 };
   };
+  // «Ультра»: восемь ближайших горящих фонарей светятся в воздухе (Post.air), сбитый гаснет
+  const LP =
+    ULTRA && trk.land.lamp
+      ? solid
+          .filter(q => q.k == 'lamp')
+          .map(q => {
+            const o = { p: new T.Vector3(0, 9.3, 2.75).applyMatrix4(q.m), off: 0, r: 0 },
+              was = q.cb;
+            q.cb = v => ((o.off = v), was?.(v));
+            return o;
+          })
+      : [];
+  U.lK = LP.length ? 1 : 0;
+  const glow = cam => {
+    for (const o of LP) o.r = o.off ? 1e9 : (o.p.x - cam.x) ** 2 + (o.p.z - cam.z) ** 2;
+    LP.sort((a, b) => a.r - b.r);
+  };
   let tk = 0;
   const update = (cam, dx, dz) => {
+    if (LP.length > 7) {
+      if (tk % 12 == 0) glow(cam);
+      for (let i = 0; i < 8; i++) {
+        const o = LP[i];
+        U.lA.value[i].set(o.p.x - cam.x, o.p.y - cam.y, o.p.z - cam.z, o.off || o.r > 9e4 ? 0 : 1);
+      }
+    }
     tileUp(cam);
     upd(cam, dx, dz);
     if (tk++ % 10 == 0) for (const c of cells) c[0].visible = Math.hypot(c[1] - cam.x, c[2] - cam.z) < c[3] * W.k + 100;
