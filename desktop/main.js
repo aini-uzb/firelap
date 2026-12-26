@@ -69,7 +69,7 @@ function start() {
   const full = !isCheck && !has('window') && !has('second') && set.fullscreen !== false;
   const area = screen.getPrimaryDisplay().workAreaSize, [sw, sh] = (val('size') || '1280x720').split('x').map(Number);
   win = new BrowserWindow({
-    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
+    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, ...(isCheck ? {} : { minWidth: 960, minHeight: 540 }), show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });

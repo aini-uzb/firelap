@@ -2122,6 +2122,8 @@ const NET = new Net({
     f.lb?.remove();
   },
   remap(m, code) {
+    // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
+    if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}

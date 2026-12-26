@@ -35,7 +35,7 @@ export class Net {
     this.on = false;
     this.host = false;
     this.code = '';
-    this.kq = this.aq = this.zq = this.cq = this.eq = this.mine = null;
+    this.kq = this.aq = this.zq = this.cq = this.eq = this.xq = this.jq = this.mine = null;
     this.ss = null; // какие условия гонки уже видели
     this.sv = 0; // которые они по счёту
   }
@@ -117,6 +117,7 @@ export class Net {
       return;
     }
     return this.run(async () => {
+      const t0 = now();
       let h = null;
       for (const end = now() + sec * 1000; ; ) {
         if (!this.R)
@@ -135,11 +136,12 @@ export class Net {
         throw { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' };
       }
       let ok = 0;
-      for (let i = 0; i < 20 && !ok; i++) {
+      // после обрыва хозяин ещё несколько секунд держит за тобой прежнее место: возвращаясь (sec больше 7), ждём, пока оно освободится
+      for (let i = 0; (i < 20 || (sec > 7 && now() < t0 + sec * 1000)) && !ok && this.R; i++) {
         const g = this.others().find(p => p.peer == h.peer)?.presence.g;
         if (Array.isArray(g)) {
           if (g.includes(this.me()?.peer)) ok = 1;
-          else if (g.length >= MAXF) break;
+          else if (g.length >= MAXF && sec < 7) break;
         }
         if (!ok) await this.wait(200);
       }
@@ -152,7 +154,7 @@ export class Net {
       this.hp = h.peer;
       this.peers();
       const m = h.presence.set?.map;
-      if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(Math.max(0, Math.min(3, m | 0)), code);
+      if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(m | 0, code);
     });
   }
   async run(f) {
@@ -199,7 +201,7 @@ export class Net {
     }
     this.cb.ui();
     if (back)
-      this.join(code, 12).then(() => {
+      this.join(code, 25).then(() => {
         if (this.err) this.err = 'Связь с комнатой пропала';
         this.cb.ui();
       });
@@ -269,7 +271,7 @@ export class Net {
     // хозяин поставил то, о чём просили: дальше снова показываем, как у него
     if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
-    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(Math.max(0, Math.min(3, p.set.map | 0)), this.code);
+    if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
     if (!this.host && f.p == this.hp && p.set) this.seen(p.set);
     this.cb.pay?.(f, p);
     {

@@ -53,6 +53,7 @@ class Conn extends Em {
     this.open = false;
     this.emit('close');
     const B = this.other;
+    if (this.cut) return; // связи нет: прощание до той стороны не дойдёт
     setTimeout(() => {
       if (B.shut) return;
       B.shut = 1;
@@ -165,12 +166,15 @@ export function player(name, o = {}) {
     for (const f of N.F) f.car = null;
   };
   // у игрока пропал интернет: каналы молчат, через ms браузер признаёт обрыв
-  G.cut = async (ms = 300) => {
+  // late: через сколько после этого обрыв заметит другая сторона
+  G.cut = async (ms = 300, late = 0) => {
     const L = [];
     for (const c of G.peer.C) if (c.other) L.push(c);
     for (const c of L) c.cut = c.other.cut = 1;
     await wait(ms);
-    for (const c of L) for (const q of [c, c.other]) q.emit('iceStateChanged', 'failed');
+    for (const c of L) c.emit('iceStateChanged', 'failed');
+    if (late) await wait(late);
+    for (const c of L) c.other.emit('iceStateChanged', 'failed');
   };
   // закрыли окно игры
   G.kill = () => {

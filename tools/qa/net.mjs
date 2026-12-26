@@ -242,4 +242,18 @@ await part(12, 'плохая связь: 200 мс и разброс, двадц�
   WIRE.jit = 0;
   A.kill(), B.kill();
 });
+await part(13, 'четверо, у одного оборвалась связь, а хозяин заметил это на пять секунд позже', async () => {
+  WIRE.lag = 20;
+  WIRE.jit = 0;
+  const [A, B, C, D] = await pair('Хозяин', 'Гость', 'Третий', 'Четвёртый');
+  await B.cut(300, 5000);
+  await till(() => B.N.F.length == 3, 8);
+  is('место за ним: вернулся, а не «уже четверо»', [B.N.err, B.N.F.length, A.N.F.length, C.N.F.length, D.N.F.length], ['', 3, 3, 3, 3]);
+  is('гонка вчетвером', await race(A, B, C, D), true);
+  const E = player('Пятый');
+  await E.N.join(A.N.code);
+  is('а чужому пятому отказ сразу', E.N.err, 'В этой комнате уже четверо');
+  A.kill(), B.kill(), C.kill(), D.kill(), E.kill();
+});
+
 end();
