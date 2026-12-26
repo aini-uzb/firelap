@@ -141,16 +141,16 @@ export function initScene(g) {
     pool.position.set(0, 0.05, G.L[0] + 7).applyMatrix4(v.root.matrixWorld);
     pool.rotation.y = g.P.yaw;
     pool.material.color.setRGB(0.3, 0.32, 0.36).multiplyScalar(e * 0.75);
-    const a = anchor(G, 'lamp');
+    const a = v.lampBox(0); // ореол по размеру самой фары, а не шаром
     for (const f of flare) {
-      f.position.set(a[0] * f.s, a[1], a[2] + 0.12).applyMatrix4(v.root.matrixWorld);
+      f.position.set((a[0] || a[3] * 0.7) * f.s, a[1], a[2] + 0.06).applyMatrix4(v.root.matrixWorld);
       // блик виден, только когда фара смотрит в камеру
       const dx = g.cam.position.x - f.position.x,
         dz = g.cam.position.z - f.position.z,
         c = (dx * Math.sin(g.P.yaw) + dz * Math.cos(g.P.yaw)) / (Math.hypot(dx, dz) || 1),
         q = Math.max(0, c) ** 3 * e;
-      f.scale.setScalar(0.55 + 0.75 * q);
-      f.material.color.setRGB(0.9, 0.97, 1.1).multiplyScalar(q * 0.55);
+      f.scale.set(2.2 * Math.min(a[3], 0.25) + 0.3, 2 * a[4] + 0.26, 1);
+      f.material.color.copy(v.head.emissive).multiplyScalar(q * 0.16);
     }
   }
 
