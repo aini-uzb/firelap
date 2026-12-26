@@ -6,6 +6,7 @@ from cario import tris, join
 
 
 def mesh(P, k, V, N, T, ao=1., col=None):
+    if not len(T): return 0
     V, N, T = np.array(V, 'f8'), np.array(N, 'f8'), np.array(T, 'i4'); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
     g = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); f = (g * N[T].mean(1)).sum(1) < 0; T[f] = T[f][:, [0, 2, 1]]
     q = dict(P=V.astype('f4'), N=N.astype('f4'), I=T, ao=np.full(len(V), ao, 'f4'))
@@ -98,3 +99,63 @@ def lip(P, ax, rr, mat='rim', n=56, w=.006, col=None, dx=.0):
     p = np.concatenate([q['P'] for k, q in P.items() if re.match(f'L0_Zsp{ax}_', k)]); r = np.hypot(p[:, 1], p[:, 2]); m = (r > .955 * rr) & (r < 1.03 * rr); x = float(np.percentile(p[m, 0], 99)) + dx
     a = turn(P, f'L0_Zsp{ax}_{mat}', [(rr - w, x - .004), (rr - w * .7, x + .001), (rr - w * .1, x + .0022), (rr + w * .5, x + .0008), (rr + w * .8, x - .003), (rr + w * .8, x - .018)], n, 1., col)
     return f'борт x{x:.3f} +{a}'
+
+
+def shade(t, deg=38):
+    """нормали россыпи граней [n,3,3]: острые рёбра остаются острыми, остальное гладко"""
+    v = np.round(t.reshape(-1, 3) / 5e-5).astype('i8'); _, r = np.unique(v, axis=0, return_inverse=True); r = r.ravel(); f = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); l = np.maximum(np.linalg.norm(f, axis=1), 1e-12); u = f / l[:, None]; o = np.argsort(r, kind='stable'); s = np.flatnonzero(np.r_[True, np.diff(r[o]) > 0, True]); N = np.repeat(u, 3, 0); c = np.cos(np.radians(deg))
+    for a, b in zip(s, s[1:]):
+        if b - a > 1: i = o[a:b]; k = i // 3; m = (u[k] @ u[k].T) > c; n = (m[:, :, None] * f[k][None]).sum(1); N[i] = n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    return N
+
+
+def spokes(P, ax, file, n=5, dx=0., keep=(.235, .06)):
+    """спицы из подробного исходника: одна доля упрощена аккуратно и повёрнута n раз, поэтому все лучи одинаковые. Полка обода остаётся прежней"""
+    import os; z = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), file)); g = 0
+    for m in ('trim', 'chrome'):
+        k = f'L0_Zsp{ax}_{m}'; q = P[k]; t = tris(q); c = t.mean(1); r = np.hypot(c[:, 1], c[:, 2]); old = np.percentile(r[c[:, 0] > .06], 99.5); s = np.concatenate([z[x] for x in z.files if x.startswith('s_' + m)]).astype('f8'); T = []
+        for j in range(n): a = 2 * np.pi * j / n; T.append(s @ np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]]))
+        T = np.concatenate(T + [z['w_' + m].astype('f8')]); e = np.hypot(T.mean(1)[:, 1], T.mean(1)[:, 2]); K = old / np.percentile(e, 99.5) if m == 'trim' else K; T = T * [1, K, K] + [dx, 0, 0]
+        from cario import sub
+        b = sub(q, (r > keep[0]) & (c[:, 0] < keep[1])); col = np.median(q['col'], 0) if 'col' in q else None; P.pop(k)
+        if b is not None: P[k] = b
+        V, N = T.reshape(-1, 3), shade(T).reshape(-1, 3); _, i, j = np.unique(np.concatenate([np.round(V / 2e-5), np.round(N * 60)], 1).astype('i8'), axis=0, return_index=True, return_inverse=True); g += mesh(P, k, V[i], N[i], j.reshape(-1, 3), 1., col)
+    return 'спицы %d оси: %d граней, масштаб %.3f' % (ax, g, K)
+
+
+def cap(P, ax, src, dx, k=1., rmax=.05, cut=.05):
+    """круглая заглушка ступицы с соседней марки (src: детали другой машины): прежний обломок убирается"""
+    n = 0
+    for lod in ('L0', 'L1'):
+        q = f'{lod}_Zsp{ax}_metal'
+        if q in P and len(P[q]['I']) < 9: P.pop(q)
+        for m in ('metal', 'trim'):
+            a = f'{lod}_Zsp0_{m}'
+            if a not in src: continue
+            t = tris(src[a]); f = np.hypot(t[:, :, 1], t[:, :, 2]).max(1) < rmax; I = src[a]['I'][f]; b = f'{lod}_Zsp{ax}_{m}'; g = {c: v[I.ravel()] for c, v in src[a].items() if c != 'I'}; p = g['P'].astype('f8'); g['P'] = np.stack([p[:, 0] + dx, p[:, 1] * k, p[:, 2] * k], 1).astype('f4'); g['I'] = np.arange(len(I) * 3).reshape(-1, 3).astype('i4'); P[b] = join(P[b], g) if b in P else g; n += len(I)
+    return 'заглушка %d оси: %d граней' % (ax, n)
+
+
+def resmooth(P, k, deg=40, sel=None):
+    """нормали детали заново: у исходника они были рваные"""
+    q = P[k]; t = tris(q); V, N = t.reshape(-1, 3), shade(t.astype('f8'), deg).reshape(-1, 3); e = {c: v[q['I'].ravel()] for c, v in q.items() if c not in 'PNI'}; _, i, j = np.unique(np.concatenate([np.round(V / 2e-5), np.round(N * 60)] + [np.round(np.asarray(v).reshape(len(V), -1) * 200) for v in e.values()], 1).astype('i8'), axis=0, return_index=True, return_inverse=True)
+    P[k] = dict(P=V[i].astype('f4'), N=N[i].astype('f4'), I=j.reshape(-1, 3).astype('i4'), **{c: v[i] for c, v in e.items()})
+
+
+def hub_rr(P, ax):
+    """ступица Ghost: гладкий конус вместо зубчатого и чёрная заглушка с двумя буквами R"""
+    from cario import sub
+    x1 = 0
+    for m in ('rim', 'metal'):
+        k = f'L0_Zsp{ax}_{m}'; q = P[k]; t = tris(q); r = np.hypot(t[:, :, 1], t[:, :, 2]); f = (r.max(1) < .1055) & (t[:, :, 0].min(1) > .105); x1 = max(x1, t[f][:, :, 0].max()) if f.any() else x1; b = sub(q, ~f); P.pop(k)
+        if b is not None: P[k] = b
+        if k in P: resmooth(P, k, 42)
+    d = x1 - .1421; k = f'L0_Zsp{ax}_rim'; pr = [(.0385, .1335), (.0425, .1335), (.0445, .1315), (.050, .1245), (.056, .1165), (.062, .1130), (.074, .1127), (.079, .1160), (.084, .1235), (.088, .1275), (.093, .1296), (.104, .1301), (.1055, .120)]
+    n = turn(P, k, [(r, x + d) for r, x in pr], 48); n += turn(P, f'L0_Zsp{ax}_trim', [(0, .1385 + d), (.018, .1382 + d), (.030, .1365 + d), (.0385, .1335 + d)], 40, 1., (.012, .013, .013)); V, T = [], []
+    R = [(0, 0, 0, 1), (0, 1, .62, 1), (.62, 1, .62, .52), (.62, .52, 0, .52), (.22, .52, .66, 0)]
+    for ox, oy in ((-.0145, -.0045), (-.0035, -.0135)):
+        for a, b, a1, b1 in R:
+            p, q = np.array([ox + a * .018, oy + b * .018]), np.array([ox + a1 * .018, oy + b1 * .018]); e = q - p; e /= np.linalg.norm(e); w = np.array([-e[1], e[0]]) * .0012; p, q = p - e * .0012, q + e * .0012; j = len(V)
+            for c in (p - w, q - w, q + w, p + w): V.append((np.interp(np.hypot(*c), (0, .018, .030, .0385), (.1385, .1382, .1365, .1335)) + d + .0007, c[1], -c[0]))
+            T += [(j, j + 1, j + 2), (j, j + 2, j + 3)]
+    n += mesh(P, f'L0_Zsp{ax}_chrome', V, [(1, 0, 0)] * len(V), T, 1.); return 'ступица %d оси +%d' % (ax, n)
