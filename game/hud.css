@@ -155,7 +155,7 @@ body:is(.dead, .kc) #hud { transition: none; }
 @keyframes vzf { from { opacity: 0; transform: translateX(3rem); } }
 
 /* ---------- учебный заезд: одна карточка сверху. Клавиши показывает только она */
-body #tut { left: 50%; right: auto; top: 2.4rem; bottom: auto; transform: translateX(-50%); width: 62rem; max-width: calc(100vw - 62rem); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem 1.6rem; align-items: center; padding: 1.6rem 2rem 1.7rem; color: #fff; background: rgba(22, 17, 62, 0.74); border: 0; border-radius: 1.8rem; box-shadow: inset 0 0 0 0.12rem var(--rim); text-shadow: none; clip-path: none; animation: none; }
+body #tut { left: 50%; right: auto; top: 2.4rem; bottom: auto; transform: translateX(-50%); width: 62rem; max-width: calc(100vw - 8rem); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1.1rem 1.6rem; align-items: center; padding: 1.6rem 2rem 1.7rem; color: #fff; background: rgba(22, 17, 62, 0.74); border: 0; border-radius: 1.8rem; box-shadow: inset 0 0 0 0.12rem var(--rim); text-shadow: none; clip-path: none; animation: none; }
 body #tut[hidden] { display: none; }
 body #tut .th { grid-column: 1/-1; margin: 0; display: flex; flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 1.2rem; }
 body #tut .th i { order: 2; font: 700 1.6rem/1 var(--c); color: #d6d2ff; }

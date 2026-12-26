@@ -19,3 +19,4 @@ game/assets/tex/*
 !game/assets/tex/scat.bc
 check/film/
 check/*.out
+/keys_*

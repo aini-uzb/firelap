@@ -332,6 +332,17 @@ export function forkStep(c, dt, go, cars, t, frame) {
         break;
       }
     }
+  // погоня идёт против хода трассы: на развилку заезжает с дальнего конца, на ту дорогу, где ты
+  if (!q && c.tn > 0)
+    for (const F of T.forks) {
+      const g = rel(F),
+        o = midAt(T, F, c.s);
+      if (g > 0 && g < F.len && Math.abs(c.d - o) < F.w) {
+        const m = cars.find(e => e.me);
+        q = c.fk = { F, on: Math.abs(o) > F.w + T.half || (!!m && forkAt(T, m.s) == F && !!lane(T, m.s, m.d)) };
+        break;
+      }
+    }
   if (q) {
     const g = rel(q.F);
     if (g >= q.F.len || g < -500) q = c.fk = null;

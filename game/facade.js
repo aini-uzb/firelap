@@ -186,7 +186,7 @@ export function facadeMat(A, uDl) {
        {vec2 cv=wr.zw-wr.xy;float ar=cv.x*cv.y;${RICH ? 'if(no)ar=0.;' : ''}vec3 av=mix(wall,glassT?base*.42:vec3(.075,.085,.10),ar);o=mix(o,av,lod);fR=mix(fR,.45,lod);fM=mix(fM,glassT?.45:0.,lod);fE=mix(fE,vec3(.9,.68,.42)*.42*ar*vA.z*uNight*step(.35,h2(floor(g0*.34)+seed)),lod);}
        fB=(1.-smoothstep(.02,.16,px))*(1.-step(.001,open));${RICH ? 'wNm*=glassT?0.:1.-open;' : ''}}
       // ночью низ стены освещён фонарями и вывесками, у части домов светится кромка крыши
-      float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;${RICH ? LAMPW : ''}vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);fE+=o*vec3(1.,.70,.40)*wm*.55+o*nn*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);
+      float wm=uNight*exp(-max(y+(shop?0.:4.6),0.)/7.5)*.55;${RICH ? LAMPW : ''}vec3 nn=neo(floor(seed*97.));float hb=h1(seed*13.7);${RICH ? 'vec3 nw=mix(nn,vec3(dot(nn,vec3(.33))+.10),.22)*.74*uNight;' : '\n#define nw nn\n'}fE+=o*vec3(1.,.70,.40)*wm*.55+o*nw*uNight*(hb>.45?1.:.16)*(.30+1.5*pow(abs(cos(u/6.*3.1416)),6.))*exp(-max(y-4.,0.)/6.5)*1.15;float aw=max(fwidth(y),.02);if(hb>.52&&vSc.y>9.)fE+=nn*uNight*2.6*(1.-smoothstep(.09,.09+aw,abs(tp-.55)))*min(1.,.18/aw);
       diffuseColor.rgb=o;}}`,
       ],
       [
