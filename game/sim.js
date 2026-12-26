@@ -1685,6 +1685,11 @@ export class Rival {
     }
   }
   step(dt, go, cars, t) {
+    if (!this.fkIn) {
+      // место перестало быть числом (такого быть не должно): едет дальше с последнего верного места
+      if (Number.isFinite(this.s + this.d + this.v + this.dist + this.dv + this.bv)) ((this.gS = this.s), (this.gD = this.d), (this.gO = this.dist));
+      else if (this.gS != null) ((this.s = this.gS), (this.d = this.gD), (this.dist = this.gO), (this.v = 12), (this.dv = this.bv = 0), (this.tac = null));
+    }
     if (this.T.forks && !this.fkIn) {
       plan(this.T);
       return forkStep(this, dt, go, cars, t, frame);
