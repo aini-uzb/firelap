@@ -9,13 +9,13 @@
   for (const id of ids.split(' ')) {
     const i = g.CARS.findIndex(c => c.id == id);
     if (i < 0 || !(await g.need(i))) { ok = false; out.push('ПЛОХО: не загрузилась ' + id); continue; }
-    (g.OPT.have ||= []).push(id); g.pickCar(i);
+    (g.OPT.have ||= []).push(id); delete g.OPT.cols[id]; g.OPT.sty[id] = { col: g.CARS[i].col }; g.pickCar(i); // заводская машина
     const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = W * C; S.height = H * 4; let n = 0;
     const cap = t => { const m = Math.min(cv.width / W, cv.height / H), X = (n % C) * W, Y = Math.floor(n / C) * H; x.drawImage(cv, (cv.width - W * m) / 2, (cv.height - H * m) / 2, W * m, H * m, X, Y, W, H); x.font = '600 15px sans-serif'; x.fillStyle = '#ffd23a'; x.fillText((n ? '' : id + '  ') + t, X + 6, Y + 18); n++; };
     const look = ([a, R, h, z, y, f, sx = 0]) => { for (let j = 0; j < 2; j++) { const p = g.pv.root.position, yaw = g.P.yaw, s = Math.sin(yaw), k = Math.cos(yaw), X = p.x + s * z + k * sx, Z = p.z + k * z - s * sx, q = yaw + a; g.cam.position.set(X + Math.sin(q) * R, p.y + h, Z + Math.cos(q) * R); g.cam.up.set(0, 1, 0); g.cam.lookAt(X, p.y + y, Z); g.cam.fov = f; g.cam.near = 0.1; g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(); g.post.first = true; g.draw(); } };
     const [fx, fy, fz, rx, ry, rz] = B[id], F34 = [.62, 6.4, 1.15, 0, .55, 30], FR = [0, 6.4, .8, .3, .6, 26], R34 = [PI - .6, 6.6, 1.25, 0, .6, 30], RR = [PI, 6.4, 1, -.3, .62, 26], fc = [.4, 2.1, fy + .15, fz - .15, fy, 24, fx], rc = [PI - .3, 2.1, ry + .15, rz + .12, ry, 24, rx];
     for (const tod of [2, 0]) {
-      g.OPT.tod = tod; g.start(); g.setCur(null); g.todSet(); window.requestAnimationFrame = () => 0; for (let k = 0; k < 40; k++) g.advance(1 / 60);
+      g.OPT.tod = tod; g.start(); g.setCur(null); g.todSet(); window.requestAnimationFrame = () => 0; for (let k = 0; k < 40; k++) g.advance(1 / 60); g.pv.mz.value = 9; // краска проявлена целиком
       const V = g.pv, st = (a, b, z) => { if (V.lpU) V.lpU.lpM.value.set(a, b, z, 1); else V.brk.emissiveIntensity = b || z ? 15 : 1.7; };
       if (tod) { st(1.3, 0, 0); for (const [v, t] of [[F34, 'ночь'], [FR, ''], [fc, 'фара'], [R34, 'габарит'], [RR, 'габарит'], [rc, 'габарит']]) { look(v); cap(t); } st(1.3, 1, 0); look(rc); cap('тормоз'); st(1.3, 0, 1); look(rc); cap('задний ход'); }
       else { st(.55, 0, 0); for (const [v, t] of [[F34, 'день'], [FR, ''], [R34, ''], [RR, ''], [fc, 'фара'], [rc, 'фонарь'], [[PI / 2, 7.6, .85, 0, .6, 28], 'сбоку'], [[.25, 5.2, 2.6, .6, .6, 30], 'сверху']]) { look(v); cap(t); } }

@@ -5,6 +5,7 @@ import json, os, re, shutil, sys; sys.path.insert(0, os.path.dirname(os.path.abs
 import numpy as np, cario
 from cario import sub, tris, mid, move, pieces
 from lampkit2 import *
+from grille2 import edge, grille, plug
 HERE = os.path.dirname(os.path.abspath(__file__)); GAME = f'{HERE}/../../game'
 IDS = 'e30 b1m m4 m6 m8 rs5 r8 etron a45 amggt sl65 ghost delta'.split()
 RED = (.030, .004, .005); RED2 = (.09, .010, .012); BLK = (.012, .012, .014); GREY = (.10, .10, .105)
@@ -19,7 +20,7 @@ class Side:
     add = Lamp.add
 
 
-def pick(P, end, box, mat, lod='L0', z=(-9, 9), by='piece', n=(0, 1e9), part=None, side=0):
+def pick(P, end, box, mat, lod='L0', z=(-9, 9), by='piece', n=(0, 1e9), part=None, side=0, lum=None):
     """[(деталь, грани)] в рамке box (x0 x1 y0 y1 по модулю x). by: piece кусок целиком, face каждая грань"""
     out = []
     for k in list(P):
@@ -31,6 +32,7 @@ def pick(P, end, box, mat, lod='L0', z=(-9, 9), by='piece', n=(0, 1e9), part=Non
             m = ((X0 >= box[0]) & (X1 <= box[1]) & (lo[:, 1] >= box[2]) & (hi[:, 1] <= box[3]) & (lo[:, 2] >= z[0]) & (hi[:, 2] <= z[1]) & ((lo[:, 2] + hi[:, 2]) * end > 0) & (c >= n[0]) & (c <= n[1]) & s)[p]
         else:
             c = t.mean(1); m = (abs(c[:, 0]) >= box[0]) & (abs(c[:, 0]) <= box[1]) & (c[:, 1] >= box[2]) & (c[:, 1] <= box[3]) & (c[:, 2] >= z[0]) & (c[:, 2] <= z[1]) & (c[:, 2] * end > 0) & (c[:, 0] * side >= 0)
+        if lum and 'col' in q: l = q['col'][q['I']].mean((1, 2)); m = m & (l >= lum[0]) & (l <= lum[1])
         if m.any(): out.append((k, m))
     return out
 
@@ -105,6 +107,108 @@ def rings(P, L, dome=.4, lods=('L0', 'L1', 'L2')):
     return n
 
 
+def carve(P, end, mats, C, z=(0, 9), lod='L0'):
+    """вырезать в деталях круги C [(x по модулю, y, r)]: проём под круглую фару, ровный край. Режутся только грани, которых круг касается"""
+    n = 0; C = [(s * x, y, r) for x, y, r in C for s in (1, -1)]; f = lambda x, y: np.min([np.hypot(x - a, y - b) - r for a, b, r in C], 0)
+    for k in [k for k in P if re.match(lod + r'_Z', k) and re.search(mats, k)]:
+        q = P[k]; t = tris(q); c = t.mean(1); d = np.full(len(t), 9.)
+        for a, b, r in C:
+            A, B, D = t[:, 0, :2], t[:, 1, :2], t[:, 2, :2]; p = np.array([a, b]); e = lambda u, v: (v[:, 0] - u[:, 0]) * (p[1] - u[:, 1]) - (v[:, 1] - u[:, 1]) * (p[0] - u[:, 0]); g = np.stack([e(A, B), e(B, D), e(D, A)], 1); ins = (g >= 0).all(1) | (g <= 0).all(1)
+            w = np.min([seg2(p, u, v) for u, v in ((A, B), (B, D), (D, A))], 0); d = np.minimum(d, np.where(ins, -r, w - r))
+        m = (c[:, 2] * end > z[0]) & (c[:, 2] * end < z[1]) & (d < 0)
+        if not m.any(): continue
+        w = sub(q, m); r = sub(q, ~m); E = [e for e in w if e not in ('P', 'N', 'I')]; V, T, _ = cut(np.concatenate([w['P'], w['N']] + [np.asarray(w[e], 'f8').reshape(len(w['P']), -1) for e in E], 1).astype('f8'), w['I'], lambda v: -f(v[:, 0], v[:, 1]), .008 if lod == 'L0' else .03, tol=.0012 if lod == 'L0' else .005); n += len(T) - int(m.sum())
+        if len(T):
+            g = dict(P=V[:, :3].astype('f4'), N=V[:, 3:6].astype('f4'), I=T.astype('i4')); j = 6
+            for e in E: h = int(np.prod(w[e].shape[1:])) or 1; g[e] = V[:, j:j + h].reshape((len(V),) + w[e].shape[1:]).astype(w[e].dtype); j += h
+            P[k] = cario.join(r, g) if r is not None else g
+        elif r is None: del P[k]
+        else: P[k] = r
+    return n
+
+
+def seg2(p, a, b): e = b - a; t = np.clip(((p - a) * e).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1); return np.hypot(*(p - a - e * t[:, None]).T)
+
+
+INFO = {} # размеры текущей машины (hubs, W): можно править в записи машины, попадут в файл; потом blink_pack.py
+
+
+def warp(P, box, f, mats='_paint1$', lod='L[012]', z=(0, 9)):
+    """сдвинуть точки в рамке box (x по модулю) по правилу f(x, y, z) -> x, y, z"""
+    n = 0
+    for k in P:
+        if not re.match(lod + r'_Z(?!k|w|st|ty|dc|cl|sp|in)', k) or not re.search(mats, k): continue
+        V = P[k]['P']; X = np.abs(V[:, 0]); m = (X >= box[0]) & (X <= box[1]) & (V[:, 1] >= box[2]) & (V[:, 1] <= box[3]) & (V[:, 2] >= z[0]) & (V[:, 2] <= z[1])
+        if m.any(): V = V.copy(); x, y, w = f(X[m], V[m, 1], V[m, 2]); V[m] = np.stack([x * np.sign(V[m, 0]), y, w], 1); P[k]['P'] = V.astype('f4'); n += int(m.sum())
+    return n
+
+
+def sidex(P, z0, z1, y0, y1, d=.004, lod='L0', mat=r'_(paint1|paint2|gloss|trim|carbon|inner)$'):
+    """самый наружный x кузова слева по (y, z): функция"""
+    R = {k: dict(P=np.stack([-q['P'][:, 2], q['P'][:, 1], q['P'][:, 0]], 1).astype('f4'), I=q['I']) for k, q in P.items() if re.match(lod + r'_Z(?!k|in|st|sp|ty|dc|cl|f_|y)', k) and re.search(mat, k)}
+    D = cario.raster(R, list(R), x0=-z1, x1=-z0, y0=y0, y1=y1, d=d, near=-9)[0]
+    return lambda y, z: nd.map_coordinates(D, [(np.asarray(y) - y0) / d - .5, (-np.asarray(z) + z1) / d - .5], order=1, mode='nearest')
+
+
+def skin(P, f, ins, z, y, mat='paint1', lod='L0', g=.03, h=.006, part='', lip=.05, tol=.0008):
+    """кусок кузова сбоку: x = f(y, z), там где ins(y, z) < 0. По краю отворот внутрь шириной lip. На обе стороны"""
+    n = 0; G = grid(-z[1], -z[0], y[0], y[1], g if lod == 'L0' else g * 2 if lod == 'L1' else g * 4); V, T, E = cut(*G, lambda v: ins(v[:, 1], -v[:, 0]), h if lod == 'L0' else h * 4, tol=tol if lod == 'L0' else tol * 6)
+    e = .004; X = f(V[:, 1], -V[:, 0]); fz = (f(V[:, 1], -V[:, 0] + e) - f(V[:, 1], -V[:, 0] - e)) / 2 / e; fy = (f(V[:, 1] + e, -V[:, 0]) - f(V[:, 1] - e, -V[:, 0])) / 2 / e
+    N = np.stack([np.ones_like(X), -fy, -fz], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); W = np.stack([X, V[:, 1], -V[:, 0]], 1)
+    for s in (1, -1):
+        def put(m, W, N, T, ao=1., col=None):
+            k = f'{lod}_Z{part}_{m}'; T = T if s > 0 else T[:, ::-1]; q = dict(P=(W * [s, 1, 1]).astype('f4'), N=(N * [s, 1, 1]).astype('f4'), I=T.astype('i4'), ao=np.full(len(W), ao, 'f4'))
+            if col is not None: q['col'] = np.tile(np.array(col, 'f4'), (len(W), 1))
+            t = P.get(k)
+            if t is not None:
+                for e in {*t, *q} - {'P', 'N', 'I'}:
+                    for c, r in ((t, q), (q, t)):
+                        if e not in c: c[e] = np.full((len(c['P']),) + r[e].shape[1:], {'ao': .9, 'col': .02}.get(e, 0), 'f4')
+                q = cario.join(t, q)
+            P[k] = q; return len(T)
+        n += put(mat, W, N, T)
+        if lip and len(E): # отворот: из точек края внутрь
+            i, r = np.unique(E, return_inverse=True); r = r.reshape(-1, 2); m = len(i); A = W[i]; B = A - [lip, 0, 0]; d = np.zeros((m, 2)); t = V[E[:, 1], :2] - V[E[:, 0], :2]
+            for j in (0, 1): np.add.at(d, r[:, j], t)
+            w = np.stack([0 * d[:, 0], -d[:, 0], -d[:, 1]], 1); w /= np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-9); F = np.concatenate([np.stack([r[:, 0], r[:, 0] + m, r[:, 1] + m], 1), np.stack([r[:, 0], r[:, 1] + m, r[:, 1]], 1)])
+            n += put('gloss', np.concatenate([A, B]), np.concatenate([w, w]), F, .8, (.02, .02, .022)) + put('gloss', np.concatenate([A, B]), -np.concatenate([w, w]), F[:, ::-1], .8, (.02, .02, .022))
+    return n
+
+
+def soft(P, mats, box, z=(-9, 9), lod='L0', deg=50, eps=2e-4):
+    """сгладить нормали: грани мельче deg градусов между собой читаются одной поверхностью (было гранёным стеклом)"""
+    n = 0
+    for k in list(P):
+        if not re.match(lod + r'_Z(?!k)', k) or not re.search(mats, k): continue
+        q = P[k]; t = tris(q); c = t.mean(1); m = (abs(c[:, 0]) >= box[0]) & (abs(c[:, 0]) <= box[1]) & (c[:, 1] >= box[2]) & (c[:, 1] <= box[3]) & (c[:, 2] >= z[0]) & (c[:, 2] <= z[1])
+        if not m.any(): continue
+        i = np.nonzero(m)[0]; T = q['I'][i]; f = t[i].astype('f8'); fn = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); ln = np.linalg.norm(fn, axis=1, keepdims=True); un = fn / np.maximum(ln, 1e-12)
+        _, w = np.unique(np.round(q['P'][T.ravel()] / eps).astype('i8'), axis=0, return_inverse=True); w = w.ravel(); fi = np.repeat(np.arange(len(T)), 3); o = np.argsort(w, kind='stable'); b = np.split(o, np.cumsum(np.bincount(w))[:-1]); N = np.zeros((len(w), 3)); C = np.cos(np.radians(deg))
+        for g in b: u = un[fi[g]]; N[g] = ((u @ u.T) > C).astype('f8') @ fn[fi[g]]
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); a = {e: q[e][T.ravel()] for e in q if e != 'I'}; a['N'] = N.astype('f4'); R_ = np.concatenate([np.round(np.asarray(a[e], 'f8').reshape(len(w), -1), 4) for e in a], 1); _, u, r_ = np.unique(R_, axis=0, return_index=True, return_inverse=True); a = {e: v[u] for e, v in a.items()}; a['I'] = r_.ravel().reshape(-1, 3).astype('i4')
+        r = sub(q, ~m); P[k] = cario.join(r, a) if r is not None else a; n += len(i)
+    return n
+
+
+def bore(P, x, y, rx, ry, z, mats='_trim$', deep=.09, wall=.004, lod='L0', col=(.06, .055, .05)):
+    """труба выхлопа насквозь: крышка в торце снимается, внутрь идёт тёмная стенка, в глубине темнота. z край трубы"""
+    m = 0; k0 = [k for k in P if re.match(lod + '_Z_', k) and re.search(mats, k)]
+    for k in k0:
+        q = P[k]; t = tris(q); c = t.mean(1); r = np.hypot((np.abs(t[..., 0]) - x) / rx, (t[..., 1] - y) / ry); w = (r.min(1) < .6) & (r.max(1) < 1.02) & (abs(c[:, 2] - z) < .10)
+        if w.any(): m += int(w.sum()); a = sub(q, ~w); (P.pop(k) if a is None else P.__setitem__(k, a))
+    n = 32 if lod == 'L0' else 12; a = np.arange(n) / n * 2 * np.pi; C, S = np.cos(a), np.sin(a)
+    for s in (1, -1):
+        o = Side(P, s, -1, lod); V, N, T = [], [], []
+        for i, (g, d, dark) in enumerate(((1, 0, 0), (1 - wall / rx, 0, 0), (1 - wall / rx, 0, 1), (.9, -deep, 1))):
+            for j in range(n): V.append((rx * g * C[j], ry * g * S[j], d)); N.append((0, 0, 1) if not dark else (-C[j], -S[j], .1))
+        for b in (0, 2):
+            for j in range(n): k = (j + 1) % n; p = b * n; T += [(p + j, p + n + k, p + n + j), (p + j, p + k, p + n + k)] if b else [(p + j, p + n + j, p + n + k), (p + j, p + n + k, p + k)]
+        V, N, T = np.array(V), np.array(N, 'f8'), np.array(T); q = V[T]; f = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]); b = (f * N[T[:, 0]]).sum(1) < 0; T[b] = T[b][:, ::-1]
+        t0 = T[T.max(1) < 2 * n]; t1 = T[T.min(1) >= 2 * n]
+        m += raw(o, 'chrome', V, N, t0, (x, y, z), (.45, .45, .46), 1, ''); m += raw(o, 'trim', V, N, t1, (x, y, z), col, .5, ''); m += disc(o, 'gap', (x, y, z + deep * .98), min(rx, ry) * .0 + max(rx, ry) * .92, n, col=(.004, .004, .004))
+    return m
+
+
 def wipe(P, end, box, mats=r'_(head|brake)$', z=(-9, 9), lods=('L0', 'L1', 'L2'), by='face'): return sum(to(P, end, box, mats, None, lod=l, z=z, by=by) for l in lods)
 
 
@@ -123,8 +227,10 @@ def e30(P):
     # свои отражатели в пять ячеек уже есть: горят они сами. Снаружи внутрь: поворотник, два габарита, стоп, задний ход
     LIGHT['e30'] = dict(warm=1, r=[['ba', .688, .70, .028, .070, .01], ['bt', .617, .70, .030, .070, .012], ['bt', .530, .70, .048, .070, .014], ['bs', .428, .70, .048, .070, .014], ['br', .343, .70, .026, .070, .010]], f=[['ol', .397, .642, .072], ['ol', .571, .642, .072]])
     n = to(P, -1, (.30, .74, .60, .80), '_chrome$', 'brake', z=(-2.2, -2.0))
-    wipe(P, 1, (.30, .68, .54, .74), r'_(head|chrome)$', z=(1.9, 2.1)); to(P, 1, (.30, .67, .54, .74), '_trim$', None, z=(2.0, 2.075), n=(30, 45))
-    for l in ('L0', 'L1', 'L2'): round_lamp(P, .397, .642, .072, 2.060, l); round_lamp(P, .571, .642, .072, 2.020, l)
+    wipe(P, 1, (.30, .68, .54, .74), r'_(head|chrome)$', z=(1.9, 2.1)); to(P, 1, (.29, .68, .54, .74), '_trim$', None, z=(1.99, 2.09), n=(30, 45)); to(P, 1, (.30, .68, .62, .72), '_trim$', None, z=(2.04, 2.13), n=(28, 45), part='h')
+    for l in ('L0', 'L1', 'L2'):
+        if l != 'L2': carve(P, 1, 'Z[bh]?_(trim|gloss)$', [(.397, .642, .080), (.571, .642, .080)], z=(1.97, 2.2), lod=l) # решётка заходила углами на фары
+        round_lamp(P, .397, .642, .072, 2.060, l); round_lamp(P, .571, .642, .072, 2.020, l)
     r = rear(P, 'e30', (.30, .74, .60, .80), [], near=False, yaw=25)
     return [n, r]
 
@@ -134,10 +240,12 @@ def b1m(P):
     A = ['pt', .0085, .505, .958, .735, .958, .765, .945, .768, .888]; C = ['pt', .0085, .525, .921, .700, .921, .722, .908, .724, .880]
     LIGHT['b1m'] = dict(r=[A, C, ['bs', .620, .888, .055, .009, .004], ['br', .530, .888, .022, .009, .004]], f=[['rd', .521, .736, .043, .0055], ['rd', .652, .729, .056, .006], ['ol', .521, .736, .027], ['ol', .652, .729, .037]])
     # чёткий край фонаря: трапеция E82, внутренний край по крышке багажника
-    ar = poly([(.462, .864), (.470, .858), (.735, .862), (.752, .872), (.762, .905), (.795, .926), (.790, .965), (.765, .985), (.715, .992), (.522, .990)])
+    ar = poly([(.462, .866), (.468, .858), (.700, .857), (.745, .864), (.772, .882), (.790, .908), (.797, .938), (.790, .966), (.768, .984), (.725, .991), (.522, .990)])
     out = [rear(P, 'b1m', (.42, .84, .84, 1.01), [([A, C], .012), ([['bs', .620, .888, .055, .009, .004], ['br', .530, .888, .022, .009, .004]], .018)], yaw=30, area=ar, punch=r'_(paint1|gloss|trim|chrome|inner)$', on=r'_(lensr|paint1)$', smooth=6, parts=[([['b.', .530, .888, .030, .014, .005]], 'lens')])]
-    wipe(P, 1, (.40, .86, .62, .85)); to(P, 1, (.46, .58, .68, .79), '_chrome$', 'head', z=(1.985, 2.015), n=(50, 65)); to(P, 1, (.57, .73, .66, .81), '_chrome$', 'head', z=(1.89, 1.965), n=(90, 100))
-    rings(P, [(.521, .736, 1.985, .027, 0, 0, 0), (.652, .729, 1.93, .037, 0, 0, 0)]); return out
+    wipe(P, 1, (.40, .86, .62, .85)); to(P, 1, (.46, .58, .68, .79), '_chrome$', None, z=(1.985, 2.015), n=(6, 65)); to(P, 1, (.57, .73, .66, .81), '_chrome$', None, z=(1.89, 1.965), n=(90, 100))
+    rings(P, [(.521, .736, 1.990, .027, .043, .0045, 2.005), (.652, .729, 1.930, .037, .056, .005, 1.955)])
+    # соты заходили зубцами на краску
+    return out + [edge(P, 1, (.36, .80, .22, .56), (.55, .40), yaw=8), edge(P, 1, (-.42, .42, .18, .40), (0, .30), mid=1, lim=poly([(-.5, .246), (-.3, .240), (0, .238), (.3, .240), (.5, .246), (.5, .45), (-.5, .45)]))]
 
 
 @car
@@ -145,8 +253,12 @@ def m6(P):
     # три дуги повторяют край фонаря, внизу у крышки задний ход
     a = ['pt', .0075, .585, .772, .790, .772, .812, .795, .806, .845, .775, .888]; b = ['pt', .0075, .640, .803, .755, .803, .775, .818, .770, .850, .744, .885]; c = ['pt', .007, .690, .833, .730, .833, .740, .845, .728, .872]
     LIGHT['m6'] = dict(r=[a, b, c, ['br', .575, .800, .026, .008, .004]], f=[['rd', .617, .636, .039, .005], ['rd', .747, .623, .049, .0055], ['ol', .617, .636, .025], ['ol', .747, .623, .032]])
-    out = [rear(P, 'm6', (.47, .90, .72, .95), [([a, b], .012), ([c], .012)], yaw=35, parts=[], fill=.02)]
-    wipe(P, 1, (.5, .92, .5, .74)); rings(P, [(.617, .636, 2.185, .025, .039, .005, 2.205), (.747, .623, 2.085, .032, .049, .0055, 2.105)]); return out
+    out = [rear(P, 'm6', (.47, .90, .72, .95), [([a, b], .012), ([c], .012), ([['br', .575, .800, .026, .008, .004]], .018)], yaw=35, parts=[([['b.', .575, .800, .033, .014, .005]], 'lens')], fill=.02)]
+    wipe(P, 1, (.5, .92, .5, .74)); rings(P, [(.617, .636, 2.185, .025, .039, .005, 2.205), (.747, .623, 2.085, .032, .049, .0055, 2.105)])
+    # рваные щели вокруг площадок номера закрыты, в нижнем проёме вместо обрывков целые соты
+    out += [bore(P, x, .310, .0405, .0405, -2.426, mats='_chrome$') for x in (.6035, .503)] # трубы были заглушены светлым
+    return out + [plug(P, 1, [(-.36, .470), (.36, .470), (.36, .494), (-.36, .494)], mid=1), plug(P, 1, [(.31, .387), (.365, .387), (.365, .485), (.31, .485)]), plug(P, -1, [(.33, .55), (.43, .55), (.43, .63), (.33, .63)]), plug(P, -1, [(-.32, .534), (.32, .534), (.32, .550), (-.32, .550)], mid=1),
+        grille(P, 1, (-.62, .62, .12, .42), (0, .30), cell=.030, w=.004, mid=1, deep=.02)]
 
 
 @car
@@ -154,6 +266,8 @@ def m8(P):
     a = ['pt', .0125, .350, .890, .420, .864, .560, .858, .790, .862, .838, .880, .858, .915, .845, .965]
     LIGHT['m8'] = dict(r=[a, ['bs', .47, .905, .10, .005, .003], ['ba', .73, .925, .05, .006, .003], ['br', .565, .912, .04, .006, .003]], f=[['pd', .007, .582, .667, .612, .650, .705, .660, .728, .695, .735, .738], ['pd', .007, .745, .688, .770, .668, .872, .685, .902, .738, .890, .770], ['bl', .660, .684, .036, .010, .004], ['bl', .815, .710, .036, .010, .004], ['bl', .663, .713, .027, .011, .004], ['bl', .818, .740, .027, .011, .004]])
     out = [rear(P, 'm8', (.28, .95, .82, 1.02), [([a], .012), (LIGHT['m8']['r'][1:], .020)], yaw=38, fill=.003, see=r'_(lens|lensr|brake|texe|trim|gloss|chrome)$', on=r'_(brake|texe|trim)$', area=None, mask=poly([(.300, .892), (.318, .872), (.392, .8385), (.80, .8395), (.875, .848), (.905, .88), (.905, .965), (.885, 1.005), (.83, 1.005), (.800, .985), (.788, .9635), (.40, .945), (.335, .925)]))]
+    to(P, -1, (.30, .92, .83, 1.01), '_texe$', None); to(P, -1, (.60, .70, .93, .95), '_trim$', None, z=(-2.36, -2.31), n=(1, 8))
+    to(P, -1, (.25, .64, .72, .90), '_trim$', None, part='t', n=(30, 36)); out.append(plug(P, -1, [(.20, .722), (.52, .722), (.52, .760), (.20, .760)])) # щель под крышкой багажника
     to(P, -1, (.45, .85, .60, .72), '_(brake|texe)$', 'gloss', REFL); wipe(P, 1, (.5, .94, .6, .82))
     for l in ('L0', 'L1'): to(P, 1, (.57, .92, .63, .79), '_chrome$', 'head', z=(1.95, 2.26), n=(20, 125), lod=l, part='')
     return out
@@ -164,7 +278,7 @@ def rs5(P):
     S = [['bt', round(.350 + i * .0373, 4), .889, .0118, .036, .003] for i in range(14)]; a = ['pt', .0065, .470, .848, .590, .8335, .845, .8335]
     LIGHT['rs5'] = dict(r=[*S, a], f=[['pd', .0055, .490, .690, .552, .652, .600, .643, .842, .664, .846, .742], ['bl', .640, .686, .036, .020, .006], ['bl', .765, .710, .036, .020, .006]])
     ar = poly([(.302, .913), (.345, .934), (.480, .943), (.700, .947), (.800, .938), (.845, .925), (.866, .880), (.866, .824), (.855, .818), (.590, .822), (.455, .846), (.395, .853), (.352, .868)])
-    return [rear(P, 'rs5', (.28, .90, .78, .97), [(S, .013), ([a], .010)], yaw=30, area=ar, see=r'_(lens|lensr|brake|gloss|trim|chrome)$', on='_lensr$', smooth=6), wipe(P, 1, (.45, .9, .6, .82)),
+    return [rear(P, 'rs5', (.28, .90, .78, .97), [(S, .013), ([a], .010)], yaw=30, area=ar, see=r'_(lens|lensr|brake|gloss|trim|chrome)$', on='_lensr$', smooth=6), wipe(P, 1, (.45, .9, .6, .82)), to(P, 1, (.46, .88, .62, .80), '_trim$', 'head', z=(1.8, 2.32), by='face', lum=(.2, .5)),
         to(P, 1, (.59, .69, .65, .72), '_chrome$', 'head', z=(2.13, 2.15), n=(25, 35)), to(P, 1, (.72, .81, .68, .74), '_chrome$', 'head', z=(2.01, 2.04), n=(20, 32))]
 
 
@@ -173,10 +287,14 @@ def sl65(P):
     # верх красный, посередине светлая полоса с задним ходом и поворотником, внизу два ряда диодов
     lo = [['bt', .625, .602, .150, .0075, .003], ['bt', .632, .578, .165, .0075, .003]]; up = [['pt', .008, .660, .722, .735, .722, .742, .748]]; md = [['br', .625, .664, .055, .010, .004], ['ba', .758, .664, .030, .010, .004]]
     LIGHT['sl65'] = dict(r=lo + up + [['bs', .700, .7425, .020, .006, .003]] + md, f=[['ol', .637, .506, .032], ['ol', .777, .525, .030], ['rd', .777, .525, .037, .003]])
-    out = [rear(P, 'sl65', (.36, .90, .52, .82), [(lo, .012), (up + [['bs', .700, .7425, .020, .006, .003]], .012), (md, .022)], yaw=35, parts=[([['b.', .66, .664, .30, .021, .002]], 'lens')], see=r'_(lens|lensr|brake|tex)$', on='_lensr$')]
-    wipe(P, 1, (.5, .92, .42, .74)); to(P, 1, (.55, .70, .44, .57), '_tex$', None, z=(1.98, 2.08), n=(40, 60)); to(P, 1, (.73, .82, .48, .57), '_tex$', None, z=(1.99, 2.01), n=(14, 18))
+    out = [rear(P, 'sl65', (.36, .90, .52, .82), [(lo, .012), (up + [['bs', .700, .7425, .020, .006, .003]], .012), (md, .022)], yaw=35, parts=[([['b.', .66, .664, .30, .021, .002]], 'lens')], see=r'_(lens|lensr|brake|tex)$', on='_lensr$', g=.034)]
+    wipe(P, 1, (.5, .92, .42, .74)); to(P, 1, (.54, .72, .44, .57), '_tex$', None, z=(1.98, 2.08), n=(40, 60)); to(P, 1, (.73, .82, .48, .57), '_tex$', None, z=(1.99, 2.01), n=(14, 18))
     for l in ('L0', 'L1', 'L2'): round_lamp(P, .637, .506, .036, 2.055, l, depth=.03)
-    rings(P, [(.777, .525, 2.004, .028, .037, .003, 2.008)]); return out
+    rings(P, [(.777, .525, 2.004, .028, .037, .003, 2.008)])
+    C = r'_(paint1|chrome)$'; out += [bore(P, .5965, .194, .076, .060, -2.300), soft(P, '_paint1$', (0, .34, .55, .80), z=(-2.5, -1.9), deg=35)]
+    # соты нижних проёмов ровно по краю, за верхней решёткой тёмная стенка (был виден коричневый отсек)
+    return out + [edge(P, 1, (-.56, .56, .08, .36), (0, .20), mid=1), edge(P, 1, (.48, .98, .08, .36), (.68, .24), yaw=25, behind=.05, lim=poly([(.50, .338), (.825, .338), (.888, .20), (.900, .105), (.50, .105)])),
+        plug(P, 1, [(-.50, .43), (.50, .43), (.53, .64), (-.53, .64)], deep=.07, mat='trim', mid=1, on='_(paint1|chrome)$', lod=('L0',), gap=.25, g=.08)]
 
 
 @car
@@ -185,21 +303,77 @@ def delta(P):
     LIGHT['delta'] = dict(warm=1, r=a + b + c + d, f=[['ol', .478, .690, .057], ['ol', .620, .690, .057], ['ol', .096, .733, .060], ['ol', .278, .733, .060]])
     out = [rear(P, 'delta', (.56, .80, .59, .90), [(a, .016), (b, .016), (c + d, .016)], yaw=18, deep=.030, parts=[([['b.', .69, .86, .2, .047, .001]], 'lenso'), ([['b.', .590, .655, .0745, .051, .001]], 'lens')])]
     wipe(P, 1, (0, .72, .60, .85)); to(P, 1, (0, .70, .62, .82), '_trim$', None, z=(1.88, 2.065), n=(270, 360)); to(P, 1, (0, .70, .62, .82), '_tex$', None, z=(2.05, 2.07), n=(1, 3)); to(P, 1, (.40, .70, .62, .76), '_chrome$', None, z=(1.85, 1.91))
+    # переднее колесо: спицы закрывал рваный чёрный диск; ставим то же литьё, что сзади
+    for l in ('L0', 'L1', 'L2'):
+        for k in [k for k in P if k.startswith(l + '_Zsp0_')]: del P[k]
+        for k in [k for k in P if k.startswith(l + '_Zsp1_')]: P[k.replace('_Zsp1_', '_Zsp0_')] = {e: v.copy() for e, v in P[k].items()}
+    INFO['bd'] = [INFO['bd'][1]] * 2; INFO['rr'] = [INFO['rr'][1]] * 2
+    for l in ('L0', 'L1'): carve(P, 1, r'Zy?_(trim|chrome)$', [(.096, .733, .0585), (.278, .733, .0585)], z=(2.004, 2.2), lod=l)
     to(P, 1, (.46, .60, .30, .40), '_trim$', 'chrome', (.62, .62, .63), z=(1.92, 1.98), n=(50, 70))
     for l in ('L0', 'L1', 'L2'):
         for x, y, r, z in ((.478, .690, .057, 1.898), (.620, .690, .057, 1.896), (.096, .733, .060, 2.050), (.278, .733, .060, 2.050)): round_lamp(P, x, y, r, z, l, depth=.04, n=28)
     return out
 
 
+@car
+def r8(P):
+    # Gen 2: внизу сужающаяся полоса с двумя поднятыми зубцами, над ней ячейки стопа, у наружного края задний ход
+    a = ['pt', .0085, .400, .8325, .600, .829, .852, .8215, .860, .890]; b = ['pt', .0065, .741, .829, .747, .892]; S = [['bs', x, .869, .030, .013, .004] for x in (.485, .565, .645)] + [['bs', .706, .869, .018, .013, .004]]; d = ['br', .800, .860, .026, .012, .004]
+    LIGHT['r8'] = dict(r=[a, b, *S, d], f=[['pd', .0055, .495, .634, .600, .650, .836, .686], ['bd', .848, .627, .0045, .045, .002], ['bd', .741, .624, .0055, .036, .002], ['bl', .794, .622, .017, .027, .008], ['bl', .701, .607, .0125, .0185, .004], ['bl', .660, .605, .0125, .0185, .004], ['bl', .617, .603, .0125, .0185, .004]])
+    # клыки губы убраны до низкого ребра; крыло за задним колесом доведено донизу: раньше шина торчала из-за бампера открытой
+    fang = warp(P, (.755, .816, .30, .44), lambda x, y, z: (x, .30 + (y - .30) * .10, z), z=(1.87, 2.07)); INFO['hubs'] = [[.896, 1.186], [-.896, 1.186], [.985, -1.596], [-.985, -1.596]]; INFO['W'] = [1.251, 1.12]; sk = 0
+    for l in ('L0', 'L1', 'L2'):
+        F = sidex(P, -2.3, -1.6, .2, 1.0, lod=l); ys = np.linspace(.2, 1, 81); bx = nd.gaussian_filter1d(np.maximum(F(ys, np.full(81, -2.12)), .80), 3); arc = lambda y: 1.596 + np.sqrt(np.maximum(.412 ** 2 - (y - .38) ** 2, 1e-4))
+        def x(y, z): z0 = np.maximum(arc(y) + .02, 1.80); h = np.clip((-z - z0) / (2.115 - z0), 0, 1) ** 1.25; return (1.156 - .05 * np.clip((.8 - y) / .5, 0, 1) ** 1.5) * (1 - h) + (np.interp(y, ys, bx) - .006) * h
+        sk += skin(P, x, lambda y, z: np.maximum.reduce([arc(y) + z, .285 + .10 * np.clip((-z - 1.95) / .2, 0, 1) - y, y - .806, -z - 2.112]), (-2.14, -1.70), (.27, .83), lod=l)
+    return [fang, sk, rear(P, 'r8', (.34, .92, .77, .93), [([a, b], .012), (S + [d], .020)], yaw=30, see=r'_lensr$', parts=[([['b.', .800, .860, .034, .019, .005]], 'lens')])]
+
+
+@car
+def etron(P):
+    # корпус фонаря родной и подробный: светят его же детали. Полоса во всю ширину, стрелки, наружный бумеранг; ниже решётка стопа и задний ход
+    LIGHT['etron'] = dict(r=[['bt', 0, .868, .62, .024, .004], ['pt', .022, .62, .880, .775, .888], ['pt', .022, .845, .915, .822, .845, .790, .785], ['bs', .690, .777, .125, .036, .006], ['br', .527, .792, .050, .030, .004]],
+        f=[['pd', .0095, .800, .672, .748, .729, .912, .772], ['pd', .0085, .575, .689, .716, .725, .684, .690], ['bl', .850, .724, .030, .015, .010], ['bl', .647, .678, .020, .0075, .003]])
+    n = to(P, 1, (.80, .92, .69, .75), '_chrome$', 'head', z=(2.095, 2.135), n=(80, 110)); n += to(P, 1, (.61, .68, .665, .695), '_chrome$', 'head', z=(2.155, 2.34), n=(4, 80)); return [n, soft(P, '_carbon$', (0, 1, .2, .85), z=(1.9, 2.7), deg=60)]
+
+
+@car
+def a45(P):
+    # две красные планки родные, между ними ряд диодов стопа, внизу задний ход и поворотник; хром вокруг был розовым под стеклом
+    LIGHT['a45'] = dict(r=[['pt', .013, .715, .996, .700, .974, .530, .966], ['pt', .013, .742, .869, .700, .893, .548, .905], ['bs', .617, .933, .098, .015, .004], ['ba', .618, .991, .05, .012, .003], ['br', .660, .823, .056, .014, .004]],
+        f=[['pd', .010, .528, .600, .556, .650, .612, .706, .690, .742, .795, .768], ['ol', .741, .687, .024]])
+    n = to(P, -1, (.48, .86, .78, 1.05), '_chrome$', 'gloss', (.050, .008, .010), z=(-2.13, -1.7), n=(400, 460)); n += to(P, -1, (.48, .86, .78, 1.05), '_trim$', 'gloss', (.020, .005, .006), z=(-2.13, -1.7), n=(220, 250))
+    n += to(P, -1, (.50, .73, .90, .96), '_chrome$', 'brake', z=(-2.12, -1.95)) + to(P, -1, (.53, .67, .97, 1.01), '_chrome$', 'brake', z=(-2.12, -1.95)) + to(P, -1, (.58, .75, .80, .85), '_chrome$', 'brake', z=(-2.12, -1.95))
+    to(P, 1, (.70, .78, .65, .72), '_head$', None, z=(1.86, 1.89), n=(55, 65)); rings(P, [(.741, .687, 1.868, .027, 0, 0, 0)], lods=('L0',)); return [n]
+
+
+@car
+def amggt(P):
+    a = ['pt', .0065, .425, .805, .600, .8085, .795, .803]; b = ['pt', .0065, .445, .762, .600, .7605, .785, .759]
+    LIGHT['amggt'] = dict(r=[a, b, ['bs', .600, .783, .185, .009, .002], ['ba', .855, .755, .02, .010, .003]], f=[['pd', .0055, .648, .515, .614, .590, .690, .648, .800, .704, .884, .738], ['pc', .005, .856, .588, .893, .660, .884, .705], ['ol', .780, .618, .036]])
+    n = to(P, -1, (.36, .90, .72, .84), '_chrome$', 'gloss', (.028, .005, .006), z=(-2.3, -1.79), n=(60, 90)) + to(P, -1, (.36, .90, .72, .84), '_trim$', 'gloss', (.020, .004, .005), z=(-2.3, -1.79), n=(290, 320))
+    to(P, -1, (.38, .72, .43, .50), '_brake$', 'gloss', REFL); to(P, 1, (.63, .88, .62, .75), '_head$', 'chrome', (.55, .55, .56), z=(1.77, 2.1), n=(58, 64))
+    to(P, 1, (.73, .83, .57, .67), '_head$', None, z=(1.93, 1.97), n=(38, 42)); rings(P, [(.780, .618, 1.945, .038, 0, 0, 0)], lods=('L0',))
+    return [n, edge(P, 1, (.50, .92, .18, .44), (.72, .32), yaw=8, lim=poly([(.552, .334), (.636, .374), (.7375, .397), (.825, .397), (.850, .376), (.859, .316), (.855, .224), (.694, .222), (.636, .236), (.600, .268), (.572, .300)]))]
+
+
+@car
+def ghost(P):
+    # фара: светящаяся рамка вокруг блока и круглая линза; фонарь: две рамки, в середине задний ход
+    R0 = ['pt', .010, .640, .846, .846, .858, .833, .985, .768, 1.022, .690, 1.034, .640, .846]; R1 = ['ps', .009, .672, .883, .795, .889, .787, .978, .752, .998, .708, 1.005, .672, .883]
+    LIGHT['ghost'] = dict(r=[R0, R1, ['br', .740, .938, .045, .045, .010]], f=[['pd', .0055, .755, .8175, .548, .8175, .556, .868, .755, .868], ['ol', .777, .853, .026]] + [['od', x, .693, .008] for x in (.567, .624, .672, .720, .766, .812)])
+    n = to(P, 1, (.53, .78, .80, .89), '_chrome$', 'head', z=(2.39, 2.62), n=(40, 48)); n += to(P, -1, (.65, .80, .86, 1.02), '_chrome$', 'brake', z=(-2.66, -2.55))
+    to(P, 1, (.74, .82, .81, .89), '_head$', None, z=(2.45, 2.48), n=(50, 65)); rings(P, [(.777, .853, 2.476, .029, 0, 0, 0)], lods=('L0',)); return [n]
+
+
 def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; r = CAR[i](P); r = r if isinstance(r, list) else [r]
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); info = dict(INFO); r = r if isinstance(r, list) else [r]
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
-        print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
-    write()
+        write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
 
 
 def write():
