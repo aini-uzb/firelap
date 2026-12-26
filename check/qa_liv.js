@@ -4,7 +4,7 @@
   const H = g.SHOP, ci = +args[0] || 0, id = g.CARS[ci].id, sty = () => g.OPT.sty[id] || {}, sav = () => get('opt2', {}).sty?.[id] || {}, side = () => [...document.querySelectorAll('#xside .x-grp')], cap = d => d.querySelector('.x-cap').textContent;
   if (g.CARS[ci].ext) { g.OPT.have = [id]; await g.need(ci); }
   delete g.OPT.sty[id]; g.pickCar(ci); g.tabTo('shop'); await w(700); await still(); say(g.CARS[ci].name + (g.pv.g.pat ? ', раскрашена с завода' : ''));
-  const l = H.lines.find(q => q.k == 'liv'); yes('раздел «Рисунок» виден', !l.b.hidden); H.pick('liv'); await w(400); is('карточек', H.items.length, 16); const V = () => g.pv.lvU, GO = () => $('xgo').click();
+  const l = H.lines.find(q => q.k == 'liv'); yes('раздел «Рисунок» виден', !l.b.hidden); H.pick('liv'); await w(400); is('карточек', H.items.length, 17); const V = () => g.pv.lvU, GO = () => $('xgo').click();
   // регуляторы у каждого рисунка свои, лишних нет, про отсутствующий сказано почему
   for (let i = 0; i < H.items.length; i++) {
     H.deck.go(i, 1); H.flush(); await w(20); const k = H.items[i].id, G = side(), R = Object.fromEntries(G.map(d => [cap(d), d.querySelector('input[type=range]')]));

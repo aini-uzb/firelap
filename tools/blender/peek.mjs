@@ -18,6 +18,7 @@ const L = [];
 for (const nd of J.nodes) {
   const nm = old ? nd.name.replace(`_k${id}_`, '_Zk').replace(`_${id}`, '_Z').replace('_wheel_', '_Zty_') : nd.name;
   const m = /^L(\d)_Z([a-z]*\d*)_([a-z]+\d?)$/.exec(nm); if (!m || +m[1] !== lod) continue;
+  if (O.skip?.split(',').includes(m[3])) continue; // skip=lens,lensr: без колпаков видно, что внутри фары
   const z = m[2], c = m[3], kk = /^k([a-z]{2}\d+)$/.exec(z); if (kk ? !kit.includes(kk[1]) : hide.has(z) || z == 'y') continue; if (only && !only.has(z) && !kk) continue;
   const p = J.meshes[nd.mesh].primitives[0], P = acc(p.attributes.POSITION), N = acc(p.attributes.NORMAL), A = acc(p.attributes._AO), I = acc(p.indices), K = p.attributes.COLOR_0 != null ? acc(p.attributes.COLOR_0) : null, s = nd.scale[0], t = nd.translation;
   for (let i = 0; i < P.length; i++) P[i] = P[i] * s + t[i % 3];

@@ -96,4 +96,4 @@ else if(k<13.5){s=mix(lvAvg(k,p,u,e*sc),.45,smoothstep(.04,.1,e*sc));vec2 c=floo
 else if(k<14.5){float h=ax/lvC.z;s=smoothstep(.48,.56,nb_.y)*smoothstep(lvB.z-.06-e,lvB.z-.06+e,Z)*(1.-smoothstep(-e,e,Z-(lvB.x-.24-.30*h*h)))*(1.-smoothstep(.80*lvC.z-e,.80*lvC.z+e,ax));float y=mix(lvQ.z,lvQ.w,.58);s=max(s,smoothstep(y-e,y+e,Y)*step(Z,lvB.z-.02)*step(lvC.x-.42,Z));}
 else{float a;if(top){a=atan((sm>.5?ax:vB.x),lvB.x+.9*lvP.x+lvP.y-Z)*9.;}else a=atan(Y-lvA.z+.12-lvP.z,lvA.x+.55*lvP.x+lvP.y-Z)*5.5;a+=lvP.w*2.+.25;float f=abs(fract(a)-.5)*2.,w=clamp(fwidth(a)*1.6,.004,.5);s=smoothstep(.5-w,.5+w,f);}
 if(lvQ.y>.5&&k>4.5&&(k<8.5||k>9.5)&&(k<13.6||k>14.5)&&(k<11.6||k>12.6)){float d=9.;if(lvN.z>0.&&an.x>.5)d=lvBox(vec2(Z-lvN.x,Y-lvN.y),lvN.zw);if(lvT.z>0.&&nb_.y>.55)d=min(d,lvBox(vec2(vB.x-lvT.x,Z-lvT.y),lvT.zw));s*=smoothstep(-e,e,d);}
-diffuseColor.rgb=mix(diffuseColor.rgb,lc,clamp(s,0.,1.));}`;
+diffuseColor.rgb=mix(diffuseColor.rgb,lc,clamp(s,0.,1.));}}`;

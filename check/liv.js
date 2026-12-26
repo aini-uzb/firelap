@@ -4,7 +4,7 @@
 // Листы check/shots/<приставка>_<код>.jpg
 (async () => {
   const g = __g, T = await import('three'), UI = await import('game://play/ui2.js'), LV = await import('game://play/livery.js');
-  const [ids = 'all', pat = 'all', num = '63', col = '1c4f9c', lc = 'f2efe6', sty = '', pre = 'lv', bad = ''] = (window.__args || '').split(';');
+  const ag = (window.__args || '').split(';'), [ids, pat, num, col, lc, sty, pre, bad] = ['all', 'all', '63', '1c4f9c', 'f2efe6', '', 'lv', ''].map((d, i) => ag[i] || d);
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1'); window.__noin = 1; document.querySelectorAll('#how').forEach(e => (e.hidden = true));
   const wait = ms => new Promise(q => setTimeout(q, ms)), W = 384, H = 176, r = g.r, scene = g.scene, L = pat == 'all' ? UI.LIV.map((_, i) => i).slice(1) : pat.split(',').map(Number), ST = sty ? JSON.parse(sty) : {}, out = [], res = {};
   g.OPT.tod = 0; g.OPT.wet = 0; g.todSet(); g.OPT.have = g.CARS.filter(c => c.pr).map(c => c.id);
@@ -25,14 +25,15 @@
     const G = v.g, len = G.L[0] - G.L[1], hid = [], R = v.root; for (const o of scene.children) if (o !== R && !o.isLight && o.visible) { o.visible = false; hid.push(o); }
     R.updateMatrixWorld(true); v.uB.value.copy(v.body.matrixWorld).invert(); const at = (x, y, z) => v.body.localToWorld(new T.Vector3(x, y, z)), up = new T.Vector3(0, 1, 0).transformDirection(v.body.matrixWorld), fw = new T.Vector3(0, 0, 1).transformDirection(v.body.matrixWorld), mz = (G.L[0] + G.L[1]) / 2, hw = Math.max(len / 2 * 1.06, (G.H + 0.3) / 2 * W / H), hh = hw * H / W;
     const cams = [1, -1, 0, 2, 3].map(s => {
-      if (s > 1) { const a = s == 2 ? 0.72 : Math.PI - 0.62; pc.position.copy(at(Math.sin(a) * len * 2.45, G.H + 0.95, mz + Math.cos(a) * len * 2.45)); pc.up.copy(up); pc.lookAt(at(0, G.H * 0.42, mz)); return pc.clone(); }
+      if (s > 1) { const a = s == 2 ? 0.72 : Math.PI - 0.62; pc.position.copy(at(Math.sin(a) * len * 1.32, G.H + 0.95, mz + Math.cos(a) * len * 1.32)); pc.up.copy(up); pc.lookAt(at(0, G.H * 0.42, mz)); return pc.clone(); }
       oc.left = -hw; oc.right = hw; oc.top = hh; oc.bottom = -hh; oc.updateProjectionMatrix();
       if (s) { oc.position.copy(at(s * 8, G.H / 2, mz)); oc.up.copy(up); oc.lookAt(at(0, G.H / 2, mz)); } else { oc.position.copy(at(0, 9, mz)); oc.up.set(1, 0, 0).transformDirection(v.body.matrixWorld); oc.lookAt(at(0, 0, mz)); }
       return oc.clone();
     });
+    v.bare?.(1); // заводская раскраска снята: сравниваем свою окраску с рисунком и без
     // где краска: всё остальное чёрное, стекло глухое
-    const was = [], PM = new Set([v.p1, v.p2]); R.traverse(o => { if (o.isMesh) { was.push([o, o.material]); o.material = PM.has(o.material) ? white : black; } });
-    const paint = cams.map(q => { const b = shoot(q, 1), m = new Uint8Array(W * H); for (let p = 0; p < W * H; p++) m[p] = b[p * 4] > 20 ? 1 : 0; return m; }); for (const [o, m] of was) o.material = m;
+    const was = [], PM = new Set([v.p1, v.p2]); R.traverse(o => { if (o.isMesh) { was.push([o, o.material, o.layers.mask]); if (o.material.transparent) o.layers.mask = 0; /* краску за стеклом видно, это не брак */ o.material = PM.has(o.material) ? white : black; } });
+    const paint = cams.map(q => { const b = shoot(q, 1), m = new Uint8Array(W * H); for (let p = 0; p < W * H; p++) m[p] = b[p * 4] > 20 ? 1 : 0; return m; }); for (const [o, m, l] of was) o.material = m, (o.layers.mask = l);
     const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = W * 5; S.height = H * (L.length + 1);
     const put = (b, X, Y) => x.putImageData(new ImageData(new Uint8ClampedArray(b.buffer), W, H), X, Y), base = {}, seen = [], rr = (res[c.id] = {});
     for (const [row, k] of [0, ...L].entries()) {
@@ -54,7 +55,7 @@
       x.font = '700 15px sans-serif'; x.fillStyle = F.length ? '#ff5a4a' : '#fff'; x.fillText(k + ' ' + UI.LIV[k] + (F.length ? '  ' + F.join(', ') : ''), 6, row * H + 17);
     }
     x.font = '700 18px sans-serif'; x.fillStyle = '#ffd23a'; x.fillText(c.id + '  ' + c.name, 6, 20); if (bad == 'glass') v.glM.color.setHex(0x05090b);
-    for (const o of hid) o.visible = true; v.livery(0, 0); S.style.cssText = 'position:fixed;inset:0;z-index:99999'; S.toBlob && (await new Promise(q => { const f = new FileReader(); S.toBlob(b => { f.onload = () => { (window.__lvj ||= {})[c.id] = f.result; q(); }; f.readAsDataURL(b); }, 'image/jpeg', 0.86); }));
+    for (const o of hid) o.visible = true; v.livery(0, 0); v.bare?.(0); S.style.cssText = 'position:fixed;inset:0;z-index:99999'; S.toBlob && (await new Promise(q => { const f = new FileReader(); S.toBlob(b => { f.onload = () => { (window.__lvj ||= {})[c.id] = f.result; q(); }; f.readAsDataURL(b); }, 'image/jpeg', 0.86); }));
     delete g.OPT.sty[c.id]; const o = window.__lvj; window.__lvj = {}; (window.__lvo ||= {})[pre + '_' + c.id] = o[c.id];
   }
   return { ok: !out.some(s => /ПЛОХО/.test(s)), out, res, ext: window.__lvo };
