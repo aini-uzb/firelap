@@ -10,8 +10,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
 import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
-import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
+import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
+import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { LANDN } from './lands.js';
 import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
@@ -111,6 +112,7 @@ const DEFS = {
   vm: 0.8,
   vc: 1, // громкость диктора
   vq: 1, // и включён ли он
+  fair: 0, // соперники: 0 аркадная погоня, 1 честный темп (те же мотор, бак и шины, что у тебя)
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -1854,6 +1856,7 @@ function grid() {
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
           c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);
@@ -2017,13 +2020,15 @@ function rivalTune(c, lv, i) {
   const k = CARS[RV[c.vi]?.[0]],
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
+  // «Честный темп» (OPT.fair): те же улучшения и детали, что у тебя, без прибавок скорости, догоняния и ожидания. Уровни отличаются только решениями
+  c.fair = OPT.fair && !CUR && !c.hunt ? 1 : 0;
   c.up = {};
-  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
+  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = c.fair ? upOf(x[0]) : lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
   // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
   const mine = CARS[OPT.car].ph,
     ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
   if (ph !== NETPH && mine?.power) for (const q of ['power', 'drag', 'finK', 'accK', 'gripK', 'turnK', 'aero']) ph[q] = (ph[q] || 1) + ((mine[q] || 1) - (ph[q] || 1)) * 0.75;
-  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', lv > 1 ? FULL : lv ? HALF : null));
+  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', c.fair ? (UI2 ? fxNow(CARS[OPT.car], UI2.styleOf(CARS[OPT.car])) : null) : lv > 1 ? FULL : lv ? HALF : null));
   c.finK = R.finK;
   c.accK = R.accK;
   c.pw = R.power;
@@ -2033,9 +2038,13 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
-  c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
-  c.leg = c.hunt || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
+  c.edge = c.hunt ? HUNT.edge[lv] : c.fair ? 1 : edgeOf(lv);
+  c.leg = c.hunt || c.fair || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
   c.cutP = [0.3, 0.42, 0.65, 1][lv] ?? 0.4;
+  c.lv = lv;
+  c.soul = CF('boss') ? soulOf(CF('boss')) : null; // характер босса: brain.js
+  if (c.soul?.cut) c.cutP = 1;
+  if (c.fair) c.skill *= WIT.bend[lv] / [0.86, 0.93, 0.985, 1.02][lv];
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
@@ -2886,10 +2895,11 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
-      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
+      // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
         c.rj = c.stk = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
-          at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
+          at = hu && fw ? PO.ahead() : P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
         c.place(at, trk.line[i]);
         c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
@@ -3212,10 +3222,11 @@ function unstick(dt) {
 function reset() {
   const s = P.dist,
     f = frame(trk, s),
-    o = clamp(P.d, -3, 3);
+    o = clamp(P.d, -3, 3),
+    v0 = Math.min(12, Math.hypot(P.vx, P.vz) * 0.7); // возврат не разгоняет: быстрее, чем ехал, не станешь
   P.place(s, o);
-  P.gear = 2;
-  const v0 = 12;
+  P.gear = v0 > 9 ? 2 : 1;
+  if (riv.some(c => !c.wr && !c.out && Math.hypot(c.x - P.x, c.z - P.z) < 5)) P.ghost = Math.max(P.ghost || 0, 0.8);
   P.vx = Math.sin(P.yaw) * v0;
   P.vz = Math.cos(P.yaw) * v0;
   P.om.fill(v0 / 0.362);
@@ -4067,17 +4078,15 @@ function impact(e) {
       c.bite = U.time.value + 0.9;
       const wk = P.dmg >= 0.9;
       P.dmg = Math.min(1, P.dmg + (HUNT.bite[CF('lvl')] + rv * 0.005) * (P.sh > 0 ? 0.2 : 1) * (P.tough || 1));
-      P.vx += nx * (2 + rv * 0.2);
-      P.vz += nz * (2 + rv * 0.2);
-      // удар в заднее крыло разворачивает
-      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -1.5, 1.5);
+      shove(P, c, nx, nz, rv, 2 + rv * 0.2, 0.35);
+      // удар в заднее крыло разворачивает: чем быстрее сошлись, тем сильнее
+      const q = Math.min(1.5, rv * 0.17);
+      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -q, q);
       shake = Math.min(1, shake + 0.35);
       if (P.dmg >= 1 || wk) crashMe(0, 0, 1, c.name);
     }
   } else if (!c.isNet && !me && e.his > 9 && rv > 9 && !e.rear) {
-    const v = e.his;
-    P.vx += nx * v * 0.25;
-    P.vz += nz * v * 0.25;
+    shove(P, c, nx, nz, rv, e.his * 0.25);
     if (dead) crashMe(0, 0, rv > 24, c.name);
   } else if (dead) crashMe(0, 0, P.nosOn);
 }
@@ -5259,6 +5268,14 @@ function step(dt) {
   if (st == 'grid') SC.warm(dt, cd, I.th);
   I.hold = !go;
   if (go) unstick(dt);
+  // остаток шага, показанный вперёд в прошлом кадре, снимаем
+  if (P.ex_) {
+    P.x -= P.ex_[0];
+    P.z -= P.ex_[1];
+    P.yaw -= P.ex_[2];
+    P.alt = Math.max(0, P.alt - P.ex_[3]);
+    P.ex_ = null;
+  }
   acc += dt;
   let k = 0;
   if (P.wr) {
@@ -5267,10 +5284,16 @@ function step(dt) {
     // докатился до черты кубарем: на итогах машина уже целая
     if (P.wrT > 3.1 && (st == 'race' || (st == 'finish' && P.fin != null))) respawn();
   } else {
-    /* весь кадр целиком, без остатка: иначе мир мелко дрожит относительно машины */ const n = clamp(Math.ceil(dt / H - 0.02), 1, 26),
-      h = Math.min(dt / n, H * 1.02);
-    for (; k < n; k++) P.step(h, I);
-    acc = 0;
+    // шаг всегда 1/240 с: на 30 и на 144 кадрах машина едет одинаково (check: tools/phys/hz.mjs).
+    // Остаток короче шага показываем вперёд по ходу, иначе мир мелко дрожит относительно машины
+    const n = clamp(Math.floor(acc / H + 0.02), 0, 26);
+    for (; k < n; k++) P.step(H, I);
+    acc = clamp(acc - n * H, -H, H);
+    P.ex_ = [P.vx * acc, P.vz * acc, P.r * acc, P.air > 0.03 ? P.va * acc : 0];
+    P.x += P.ex_[0];
+    P.z += P.ex_[1];
+    P.yaw += P.ex_[2];
+    P.alt = Math.max(0, P.alt + P.ex_[3]);
   }
   if (P.ghost > 0) P.ghost -= dt;
   for (const c of riv) {

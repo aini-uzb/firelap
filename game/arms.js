@@ -24,7 +24,7 @@ export const ARMS = [
 ];
 // что чаще лежит на дороге
 const POOL = [15, 0, 0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11, 12, 12, 13, 13, 14, 14];
-const DODGE = [0.12, 0.35, 0.72, 0.92];
+const DODGE = [0.14, 0.48, 0.76, 0.93];
 // Знаки способностей рисует tile.js: лента из шестнадцати, вверх значит вперёд по ходу машины
 export const icons = glyphs;
 const V = new T.Vector3(),
@@ -926,6 +926,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const g = (m.dist - c.dist) * (back ? -1 : 1),
       far = [260, 420, 1100][k] ?? maxD * SEE[lv];
     if (!(g > 5) || g > far) return t;
+    if (lv > 1 && !c.foc && !c.hunt && t) return t; // в тебя сейчас целятся другие
     // по прямой видно не всегда: Таран и Разряд сами идут по дороге, Очереди нужен прямой выстрел
     if (k == 0 && Math.abs(wrap(Math.atan2(m.x - c.x, m.z - c.z) - c.yaw - (back ? Math.PI : 0))) > 0.3 + 8 / Math.max(g, 8)) return t;
     if (!t) return m;
@@ -960,17 +961,33 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (g < -T_.L / 2) g += T_.L;
         return g;
       },
-      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0);
+      ok_ = o => o !== c && !o.wr && !o.out && !o.hid && !(o.ghost > 0) && !(o.smk > 0),
+      next0 = () => {
+        c.fcd = Math.max(c.fcd || 0, 0.35);
+      };
     // защита: щит, фантом или волна против снаряда, иначе рывок в сторону
     for (const p of this.shots) {
       if (p.tg !== c || p.c === c) continue;
       const D = Math.hypot(p.x - c.x, p.z - c.z);
       if (D > 42 || c.sh > 0 || c.ghost > 0) continue;
       if (!p.rx.has(c)) p.rx.set(c, this.R() < DODGE[lv]);
-      if (!p.rx.get(c)) continue;
+      c.hot_ = 1.6; // под огнём: за аптечкой не сворачивает
+      if (!p.rx.get(c) && !(c.soul?.ward && lv > 0)) continue; // Седой Волк отвечает на каждый выстрел
+      const an = wrap(Math.atan2(p.x - c.x, p.z - c.z) - c.yaw),
+        bk = Math.abs(an) > 1.6 ? 1 : 0; // снаряд догоняет сзади
       j = D < 30 ? has(5) : -1;
       if (j < 0 && D < 26) j = has(9);
       if (j < 0 && D < 15) j = has(6);
+      // щита нет: сбивает встречным выстрелом того, кто стрелял. Снаряды гасят друг друга
+      if (j < 0 && lv > 0 && D > 10 && D < 34 && !(c.emp > 0) && (bk ? 3.15 - Math.abs(an) : Math.abs(an)) < 0.3 && !(this.t - (c.ctT ?? -9) < 1.2)) {
+        j = has(0) >= 0 ? has(0) : has(1);
+        if (j >= 0) {
+          c.ctT = this.t;
+          p.rx.set(c, false);
+          this.fire(c, bk, p.c && !p.c.wr ? p.c : null, j);
+          return next0();
+        }
+      }
       if (j >= 0) {
         p.rx.set(c, false);
         this.fire(c, 0, null, j);
@@ -1015,8 +1032,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (Math.hypot(o.x - c.x, o.z - c.z) < 9) side++;
     }
     // профи и легенды охотятся на тебя: сразу берут подходящий заряд, сами решают, вперёд он летит или назад, и не тратят его на других, пока ты рядом
+    // но не всей решёткой разом: в тебя целятся трое (легенды вчетвером), остальные воюют между собой и меняются каждые несколько секунд
     const me = lv > 1 && !c.hunt ? cars.find(o => o.me) : null;
-    if (me && ok_(me)) {
+    if (me && !(this.t < c.foT)) {
+      c.foT = this.t + 3 + 3 * this.R();
+      c.foc = cars.filter(o => o !== c && !o.me && !o.hunt && o.foc && !o.wr && !o.out && this.t < o.foT && Math.abs(o.dist - me.dist) < 330).length < lv + 1 ? 1 : 0; // кто далеко, места не занимает
+    }
+    if (me && c.foc && ok_(me)) {
       const g = this.gapTo(c, me),
         D = Math.abs(g),
         bk = g < 0 ? 1 : 0,
@@ -1098,6 +1120,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 4 || k == 10 || k == 14) {
+        // Старый Шрам бережёт ловушку для въезда на короткий путь
+        if (c.soul?.gate && T_.dia?.length && A.length < 3) {
+          const D = T_.dia.some(D => Math.abs(D.s0 - c.s) < 34);
+          if (!D) continue;
+          this.fire(c, 1, null, j);
+          return next();
+        }
         if (tail && this.R() < 0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) {
           this.fire(c, 1, null, j);
           return next();
