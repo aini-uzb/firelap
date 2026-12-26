@@ -302,14 +302,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           .sort((a, b) => a[1] * (a[0] === tg ? 0 : a[0].me ? 0.6 : 1) - b[1] * (b[0] === tg ? 0 : b[0].me ? 0.6 : 1))
           .slice(0, 3)
           .map(q => q[0]);
+      const m = c.me || vis ? null : L.find(o => o.me),
+        soon = m && Math.hypot(m.x - c.x, m.z - c.z) < 60 ? 0.3 : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
         this.q.push({
-          t: i * 0.07,
+          t: soon + i * 0.07,
           c,
           k: 0,
           tg: L.length ? L[i % L.length] : null,
           back,
           vis,
+          soon: L.length && L[i % L.length] === m ? soon : 0,
           o: {
             vk: 11,
             hm: 1.7,

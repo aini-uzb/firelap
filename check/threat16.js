@@ -14,13 +14,14 @@
     const err = []; let shown = 0;
     for (let i = 0; i < S * 60; i++) {
       g.advance(1 / 60); t += 1 / 60; const now = new Set();
-      for (const q of AR.threats) { now.add(q.j); let a = W.get(q.j); if (!a) W.set(q.j, (a = { k: q.k, t0: t, t1: t, live: 1, L: [], tm: 0 })); a.t1 = t; a.live = 1; a.tm += 1 / 60; a.L.push([t, q.t]); a.x = Math.hypot(q.x - P.x, q.z - P.z); }
+      for (const q of AR.threats) { now.add(q.j); let a = W.get(q.j); if (!a) W.set(q.j, (a = { k: q.k, t0: t, t1: t, live: 1, L: [], tm: 0 })); a.t1 = t; a.live = 1; a.tm += 1 / 60; a.L.push([t, q.t]); a.x = Math.hypot(q.x - P.x, q.z - P.z); a.belt = q.j.d1 != null && q.j.hit !== 0 && !!q.j.hit; }
+      for (const [j, a] of W) if (j.d1 != null && j.hit) a.belt = 1; // цепь с шипами: наехал, это не ложная
       if (AR.threats.length) shown++;
       for (const [j, a] of W) if (!now.has(j) && a.live) { a.live = 0; a.why = P.wr ? 'разбит' : P.sh > 0 ? 'щит' : P.ghost > 0 ? 'фантом' : !AR.shots.includes(j) && a.k < 3 ? 'снаряда нет' : 'передумал'; a.at = a.L.at(-1)[1]; }
       if (i % 200 == 0) await w(0);
     }
     Object.assign(hk, O); AR.wn.step = st0;
-    const A = [...W.values()].filter(a => !a.live), ok = A.filter(a => a.hit), no = A.filter(a => !a.hit && !/разбит|щит|фантом/.test(a.why)), H = hits, miss = H.filter(h => !h.a || h.lead < 0.12);
+    const A = [...W.values()].filter(a => !a.live), ok = A.filter(a => a.hit), no = A.filter(a => !a.hit && !/разбит|щит|фантом/.test(a.why) && !a.belt), H = hits, miss = H.filter(h => !h.a || h.lead < 0.12);
     for (const a of ok) for (const [q, p] of a.L) if (Math.abs(a.hit - q - 0.5) < 0.05) err.push(Math.abs(p - (a.hit - q)));
     const by = L => Object.entries(L.reduce((o, a) => ((o[a.k] = (o[a.k] || 0) + 1), o), {})).map(([k, n]) => k + ':' + n).join(' ');
     say(`уровень ${lv}: ударов ${H.length} (${by(H)}), предупреждений ${A.length}, из них попало ${ok.length}, ложных ${no.length} (${by(no)}), горело ${Math.round((shown / S / 60) * 100)}% времени`);
