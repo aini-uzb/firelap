@@ -280,6 +280,12 @@ export function decide(c, cars, o) {
     if (b[7] && !b[7].tr && b[0] > 6 && b[0] < lg && b[3] > v - 7) ((lg = b[0]), (lead = b));
   }
   if (lead && v > 26 && o.clear > 1.3) n = cand(n, 'tow', clamp(lead[1], -lim, lim), 0, 0.1 * (ch.tow || 1) * (l > 0 ? 1 : 0.3), 0.35, lead[7]);
+  // Старый Шрам держит въезд на короткий путь: встаёт перед тем, кто едет следом
+  if (ch.gate && T.dia && back && bg > -60)
+    for (const D of T.dia) {
+      const g = wr(D.s0 - c.s);
+      if (g > 12 && g < 50 + v * 2.2) n = cand(n, 'gate', clamp(D.d0 * 0.92, -lim, lim), 0, 0.5, 0.8, back);
+    }
   // нырок внутрь на торможении
   if (ch.dive && lead && lg < 22 && o.brake) n = cand(n, 'dive', Math.sign(o.bendK) * lim * 0.92, 0, 0.3, 0.6, lead[7]);
 
@@ -318,7 +324,7 @@ export function decide(c, cars, o) {
       const b = OB[j],
         g = b[0],
         rel = v - b[3],
-        w = b[4] + 0.3,
+        w = b[4] + (ch.calm && b[7] && !b[7].tr ? 0.95 : 0.3), // Железный Лось чужие стычки обходит далеко
         near = Math.abs(g) < b[5] + 0.7;
       if (near) {
         // рядом стоит машина: сквозь неё не перестроиться
@@ -366,7 +372,7 @@ export function decide(c, cars, o) {
   const a = CA[w1],
     same = a.kind == tac.kind && Math.abs(a.w - tac.w) < 0.6 && a.rel == tac.rel,
     danger = cur > 0.9 && b1 < cur - 0.5;
-  if (!same && (danger || (now > tac.till && b1 < cur - (cur < 1e8 ? 0.045 : 0)))) {
+  if (!same && (danger || (now > tac.till && b1 < cur - (cur < 1e8 ? (ch.calm ? 0.11 : 0.045) : 0)))) {
     if (tac.kind == 'guard') c.dfN = now + 3.5;
     tac.b = tac.kind + ' ' + cur.toFixed(2);
     tac.kind = a.kind;
@@ -374,7 +380,7 @@ export function decide(c, cars, o) {
     tac.rel = a.rel;
     tac.x = a.x;
     tac.t = now;
-    tac.till = now + Math.max(0.35, a.keep);
+    tac.till = now + Math.max(ch.calm ? 0.8 : 0.35, a.keep);
     tac.why = danger ? 'угроза' : a.kind == 'line' ? 'свободно' : 'быстрее на ' + (cur - b1).toFixed(2) + ' с';
     tac.a = a.kind + ' ' + b1.toFixed(2);
     tac.n = (tac.n || 0) + 1;

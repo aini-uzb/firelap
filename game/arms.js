@@ -1028,6 +1028,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           return next();
         }
       } else if (k == 4 || k == 10 || k == 14) {
+        // Старый Шрам бережёт ловушку для въезда на короткий путь
+        if (c.soul?.gate && T_.dia?.length && A.length < 3) {
+          const D = T_.dia.some(D => Math.abs(D.s0 - c.s) < 34);
+          if (!D) continue;
+          this.fire(c, 1, null, j);
+          return next();
+        }
         if (tail && this.R() < 0.45 + 0.5 * iq + (tail.me ? 0.15 : 0)) {
           this.fire(c, 1, null, j);
           return next();

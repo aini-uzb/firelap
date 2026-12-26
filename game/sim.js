@@ -1747,6 +1747,8 @@ export class Rival {
         this.nosT = 0;
       }
       if (this.hw_ > 0) cap *= 0.9;
+      // Белый Акула входит чуть тише, зато на выходе держит полный газ и дорогу шире
+      if (ch.exit) cap *= A.V[l][(i + 10) % T.N] < A.V[l][i] - 0.5 ? 0.972 : 1.02;
       if (this.rush > 0) {
         this.rush -= dt;
         cap *= 1.06;
@@ -1849,7 +1851,7 @@ export class Rival {
         q.clear = this.clr;
         q.guard = this.hunt ? 0 : (this.block || 0) * (ch.guard || 1);
         q.bendK = T.k[(i + 20) % T.N];
-        q.brake = this.clr < 1.1 && Math.abs(q.bendK) > 0.004;
+        q.brake = (this.clr < 1.1 && Math.abs(q.bendK) > 0.004) || (ch.dive && Math.abs(q.bendK) > 0.0026); // Стальной Клык ныряет внутрь в любом повороте
         q.loot = this.hunt || this.air > 0.05 || turn < 200 ? null : this.loot;
         decide(this, cars, q);
       }
@@ -2068,8 +2070,8 @@ export class Rival {
     } else if (!this.hunt && l > 0) {
       const has = this.fair ? this.nf : T.free || this.cg > 0 || ace ? (T.free ? (this.cg ??= 1) * 0.5 : this.nosC < 0 || this.cg > 0 ? 0.5 : 0) : 0,
         // копит: с полным баком жмёт на любой прямой, с последним баллоном ждёт прямую подлиннее
-        need = (has > 0.7 ? 1.25 : 1.7) + (l < 2 ? 0.7 : 0) + (ch.save && has < 0.9 ? 1.3 : 0) - (ch.exit ? 0.3 : 0) - (pg > 8 && pg < 90 ? 0.25 : 0),
-        out = Math.min(A_(T).V[l][i], A_(T).V[l][(i + 4) % T.N]) * grip > this.v + 2.5; // вершина позади, шины свободны
+        need = (has > 0.7 ? 1.25 : 1.7) + (l < 2 ? 0.7 : 0) + (ch.save ? (has < 0.9 ? 2.4 : 0.6) : 0) - (ch.exit ? 0.4 : 0) - (pg > 8 && pg < 90 ? 0.25 : 0),
+        out = Math.min(A_(T).V[l][i], A_(T).V[l][(i + 4) % T.N]) * grip > this.v + (ch.exit ? 0.8 : 2.5); // вершина позади, шины свободны
       if (has >= (this.fair ? 0.16 : 0.45) && go > (l > 1 ? 0.7 : 3) && !air && this.v > 6 && !(this.hold_ > 0) && !(this.emp > 0) && this.clr > need && out && !(this.tac?.gap < 5)) {
         this.n2 = l > 1 && (this.clr > 1.6 || has > 0.7) && (this.fair ? this.nf > 0.3 : this.R() < (l > 2 ? 0.9 : 0.7));
         this.nosT = this.fair ? 1 : 1.7 + this.R() * 0.9;
@@ -2119,7 +2121,7 @@ export class Rival {
     if (b && this.R() < bs) {
       this.ram = 0.7;
       this.foe = b;
-      this.cool = 6 - 1.2 * l;
+      this.cool = (6 - 1.2 * l) / (ch.ram > 1 ? 2.2 : 1);
     }
   }
   // очередь в узкий проезд: раньше въезжает тот, кто раньше доедет, при равенстве тот, чей номер меньше. Второй сбрасывает ход
