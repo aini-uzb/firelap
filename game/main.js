@@ -10,10 +10,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U, fx, Post, LITE, LOW, RICH as REAL, SHD, shadowRT } from './gfx.js';
 import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
-import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
+import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
-import { LANDN } from './lands.js';
-import { trackOf } from './tracks.js';
+import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
+import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
+import { LANDN, LANDS } from './lands.js';
+import { TRACKS, trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
@@ -113,6 +115,7 @@ const DEFS = {
   vm: 0.8,
   vc: 1, // громкость диктора
   vq: 1, // и включён ли он
+  fair: 0, // соперники: 0 аркадная погоня, 1 честный темп (те же мотор, бак и шины, что у тебя)
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -157,12 +160,13 @@ if (!store.get('v10', 0)) {
   store.set('v10', 1);
 }
 {
-  const q = /check.*[?&]map=(\d)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
+  const q = /check.*[?&]map=(\d+)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
   if (q && !sessionStorage.getItem('pk_go')) OPT.map = +q[1];
 }
-if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
+if (!(OPT.map == 0 || LANDN[OPT.map])) OPT.map = 0;
 const CITY = OPT.map == 0,
   LAND = LANDN[OPT.map], // имя открытой карты из lands.js
+  KIN = LAND && LANDS[LAND].kin, // чьи у неё деревья и поверхности: у короткого кольца и новой карты взяты у готовой
   KB = CITY ? 'bestG' : LAND == 'les' ? 'best3' : 'best_' + LAND, // best2 и ghost2 остались от прежней короткой лесной трассы
   KG = CITY ? 'ghostG' : LAND == 'les' ? 'ghost3' : 'ghost_' + LAND;
 if (!store.get('v12', 0)) {
@@ -517,7 +521,7 @@ async function boot() {
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
-  const TREES = LAND && LAND != 'les' ? '_' + LAND : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
+  const TREES = KIN && KIN != 'les' ? '_' + KIN : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
   const L = {
     grass: ['grass.jpg'],
     gravel: ['gravel.jpg'],
@@ -545,8 +549,8 @@ async function boot() {
     bark_oak: ['bark_oak.jpg'],
     bark_birch: ['bark_birch.jpg'],
     bark_pine: ['bark_pine.jpg'],
-    ...(LAND == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
-    ...(LAND == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
+    ...(KIN == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
+    ...(KIN == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
   };
   {
     const c = CARS.find(c => c.id == OPT.main) || CARS[OPT.car];
@@ -558,7 +562,7 @@ async function boot() {
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : LAND, 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : (LANDS[LAND].set ?? KIN), 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
@@ -1869,6 +1873,7 @@ function grid() {
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
           c.held = lv > 0 && /race|elim|duel/.test(M.id) ? (lv < 2 ? 3 : i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          if (c.fair) c.held = c.band = 0;
           c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);
@@ -1898,7 +1903,10 @@ function grid() {
   if (CUR?.net && CUR.tr) PL.flowOn(CUR.tr, () => NET.since()); // в комнате поток у всех один и тот же
   P.fin = null;
   P.name = 'Ты';
-  P.place(-(8.2 + 9 * (n && !riv[0].hunt ? n : 0) + 2.55), n == 1 ? -2.5 : n ? -2.5 : 0);
+  // сразу за последним соперником: их может быть меньше семи (настройка «Соперники»)
+  const slot = riv.length && !riv[0].hunt ? riv.length : 0;
+  P.dnf = 0;
+  P.place(-(8.2 + 9 * slot + 2.55), slot ? (slot % 2 ? -2.5 : 2.5) : n ? -2.5 : 0);
   if (CUR?.net) {
     P.place(...slotAt(NET.order()));
     P.nt = 0;
@@ -2032,13 +2040,15 @@ function rivalTune(c, lv, i) {
   const k = CARS[RV[c.vi]?.[0]],
     r = () => c.R(),
     love = [(r() * 10) | 0, (r() * 10) | 0, (r() * 10) | 0]; // во что вкладывался этот гонщик
+  // «Честный темп» (OPT.fair): те же улучшения и детали, что у тебя, без прибавок скорости, догоняния и ожидания. Уровни отличаются только решениями
+  c.fair = OPT.fair && !CUR && !c.hunt ? 1 : 0;
   c.up = {};
-  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
+  UPS.filter(x => x[0] != 'g').forEach((x, j) => (c.up[x[0]] = c.fair ? upOf(x[0]) : lv > 1 || (c.hunt && lv) ? UPM : lv ? Math.min(UPM, 2 + ((r() * 3) | 0) + (love.includes(j) ? 3 : 0)) : Math.min(3, ((r() * 2) | 0) + (love[0] == j ? 2 : 0))));
   // у каждой машины свой характер, но класс у всех один: на три четверти соперник такой же быстрый, как машина игрока. Иначе на Civic против Veyron шансов бы не было
   const mine = CARS[OPT.car].ph,
     ph = CUR?.net || !k?.ph?.power ? NETPH : { ...k.ph };
   if (ph !== NETPH && mine?.power) for (const q of ['power', 'drag', 'finK', 'accK', 'gripK', 'turnK', 'aero']) ph[q] = (ph[q] || 1) + ((mine[q] || 1) - (ph[q] || 1)) * 0.75;
-  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', lv > 1 ? FULL : lv ? HALF : null));
+  const R = (c.rd = ride(q => c.up[q], () => 0, ph, k?.id || '', c.fair ? (UI2 ? fxNow(CARS[OPT.car], UI2.styleOf(CARS[OPT.car])) : null) : lv > 1 ? FULL : lv ? HALF : null));
   c.finK = R.finK;
   c.accK = R.accK;
   c.pw = R.power;
@@ -2048,9 +2058,13 @@ function rivalTune(c, lv, i) {
   c.nosP = R.nosP;
   c.nosK = R.nosK;
   // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
-  c.edge = c.hunt ? HUNT.edge[lv] : edgeOf(lv);
-  c.leg = c.hunt || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
+  c.edge = c.hunt ? HUNT.edge[lv] : c.fair ? 1 : edgeOf(lv);
+  c.leg = c.hunt || c.fair || CUR?.net || lv < 3 ? 0 : CUR ? 0.5 : 1;
   c.cutP = [0.3, 0.42, 0.65, 1][lv] ?? 0.4;
+  c.lv = lv;
+  c.soul = CF('boss') ? soulOf(CF('boss')) : null; // характер босса: brain.js
+  if (c.soul?.cut) c.cutP = 1;
+  if (c.fair) c.skill *= WIT.bend[lv] / [0.86, 0.93, 0.985, 1.02][lv];
   c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
@@ -2080,7 +2094,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: [0, 1, 2, 3], laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: TRACKS.filter(t => t.net !== 0).map(t => t.id), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2191,9 +2205,19 @@ const NET = new Net({
     grid();
     mode('grid');
   },
-  armed(f, k, b, z) {
+  armed(f, k, b, z, n) {
     const c = f.car;
-    if (c && AR && st == 'race') AR.remote(c, k, b, z);
+    if (c && AR && st == 'race') AR.remote(c, k, b, z, n);
+  },
+  // весть о встрече: снаряд ka, преграда kb, сколько потеряли. Вторая такая же ничего не меняет
+  met(f, e) {
+    if (AR && st == 'race') AR.told(...e);
+  },
+  // снаряды из этой машины больше не видят цели (1) или съедены (2); 3: друг закрылся дымом на столько секунд
+  lost(f, how, L) {
+    if (!AR || st != 'race') return;
+    if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
+    else AR.lose(L, how);
   },
   said(f, i) {
     feed(NET.name(f) + ': ' + SAY[i], 't');
@@ -2205,15 +2229,17 @@ const NET = new Net({
   edited(f, k, v) {
     nsetTo(k, v, NET.name(f));
   },
-  kicked(vx, vz, big, f, kk, dm = 1) {
-    if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
-    if (big > 1) {
-      const l = Math.hypot(vx, vz) || 1;
+  kicked(vx, vz, big, f, kk, dm = 1, key = '') {
+    if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && big < 2 && !kk)) return; // удар кузовом щит не пускает, снаряд он отобьёт в armMe
+    if (key && (AR?.spent(key) || (P.hopT > 0 && P.alt > 0.55))) return; // у нас этот снаряд уже погашен или прошёл под прыжком
+    if (big > 1 || kk) {
+      const l = Math.hypot(vx, vz) || 1,
+        k = big == 2 ? 0 : big > 2 ? 2 : 1; // ядро, комета и дракон снимают столько же, сколько в обычной гонке
       // стрелок это машина друга: приборы показывают, с какой стороны прилетело
-      return armMe(big == 2 ? 0 : 2, { name: NET.name(f), net: 1, x: f.car?.x, z: f.car?.z }, vx / l, vz / l, dm, kk ?? (big == 2 ? 0 : 2));
+      return armMe(k, f.car || { name: NET.name(f) }, vx / l, vz / l, dm, kk || k);
     }
     P.dmg = 1;
-    crashMe(vx, vz, big, NET.name(f), kk > 10 ? kk : undefined);
+    crashMe(vx, vz, big, NET.name(f));
   },
   gone(f) {
     const c = f.car;
@@ -2442,12 +2468,15 @@ function guide() {
     c = gl_.geometry.attributes.c,
     s0 = Math.ceil((P.s + 7) / 2.4) * 2.4,
     G_ = guide.f || (guide.f = {}),
-    v = Math.max(P.speed, 24);
+    v = Math.max(P.speed, 24),
+    c2 = lane(trk, P.s, P.d);
   for (let i = 0; i < n; i++) {
     const s = s0 + i * 2.4,
       f = frame(trk, s, G_),
       a = (s - P.s - 7) / (n * 2.4),
-      d = lerp(clamp(P.d, -HF + 1, HF - 1), trk.line[f.i] * 0.62, sstep(0, 0.55, a)),
+      F2 = c2 && forkAt(trk, s), // по второй дороге развилки
+      m2 = F2 ? midAt(trk, F2, s) : 0,
+      d = m2 + lerp(clamp(P.d - c2, -HF + 1, HF - 1), (F2 ? F2.line : trk.line)[f.i] * 0.62, sstep(0, 0.55, a)),
       w = 0.72,
       r = v / V[f.i],
       fa = Math.min(1, a * 9) * Math.min(1, (1 - a) * 3) * (r > 0.93 ? 1 : 0.72);
@@ -2578,11 +2607,11 @@ function beacon() {
   const d = Math.hypot(q.x - P.x, q.z - P.z);
   bcn.children[0].scale.set(1, Math.min(3, 0.5 + d / 140), 1);
 }
-// стрелка поворота с расстоянием и короткий путь
+// подсказка дороги: слишком быстро для поворота, короткий путь, прыжок, дорога к отметке, занос. Обычные повороты видно на карте.
+// Показывает её hud.js, и только когда середина сверху свободна
 let cueK = '';
 function turnCue() {
-  const e = $('turn');
-  if (!e) return;
+  if (!HU) return;
   const on = st == 'race' && !P.wr && trk.free && !/stunt|free|smash/.test(M.id);
   let t = '',
     c = '';
@@ -2616,9 +2645,8 @@ function turnCue() {
       t = (D.sg > 0 ? '↖ ' : '↗ ') + (D.roof ? 'По крыше' : 'Сквозь дом') + (dg > 10 ? ' ' + Math.round(dg / 10) * 10 + ' м' : '');
       c = 'rf';
     } else if (k && bd < 230 && k.k > 1 / 145 && P.off < 14 && P.alt < 2) {
-      t = (k.sg > 0 ? '←' : '→') + ' ' + Math.round(bd / 10) * 10 + ' м';
       if (P.speed > Math.sqrt(27 / k.k) && bd < 120) {
-        t = (k.sg > 0 ? '←' : '→') + ' ' + KY.show('hb') + ' и занос';
+        t = (k.sg > 0 ? '← ' : '') + 'Тормози' + (k.sg > 0 ? '' : ' →');
         c = 'hot';
       }
     }
@@ -2640,9 +2668,7 @@ function turnCue() {
   const key = t + c;
   if (key !== cueK) {
     cueK = key;
-    e.textContent = t;
-    e.className = c;
-    e.style.opacity = t ? 1 : 0;
+    HU.cue(t, c);
   }
 }
 // ---------- задания
@@ -2678,42 +2704,14 @@ function stat(k, v, max) {
     }
   }
 }
-let toastQ = [],
-  toastT = 0;
+// задание выполнено посреди заезда: одна строка сверху, ждёт, пока там не будет ничего важнее
 function toast(a, b) {
-  toastQ.push([a, b]);
-}
-function toasts(dt) {
-  const e = $('toast');
-  if (toastT > 0) {
-    if ((toastT -= dt) < 0.35) e.classList.remove('on');
-    return;
-  }
-  if (!toastQ.length) return;
-  const [a, b] = toastQ.shift();
-  e.replaceChildren(
-    Object.assign(document.createElement('b'), { textContent: a }),
-    Object.assign(document.createElement('span'), { textContent: b }),
-  );
-  e.classList.add('on');
-  toastT = 3.4;
+  HU?.say(a, b, 3, { p: 1, w: 30, c: 'gold' });
 }
 const TOLD = {}; // сколько раз уже рассказали про способность
+// мелкая строка справа под временем. Сколько их и какая важнее, решает hud.js
 function feed(t, c = '') {
-  const f = $('feed'),
-    // та же строка второй раз подряд не встаёт под первой, а держится дольше
-    old = t.nodeType ? null : [...f.children].find(q => q.textContent === t && q.className === c),
-    e = t.nodeType ? t : old || document.createElement('div');
-  if (!old) {
-    if (e !== t) {
-      e.textContent = t;
-      e.className = c;
-    }
-    f.append(e);
-    while (f.children.length > 3) f.firstChild.remove();
-  }
-  clearTimeout(e.off_);
-  e.off_ = setTimeout(() => e.remove(), e.ms || 2300);
+  HU?.note(t, c);
 }
 function cash(n) {
   RUN.cash += n;
@@ -2757,7 +2755,8 @@ function modeStep(dt) {
   RUN.top = Math.max(RUN.top, sp * 3.6);
   if (sp * 3.6 > (STAT.top || 0) + 2) stat('top', sp * 3.6, 1);
   // занос
-  if (!P.wr && P.air < 0.05 && sp > 13 && (P.slipR > 0.16 || P.slide > 0.2) && P.surf[1] < 2) {
+  if (!P.wr && P.air < 0.05 && sp > 13 && (P.slipR > 0.16 || P.slide > 0.2) && P.surf[1] < 2 && !(P.adv < 0.35)) {
+    // adv: доля хода вдоль трассы за последние полторы секунды, кружение на месте не занос
     RUN.dr += sp * dt;
     RUN.drift += sp * dt;
     RUN.drT = 0.35;
@@ -2839,17 +2838,24 @@ function modeStep(dt) {
     RUN.on2 = 0;
   }
   if (M.id == 'hunt') PO?.step(dt);
-  // стоять и пятиться в погоне нельзя: патруль рядом задерживает за три секунды. Иначе три звезды давали за езду на месте
+  // стоять и пятиться в погоне нельзя: патруль рядом задерживает. Иначе три звезды давали за езду на месте.
+  // Полным ходом счёт идёт, когда экипаж вплотную и ты стоишь; выбираешься от стены или патруль ещё далеко: втрое медленнее
   if (M.id == 'hunt' && !P.wr) {
-    const c = P.speed < 8 && tRace > 4 && riv.find(c => !c.wr && Math.hypot(c.x - P.x, c.z - P.z) < 18);
-    RUN.bust = c ? (RUN.bust || 0) + dt : Math.max(0, (RUN.bust || 0) - dt * 2);
+    let c = null,
+      near = 18;
+    if (P.speed < 8 && tRace > 4)
+      for (const q of riv) {
+        const r = Math.hypot(q.x - P.x, q.z - P.z);
+        if (!q.wr && r < near && !(Math.abs(q.y - P.y) > 3)) ((near = r), (c = q));
+      }
+    RUN.bust = c ? (RUN.bust || 0) + dt * (near < 8 ? 1 : 0.6) * (P.speed < 3 ? 1 : 0.55) : Math.max(0, (RUN.bust || 0) - dt * 2);
     if (RUN.bust > 0.8 && !(RUN.bw > U.time.value)) {
       RUN.bw = U.time.value + 2.4;
       msg('Тебя берут!', 'Жми газ', 1.4);
     }
     if (RUN.bust > HUNT.bust[CF('lvl') | 0]) {
       RUN.bust = 0;
-      crashMe(0, 0, 1, c.name);
+      crashMe(0, 0, 1, c.name, undefined, ['Задержан', c.name, 'Стоял рядом с патрулём']);
     }
   }
   if (M.id == 'stunt' || M.id == 'smash') P.nos = Math.min(1, P.nos + dt * 0.035);
@@ -2893,7 +2899,7 @@ function modeStep(dt) {
       const w = L.sort((a, b) => a.dist - b.dist)[0];
       if (w === P) {
         RUN.place = L.length;
-        crashMe(0, 0, 1);
+        crashMe(0, 0, 1, null, undefined, ['Ты выбыл', 'Последнее место', '']);
         return endMode();
       }
       w.out = 1;
@@ -2917,13 +2923,17 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
-      if (c.rj || c.stk > 1.6 || g < -(hu ? 130 : 70) || g > (hu ? 260 : 330)) {
-        c.rj = c.stk = 0;
+      // ушёл по другой дороге развилки и отстал: подмога выедет на твою
+      c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
+      // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
+        c.rj = c.stk = c.oth = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
-          at = P.dist + (hu ? (fw ? 170 + P.speed : -40 - (c.vi % 4) * 8) : 90 + Math.random() * 130 + c.vi * 14),
+          ah = fw ? PO.ahead() : 0, // впереди некуда поставить незаметно: приходит сзади
+          at = ah || P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
-        c.place(at, trk.line[i]);
-        c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
+        put(c, at, beside(trk, P, at), trk.line[i]);
+        c.v = hu ? (ah ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
         if (hu) appear(c);
       }
@@ -3053,7 +3063,7 @@ function mode(m, again) {
   }
 }
 // витрина: машина одна на солнечном участке
-const SHOW = CITY ? 7187.8 : { les: 404, sea: 330, red: 330 }[LAND];
+const SHOW = CITY ? 7187.8 : (LANDS[LAND].show ?? { les: 404, sea: 330, red: 330 }[KIN]);
 function toMenu() {
   st = 'menu';
   TUT?.hide();
@@ -3068,19 +3078,9 @@ function toMenu() {
   P.steer = 0.34;
   mode('menu');
 }
-let msgT = 0;
+// главная строка сверху посередине. Порядок и важность: RANK в hud.js
 function msg(a, b, t = 2.2) {
-  const e = $('msg');
-  e.textContent = a;
-  if (b) {
-    const s = document.createElement('small');
-    s.textContent = b;
-    e.append(s);
-  }
-  e.style.opacity = 1;
-  // толчок сообщения: раньше его заводили снятием класса и вопросом о ширине, а это лишняя раскладка всех приборов посреди кадра
-  if (!calm) e.animate([{ transform: 'translate(-50%, -14px)' }, { transform: 'translateX(-50%)' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-  msgT = t;
+  HU?.say(a, b, t);
 }
 const key = {},
   I = { st: 0, th: 0, br: 0, hb: 0, hold: false };
@@ -3233,7 +3233,7 @@ function unstick(dt) {
   }
   if (stuT > 2.2 && !stuH) {
     stuH = 1;
-    msg('Застрял?', touch || !KY.keys('reset').length ? 'Сейчас вернём на трассу' : KY.show('reset') + ' вернёт на трассу', 1.6);
+    msg('Застрял?', 'Сейчас вернём на трассу', 1.6);
   }
   if (stuT > 4.2) {
     stuT = stuH = 0;
@@ -3243,10 +3243,11 @@ function unstick(dt) {
 function reset() {
   const s = P.dist,
     f = frame(trk, s),
-    o = clamp(P.d, -3, 3);
-  P.place(s, o);
-  P.gear = 2;
-  const v0 = 12;
+    o = clamp(P.d, -3, 3),
+    v0 = Math.min(12, Math.hypot(P.vx, P.vz) * 0.7); // возврат не разгоняет: быстрее, чем ехал, не станешь
+  put(P, s, P.d, o);
+  P.gear = v0 > 9 ? 2 : 1;
+  if (riv.some(c => !c.wr && !c.out && Math.hypot(c.x - P.x, c.z - P.z) < 5)) P.ghost = Math.max(P.ghost || 0, 0.8);
   P.vx = Math.sin(P.yaw) * v0;
   P.vz = Math.cos(P.yaw) * v0;
   P.om.fill(v0 / 0.362);
@@ -4071,15 +4072,15 @@ function impact(e) {
   const dead = hurt(rv, (me ? 0.009 : 0.018) / Math.sqrt(P.ram || 1));
   c.dmg = Math.min(1.2, c.dmg + Math.max(0, rv - 4) * 0.02);
   const out = c.isNet
-    ? (e.top || (me && ((P.nosOn && rv > 6) || (e.rear && rv > 11) || rv > 17))) && !(c.kt > U.time.value)
+    ? (e.top || (me && ((P.nosOn && rv > 6) || (e.rear && rv > 11) || rv > 17))) && !(c.kt > U.time.value) && !(c.sh > 0) && !(c.ghost > 0)
     : e.top || (me && ((P.nosOn && rv > 4.2) || (e.rear && rv > 7 / (P.ram || 1)) || rv > 15 / (P.ram || 1)));
   if (out) {
     const s = Math.sign(-nx * c.f.tz + nz * c.f.tx) || 1,
       big = e.top || (P.nosOn && rv > 8) || rv > 15;
     if (c.isNet) {
       c.kt = U.time.value + 4;
-      c.mh = [U.time.value, 1];
-      NET.kick(c.net, -nx * (4 + rv * 0.35), -nz * (4 + rv * 0.35), big);
+      c.mh = [U.time.value, null];
+      NET.kick(c.net, -nx * (4 + rv * 0.35), -nz * (4 + rv * 0.35), big, 0);
       P.nos = Math.min(1, P.nos + 0.25);
       msg(e.top ? 'Приземлился на голову!' : 'Выбил!', c.name + ' разбит, нитро +25%', 2);
       return;
@@ -4103,23 +4104,21 @@ function impact(e) {
     if (big && killCam(c, e.top ? 'Прыжок на крышу' : 'Таран кузовом', 'нитро +30%')) return;
     slow = big ? 1 : 0.75;
     slowK = 0.36;
-    msg(e.top ? 'Приземлился на голову!' : 'Выбил!', c.name + ' разбит, нитро +30%', 2);
+    if (e.top) msg('Приземлился на голову!', c.name + ' разбит', 1.8); // простой таран и так виден в строке справа
   } else if (c.hunt && !(me && e.rear) && !P.nosOn) {
     if (!(c.bite > U.time.value)) {
       c.bite = U.time.value + 0.9;
       const wk = P.dmg >= 0.9;
       P.dmg = Math.min(1, P.dmg + (HUNT.bite[CF('lvl')] + rv * 0.005) * (P.sh > 0 ? 0.2 : 1) * (P.tough || 1));
-      P.vx += nx * (2 + rv * 0.2);
-      P.vz += nz * (2 + rv * 0.2);
-      // удар в заднее крыло разворачивает
-      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -1.5, 1.5);
+      shove(P, c, nx, nz, rv, 2 + rv * 0.2, 0.35);
+      // удар в заднее крыло разворачивает: чем быстрее сошлись, тем сильнее
+      const q = Math.min(1.5, rv * 0.17);
+      if (c.ord?.ram) P.r += clamp(((z - P.z) * nx - (x - P.x) * nz) * 0.75, -q, q);
       shake = Math.min(1, shake + 0.35);
       if (P.dmg >= 1 || wk) crashMe(0, 0, 1, c.name);
     }
   } else if (!c.isNet && !me && e.his > 9 && rv > 9 && !e.rear) {
-    const v = e.his;
-    P.vx += nx * v * 0.25;
-    P.vz += nz * v * 0.25;
+    shove(P, c, nx, nz, rv, e.his * 0.25);
     if (dead) crashMe(0, 0, rv > 24, c.name);
   } else if (dead) crashMe(0, 0, P.nosOn);
 }
@@ -4163,8 +4162,15 @@ function tint3(c, C, k) {
   const w = c.wr;
   if (w) VX.death(w.p[0], w.p[1], w.p[2], w.v[0], w.v[2], C, k);
 }
-function crashMe(vx = 0, vz = 0, big = 0, who, k) {
+// who кто сбил, k чем (нет: кузовом). how своя надпись [заголовок, имя, строка]: задержали, выбыл. Без них: сам врезался
+function crashMe(vx = 0, vz = 0, big = 0, who, k, how) {
   if (P.wr || st != 'race') return;
+  // подбили, и тут же стена: сбил тот, кто попал
+  if (!who && !how && P.mh && U.time.value - P.mh[0] < 2) {
+    who = P.mh[1]?.name || 'Соперник';
+    k = P.mh[2];
+  }
+  P.mh = null;
   P.bigW = big;
   RUN.wrecks++;
   RUN.crashLap = 1;
@@ -4189,8 +4195,7 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k) {
   cc.wa = cc.yaw + 2.4;
   cc.ox = cc.oy = 0;
   valid = false;
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   snd.die();
   VO?.dead(who || k != null);
   const cop = who && M.id == 'hunt';
@@ -4204,15 +4209,16 @@ function crashMe(vx = 0, vz = 0, big = 0, who, k) {
   const w = k != null && ARMS[k];
   // кто сбил: машина соперника или друга по имени; шипы и автобус машиной не считаются
   const foe = who ? riv.find(c => c.name === who) || null : null;
-  if (foe) HU?.kill(foe, P, w ? k : null);
+  P.kb = foe?.net ? [foe.net.p, w ? k : -1] : 0; // друзьям в комнате: кто и чем меня сбил
+  if (foe && !how) HU?.kill(foe, P, w ? k : null);
   D.style.setProperty('--wc', P.fxc); // взрыв и края цвета оружия, надпись всегда красная
   HU?.card(
     D,
     who ? '#ff2b3d' : '#ff9a1f',
-    foe ? 'Тебя сбил' : who ? 'Ты разбит' : big ? 'Взрыв' : 'Авария',
-    who ? who[0].toUpperCase() + who.slice(1) : 'Сам врезался',
+    how ? how[0] : foe ? 'Тебя сбил' : who ? 'Ты разбит' : big ? 'Взрыв' : 'Авария',
+    how ? how[1] : who ? who[0].toUpperCase() + who.slice(1) : 'Сам врезался',
     w ? k : null,
-    (w ? w.n : who ? 'Удар кузовом' : 'Возвращаем на дорогу') + (M.id == 'hunt' ? ', попыток осталось ' + Math.max(0, RUN.lives - 1) : ''),
+    (how ? how[2] : w ? w.n : who ? (who == 'Шипы' ? 'Колёса пробиты' : 'Удар кузовом') : 'Возвращаем на дорогу') + (M.id == 'hunt' ? ', попыток осталось ' + Math.max(0, RUN.lives - 1) : ''),
     foe,
     P,
   );
@@ -4221,14 +4227,14 @@ function respawn() {
   if (M.id == 'hunt') {
     if (--RUN.lives <= 0) return endMode();
   }
-  const i = Math.floor(P.s / trk.ds) % trk.N;
+  const i = ((Math.floor(P.dist / trk.ds) % trk.N) + trk.N) % trk.N; // место возврата, а не место, куда укатился кузов
   P.wr = null;
   P.dmg = 0;
   P.emp = 0;
   P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
-  P.place(P.dist, clamp(trk.line[i], -4, 4));
+  put(P, P.dist, P.d, clamp(trk.line[i], -4, 4));
   P.nos = nos;
   const v0 = trk.v[i] * 0.5;
   P.gear = v0 > 28 ? 3 : 2;
@@ -4251,6 +4257,12 @@ function appear(c, d = 0) {
     VX.born(c, [dc.r, dc.g, dc.b]);
     if (c === P) snd.back();
   }
+}
+// сколько секунд ему ещё ехать до черты: у самой черты по нынешней скорости, издалека по средней за заезд
+function etaOf(c) {
+  const left = Math.max(0, LAPS() * trk.L - c.dist),
+    v = left < 700 && !c.wr ? c.v ?? c.speed : (c.dist + 10) / Math.max(tRace, 1);
+  return left / clamp(v || 0, 30, 95) + (c.wr ? Math.max(0, 4 - c.wrT) : 0);
 }
 function ranking() {
   return [P, ...riv.filter(c => !c.out)].sort((a, b) => (a.fin ?? 1e9) - (b.fin ?? 1e9) || b.dist - a.dist);
@@ -4283,8 +4295,8 @@ const ARH = {
   shatter: (x, y, z, k) => VX.shatter(x, y, z, k),
   gust(w) {
     // 70 мс вал прижат к кузову, потом бьёт. Машины города отбрасывает, когда до них дошёл фронт
-    w.t = -WAVE0;
-    VX.later(WAVE0 + 0.07, () => !w.c.wr && blast(w.c.x, yOf(w.c), w.c.z, 16, 0.95, { ch: 1, me: w.c === P, sw: 1 }));
+    w.t = Math.min(w.t, -WAVE0);
+    VX.later(0.07 - w.t, () => !w.c.wr && blast(w.c.x, yOf(w.c), w.c.z, 16, 0.95, { ch: 1, me: w.c === P, sw: 1 }));
   },
   civAt: (x, z, r, y) => PL.at(x, z, r, y),
   belts: () => PO?.belts, // цепи с шипами тоже попадают в предупреждение
@@ -4298,12 +4310,12 @@ const ARH = {
       if (!c.fT && Math.random() < 0.6) c.bm = 0.35 + Math.random() * 0.6;
     }
   },
-  // снаряд попал в машину города
-  civ(p) {
-    if (p.k == 1) SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
-    const c = PL.at(p.x, p.z, 0.7, p.y);
-    if (!c || p.cv?.has(c)) return false;
-    (p.cv || (p.cv = new Set())).add(c);
+  // ядро по пути сбивает вещи у дороги
+  poke(p) {
+    SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
+  },
+  // снаряд попал в машину города c. Кого он задел, решает arms.js (fly1, meet)
+  civ(p, c) {
     const nx = Math.sin(p.h),
       nz = Math.cos(p.h),
       y = (c.y || 0) + 0.6,
@@ -4323,7 +4335,6 @@ const ARH = {
       stat('tram', 1);
       feed('Машина отлетела', 't');
     }
-    return p.k == 0;
   },
   cars: () => [P, ...riv],
   y: c => yOf(c),
@@ -4380,6 +4391,7 @@ const ARH = {
     JT.kick(c, 8, hx / hl, hz / hl);
     if (c === P) {
       if (st != 'race') return;
+      P.mh = [U.time.value, z.c, 8];
       P.dmg = Math.min(1, P.dmg + DG[8] * (P.tough || 1));
       P.va = Math.max(P.va, 4);
       P.alt = Math.max(P.alt, 0.05);
@@ -4404,6 +4416,7 @@ const ARH = {
     if (c.dmg >= 1) {
       wreckCar(c, 5.4, [3, 2, 4], 1, 8);
       if (mine) killOf(c, 8);
+      else if (z.c) HU?.kill(z.c, c, 8);
     } else if (mine) feed(c.name + ' в воронке', 't');
     if (mine) hitMark(c, c.dmg >= 1, 8);
   },
@@ -4518,20 +4531,43 @@ const ARH = {
   },
   sent(c, k, back, z) {
     if (c === P && TUT?.on) TG.shot = { k, b: back };
-    if (c === P && CUR?.net) NET.arm(k, back, z);
+    if (c === P && CUR?.net) return NET.arm(k, back, z);
+  },
+  // комната: чья машина, номер гонщика (0 хозяин) и обратно, весть о встрече снарядов
+  room: () => !!CUR?.net,
+  peer: c => (c === P ? NET.me()?.peer : c.net?.p) || '',
+  who: c => (!CUR?.net || !c ? -1 : c === P ? NET.order() : c.net ? NET.orderOf(c.net) : -1),
+  whom: i => (i < 0 ? null : NET.order() == i ? P : NET.F.find(f => NET.orderOf(f) == i)?.car || null),
+  clash: e => NET.clash(e),
+  // снаряд погашен сеткой, волной или другим снарядом: вспышка в точке встречи, звон, короткая строчка. Ни денег, ни сбитых за это нет
+  stop(e) {
+    const { a, b } = e,
+      wall = b.tx != null,
+      wave = b.R != null,
+      d = Math.hypot(e.x - P.x, e.z - P.z);
+    VX.stop(e, wall ? 14 : wave ? 6 : (b.vk ?? (b.kd == 1 ? 15 : b.kd == 2 ? 4 : b.k)));
+    if (d < 170 && !e.land) snd.stop(wall ? 14 : wave ? 6 : 0, e);
+    if (!e.k) return;
+    const by = b.c === P ? (wall ? 'Сетка' : wave ? 'Волна' : '') : '';
+    if (by && a.kd != null && !e.land) {
+      if (wave) stat('blk', 1);
+      const n = a.kd == 1 ? 'дракона' : a.kd == 2 ? 'мину' : a.k == 1 ? 'таран' : a.k == 2 ? 'разряд' : 'ракету';
+      if (!(RUN.stT > U.time.value) || a.k == 1 || a.kd == 1) feed(by + (a.hp > 0 ? ' ослабила ' : ' погасила ') + n, 'g');
+      RUN.stT = U.time.value + 0.6; // залп роя: одна строчка на всех
+    } else if (!wall && !wave && !e.land && a.kd != null && (a.c === P || b.c === P)) {
+      const q = a.c === P ? b : a; // чужой снаряд
+      if (!(RUN.stT > U.time.value)) feed(q.hp > 0 ? 'Встречный выстрел ослабил снаряд' : 'Снаряд сбит встречным', 'g');
+      RUN.stT = U.time.value + 0.6;
+    }
   },
   block(c, k) {
     const d = Math.hypot(c.x - P.x, c.z - P.z);
     snd.block(k, c === P ? null : c);
     if (c === P) {
       shake = Math.min(1, shake + 0.25);
-      msg('Щит выдержал', ARMS[k].n + ' не прошёл', 1.1);
+      msg('Щит выдержал', ARMS[k].n + (/^(Таран|Разряд|Рой|Луч|Дракон|Щит)$/.test(ARMS[k].n) ? ' не прошёл' : ' не прошла'), 1.1);
       stat('blk', 1);
     } else if (d < 90) feed(c.name + ' закрылся щитом');
-  },
-  save(p) {
-    feed('Волна сбила ' + (p.k == 1 ? 'таран' : p.k == 2 ? 'разряд' : 'выстрел'), 'g');
-    stat('blk', 1);
   },
   mine(m) {
     const d = Math.hypot(m.x - P.x, m.z - P.z);
@@ -4567,10 +4603,12 @@ const ARH = {
       P.r += (Math.random() < 0.5 ? 1 : -1) * (0.9 + q);
       P.va = Math.max(P.va, 1.6);
       P.alt = Math.max(P.alt, 0.04);
-      P.dmg = Math.min(0.99, P.dmg + (0.14 + 0.12 * q) * (P.tough || 1));
+      P.mh = [U.time.value, by, 6];
+      P.dmg = Math.min(1, P.dmg + (0.14 + 0.12 * q) * (P.tough || 1));
       shake = 1;
       rumble(1, 0.8, 260);
-      HU?.hit(by, 6, 0.6, by.name);
+      if (P.dmg >= 1) crashMe(0, 0, 1, by?.name || 'Соперник', 6); // добивает и тебя: правило для всех одно
+      else HU?.hit(by, 6, 0.6, by.name);
       return;
     }
     if (c.isNet) return;
@@ -4594,6 +4632,7 @@ const ARH = {
       c.vz += nz * 13;
       wreckCar(c, 4.4, [(Math.random() < 0.5 ? 1 : -1) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4], 1, 6);
       if (mine) killOf(c, 6);
+      else if (by) HU?.kill(by, c, 6);
     }
     if (mine) hitMark(c, c.dmg >= 1, 6);
   },
@@ -4671,10 +4710,10 @@ const ARH = {
     if (c === P) return armMe(k, by, nx, nz, p.dm || 1, kk);
     JT.kick(c, kk, nx, nz);
     if (c.isNet) {
-      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1);
+      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1, p.ct ? AR.key(p) : ''); // ключ снаряда: если у друга он уже погашен, удара нет
       if (mine) {
         c.mh = [U.time.value, kk];
-        hitMark(c, k == 1, kk);
+        hitMark(c, (c.dmg || 0) + (DG[k] || 0) * (p.dm || 1) >= 1, kk);
       }
       return;
     }
@@ -4719,19 +4758,19 @@ const ARH = {
 // урон одного попадания, один для тебя и для соперников; дальше его уменьшает броня
 var DG = { 0: 0.21, 1: 0.84, 2: 0.08, 4: 0.7, 7: 0.13, 8: 0.6 };
 function killOf(c, k) {
+  if (st != 'race') return void HU?.kill(P, c, k ?? null); // после финиша ни денег, ни счёта
   snd.play('kill', 0.6, { j: 0.04, t: 0.05, to: snd.uib });
   if (!calm && camD(c.x, c.z) < 120) hs = 0.05;
-  HU?.kill(P, c, k ?? 1);
+  HU?.kill(P, c, k ?? null);
   RUN.kill++;
   stat('kill', 1);
   stat('rkill', RUN.kill, 1);
   cash(80);
   c.rj = 1;
   P.nos = Math.min(1, P.nos + 0.2);
-  if (!killCam(c, ARMS[k ?? 1].n, '+80 ₽', k ?? 1)) {
+  if (!killCam(c, k == null ? 'Таран кузовом' : ARMS[k].n, '+80 ₽', k)) {
     slow = 0.6;
     slowK = 0.45;
-    msg('Ты сбил', c.name + ', +80 ₽', 1.8);
   }
 }
 // замедленный показ: камера уходит к разбитой машине, твою в это время ведёт автопилот и её нельзя задеть
@@ -4777,8 +4816,7 @@ function killCam(c, by, pr, k) {
   cc.init = 3;
   cc.oc = 1;
   P.ghost = Math.max(P.ghost, 1.7);
-  msgT = 0;
-  $('msg').style.opacity = 0;
+  HU?.hush();
   HU?.card($('kcT'), '#2fe07f', 'Ты сбил', c.name, k, by + ', ' + pr, P, c);
   document.body.classList.add('kc');
   snd.sink(620, 1.2, 0.5, 0.8); // показ сбитого: мир глуше, взрыв и печать слышны
@@ -4939,6 +4977,7 @@ function camHit(nx, nz, k) {
 function armMe(k, by, nx, nz, dm = 1, kk = k) {
   if (P.wr || P.ghost > 0 || st != 'race') return;
   if (P.sh > 0) return AR.blockd(P, k, P.x - nx * 2, yOf(P) + 0.7, P.z - nz * 2);
+  P.mh = [U.time.value, by, kk];
   const nm = by?.name || 'Соперник',
     t = P.tough || 1,
     hv = k == 1 || k == 4; // таран и мина бьют тяжело, пуля и луч легко: по тряске сразу понятно, чем попали
@@ -4950,8 +4989,9 @@ function armMe(k, by, nx, nz, dm = 1, kk = k) {
   rumble(hv ? 1 : 0.5, hv ? 0.9 : 0.45, hv ? 300 : 130);
   if (k == 2 || k == 7) {
     P.emp = (k == 7 ? 1.5 : 2.1) * dm;
-    P.dmg = Math.min(0.99, P.dmg + DG[k] * t);
+    P.dmg = Math.min(1, P.dmg + DG[k] * t);
     P.nosOn = false;
+    if (P.dmg >= 1) return crashMe(nx * 3, nz * 3, 1, nm, kk);
     HU?.hit(k == 7 ? null : by, kk, k == 7 ? 0.6 : 0.5, nm);
     msg('Мотор заглох', nm + ', ' + ARMS[kk].n.toLowerCase(), 1.6);
   } else {
@@ -5083,28 +5123,36 @@ const PKH = {
   cast(c, k, b) {
     const me = c === P;
     let z = null;
-    if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
-    else if (k == 7) z = AR.storm(c, b);
-    else AR.use(c, k, b, null);
+    const ct = AR.cast(c, () => {
+      if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
+      else if (k == 7) z = AR.storm(c, b);
+      else AR.use(c, k, b, null);
+    });
     if (Math.hypot(c.x - P.x, c.z - P.z) < 170) snd.arm(k, 0.8, me ? null : c, b);
     castFx(c, k, b);
-    if (me && CUR?.net) NET.arm(k, b, z);
+    if (me) AR.say(ct, k, b, z);
   },
-  // всё, что летит в машину, теряет её из виду
-  jam(c) {
+  // обманка (348 TB): всё, что летит в машину, теряет её из виду, но само остаётся в воздухе. Пожиратель (R32), eat: летящие снаряды съедены,
+  // каждый один раз; те, что ещё в стволе, только теряют цель
+  jam(c, eat) {
     let n = 0;
+    const K = [];
     for (const p of [...AR.shots, ...AR.q]) {
-      if (p.tg !== c) continue;
-      n++;
-      p.tg = null;
-      p.fr = 0;
-      p.win = null;
-      if (p.x == null) continue;
-      p.l = Math.min(p.l, 0.7);
-      p.h += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
-      VX.pop(p.x, p.y, p.z, p.k, 1.1);
+      if (p.tg !== c || p.dead) continue;
+      const fly = p.x != null;
+      if (fly || !eat) n++;
+      if (fly) {
+        K.push(AR.key(p));
+        VX.pop(p.x, p.y, p.z, p.vk ?? p.k, 1.1);
+      }
+      AR.drop1(p, eat && fly ? 2 : 1);
     }
+    if (c === P && CUR?.net && K.some(k => k)) NET.lose(eat ? 2 : 1, K.filter(k => k));
     return n;
+  },
+  // дымовая завеса: друзья в комнате тоже теряют тебя из прицела
+  veil(c, t) {
+    if (c === P && CUR?.net) NET.lose(3, [t]);
   },
   threat: c => AR.shots.some(p => p.tg === c && Math.hypot(p.x - c.x, p.z - c.z) < 36),
   side: c => [P, ...riv].some(o => o !== c && !o.wr && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 4.6),
@@ -5271,6 +5319,14 @@ function step(dt) {
   if (st == 'grid') SC.warm(dt, cd, I.th);
   I.hold = !go;
   if (go) unstick(dt);
+  // остаток шага, показанный вперёд в прошлом кадре, снимаем
+  if (P.ex_) {
+    P.x -= P.ex_[0];
+    P.z -= P.ex_[1];
+    P.yaw -= P.ex_[2];
+    P.alt = Math.max(0, P.alt - P.ex_[3]);
+    P.ex_ = null;
+  }
   acc += dt;
   let k = 0;
   if (P.wr) {
@@ -5279,10 +5335,16 @@ function step(dt) {
     // докатился до черты кубарем: на итогах машина уже целая
     if (P.wrT > 3.1 && (st == 'race' || (st == 'finish' && P.fin != null))) respawn();
   } else {
-    /* весь кадр целиком, без остатка: иначе мир мелко дрожит относительно машины */ const n = clamp(Math.ceil(dt / H - 0.02), 1, 26),
-      h = Math.min(dt / n, H * 1.02);
-    for (; k < n; k++) P.step(h, I);
-    acc = 0;
+    // шаг всегда 1/240 с: на 30 и на 144 кадрах машина едет одинаково (check: tools/phys/hz.mjs).
+    // Остаток короче шага показываем вперёд по ходу, иначе мир мелко дрожит относительно машины
+    const n = clamp(Math.floor(acc / H + 0.02), 0, 26);
+    for (; k < n; k++) P.step(H, I);
+    acc = clamp(acc - n * H, -H, H);
+    P.ex_ = [P.vx * acc, P.vz * acc, P.r * acc, P.air > 0.03 ? P.va * acc : 0];
+    P.x += P.ex_[0];
+    P.z += P.ex_[1];
+    P.yaw += P.ex_[2];
+    P.alt = Math.max(0, P.alt + P.ex_[3]);
   }
   if (P.ghost > 0) P.ghost -= dt;
   for (const c of riv) {
@@ -5305,12 +5367,14 @@ function step(dt) {
     if (c.wreckNow) {
       const b = c.wreckNow == 2;
       c.wreckNow = 0;
-      wreckCar(c, 3 + Math.random(), [3 * (Math.random() < 0.5 ? 1 : -1), 1, 2], b, c.mh?.[1]);
-      if (c.mh && U.time.value - c.mh[0] < 4 && !c.fin) {
-        const k = c.mh[1];
-        c.mh = null;
-        killOf(c, k);
-      }
+      // кто сбил друга, говорит он сам (kb: чья машина и чем, 0 сам врезался)
+      const kb = c.net?.kb,
+        by = Array.isArray(kb) ? (kb[0] === NET?.me()?.peer ? P : riv.find(q => q.net?.p === kb[0])) : null,
+        k = kb ? (kb[1] >= 0 ? kb[1] : null) : (c.mh?.[1] ?? null);
+      wreckCar(c, 3 + Math.random(), [3 * (Math.random() < 0.5 ? 1 : -1), 1, 2], b, k ?? undefined);
+      if (!c.fin && (kb === undefined ? c.mh && U.time.value - c.mh[0] < 4 : by === P)) killOf(c, k);
+      else if (by && by !== P) HU?.kill(by, c, k);
+      c.mh = null;
     }
     c.did = null;
     c.land = 0;
@@ -5319,7 +5383,7 @@ function step(dt) {
       vOf(c).repair();
       appear(c);
     }
-    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - (c.dist - LAPS() * trk.L) / Math.max(c.v, 5);
+    if (!c.isNet && LAPS() && c.fin == null && c.dist >= LAPS() * trk.L) c.fin = tRace - Math.min(dt, (c.dist - LAPS() * trk.L) / Math.max(c.v, 5));
   }
   // все соперники уже на финише: ждём игрока 40 секунд и подводим итог, вечно стоять на трассе нельзя
   if (st == 'race' && LAPS() && !CUR?.net && P.fin == null && !P.wr) {
@@ -5331,6 +5395,7 @@ function step(dt) {
       else if (Math.ceil(was) != Math.ceil(RUN.late) && RUN.late < 10 && RUN.late > 0) msg(String(Math.ceil(RUN.late)), 'до конца заезда', 0.9);
       if (RUN.late <= 0) {
         P.fin = tRace;
+        P.dnf = 1; // не доехал: место последнее, а время в рекорды не идёт
         endRace();
         return;
       }
@@ -5395,7 +5460,7 @@ function step(dt) {
     }
     const q = Math.floor((P.dist - (P.lapN - 1) * trk.L) / 20);
     if (q >= 0 && curG[q] == null) curG[q] = lapT;
-    if (!trk.free && Math.abs(P.d) > 7.6) valid = false;
+    if (!trk.free && Math.abs(P.d) > 7.6 && !(trk.fk && onFork(trk, P.f.i, P.d))) valid = false;
     if (trk.free && !P.wr) {
       RUN.lo = P.off > 95 && P.alt < 1 ? (RUN.lo || 0) + dt : 0;
       if (RUN.lo > 3) {
@@ -5443,14 +5508,11 @@ function step(dt) {
       curG = [];
       P.lapN++;
       if (LAPS() && P.lapN > LAPS()) {
-        P.fin = CUR?.net ? +NET.since().toFixed(3) : tRace; // друзьям уходит то же самое число, иначе при финише миллиметр в миллиметр места у всех разные
+        P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
+        if (CUR?.net) P.fin = +P.fin.toFixed(3); // друзьям уходит это же число, иначе при финише миллиметр в миллиметр места у всех разные
         endRace();
       } else
-        msg(
-          fmt(t),
-          pb ? 'Личный рекорд' : valid ? (P.lapN == LAPS() ? 'Последний круг' : 'Круг ' + P.lapN) : 'Вне трассы, в рекорд не идёт',
-          2.8,
-        );
+        msg(P.lapN == LAPS() ? 'Последний круг' : pb ? 'Личный рекорд' : 'Круг ' + P.lapN, fmt(t) + (pb ? (P.lapN == LAPS() ? ', личный рекорд' : '') : valid ? '' : ', вне трассы, не в счёт'), 2.6);
       valid = true;
     }
     if (
@@ -5842,7 +5904,7 @@ function endRace() {
   } else if (CUR?.net) s = netStars(p, R.length);
   else {
     const c = riv[0],
-      d = (c.fin ?? tRace + (LAPS() * trk.L - c.dist) / 52) - P.fin;
+      d = (c.fin ?? tRace + etaOf(c)) - P.fin;
     s = d > 3 ? 3 : d > 0 ? 2 : d > -3 ? 1 : 0;
   }
   fin = { t: p == 1 ? 'Победа' : p + '-е место', s, rows: null };
@@ -5852,7 +5914,7 @@ function finish() {
   if (KC) kcEnd();
   st = 'finish';
   overT = CUR?.net ? 3 : calm ? 2 : 1.9;
-  toastQ.length = 0; // выполненные задания покажут итоги
+  HU?.clear(); // выполненные задания покажут итоги
   if (!CUR?.net && !calm) {
     slow = 1.5;
     slowK = 0.32;
@@ -5875,13 +5937,13 @@ function finish() {
   store.set('stat', STAT);
   if (!CUR?.net && !CUR?.train) {
     // рекорды этой карты; время зависит от числа кругов, поэтому у каждого числа своё
-    if (/race|duel/.test(M.id)) P.fin && DRV.rec(M.id + LAPS(), P.fin);
+    if (/race|duel/.test(M.id)) P.fin && !P.dnf && DRV.rec(M.id + LAPS(), P.fin);
     else DRV.rec(M.id, { elim: RUN.place, smash: smk(), stunt: Math.round(RUN.score || 0), gates: RUN.gate, hunt: fin.s }[M.id]);
   }
   const up = DRV.grew();
   fin.lv = up?.pay || 0; // за новый уровень платят отдельно, строкой в наградах
   RUN.got = [...(fin.up_ ? [fin.up_] : []), ...(up ? [{ k: 'lvl', t: up.name + ', уровень ' + up.l, s: 'Награда ' + up.pay.toLocaleString('ru') + ' ₽', n: up.l }] : []), ...(RUN.got || [])];
-  $('msg').style.opacity = 0;
+  HU?.clear();
   if (calm || window.__noin || window.__auto) msg(fin.t, '', 2.6);
   else SC.finish({ big: win ? '1' : pl ? pl[1] : fin.t, small: win ? fin.t : pl ? 'место' : fin.s ? 'Звёзд: ' + fin.s + ' из 3' : 'Без звёзд', kind: fin.kind });
 }
@@ -5940,12 +6002,12 @@ const netStars = (p, n) => (p == 1 ? 3 : p == 2 && n > 2 ? 2 : 1),
 function boardRows() {
   const R = ranking(),
     t0 = R[0].fin ?? tRace;
+  let tp = t0;
   return R.map((c, i) => {
-    const left = LAPS() * trk.L - c.dist,
-      t = c.fin ?? Math.max(tRace, t0) + Math.max(0.2, left / 52),
+    const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))), // кто ещё едет: примерное время, порядок всегда сходится с местами
       f = c.net; // машина друга: пока не доехал, время не выдумываем
     return {
-      L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : f && f.fp?.r && NET.F.includes(f) ? 'готов' : '', f && c.fin == null ? 'ещё едет' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)],
+      L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : f && f.fp?.r && NET.F.includes(f) ? 'готов' : '', f && c.fin == null ? 'ещё едет' : c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)],
       me: c === P,
     };
   });
@@ -5984,6 +6046,7 @@ function board() {
     nbT = 0;
   }
   const T_ = [],
+    pod = [],
     nx_ = CUR && !CUR.net && fin.s > 0 && CAREER[CAREER.indexOf(CUR) + 1],
     nx = nx_ || null,
     ag = plank('Ещё раз', null, nx ? '' : 'main', 'again'),
@@ -5991,7 +6054,14 @@ function board() {
   ag.id = 'again';
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
-  else T_.push(...boardRows());
+  else {
+    // первые трое стоят на ступенях со своими машинами, остальные строками ниже. В комнате все строками: таблица там живая (netBoard)
+    const L = boardRows(),
+      R = ranking();
+    if (!CUR?.net && L.length > 3) pod.push(...L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], me: r.me, pic: FCS.pic(R[i]) })));
+    T_.push(...L);
+    if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
+  }
   SC.board({
     title: fin.t,
     kind: fin.kind || 'ok',
@@ -6001,6 +6071,7 @@ function board() {
     notes: [...(fin.up ? [fin.up] : []), ...(!CUR?.net && fin.s < 3 && M.goal[fin.s] ? ['До ' + ['первой', 'второй', 'третьей'][fin.s] + ' звезды: ' + M.goal[fin.s].toLowerCase()] : [])],
     head: fin.rows ? 'Как прошло' : 'Таблица заезда',
     table: T_,
+    pod,
     gifts: (RUN.got || []).splice(0),
     btn: [
       ...(nx
@@ -6286,7 +6357,7 @@ function camUpdate(dt, snap) {
       post.first = true;
       const hd = v > 3 ? Math.atan2(w.v[0], w.v[2]) : c.yaw,
         fw = Math.cos(hd - Math.atan2(c.f.tx, c.f.tz)) >= 0 ? 1 : -1,
-        on = !trk.free || Math.abs(c.d) < 12;
+        on = (!trk.free && !lane(trk, c.s, c.d)) || Math.abs(c.d) < 12;
       let bs = -9;
       for (const [k, sd] of [
         [1, 1],
@@ -6484,7 +6555,7 @@ function camUpdate(dt, snap) {
         (OPT.cd || 1),
       far = Math.min(1, Math.abs(cc.ox || 0) * 1.4),
       el = clamp(cc.oy || 0, -0.2, 1.2),
-      pt = -(c.f.ty || 0) * (c.fwd || 1);
+      pt = -((c.f.ty || 0) + forkTy(c.f, c.d)) * (c.fwd || 1);
     cam.position.set(
       c.x - a * R * Math.cos(el),
       y + 1.72 - 0.2 * Math.min(1, sp / 62) + (GK.H - 1.1) * 0.62 + Math.sin(el) * R + pt * R * (by ? -1 : 1) * 0.8 * (1 - far),
@@ -7478,10 +7549,8 @@ const set = (e, t) => {
 const LIME = '#ffc21a',
   RCs = RC.map(c => new T.Color(c).getHexString());
 function hud(dt) {
-  if (msgT > 0 && (msgT -= dt) <= 0) $('msg').style.opacity = 0;
   if (st == 'menu') return;
   HU.frame(dt);
-  toasts(dt);
   if (camI == 1 && (hudT -= dt) <= 0) {
     hudT = 0.09;
     CarView.dash(Math.round(Math.abs(P.speed) * 3.6), st == 'grid' ? 'N' : P.gear < 0 ? 'R' : P.gear, P.rpm);
@@ -7546,6 +7615,7 @@ function makeHud() {
     ranking,
     laps: () => LAPS(),
     smk: () => smk(),
+    boss: c => !!CF('boss') && c.name === CF('boss'),
     feed,
     slot(i) {
       for (let n = 0; n < i; n++) swapArm();

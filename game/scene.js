@@ -142,16 +142,16 @@ export function initScene(g) {
     pool.position.set(0, 0.05, G.L[0] + 7).applyMatrix4(v.root.matrixWorld);
     pool.rotation.y = g.P.yaw;
     pool.material.color.setRGB(0.3, 0.32, 0.36).multiplyScalar(e * 0.75);
-    const a = anchor(G, 'lamp');
+    const a = v.lampBox(0); // ореол по размеру самой фары, а не шаром
     for (const f of flare) {
-      f.position.set(a[0] * f.s, a[1], a[2] + 0.12).applyMatrix4(v.root.matrixWorld);
+      f.position.set((a[0] || a[3] * 0.7) * f.s, a[1], a[2] + 0.06).applyMatrix4(v.root.matrixWorld);
       // блик виден, только когда фара смотрит в камеру
       const dx = g.cam.position.x - f.position.x,
         dz = g.cam.position.z - f.position.z,
         c = (dx * Math.sin(g.P.yaw) + dz * Math.cos(g.P.yaw)) / (Math.hypot(dx, dz) || 1),
         q = Math.max(0, c) ** 3 * e;
-      f.scale.setScalar(0.55 + 0.75 * q);
-      f.material.color.setRGB(0.9, 0.97, 1.1).multiplyScalar(q * 0.55);
+      f.scale.set(2.2 * Math.min(a[3], 0.25) + 0.3, 2 * a[4] + 0.26, 1);
+      f.material.color.copy(v.head.emissive).multiplyScalar(q * 0.16);
     }
   }
 
@@ -690,7 +690,7 @@ export function initScene(g) {
   }
 
   // ---------- итоги: звёзды и деньги начисляются по одному
-  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, head, btn [кнопки], gifts
+  // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, pod [первые трое], head, btn [кнопки], gifts
   const rows1 = T =>
     T.map(r => {
       const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
@@ -716,6 +716,16 @@ export function initScene(g) {
     pn.append(st, pay, sum, ...o.notes.map(t => el('p', 'x-text', t)));
     l.append(el('h2', 'x-name', o.title), pn, ...o.btn);
     const TR = rows1(o.table);
+    const PD = (o.pod || []).map(q => {
+      const d = el('div', 'p' + q.n + (q.me ? ' me' : ''));
+      d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.t));
+      return d;
+    });
+    if (PD.length) {
+      const pd = el('div', 'x-pod');
+      pd.append(...PD);
+      tb.append(pd);
+    }
     tb.append(...TR);
     w.append(el('h3', '', o.head), tb, ...(o.gifts.length ? [got] : []));
     box.append(l, w);
@@ -735,6 +745,8 @@ export function initScene(g) {
     mv(pn, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
     o.btn.forEach((b, i) => mv(b, [{ opacity: 0, transform: 'translateX(-4rem)' }, { opacity: 1, transform: 'none' }], 240, 130 + i * 50));
     mv(w.firstChild, [{ opacity: 0, transform: 'translateX(4rem)' }, { opacity: 1, transform: 'none' }], 240, 60);
+    // третий, второй, первый: ступени поднимаются по очереди
+    PD.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateY(5rem)' }, { opacity: 1, transform: 'none' }], 300, 180 + (2 - i) * 130));
     TR.forEach((e, i) => mv(e, [{ opacity: 0, transform: 'translateX(5rem)' }, { opacity: 1, transform: 'none' }], 230, 160 + i * 45));
     ST.forEach((e, i) => {
       if (i >= o.stars) return;

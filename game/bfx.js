@@ -354,15 +354,17 @@ void main(){g=position.xy;float ed=max(abs(g.x),abs(g.y*2.-1.)*.75),e=clamp(u*1.
  float sx=1.-g.x*g.x,sy=1.-pow(g.y*2.-1.,2.);p.z+=bl*sx*(.35+.65*sy)*e+.07*sin(g.x*8.+t*3.1)*sin(g.y*5.+t*2.3)*sx*e;p.y-=.26*sx*smoothstep(.3,1.,g.y)*e;p.z+=ha*exp(-pow((g.x-hx)*sz.x/1.5,2.))*(.4+.6*sy);p.y+=mix(gy.x,gy.y,g.x*.5+.5);
  vec4 q=modelViewMatrix*vec4(p,1.);vP=q.xyz;vN=normalMatrix*vec3(-bl*g.x*.4,0.,1.);gl_Position=projectionMatrix*q;}`,
       NET +
-        `uniform float k,u,ha,hx;varying vec3 vN,vP;varying vec2 g;void main(){vec2 sp=gl_FragCoord.xy*rs;float D=ez(sp)+vP.z;if(D<0.)discard;vec2 m=vec2(g.x*6.8,g.y*2.55);vec4 n=net(m,1.,1.);
+        `uniform float k,u,ha,hx;uniform vec3 th;varying vec3 vN,vP;varying vec2 g;void main(){vec2 sp=gl_FragCoord.xy*rs;float D=ez(sp)+vP.z;if(D<0.)discard;vec2 m=vec2(g.x*6.8,g.y*2.55);vec4 n=net(m,1.,1.);
+ /* три силовые нити: сколько горит, столько сетка ещё удержит. Погасшая темнеет вместе со своей полосой */ vec3 yd=abs(vec3(m.y)-vec3(.44,1.28,2.12)),bw=smoothstep(vec3(.62),vec3(.22),yd);float lv=dot(bw,min(th,vec3(1.)))/max(dot(bw,vec3(1.)),.001);
+ float yw=fwidth(m.y)+.002;vec3 cr=smoothstep(vec3(.050+yw),vec3(.050-yw*.5),yd)*min(1.,.10/yw);vec3 run=.75+.55*pow(max(vec3(0.),sin(vec3(m.x*1.1)-t*vec3(8.,-10.,9.)+vec3(0.,2.,4.))),vec3(8.));float ca=dot(cr,th*run),cg=dot(exp(-yd*7.),th);n.yz*=mix(.16,1.,lv);
  float e=min(min(m.y,2.55-m.y),6.8-abs(m.x)),w=fwidth(e)+.002;float fm=smoothstep(.055+w,.055-w*.5,e)*min(1.,.12/w),fg=exp(-e*7.);float n1=textureLod(nse,vec2(m.x*.10+t*.05,m.y*.2-t*.22),0.).r;
  float ps=pow(max(0.,sin(m.x*.9-t*9.)),16.)+pow(max(0.,sin(m.x*.7+t*7.+2.)),16.),im=ha*ha*exp(-pow((g.x-hx)*6.8/1.7,2.))*2.;float is=exp(-D*7.)*step(.05,m.y);
- float gl=n.y*(1.+im)+fm*(1.5+ps*1.6)+fg*.55+n1*n1*.16+is*.9,hot=n.z*(1.+im)+fm*(.55+ps*1.3)+im*n.x;vec3 C=vec3(.13,.46,1.95);float A=clamp(max(n.x,fm)*.72+max(n.y*.22,fg*.30)+.05,0.,.85)*k;
+ float gl=n.y*(1.+im)+fm*(1.5+ps*1.6)+fg*.55+n1*n1*.16+is*.9,hot=n.z*(1.+im)+fm*(.55+ps*1.3)+im*n.x;gl+=ca*1.5+cg*.50;hot+=ca*.75;vec3 C=vec3(.13,.46,1.95);float A=clamp(max(max(n.x*mix(.28,1.,lv),fm),dot(cr,vec3(.45)))*.72+max(n.y*.22,fg*.30)+.05,0.,.85)*k;
  gl_FragColor=vec4(vec3(.012,.022,.060)*A+(C*gl*1.15+vec3(1.45,1.6,1.9)*hot*.62)*k*ek,A);}`,
       { side: T.DoubleSide },
-      { k: { value: 1 }, u: { value: 1 }, bl: { value: 0 }, hx: { value: 0 }, ha: { value: 0 }, sz: { value: new T.Vector2(6.8, 2.55) }, gy: { value: new T.Vector2() } },
+      { k: { value: 1 }, u: { value: 1 }, bl: { value: 0 }, hx: { value: 0 }, ha: { value: 0 }, sz: { value: new T.Vector2(6.8, 2.55) }, gy: { value: new T.Vector2() }, th: { value: new T.Vector3(1, 1, 1) } },
     );
-    for (let i = 0; i < 8; i++) this.wl.push(own(wg, cln(lm, { u: 1, bl: 0, hx: 0, ha: 0, sz: new T.Vector2(6.8, 2.55), gy: new T.Vector2() }), 16));
+    for (let i = 0; i < 8; i++) this.wl.push(own(wg, cln(lm, { u: 1, bl: 0, hx: 0, ha: 0, sz: new T.Vector2(6.8, 2.55), gy: new T.Vector2(), th: new T.Vector3(1, 1, 1) }), 16));
     // пойманная машина: та же сеть обмотана вокруг кузова
     this.nw = [];
     const nm_ = L.mat(
@@ -548,8 +550,12 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
         q = new T.InstancedBufferGeometry();
       q.index = p.index;
       q.attributes.position = p.attributes.position;
-      this.fp = new Float32Array(32 * 4);
-      this.fc = new Float32Array(32 * 3);
+      this.fp = new Float32Array(96 * 4);
+      this.fc = new Float32Array(96 * 3);
+      this.fr = new Float32Array(96 * 4);
+      this.fu = new Float32Array(96 * 4);
+      q.setAttribute('ir', new T.InstancedBufferAttribute(this.fr, 4).setUsage(T.DynamicDrawUsage));
+      q.setAttribute('iu', new T.InstancedBufferAttribute(this.fu, 4).setUsage(T.DynamicDrawUsage));
       q.setAttribute('ip', new T.InstancedBufferAttribute(this.fp, 4).setUsage(T.DynamicDrawUsage));
       q.setAttribute('ic', new T.InstancedBufferAttribute(this.fc, 3).setUsage(T.DynamicDrawUsage));
       q.instanceCount = 0;
@@ -560,10 +566,12 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
             transparent: true,
             depthWrite: false,
             blending: T.AdditiveBlending,
+            side: 2,
+            // ореол лежит в плоскости лампы и повторяет её очертания: ip место и поле вокруг, ir вправо и полуширина, iu вверх и полувысота
             vertexShader:
-              'attribute vec4 ip;attribute vec3 ic;varying vec2 q;varying vec3 c;void main(){q=position.xy*2.;c=ic;vec4 p=viewMatrix*vec4(ip.xyz,1.);p.xyz-=normalize(p.xyz)*.35;p.xy+=position.xy*ip.w*vec2(1.7,1.);gl_Position=projectionMatrix*p;}',
+              'attribute vec4 ip,ir,iu;attribute vec3 ic;varying vec2 q,h;varying float m;varying vec3 c;void main(){h=vec2(ir.w,iu.w);m=ip.w;q=position.xy*2.*(h+m);c=ic;vec4 p=viewMatrix*vec4(ip.xyz+ir.xyz*q.x+iu.xyz*q.y,1.);p.xyz-=normalize(p.xyz)*.3;gl_Position=projectionMatrix*p;}',
             fragmentShader:
-              'varying vec2 q;varying vec3 c;void main(){float r=length(q);float a=pow(max(1.-r,0.),3.6)*.50+exp(-q.y*q.y*260.)*pow(max(1.-abs(q.x),0.),2.)*.30;float m=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*a+mix(c,vec3(m),.42)*exp(-r*r*130.)*.75,1.);}',
+              'varying vec2 q,h;varying float m;varying vec3 c;void main(){float r=min(h.x,h.y)*.7;vec2 e=abs(q)-h+r;float d=max(length(max(e,0.))+min(max(e.x,e.y),0.)-r,0.)/m;gl_FragColor=vec4(c*pow(max(1.-d,0.),3.2),1.);}',
           }),
         ),
       );
@@ -730,6 +738,8 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
       u.gy.value.set(gy?.[0] || 0, gy?.[1] || 0);
       u.bl.value = e.bl;
       u.k.value = e.k;
+      if (w.th) u.th.value.fromArray(w.th);
+      else u.th.value.set(1, 1, 1);
       u.hx.value = w.hx || 0;
       u.ha.value = w.ht > 0 ? Math.sin((0.55 - w.ht) * 19) * w.ht * 3 : 0;
       for (const s of [-1, 1]) {
@@ -843,7 +853,7 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
       let k = 0;
       if (nt > 0)
         for (const c of cars) {
-          if (!c || c.wr || c.hid || c.out || c.fan > 0 || k > 28) continue;
+          if (!c || c.wr || c.hid || c.out || c.fan > 0 || k > 85) continue;
           const V = vOf(c);
           if (!V || !V.root.visible) continue; // машина мигнула, и огни вместе с ней
           const dx = c.x - cam.position.x,
@@ -857,24 +867,35 @@ void main(){float u=q.x,ty=q.y,w=q.z,L=q.w-vL.z*step(.5,ty);vec3 V=normalize(cam
               (c === P ? (inn ? 0 : Math.max(0, this.U.night.value - 0.45)) : nt) *
               (rear ? 1 : Math.min(1, 0.3 + D * 0.028)); // вблизи фары не слепят и не закрывают кузов
           if (w < 0.05) continue;
-          const q = this.lp(V);
-          for (let s = 1; s > -2; s -= 2) {
-            this.e
-              .set(s * (rear ? q[0] : (V.g.hl?.[0] ?? 0.64)), rear ? q[1] : (V.g.hl?.[1] ?? V.g.H * 0.53), rear ? (V.g.tl ? V.g.tl[2] - 0.05 : V.g.L[1]) : V.g.hl ? V.g.hl[2] + 0.08 : V.g.L[0] - 0.12)
-              .applyMatrix4(V.root.matrixWorld)
-              .toArray(this.fp, k * 4);
-            const br = c.brk > 0.1;
-            this.fp[k * 4 + 3] = rear ? (br ? 1.9 : 1.25) * Math.min(1, 0.46 + D * 0.022) + D * 0.013 : /* вблизи пятно меньше: иначе тёмная машина сзади вся красная */ Math.min(1.7, 0.3 + D * 0.045) + D * 0.016;
-            const C = rear ? (br ? CB : CR) : CF;
-            for (let j = 0; j < 3; j++) this.fc[k * 3 + j] = C[j] * w;
-            k++;
-          }
+          const Bx = !rear && V.podK > 0.5 ? [[V.g.pod[3], V.g.pod[4], V.g.pod[5], 0.09, 0.035]] : V.lampGlow ? V.lampGlow(rear) : [[0.64, V.g.H * 0.55, rear ? V.g.L[1] : V.g.L[0], 0.1, 0.04]], // открыты подъёмные фары: светят они
+            br = V.lpU ? V.lpU.lpM.value.y : c.brk > 0.1 ? 1 : 0,
+            E = V.root.matrixWorld.elements,
+            C = rear ? (br > 0.5 ? CB : CR) : CF,
+            // вблизи ореол еле виден, форму показывает сама лампа; вдали он растёт, чтобы машину было видно
+            I = w * (rear ? 0.07 + 0.07 * br : 0.09) * (1 + Math.min(3, D * 0.045)),
+            mg = (rear ? 0.05 + 0.04 * br : 0.08) + D * 0.0065;
+          for (const b of D > 45 ? Bx.slice(0, 2) : Bx)
+            for (let s = 1; s > (b[0] ? -2 : 0) && k < 96; s -= 2) {
+              this.e
+                .set(s * b[0], b[1], b[2] + (rear ? -0.03 : 0.03))
+                .applyMatrix4(V.root.matrixWorld)
+                .toArray(this.fp, k * 4);
+              this.fp[k * 4 + 3] = mg;
+              for (let j = 0; j < 3; j++) {
+                this.fr[k * 4 + j] = E[j];
+                this.fu[k * 4 + j] = E[4 + j];
+                this.fc[k * 3 + j] = C[j] * I;
+              }
+              this.fr[k * 4 + 3] = b[3];
+              this.fu[k * 4 + 3] = b[4];
+              k++;
+            }
         }
       const g = this.fl.geometry;
       g.instanceCount = k;
       this.fl.visible = k > 0;
       if (k) {
-        g.attributes.ip.needsUpdate = g.attributes.ic.needsUpdate = true;
+        for (const n of ['ip', 'ic', 'ir', 'iu']) g.attributes[n].needsUpdate = true;
       }
     }
     // хвосты

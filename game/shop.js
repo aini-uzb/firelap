@@ -8,6 +8,7 @@ import { Shots, setRim } from './shot.js';
 import { DEF, KDF, COL, NEO, FIN, RIMS, LIV, LET, FLM, XM, TINT, LAMP } from './ui2.js';
 import { PERK } from './perk.js';
 import { fxOf, sayFx } from './partfx.js';
+import { KNOB, can, WHY } from './livery.js';
 
 // разделы: ключ, название, группа, место на машине, короткое имя под значком
 const SEC = [
@@ -280,7 +281,7 @@ export function initShop(g, MENU) {
     fld = k => FLD[k] || k,
     nowOf = s => s[fld(sec)] ?? (sec == 'rim' ? null : sec == 'liv' ? -1 : 0);
   // раздел отмечен, если на машине стоит не заводское
-  const KEYS = { liv: ['lk'], rim: ['rim', 'rc'], cal: ['cal', 'lt'], low: ['low'], xm: ['xm'], gls: ['tint', 'tc', 'lamp'], smk: ['fl', 'smc'], tun: ['ts', 'td', 'tg', 'tk'] };
+  const KEYS = { liv: ['lk', 'lw'], rim: ['rim', 'rc'], cal: ['cal', 'lt'], low: ['low'], xm: ['xm'], gls: ['tint', 'tc', 'lamp'], smk: ['fl', 'smc'], tun: ['ts', 'td', 'tg', 'tk'] };
   const changed = (k, s) => {
     const z = { ...DEF, ...KDF[id()] };
     if (k == 'up') return UPS.some(u => u[0] != 'g' && g.upOf(u[0]));
@@ -293,8 +294,8 @@ export function initShop(g, MENU) {
     const s = S();
     for (const l of L) {
       if (part(l.k)) l.b.hidden = listOf(id(), l.k).length < 2;
+      if (l.k == 'ex') label(l.b, (l.n = car().snd == 'ev' ? 'Корма' : 'Выхлоп')); // у электромобиля труб нет
       if (l.k == 'xm') l.b.hidden = !!car().ext && !g.pv?.g.kit; // обвеса нет, материал выбирать не для чего
-      if (l.k == 'col' || l.k == 'liv') l.b.hidden = !!car().g.livery; // раскраска нарисована на всём кузове, перекрашивать её нельзя
       l.b.classList.toggle('mod', !!changed(l.k, s));
       l.b.setAttribute('aria-pressed', sec == l.k);
     }
@@ -316,7 +317,7 @@ export function initShop(g, MENU) {
   const listFor = k => {
     const s = S();
     if (k == 'up') return UPS.filter(u => u[0] != 'g').map(u => ({ id: u[0], name: u[1], text: u[2] }));
-    if (k == 'liv') return [{ id: -1, name: 'Заводской' }, ...LIV.map((n, i) => ({ id: i, name: n }))];
+    if (k == 'liv') return [{ id: -1, name: pat() ? 'Заводская раскраска' : 'Заводской' }, ...LIV.map((n, i) => ({ id: i, name: n }))];
     if (k == 'rim') return [{ id: null, name: 'Заводские' }, ...RIMS.filter(r => r[0] != car().sp || r[0] == s.rim).map(r => ({ id: r[0], name: r[1] }))];
     const A = listOf(id(), k).map(i => ({ ...i }));
     // стоит то, чего в продаже больше нет: показываем, чтобы не потерять
@@ -341,7 +342,7 @@ export function initShop(g, MENU) {
     if (k == 'rim') return SH.ask([look, s.rc, s.cal, s.lt].join(), [1.3, 1.5, 0.46, g.pv.g.hubs[0][1] / (g.pv.g.L[0] / 2.4), g.pv.g.R, g.pv.g.hubs[0][0]], SH.rim(it.id || c.sp));
     if (k == 'liv') {
       const l = it.id < 0 ? c.liv || [0, 0] : [it.id, s.lc];
-      return SH.ask([look, l[1]].join(), [0.62, 6.5, 2.9, 0, 0.55], SH.livery(...l));
+      return SH.ask([look, l[1], s.lw, s.num, KNOB.map(q => s[q[0]]), s.lm].join(), [0.62, 6.5, 2.9, 0, 0.55], SH.livery(...l, s, it.id > 0 || (it.id == 0 && s.lw)));
     }
     const v = VIEW[part(k).slot] || VIEW.all;
     return SH.ask([look, s.xm, s.xc, PARTS.map(p => (p.key == k ? '' : s[p.key]))].join(), [v[0], v[1] * 0.76, v[2], v[3], v[4]], SH.part({ ...s, [k]: it.id }));
@@ -397,6 +398,7 @@ export function initShop(g, MENU) {
     } else {
       tryOn(fld(sec), it.id);
       ride();
+      if (sec == 'liv') aside(); // у каждого рисунка свои регуляторы
     }
     button();
   };
@@ -565,6 +567,7 @@ export function initShop(g, MENU) {
       ];
     },
     col: s => [
+      ...paint(s),
       group('Краски гаража', MENU.paints()),
       group('Любой цвет', colors(COL, s.col, v => set({ col: v }), { live: v => live({ col: v }) })),
       group('Покрытие', seg([[-1, 'Как у краски'], ...FIN.map((f, i) => [i, f[0]])], s.fin, v => set({ fin: v }))),
@@ -647,6 +650,26 @@ export function initShop(g, MENU) {
       });
     }
   };
+  // кузов, раскрашенный с завода картинкой: игрок может оставить её или красить машину сам
+  const pat = () => !!g.pv?.g.pat,
+    paint = s =>
+      pat()
+        ? [group('Раскраска', seg([[0, 'Заводская'], [1, 'Своя окраска']], s.lw || s.lk > 0 ? 1 : 0, v => (v ? set({ lw: 1 }) : set({ lw: 0, lk: -1 }), sec == 'liv' && (drop(), cards(), show(D.cur))), 'two'))]
+        : [];
+  // регуляторы того рисунка, который сейчас на машине. Чего у рисунка нет, про то одна строка почему
+  const cm = (v, a, b) => (Math.abs(v) < 0.005 ? 'как есть' : (v < 0 ? a : b) + ' ' + Math.round(Math.abs(v) * 100) + ' см'),
+    SAY = { ls: v => Math.round(v * 100) + '%', lz: v => cm(v, 'назад', 'вперёд'), ly: v => cm(v, 'ниже', 'выше'), la: v => (v ? Math.round(v) + '°' : 'ровно') };
+  const knobs = s => {
+    const it = items[D.cur],
+      k = !it ? 0 : it.id < 0 ? car().liv?.[0] || 0 : it.id;
+    if (!(k > 0)) return [];
+    const A = it.id > 0 ? [group('Второй цвет', colors(COL, s.lc, v => soft({ lc: v }), { live: v => live({ lc: v }) }))] : [];
+    for (const [f, n, a, b, st] of KNOB)
+      A.push(can(k, f) ? group(n, range(s[f], a, b, st, v => live({ [f]: v }), SAY[f], n)) : group(n, el('p', 'x-text', WHY[f])));
+    A.push(can(k, 'lm') ? group('Борта', seg([[1, 'Одинаковые'], [0, 'Разные']], s.lm ? 1 : 0, v => soft({ lm: v }), 'two')) : group('Борта', el('p', 'x-text', WHY.lm)));
+    if (KNOB.some(q => s[q[0]] !== q[5]) || !s.lm) A.push(key('Сбросить рисунок', () => soft({ ...Object.fromEntries(KNOB.map(q => [q[0], q[5]])), lm: 1 }), 'sm r'));
+    return A;
+  };
   // то, что рядом с дугой: цвет дисков, второй цвет рисунка, материал детали, сброс
   const aside = () => {
     const s = S(),
@@ -655,7 +678,7 @@ export function initShop(g, MENU) {
       A.push(
         group('Цвет дисков', colors([0xe6e7e8, 0x9aa0a6, 0x1a1c1f, 0xd9b04a, 0xb8742a, 0xb30b10, 0x0b2f86, 0xff1470, 0x8ad000], s.rc, v => soft({ rc: v }), { none: 'Заводской', live: v => live({ rc: v }) })),
       );
-    if (sec == 'liv') A.push(group('Второй цвет', colors(COL, s.lc, v => soft({ lc: v }), { live: v => live({ lc: v }) })));
+    if (sec == 'liv') A.push(...paint(s), ...knobs(s));
     if (part(sec) && sec != 'ex')
       A.push(group('Материал деталей', seg(XM.slice(0, 3), s.xm, v => soft({ xm: v }), 'two')));
     if (sec == null) {
@@ -672,6 +695,7 @@ export function initShop(g, MENU) {
       A.push(b);
     }
     side.replaceChildren(...A);
+    side.querySelectorAll('input[type=range]').forEach(i => (i.onchange = () => soft({})));
     side.hidden = !A.length;
   };
   // мелочь рядом с дугой сохраняется сразу, примеряемая деталь при этом остаётся на машине

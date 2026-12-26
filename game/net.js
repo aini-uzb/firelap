@@ -296,11 +296,12 @@ export class Net {
             m = num(e[0]);
             const k = clamp(num(e[1]) | 0, 0, 15),
               z = (Array.isArray(e[3]) ? e[3] : []).slice(0, 12).map(v => num(v));
-            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, Math.max(0, Math.min(6, +e[2] || 0)), z);
+            if (f.as != null && this.on && k != 3) this.cb.armed?.(f, k, Math.max(0, Math.min(6, +e[2] || 0)), z, m);
           }
         f.as = m;
       } else if (f.as == null) f.as = 0;
     }
+    if (p.kb !== undefined) f.kb = Array.isArray(p.kb) ? [String(p.kb[0]).slice(0, 80), clamp(num(p.kb[1], -1) | 0, -1, 15)] : 0;
     if (f.car && Array.isArray(p.s) && p.s.length > 16) f.car.snap(p.s, p.t);
     const k = p.k;
     if (Array.isArray(k) && num(k[0]) > f.ks) {
@@ -323,10 +324,36 @@ export class Net {
               f,
               clamp(num(e[5]) | 0, 0, 15),
               clamp(num(e[6], 1), 0, 2),
+              typeof e[7] == 'string' ? e[7].slice(0, 80) : '',
             );
         }
       f.qs = m ?? 0;
     } else if (f.qs == null) f.qs = 0;
+    // встречи снарядов: [номер, снаряд, преграда, сколько потеряли обе стороны, x, y, z]. Повтор отсекает и номер вести, и сама пара (AR.told)
+    const C = p.cl;
+    if (Array.isArray(C)) {
+      let m = f.cls ?? null;
+      const N = [];
+      for (const e of C.slice(-12))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          if (m != null && this.on && typeof e[1] == 'string' && typeof e[2] == 'string') N.push([e[1].slice(0, 80), e[2].slice(0, 80), clamp(num(e[3]) | 0, 0, 3), num(e[4]), num(e[5]), num(e[6])]);
+          m = num(e[0]);
+        }
+      f.cls = m ?? 0;
+      for (const e of N) this.cb.met?.(f, e);
+    } else if (f.cls == null) f.cls = 0;
+    // что сделал с моими снарядами друг: 1 потеряли цель, 2 съедены. 3: он за дымом, столько секунд в него не целиться
+    const J = p.jm;
+    if (Array.isArray(J)) {
+      let m = f.js ?? null;
+      for (const e of J.slice(-4))
+        if (Array.isArray(e) && (m == null || num(e[0]) > m)) {
+          const nw = m != null;
+          m = num(e[0]);
+          if (nw && this.on && Array.isArray(e[2])) this.cb.lost?.(f, clamp(num(e[1]) | 0, 1, 3), e[2].slice(0, 12).map(k => String(k).slice(0, 80)));
+        }
+      f.js = m ?? 0;
+    } else if (f.js == null) f.js = 0;
     // что друг сломал по дороге: столбы, деревья, ограда. У нас это падает так же
     const Z = p.z;
     if (Array.isArray(Z)) {
@@ -480,11 +507,25 @@ export class Net {
     this.aq = (this.aq || []).slice(-3);
     this.aq.push([(this.an = (this.an || 0) + 1), k, +(+b || 0).toFixed(1), (z || []).map(v => +v.toFixed(1))]);
     this.R?.presence({ a: this.aq }).catch(() => {});
+    return this.an; // номер выстрела: из него arms.js собирает имя каждого снаряда, одно у всех в комнате
+  }
+  // встреча снарядов
+  clash(e) {
+    this.xq = (this.xq || []).slice(-11);
+    this.xq.push([(this.xn = (this.xn || 0) + 1), ...e.map(v => (typeof v == 'number' ? +v.toFixed(1) : v))]);
+    this.R?.presence({ cl: this.xq }).catch(() => {});
+  }
+  // how 1: снаряды L потеряли меня из виду, 2: съедены
+  lose(how, L) {
+    this.jq = (this.jq || []).slice(-3);
+    this.jq.push([(this.jn = (this.jn || 0) + 1), how, L]);
+    this.R?.presence({ jm: this.jq }).catch(() => {});
   }
   // попадания идут очередью: несколько подряд не затирают друг друга
-  kick(f, vx, vz, big, kk = 1, dm = 1) {
+  // kk чем попал; удар кузовом это big 0 или 1 и kk 0
+  kick(f, vx, vz, big, kk = 0, dm = 1, key = '') {
     this.kq = (this.kq || []).slice(-9);
-    this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2)]);
+    this.kq.push([++this.kn, f.p, +vx.toFixed(1), +vz.toFixed(1), big === true ? 1 : big | 0, kk | 0, +dm.toFixed(2), key]);
     this.R?.presence({ q: this.kq }).catch(() => {});
   }
   // сломанное тоже идёт очередью: последние шестнадцать вещей
@@ -554,6 +595,7 @@ export class Net {
         a(P.r || 0),
         P.sh > 0 ? b(P.sh) : 0,
       ];
+      o.kb = w ? P.kb || 0 : 0;
       o.fin = P.fin == null ? null : a(P.fin);
       o.pl = 1;
     } else {
@@ -587,10 +629,12 @@ export class NetCar extends Rival {
   }
   step(dt, go) {
     const S = this.S,
-      n = this.net;
+      n = this.net,
+      F = n.fp?.fin;
     if (!S || n.dm == null) {
       return;
     }
+    this.fin = typeof F == 'number' ? F : null; // черту можно пересечь и кубарем
     const s = S.s,
       age = clamp((now() - n.dm - S.t) / 1000 + 0.012, 0, 0.3),
       T = this.T;
@@ -665,7 +709,5 @@ export class NetCar extends Rival {
     this.d = (this.x - f.x) * f.tz - (this.z - f.z) * f.tx;
     this.gear = clamp(1 + Math.floor(Math.abs(v) / 13), 1, 7);
     this.rpm = 3200 + ((Math.abs(v) % 13) / 13) * 4600;
-    const F = n.fp?.fin;
-    this.fin = typeof F == 'number' ? F : null;
   }
 }

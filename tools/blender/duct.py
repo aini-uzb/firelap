@@ -1,0 +1,93 @@
+"""Стенки воздухозаборников чёрные, а край краски ровный: крашеная поверхность глубже кромки проёма режется по линии «t метров от кромки» и уходит в чёрный пластик.
+Раньше решётка пересекала крашеную стенку, и по краю шли белые клочья.
+python tools/blender/duct.py код [код…]   записи tools/blender/duct/<код>.json: [{"box":[x0,x1,y0,y1], "t":0.012, "r":0.09, "side":"f", "m":["paint1"], "to":"trim", "zmin":1.4, "lip":1}, …]
+box по модулю x и по высоте; r половина самого широкого проёма; side f нос, r корма; zmin не глубже этого места по длине; poly: проём точнее рамки, точки (x, y); lip: t считается от передней кромки губы, а не от краёв проёма"""
+import json, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np, cario
+from cario import sub
+from mend import add
+from scipy import ndimage as nd
+HERE = os.path.dirname(os.path.abspath(__file__)); d = .003
+
+def rim(P, mats, sg, box, r, lip=0):
+    """поверхность, натянутая по кромкам проёмов: замыкание карты глубины кругом радиуса r"""
+    x0, x1, y0, y1 = box[0] - .15, box[1] + .15, box[2] - .15, box[3] + .15; ks = [k for k in P if re.match(r'L0_Z[a-z]?_(' + '|'.join(mats) + ')$', k)]; D = []
+    for s in (1, -1):
+        Q = {}
+        for k in ks: # только грани у проёма: остальной кузов карте не нужен
+            q = P[k]; V = q['P'] * np.array([s, 1, 1], 'f4'); t = V[q['I']]; m = (t[:, :, 0].max(1) > x0) & (t[:, :, 0].min(1) < x1) & (t[:, :, 1].max(1) > y0) & (t[:, :, 1].min(1) < y1) & ((t[:, :, 2] * sg).max(1) > .6)
+            if m.any(): Q[k] = dict(P=V, I=q['I'][m])
+        H = cario.raster(Q, list(Q), ax=(0, 1, 2), sg=sg, x0=x0, x1=x1, y0=y0, y1=y1, d=d, near=.6)[0]; D.append(np.where(H < -5, np.nan, H))
+    H = np.fmax(*D); lo = np.nanmin(H) - .3; H = np.where(np.isnan(H), lo, H); H = nd.median_filter(H, 3)
+    if lip: j0, j1 = int(.15 / d), int((box[3] - y0) / d); c = nd.gaussian_filter1d(nd.median_filter(H[j0:j1].max(0), 15), 4); return lambda X, Y: np.interp(X, x0 + (np.arange(len(c)) + .5) * d, c) # губа: глубина считается от её передней кромки
+    n = int(round(r / d)); y, x = np.mgrid[-n:n + 1:3, -n:n + 1:3]; q = H[::3, ::3]; f = x * x + y * y <= n * n
+    a = nd.grey_dilation(np.pad(q, n // 3 + 2, constant_values=lo), footprint=f); C = nd.grey_erosion(a, footprint=f)[n // 3 + 2:-(n // 3 + 2), n // 3 + 2:-(n // 3 + 2)]; C = np.maximum(C, q); C = nd.gaussian_filter(np.where(C < lo + .01, np.nanmedian(C[C > lo + .01]), C), 1.2)
+    def at(X, Y): return nd.map_coordinates(C, [((Y - y0) / d - .5) / 3, ((X - x0) / d - .5) / 3], order=1, mode='nearest')
+    return at
+
+def cut(q, h):
+    """делит детали по h = 0: (часть h<=0, часть h>0), новые точки на линии"""
+    T = q['I']; s = h[T] > 0; n = s.sum(1); keep, move = T[n == 0], T[n == 3]; mix = np.nonzero((n == 1) | (n == 2))[0]; ex = {k: [v] for k, v in q.items() if k != 'I'}; N = len(q['P']); memo = {}; A = [keep]; B = [move]; src = []
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in memo: a, b = k; w = h[a] / (h[a] - h[b]); memo[k] = N + len(src); src.append((a, b, w))
+        return memo[k]
+    ka, kb = [], []
+    for f in mix:
+        t = T[f]; o = s[f]; i = int(np.nonzero(o == (o.sum() == 1))[0][0]); a, b, c = t[i], t[(i + 1) % 3], t[(i + 2) % 3]; p, r = mid(a, b), mid(a, c); one, two = [(a, p, r)], [(p, b, c), (p, c, r)]
+        (kb if o.sum() == 1 else ka).extend(one); (ka if o.sum() == 1 else kb).extend(two)
+    if src:
+        a, b, w = np.array([x[0] for x in src]), np.array([x[1] for x in src]), np.array([x[2] for x in src], 'f8')[:, None]
+        for k in ex:
+            v = q[k].astype('f8'); v = v if v.ndim > 1 else v[:, None]; m = v[a] * (1 - w) + v[b] * w
+            if k == 'N': m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+            ex[k].append((m if q[k].ndim > 1 else m[:, 0]).astype(q[k].dtype))
+    V = {k: np.concatenate(v) for k, v in ex.items()}; T1 = np.concatenate([keep, np.array(ka, 'i4').reshape(-1, 3)]); T2 = np.concatenate([move, np.array(kb, 'i4').reshape(-1, 3)])
+    def pick(t):
+        if not len(t): return None
+        u, r = np.unique(t, return_inverse=True); return {**{k: v[u] for k, v in V.items()}, 'I': r.reshape(-1, 3).astype('i4')}
+    return pick(T1), pick(T2)
+
+BC = np.array([(i / 6, j / 6, 1 - (i + j) / 6) for i in range(7) for j in range(7 - i)])
+def inside(X, Y, p):
+    """расстояние до края многоугольника, внутри больше нуля"""
+    p = np.array(p, 'f8'); D = np.full(X.shape, 9.); s = np.zeros(X.shape, bool)
+    for a, c in zip(p, np.roll(p, -1, 0)):
+        e = c - a; w = np.clip(((X - a[0]) * e[0] + (Y - a[1]) * e[1]) / max(e @ e, 1e-12), 0, 1); D = np.minimum(D, np.hypot(X - a[0] - e[0] * w, Y - a[1] - e[1] * w)); s ^= ((a[1] > Y) != (c[1] > Y)) & (X < (c[0] - a[0]) * (Y - a[1]) / (e[1] if e[1] else 1e-12) + a[0])
+    return np.where(s, D, -D)
+
+def fine(q, b, zm, sg, F, m=.035):
+    """грани, через которые идёт линия реза, делятся пополам по длинной стороне: иначе линия проходит мимо их вершин"""
+    for _ in range(12):
+        T = q['I']; p = q['P'][T].astype('f8'); X = np.abs(p[:, :, 0]); on = (X.max(1) > b[0]) & (X.min(1) < b[1]) & (p[:, :, 1].max(1) > b[2]) & (p[:, :, 1].min(1) < b[3]) & ((p[:, :, 2] * sg).max(1) > zm)
+        L = np.stack([np.linalg.norm(p[:, i] - p[:, (i + 1) % 3], axis=1) for i in range(3)], 1); k = L.argmax(1); on &= L.max(1) > m
+        if not on.any(): break
+        g = np.nonzero(on)[0]; w = np.einsum('ij,fjk->fik', BC, p[g]); h = F(w.reshape(-1, 3)).reshape(len(g), -1) > 0; on[g] = h.any(1) & ~h.all(1)
+        if not on.any(): break
+        f = np.nonzero(on)[0]; i = k[f]; a, c, e = T[f, i], T[f, (i + 1) % 3], T[f, (i + 2) % 3]; n = len(q['P']); w = n + np.arange(len(f)); o = {}
+        for name, v in q.items():
+            if name == 'I': continue
+            x = (v[a].astype('f8') + v[c]) / 2
+            if name == 'N': x /= np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+            o[name] = np.concatenate([v, x.astype(v.dtype)])
+        o['I'] = np.concatenate([T[~on], np.stack([a, w, e], 1), np.stack([w, c, e], 1)]).astype('i4'); q = o
+    return q
+
+def duct(P, L):
+    log = []
+    for o in L:
+        b, t, r, sg, ms, to = o['box'], o.get('t', .012), o.get('r', .09), -1 if o.get('side') == 'r' else 1, o.get('m', ['paint1']), o.get('to', 'trim'); at = rim(P, o.get('ref', ms), sg, b, r, o.get('lip', 0)); zm = o.get('zmin', 1.4); n = 0
+        for k in [k for k in P if re.match(r'L[012]_Z[a-z]?_(' + '|'.join(ms) + ')$', k)]:
+            def F(v): X = np.abs(v[:, 0]); return np.minimum(inside(X, v[:, 1], o['poly']) if 'poly' in o else 9., np.minimum(at(X, v[:, 1]) - v[:, 2] * sg - t, np.minimum.reduce([X - b[0] if b[0] > 0 else X + 1, b[1] - X, v[:, 1] - b[2], b[3] - v[:, 1], v[:, 2] * sg - zm]) * .5)) # вне рамки и далеко в кузове краску не трогаем
+            q = fine(P[k], b, zm, sg, F); A, B = cut(q, F(q['P'].astype('f8')))
+            if B is None: continue
+            n += len(B['I']); P[k] = A
+            if A is None: del P[k]
+            add(P, re.sub('_[a-z0-9]+$', '_' + to, k), B['P'], B['N'], B['I'], o.get('col', (.02, .02, .022)))
+        log.append(f'{o["box"]}: в {to} {n} гр')
+    return '; '.join(log)
+if __name__ == '__main__':
+    for i in sys.argv[1:]:
+        P, info, im = cario.load(i); s = duct(P, json.load(open(f'{HERE}/duct/{i}.json', encoding='utf8'))); f = cario.path(i)
+        if len(i) > 1 and os.path.exists(f): os.remove(f)
+        cario.save(i, P, info, im); print(i, s, flush=True)

@@ -203,6 +203,7 @@ async function check(win, web, errs) {
         if (Date.now() - t > 180000) throw new Error('Игра не загрузилась за 3 минуты: ' + (await web.executeJavaScript('document.getElementById("lt")?.textContent')));
         await new Promise(q => setTimeout(q, 300));
       }
+      if (val('size')) await hand(win, web, 'size:' + val('size')); // окно с рамкой больше рабочего стола Windows ужимает: 1920x1080 становилось 1920x1010, и наезды на полном экране проверка не видела
       out.push('загрузка ' + ((Date.now() - t) / 1000).toFixed(1) + ' с');
       if (bp) await prof(web, bp);
       await web.executeJavaScript('window.__args=' + JSON.stringify(args) + ';window.snap=n=>new Promise(r=>{window.__snapQ={n,r}});0');

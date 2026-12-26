@@ -243,7 +243,7 @@ def main():
     if FAST: subprocess.run([FF, '-y', '-v', 'error', '-i', pic, '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', os.path.join(S, 'draft.mp4')], check=True); os.remove(pic); return
     V = ['-c:v', 'libvpx-vp9', '-b:v', '9M', '-maxrate', '15M', '-bufsize', '18M', '-crf', '30', '-g', '120', '-row-mt', '1', '-tile-columns', '2', '-frame-parallel', '1']; lg = os.path.join(S, 'intro')
     subprocess.run([FF, '-y', '-v', 'error', '-i', pic, *V, '-an', '-pass', '1', '-passlogfile', lg, '-speed', '4', '-f', 'null', '-'], check=True)
-    subprocess.run([FF, '-y', '-v', 'error', '-i', pic, '-i', wav, '-map', '0:v', '-map', '1:a', *V, '-pass', '2', '-passlogfile', lg, '-speed', '2', '-c:a', 'libopus', '-b:a', '192k', out], check=True)
+    subprocess.run([FF, '-y', '-v', 'error', '-i', pic, '-i', wav, '-map', '0:v', '-map', '1:a', *V, '-pass:v', '2', '-passlogfile:v', lg, '-speed', '2', '-c:a', 'libopus', '-b:a', '192k', out], check=True)
     os.remove(pic); print(f'{os.path.getsize(out) / 1e6:.1f} МБ')
 
 
