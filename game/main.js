@@ -7029,6 +7029,7 @@ function todSet() {
   f.vib.value.set(...Z.vib);
   f.csK.value = Z.cs;
   post.ex.uniforms.key.value = Z.key;
+  post.ex.uniforms.lim.value = Z.lm ?? 0.3;
   W.night?.(U.night.value);
   for (const v of views) if (v.pool) v.pool.visible = n >= 2;
   NIGHT = n >= 2;
