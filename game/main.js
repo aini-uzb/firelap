@@ -5504,6 +5504,22 @@ function vfxStep(dt) {
     const b = pv.g.L[1] - 0.9;
     FXL.glow(P.x + sy * b, y + 0.42, P.z + cy * b, 4.6, dm3(ARMS[P.arm[0]].c, 0.34 + 0.05 * Math.sin(U.time.value * 5)));
   }
+  // стоп-сигналы красят дорогу за кормой: у себя и у двух ближних. Днём этого не видно, поэтому и не считаем
+  const dk = Math.max(U.night.value, U.wet.value * 0.55, U.rn.value.y * 0.7);
+  if (!LOW && dk > 0.08) {
+    let n = 0;
+    for (const c of [P, ...riv]) {
+      if (n > 2) break;
+      if (c.wr || c.hid || c.out || (c !== P && camD(c.x, c.z) > 34)) continue;
+      n++;
+      const v = vOf(c),
+        s = Math.sin(c.yaw),
+        k = Math.cos(c.yaw),
+        b = v.g.L[1] - 0.55,
+        e = (v.brk?.emissiveIntensity || 0) > 5 ? 1.5 : 0.42;
+      FXL.glow(c.x + s * b, yOf(c) + 0.34, c.z + k * b, e > 1 ? 5 : 3.7, [1.9 * e * dk, 0.1 * e * dk, 0.06 * e * dk]);
+    }
+  }
   if (AR?.on && AR.lock && go && !KC && P.arm?.length) {
     const C = ARMS[P.arm[0]].c,
       b = lookB() ? 1 : 0,

@@ -961,7 +961,25 @@ export function initMenu(g) {
     }
     o.map ??= OPT.map;
     if (N.host) o.map = OPT.map;
-    rw('Карта', 'map', MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]));
+    {
+      const L = MAPS.filter(m => m.net !== 0).map(m => [m.id, m.sn || m.n]);
+      if (L.length < 5) rw('Карта', 'map', L);
+      else {
+        // карт много: листаются стрелками, в строку они не помещаются
+        const i = Math.max(0, L.findIndex(q => q[0] == o.map)),
+          d = el('div', 'x-row'),
+          s = el('div', 'x-seg step mp'),
+          mk = (t, q, l) => {
+            const b = el('button', 'x-opt', t);
+            b.setAttribute('aria-label', l);
+            b.onclick = () => g.nsetTo('map', L[(i + q + L.length) % L.length][0]);
+            return b;
+          };
+        s.append(mk('‹', -1, 'Прошлая карта'), el('b', '', L[i][1]), mk('›', 1, 'Следующая карта'));
+        d.append(el('span', '', 'Карта'), s);
+        rs.append(d);
+      }
+    }
     rw('Время', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]);
     rw('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]);
     rw('Машины города', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]);

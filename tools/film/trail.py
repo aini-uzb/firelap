@@ -30,7 +30,7 @@ CUT = [
 ]
 LOGO = 56
 # слова: (доля, сколько долей, текст, вид)
-SAY = [(8, 2, 'ГОРОД', 'big'), (10, 2, 'ЛЕС', 'big'), (12, 2, 'МОРЕ', 'big'), (14, 2, 'КАНЬОН', 'big'), (16, 4, '58', 'num'), (40, 3, 'ПРАВИЛ НЕТ', 'mid'), (45, 3.5, 'ТОЛЬКО СКОРОСТЬ', 'mid')]
+SAY = [(8, 2, 'ГОРОД', 'big'), (10, 2, 'ЛЕС', 'big'), (12, 2, 'МОРЕ', 'big'), (14, 2, 'КАНЬОН', 'big'), (16, 4, '55', 'num'), (40, 3, 'ПРАВИЛ НЕТ', 'mid'), (45, 3.5, 'ТОЛЬКО СКОРОСТЬ', 'mid')]
 HITS = [(8, 1.0), (10, .55), (12, .55), (14, .55), (16, .8), (24, .7), (30, 1.0), (32, .8), (40.03, 1.0), (50, .6), (LOGO, 1.3)]  # удары: вспышка, дрожь, расхождение цветов
 VO = [(0, 0.02), (1, None), (2, 16.05), (3, 24.2), (4, 29.35 - 0.6), (5, 40.4), (6, 44.6), (7, 52.6)]  # фраза, доля; вторая режется по словам и ложится на 8, 10, 12, 14
 n_ = lambda b: int(round(b * B * FPS))
@@ -90,7 +90,7 @@ def look():
 def picture(to):
     lut, sat = look(); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); v = ((xx / W - 0.5) ** 2 * 1.1 + (yy / H - 0.5) ** 2 * 1.5); vig = cv2.merge([np.clip(255 * (1 - np.clip(v - 0.08, 0, 1) * 1.15), 0, 255).astype(np.uint8)] * 3)
     enc = subprocess.Popen([FF, '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20' if FAST else '9', '-pix_fmt', 'yuv420p', to], stdin=subprocess.PIPE)
-    WD = [(b, n, t, k, word(t, k) if k != 'num' else {i: word(str(i), 'num') for i in (1, 7, 13, 21, 28, 36, 43, 49, 54, 58)}) for b, n, t, k in SAY]; mash = word('МАШИН', 'mid')
+    WD = [(b, n, t, k, word(t, k) if k != 'num' else {i: word(str(i), 'num') for i in (1, 7, 13, 21, 28, 35, 42, 48, 52, 55)}) for b, n, t, k in SAY]; mash = word('МАШИН', 'mid')
     beats = [0]
     for q in CUT: beats.append(beats[-1] + q[2])
     assert abs(beats[-1] - LOGO) < 1e-6, beats[-1]
