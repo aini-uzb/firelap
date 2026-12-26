@@ -1899,7 +1899,7 @@ export async function buildCity(trk, A, Q) {
       f: [
         [
           '#include <color_fragment>',
-          `{float s=vQ.x,v=min(vQ.y,${vl}-vQ.y);vec3 n=texture2D(tN,vec2(s,vQ.y)*.05).rgb;vec2 t=abs(fract(vec2(s/1.2,v/.6))-.5);float px=fwidth(s/1.2)+fwidth(v/.6);float j=mix(smoothstep(.5,.46,max(t.x,t.y)),1.,smoothstep(.1,.5,px));vec3 c=v<3.5?vec3(.62,.63,.60)*(.65+.35*j)*(.75+.4*n.g):vec3(.24,.235,.225)*(.7+.6*n.g);c=mix(c,vec3(.75,.42,.05),step(abs(v-1.5),.16));c*=.55+.45*smoothstep(0.,1.6,v);float k=fract(s/9.);float lp=step(abs(v-4.9),.22)*step(abs(k-.5),.26);float gl=exp(-pow((v-4.6)/2.4,2.))*(.35+.65*exp(-pow((k-.5)/.34,2.)));vec3 lc=vec3(1.,.80,.52);rE=c*lc*gl*1.5+lc*lp*5.;float ex=step(abs(v-2.5),.35)*step(abs(fract(s/54.)-.5),.012);rE+=vec3(.05,1.6,.5)*ex;diffuseColor.rgb=c;}`,
+          `{float s=vQ.x,v=min(vQ.y,${vl}-vQ.y);vec3 n=texture2D(tN,vec2(s,vQ.y)*.05).rgb;vec2 t=abs(fract(vec2(s/1.2,v/.6))-.5);float px=fwidth(s/1.2)+fwidth(v/.6);float j=mix(smoothstep(.5,.46,max(t.x,t.y)),1.,smoothstep(.1,.5,px));vec3 c=v<3.5?vec3(.62,.63,.60)*(.65+.35*j)*(.75+.4*n.g):vec3(.24,.235,.225)*(.7+.6*n.g);c=mix(c,vec3(.75,.42,.05),step(abs(v-1.5),.16));c*=.55+.45*smoothstep(0.,1.6,v);float k=fract(s/9.);float lp=step(abs(v-4.9),.22)*step(abs(k-.5),.26);float gl=exp(-pow((v-4.6)/2.4,2.))*(.35+.65*exp(-pow((k-.5)/.34,2.)));gl=max(gl,.34*exp(-max(v-4.6,0.)/7.)*smoothstep(3.6,5.2,v)*(.8+.2*exp(-pow((k-.5)/.34,2.))));vec3 lc=vec3(1.,.80,.52);rE=c*lc*gl*1.5+lc*lp*5.;float ex=step(abs(v-2.5),.35)*step(abs(fract(s/54.)-.5),.012);rE+=vec3(.05,1.6,.5)*ex;diffuseColor.rgb=c;}`,
         ],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=rE;'],
       ],
