@@ -1,5 +1,6 @@
 // Комната без окон: вход, выход, обрыв, повторный вход, трое и четверо, настройки, старые попадания. Всё на настоящих net.js и online.js.
 // node --import ./tools/phys/reg.mjs tools/qa/net.mjs [номера частей через запятую]
+import './clock.mjs'; // часы на перемотке: занятый компьютер проверку не сбивает
 import { player, wait, till, is, end, WIRE } from './netlab.mjs';
 const only = process.argv[2]?.split(',').map(Number),
   part = async (n, t, f) => {
@@ -266,6 +267,52 @@ await part(14, 'у друга старт грузился двенадцать �
   await till(() => !A.gone.length, 6);
   is('поехал: машина вернулась', [B.st, A.gone], ['race', []]);
   A.kill(), B.kill();
+});
+
+await part(15, 'хозяин сменил графику: игра перезапустилась', async () => {
+  const [A, B, C] = await pair('Хозяин', 'Гость', 'Третий'),
+    code = A.N.code;
+  A.again();
+  await till(() => B.N.auto && C.N.auto, 2);
+  is('гости ждут хозяина, а не выходят', [B.N.err, C.N.err], ['Хозяин перезапускает игру, ждём его', 'Хозяин перезапускает игру, ждём его']);
+  await wait(3000);
+  const A2 = player('Хозяин');
+  await A2.N.create(code);
+  await till(() => [A2, B, C].every(g => g.N.F.length == 2), 10);
+  is('все снова вместе под тем же кодом', [A2.N.code, A2.N.F.length, B.N.F.length, C.N.F.length, B.N.err, C.N.err], [code, 2, 2, 2, '', '']);
+  is('гонка втроём', await race(A2, B, C), true);
+  A2.kill(), B.kill(), C.kill();
+  const [D, E] = await pair('Хозяин', 'Гость');
+  E.again();
+  await till(() => !D.N.F.length, 2);
+  const E2 = player('Гость');
+  await E2.N.join(D.N.code, 120);
+  await till(() => D.N.F.length && E2.N.F.length, 5);
+  is('и гость возвращается', [D.N.F.length, E2.N.F.length], [1, 1]);
+  // хозяин ушёл перезапускаться и не вернулся: гость не заперт, а может завести свою комнату или войти в другую
+  D.again();
+  await till(() => E2.N.auto, 2);
+  await wait(700);
+  const X = player('Другой');
+  await X.N.create();
+  is('пока ждём, кнопки живые', E2.N.busy, false);
+  await E2.N.join(X.N.code);
+  await till(() => E2.N.F.length && X.N.F.length, 3);
+  is('вошёл в другую комнату, прежнюю не ждёт', [E2.N.code == X.N.code, E2.N.F.length, E2.N.err, E2.N.busy, E2.N.auto], [true, 1, '', false, 0]);
+  X.again();
+  await till(() => E2.N.auto, 2);
+  await E2.N.create();
+  is('или завёл свою', [E2.N.host, E2.N.code.length, E2.N.err, E2.N.busy], [true, 4, '', false]);
+  const Y = player('Третий');
+  await Y.N.join(E2.N.code);
+  await till(() => Y.N.F.length, 3);
+  E2.again();
+  await till(() => Y.N.auto, 2);
+  await Y.N.quit();
+  await wait(1500);
+  is('или вышел совсем', [Y.N.R, Y.N.code, Y.N.err, Y.N.auto > 0 && !!Y.N.job], [null, '', '', false]);
+  X.kill(), Y.kill();
+  D.kill(), E2.kill();
 });
 
 end();

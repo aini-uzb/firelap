@@ -31,8 +31,9 @@
     if (m == 0) {
       const P = g.P, before = g.riv.filter(c => c.fin != null && c.fin < P.fin).length + 1;
       is('Гонка: место равно числу пришедших раньше', f.t, before == 1 ? 'Победа' : before + '-е место');
-      const T2 = [...document.querySelectorAll('#over .x-pod > div, #over .x-res > div:not(.x-pod, .kv)')].map(d => d.textContent); say('таблица: ' + T2.join(' / ')); is('Гонка: строк в таблице', T2.length, g.riv.length + 1);
-      is('Гонка: ты в таблице на своём месте', [...document.querySelectorAll('#over .x-pod > div, #over .x-res > div:not(.x-pod, .kv)')].findIndex(d => d.classList.contains('me')) + 1, before);
+      // первые трое на ступенях со своими машинами, остальные строками; «Твой лучший круг» местом не считается
+      const PD = [...document.querySelectorAll('#over .x-pod > div')], T2 = [...PD, ...document.querySelectorAll('#over .x-res > div:not(.x-pod):not(.kv)')], X = T2.map(d => d.textContent); say('таблица: ' + X.join(' / ')); is('Гонка: на ступенях трое, всего мест', [PD.length, T2.length], [g.riv.length > 2 ? 3 : 0, g.riv.length + 1]);
+      is('Гонка: ты в таблице на своём месте', T2.findIndex(d => d.classList.contains('me')) + 1, before); const G_ = X.slice(1).filter((t, i, L) => !(P.dnf && i == L.length - 1 && /не доехал/.test(t))).map(t => +(t.match(/\+(\d+,\d{3})/)?.[1] || 'NaN').replace(',', '.')); yes('Гонка: отставание растёт с местом', G_.every((v, i) => v >= 0 && (!i || v >= G_[i - 1])), G_);
     }
   }
   if (what == 'stay' || what == 'back') for (const m of L) {

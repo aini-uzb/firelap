@@ -389,6 +389,29 @@ function size() {
   cam.updateProjectionMatrix();
 }
 addEventListener('resize', size);
+// видеокарта перезапустилась (сон компьютера, обновление драйвера): всё, что лежало на ней, пропало, картинка осталась бы чёрной.
+// Прогресс уже записан, игра открывается заново и возвращается в свою комнату. Второй раз за минуту сами не перезапускаемся
+r.domElement.addEventListener('webglcontextlost', e => {
+  if (window.__noctx) return e.preventDefault();
+  try {
+    const t = +sessionStorage.getItem('pk_gl') || 0;
+    sessionStorage.setItem('pk_gl', Date.now());
+    if (Date.now() - t < 6e4) return;
+    store.set('stat', STAT);
+  } catch {}
+  setTimeout(() => (again(), location.reload()), 400);
+});
+// игра перезапускается, а комната остаётся: после загрузки каждый возвращается в неё сам, и друзьям уходит не «закрыл комнату», а «сейчас вернётся»
+function again() {
+  if (!NET.code || window.__frozen) return;
+  try {
+    if (sessionStorage.getItem('pk_go')) return; // едем в свой заезд на другую карту
+    sessionStorage.setItem(NET.host ? 'pk_host' : 'pk_join', NET.code);
+    window.__again = 1;
+  } catch {}
+}
+// другая графика и загруженное сохранение перезапускают игру из настроек
+window.navigation?.addEventListener('navigate', e => e.navigationType == 'reload' && window.ready && again());
 
 // ---------- загрузка с честным прогрессом
 const TOTAL = 56e6;
@@ -2100,11 +2123,9 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       NET.R.presence({ set: { ...nset(), by: nBy, map: v } }).catch(() => {});
       hint('Меняем карту у всех. Комната останется');
       return void setTimeout(() => {
-        try {
-          sessionStorage.setItem('pk_host', NET.code);
-        } catch {}
         OPT.map = v;
         save();
+        again();
         location.reload();
       }, 1200);
     }
@@ -2136,14 +2157,12 @@ const NET = new Net({
     if (n) n.v.root.visible = false;
     f.lb?.remove();
   },
-  remap(m, code) {
+  remap(m) {
     // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
     if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
-    try {
-      sessionStorage.setItem('pk_join', code);
-    } catch {}
     OPT.map = m;
     save();
+    again();
     location.reload();
   },
   start(o) {
@@ -2170,6 +2189,8 @@ const NET = new Net({
     // хозяин начал гонку, а у тебя открыты настройки или справка: закрываем, иначе они останутся поверх гонки
     if (!$('sets').hidden) UI2.closeSets();
     if (!$('how').hidden) TUT.close();
+    TUT.hide(); // карточка учебного заезда
+    document.body.classList.remove('tr_');
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
     if (!$('ask').hidden) MENU.askClose();
@@ -5483,6 +5504,7 @@ function step(dt) {
       P.lapN++;
       if (LAPS() && P.lapN > LAPS()) {
         P.fin = (CUR?.net ? NET.since() : tRace) - Math.min(dt, (P.dist - LAPS() * trk.L) / Math.max(P.speed, 5)); // до доли кадра, как у соперников
+        if (CUR?.net) P.fin = +P.fin.toFixed(3); // друзьям уходит это же число, иначе при финише миллиметр в миллиметр места у всех разные
         endRace();
       } else
         msg(P.lapN == LAPS() ? 'Последний круг' : pb ? 'Личный рекорд' : 'Круг ' + P.lapN, fmt(t) + (pb ? (P.lapN == LAPS() ? ', личный рекорд' : '') : valid ? '' : ', вне трассы, не в счёт'), 2.6);
@@ -7536,7 +7558,7 @@ function ui() {
     } catch {}
     if (h || c) {
       tabTo('net');
-      h ? NET.create(h) : NET.join(c, 120);
+      h ? NET.create(h) : NET.join(c, 120, 'Возвращаю в комнату ' + c);
     }
   }
   makeHud();
@@ -7832,6 +7854,9 @@ function loop(t) {
     /* сколько секунд прошло от общего старта, столько каждый и проехал: слабый или запоздавший компьютер догоняет, никто не едет дольше */ let e =
       NET.since() - (P.nt || 0) - dt;
     if (e > 2.5) {
+      // компьютер замер надолго: машина стояла, но часы заезда и круга шли, как у всех, иначе круг вышел бы короче настоящего и лёг в рекорды
+      tRace += e - 2.5;
+      if (lapT > 0) lapT += e - 2.5;
       P.nt += e - 2.5;
       e = 2.5;
     }
