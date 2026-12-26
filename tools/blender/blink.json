@@ -3809,5 +3809,94 @@
    0.06
   ],
   "eng": "нет"
+ },
+ "agera": {
+  "file": "Koenigsegg Agera RS",
+  "wb": 2.662,
+  "livery": 1,
+  "mat": {
+   "Mat_Door#2": "glass",
+   "Mat_Roof#0": "glass",
+   "Mat_Roof*": "paint1",
+   "Mat_BackHalf*": "paint1",
+   "Mat_BackBumper*": "paint1",
+   "Mat_Hood*": "paint1",
+   "Mat_Door*": "paint1",
+   "Mat_FrontBumper*": "paint1",
+   "Mat_CarBottom*": "trim",
+   "Mat_HeadlightCover*": "lens",
+   "Mat_RearLight*": "brake",
+   "Mat_TaillightDetail*": "brake",
+   "Mat_Headlight#*": "chrome",
+   "Mat_Mirror#0": "gloss",
+   "Mat_Mirror#1": "mirror",
+   "Mat_Windshieldwiper*": "trim"
+  },
+  "wheel": {
+   "Mat_FrontRim*": "rim",
+   "Mat_BackRim*": "rim"
+  },
+  "eng": "нет",
+  "name": "Koenigsegg Agera RS",
+  "brand": "Koenigsegg",
+  "kind": "Гиперкар",
+  "sub": "Шведский рекорд скорости. На прямой её не догонит никто, в повороте держись крепче",
+  "st": [
+   99,
+   96,
+   88,
+   58,
+   34
+  ],
+  "ph": {
+   "power": 1.56,
+   "aero": 1.6,
+   "drag": 0.72,
+   "gripK": 1.1,
+   "off": 0.6,
+   "turnK": 0.68,
+   "driftK": 0.98,
+   "driftA": 0.95,
+   "tough": 1.24,
+   "ram": 0.92
+  },
+  "snd": "v8t",
+  "pr": 42000,
+  "pl": "К 447 РС",
+  "cols": [
+   11862016
+  ],
+  "col": 11862016,
+  "by": [
+   "Koenigsegg Agera RS",
+   "RongstadJ",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13"
+  ],
+  "plate": 0.475,
+  "ps": 0.6,
+  "pp": -2.278,
+  "pipes": [
+   [
+    0.08,
+    0.4,
+    -2.2
+   ],
+   [
+    -0.08,
+    0.4,
+    -2.2
+   ]
+  ],
+  "lift": 0.012,
+  "tuck": [
+   0.01,
+   0.0
+  ],
+  "eye": [
+   0.36,
+   0.95,
+   0.02
+  ]
  }
 }

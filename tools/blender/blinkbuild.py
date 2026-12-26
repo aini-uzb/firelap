@@ -268,6 +268,29 @@ def plain(P, T, d, ang=.15):
     return p, t
 
 
+def coarse(q, d):
+    """плетёные шланги и рифлёные трубы, которые упрощение не берёт вовсе: слияние углов по сетке d метров, форма остаётся, плетение пропадает"""
+    P, I = q['P'], q['I']
+    if len(I) < 9000 or 'uv' in q: return q, 0
+    c = blinkio.pieces(P[I], np.zeros(len(I), 'i8'), 1e-4)
+    N = np.bincount(c)
+    out, m = [], np.zeros(len(I), bool)
+    for j in np.nonzero(N > 9000)[0]:
+        w = c == j
+        if len(real.reduce(sub_(q, w), 1500)['I']) < 4500: continue
+        u, r = np.unique(np.round(P[I[w]].reshape(-1, 3) / d).astype('i8'), axis=0, return_inverse=True)
+        r = r.ravel()
+        n = np.bincount(r)
+        C = np.stack([np.bincount(r, P[I[w]].reshape(-1, 3)[:, a]) / n for a in range(3)], 1)
+        t = r.reshape(-1, 3)
+        t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+        t = t[np.unique(np.sort(t, 1), axis=0, return_index=True)[1]]
+        if len(t): out.append(normals(C, t, q, w))
+        m |= w
+    if not m.any(): return q, 0
+    return merge(([sub_(q, ~m)] if not m.all() else []) + out), int(m.sum())
+
+
 def lace(q):
     """соты и сетки решёток: обычное упрощение рвёт их в осколки, а лишнее у них лежит в плоскости. Отдаёт (остальное, соты)"""
     P, I = q['P'], q['I']
@@ -293,6 +316,38 @@ def lace(q):
 
 
 BOOST = []
+UNF = []
+
+
+def unflip(q):
+    """вывернутая грань среди правильных: общее ребро она обходит в ту же сторону, что и соседи. Выворачиваем обратно, иначе в краске чёрная дырка"""
+    T, tot = blinkio.weld(q['P'], 1e-4)[q['I']].astype('i8'), 0
+    I, N = q['I'].copy(), q['N'].copy()
+    fl = np.zeros(len(T), bool)
+    for _ in range(3):
+        a, b = T.ravel(), T[:, [1, 2, 0]].ravel()
+        k = np.minimum(a, b) * (T.max() + 1) + np.maximum(a, b)
+        o = np.argsort(k, kind='stable')
+        s_ = np.nonzero((k[o][1:] == k[o][:-1]) & ~np.r_[False, k[o][2:] == k[o][:-2]][:len(o) - 1] & ~np.r_[k[o][2:] == k[o][:-2], False][:len(o) - 1])[0]
+        x, y = o[s_], o[s_ + 1]
+        bad = a[x] == a[y]
+        v = np.bincount(np.r_[x, y] // 3, np.where(np.r_[bad, bad], 1, -1), len(T))
+        f = q['P'][q['I']]
+        A = np.linalg.norm(np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]), axis=1)
+        z = (v > 0) & (A < 4e-3)
+        if not z.any(): break
+        T[z] = T[z][:, ::-1]; fl ^= z; tot += int(z.sum())
+    if not fl.any(): return q, 0
+    # у вывернутых свои углы: нормаль по новой стороне грани
+    f = q['P'][I[fl]][:, ::-1]
+    g = np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+    n = N[I[fl]][:, ::-1]
+    w = (n * g[:, None]).sum(2) < .25
+    n[w] = np.repeat(g[:, None], 3, 1)[w]
+    o = {a: np.concatenate([v, v[I[fl]][:, ::-1].reshape(-1, *v.shape[1:])]) for a, v in q.items() if a != 'I'}
+    o['N'][len(N):] = n.reshape(-1, 3)
+    o['I'] = np.concatenate([I[~fl], np.arange(fl.sum() * 3).reshape(-1, 3) + len(N)]).astype('i4')
+    return o, int(fl.sum())
 
 
 def fit(q, n, tiny=2.5e-5, tol=0):
@@ -381,6 +436,11 @@ def normals(p, t, q, m):
     N = q['N'][T[:, 0]] * (1 - v - w)[:, None] + q['N'][T[:, 1]] * v[:, None] + q['N'][T[:, 2]] * w[:, None]
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     G = np.repeat(g, 3, 0)
+    if UNF: # упрощение вывернуло грань изнанкой наружу: в краске это чёрная дырка. Сверяемся с исходной поверхностью и выворачиваем обратно
+        z = (k >= 0).reshape(-1, 3).all(1) & ((N * G).sum(1).reshape(-1, 3).mean(1) < 0)
+        f[z] = f[z][:, ::-1]
+        N = N.reshape(-1, 3, 3); N[z] = N[z][:, ::-1]; N = N.reshape(-1, 3)
+        G[np.repeat(z, 3)] *= -1
     bad = (k < 0) | ((N * G).sum(1) < .25)
     N[bad] = G[bad]
     return blinkio.index(f, N.reshape(-1, 3, 3))
@@ -1167,8 +1227,12 @@ def build(i):
     k_ = r.get('bud', 1.)
     back = {} # вторые стороны листов
     nets = {}
+    UNF[:] = [1] if r.get('unf') else []
     for k in list(body):
         if k[1] not in ('trim', 'gloss', 'chrome', 'carbon', 'metal', 'accent', 'inner'): continue
+        if r.get('rem'):
+            body[k], g_ = coarse(body[k], r['rem'])
+            if g_: s.say('слито по сетке', k, g_, 'всего стало', len(body[k]['I']))
         v, nets[k] = lace(body[k])
         if nets[k] is not None: s.say('соты', k, len(body[k]['I']) - (len(v['I']) if v else 0), '->', len(nets[k]['I']))
         if v is None: del body[k]
@@ -1205,6 +1269,10 @@ def build(i):
         if own and not lod: continue
         g = merge([q for k, q in res.items() if k.startswith(f'L{lod}_Z') and k.endswith('_glass')])
         if g is not None: res[f'L{lod}_Z_inner'] = merge([res.get(f'L{lod}_Z_inner'), dict(P=g['P'] - g['N'] * .022, N=g['N'], I=g['I'])])
+    if UNF:
+        for k in [k for k in res if k.endswith('_paint1')]:
+            res[k], g_ = unflip(res[k])
+            if g_: s.say('вывернуто обратно граней', k, g_)
     s.say('упрощено, кусков с добавкой', len(BOOST), 'граней', sum(b[0] // 2 for b in BOOST))
     cutout(s, res, back, r)
     # картинки
@@ -1214,6 +1282,18 @@ def build(i):
         for (c, m), L in TX.items():
             q = dict(P=np.concatenate([o['P'] for o in L]), N=np.concatenate([o['N'] for o in L]), uv=np.concatenate([o['uv'] for o in L]), I=np.concatenate([o['I'] + sum(len(p['P']) for p in L[:k]) for k, o in enumerate(L)]), img=np.concatenate([o['img'] for o in L]))
             T[(c, m)] = q
+        if liv and not own: # потолок: крыша с раскраской изнутри прозрачна, и над головой видно небо
+            e_ = cfg['eye']
+            for (c, m), q in T.items():
+                if m != 'paint1': continue
+                f = q['P'][q['I']]
+                g, n_ = f.mean(1), np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0])
+                w = (n_[:, 1] > .25 * np.linalg.norm(n_, axis=1)) & (g[:, 1] > e_[1] - .06) & (np.abs(g[:, 0]) < .85) & (g[:, 2] > e_[2] - 1.) & (g[:, 2] < e_[2] + .9)
+                if w.sum() < 4: continue
+                o = real.reduce(sub_({a: q[a] for a in 'PNI'}, w), 900)
+                o = dict(P=o['P'] - o['N'] * .012, N=-o['N'], I=o['I'][:, ::-1])
+                res['L0_Z_inner'] = merge([res.get('L0_Z_inner'), o])
+                s.say('потолок под раскраской, граней', len(o['I']))
         A = atlas(s, T)
         img = [('sheet', webp(A, f'{i}_sheet'))]
         half = A.shape[0] // 2
