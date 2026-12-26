@@ -127,12 +127,12 @@ body:is(.dead, .kc) #hud { transition: none; }
 #hud#hud #toast { display: none; }
 
 /* справа под временем */
-#hud#hud #feed { position: absolute; left: auto; right: calc(3.4rem + var(--hx, 0px)); top: 8.7rem; bottom: auto; width: auto; max-width: 56rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 1.75rem/1 var(--c); text-align: right; }
+#hud#hud #feed { position: absolute; left: auto; right: calc(3.4rem + var(--hx, 0px)); top: 8.7rem; bottom: auto; width: auto; max-width: 56rem; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: end; gap: 0.3rem; font: italic 750 min(1.75rem, 1.45vw)/1 var(--c); text-align: right; }
 #hud#hud #feed div { --t: #c06bff; position: relative; height: 3.2rem; display: flex; align-items: center; gap: 0.8rem; margin: 0; padding: 0 1.4rem 0 5rem; background: radial-gradient(100% 96% at 100% 50%, rgba(9, 5, 34, 0.8), rgba(9, 5, 34, 0.5) 52%, transparent); color: #fff; border: 0; border-radius: 0; text-shadow: var(--sh); box-shadow: none; white-space: nowrap; clip-path: none; animation: vzf 0.24s var(--go); }
 #hud#hud #feed div::after { content: ''; position: absolute; right: 0; top: 12%; bottom: 12%; width: 0.3rem; border-radius: 1rem; background: linear-gradient(var(--t), #fff 50%, var(--t)); box-shadow: 0 0 0.9rem var(--t); }
 #hud#hud #feed .r { --t: #ff3350; color: #ffc4ca; }
 #hud#hud #feed .g { --t: #2ee67a; color: #c4ffdb; }
-#hud#hud #feed em { font: italic 850 1.75rem/1 var(--c); color: #fff; }
+#hud#hud #feed em { font: italic 850 1em/1 var(--c); color: #fff; }
 #hud#hud #feed .kl { gap: 0.8rem; }
 #hud#hud #feed .kl b { font: 850 1.8rem/1.2 Geologica, var(--c); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; max-width: 15rem; }
 #hud#hud #feed .kl.oth { --t: rgba(200, 190, 235, 0.5); height: 2.8rem; background: linear-gradient(270deg, rgba(9, 5, 34, 0.55), transparent); }

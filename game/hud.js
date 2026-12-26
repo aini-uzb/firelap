@@ -589,7 +589,7 @@ export class Hud {
       this.arrange(a);
     }
     const X0 = this.cx + this.kick.x * u,
-      Y0 = this.cy + Math.min(this.kick.y, 0.5) * this.uc,
+      Y0 = this.cy + Math.min(this.kick.y, 0.2) * this.uc,
       A = this.al,
       emp = P.emp > 0 && !calm ? 0.45 + 0.55 * +(Math.sin(this.fr * 1.7) * Math.sin(this.fr * 0.61) > -0.2) : 1,
       tilt = 0.3;
@@ -1016,7 +1016,7 @@ export class Hud {
       }
     }
     if (L.fl < 0.3) L.sp = 0;
-    show(this.lf, L.a > 0);
+    show(this.lf, L.a > 0 && !!L.c); // цель отпущена: её имя сразу у обычной метки, двух имён у одной машины не бывает
     prop(this.lf, 'opacity', (L.a * (L.ok || !vis || L.c?.isNet ? 1 : 0.4)).toFixed(2));
     if (L.a > 0) this.lf.style.transform = `translate(${L.x.toFixed(1)}px,${(L.y - L.sy - 1.5 * u).toFixed(1)}px) translate(-50%,-100%)`;
   }
@@ -1056,20 +1056,33 @@ export class Hud {
         if (c.wr || c.out || c.hid || c.hunt || c === (this.L.a > 0 ? this.L.c : null)) continue;
         const D = Math.hypot(c.x - P.x, c.z - P.z);
         // друга из комнаты видно издалека и всегда, остальных рядом или когда они побиты
-        if (c.isNet ? D < 420 : this.g.AR?.on && (D < 38 || (D < 150 && c.dmg > 0.02))) N.push([c.isNet ? D - 1000 : D, c]);
+        if (c.isNet ? D < 420 : this.g.AR?.on && (D < 38 || (D < 150 && c.dmg > 0.02))) N.push([c.isNet ? D - 1000 : D, c, D]);
       }
     N.sort((a, b) => a[0] - b[0]);
+    // двое едут вровень: кто был ниже, тот и остаётся, надписи не меняются местами каждый миг
+    const was = c => {
+      const i = this.tg.findIndex(T => T.c === c);
+      return i < 0 ? 9 : i;
+    };
+    for (let i = 0; i + 1 < N.length && i < 5; i++)
+      if (N[i + 1][0] - N[i][0] < 4 && was(N[i + 1][1]) < was(N[i][1])) [N[i], N[i + 1]] = [N[i + 1], N[i]];
     const u = this.u,
       put = this.tp || (this.tp = []),
       // половина ширины надписи: имена разной длины расходятся по высоте, только если правда налезают
       half = (c, z, far) => (Math.max(2.8, far ? 0 : (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) + 0.7) * u * z,
       high = (c, z) => (c.isNet ? 3.2 : 2.4) * u * z;
     let m = 0;
+    const mv = this.mv || (this.mv = new Map()),
+      sh = [];
+    this.tk = (this.tk || 0) + 1;
+    for (const [c, p] of mv) if (p.k < this.tk - 1) mv.delete(c);
     if (this.L.a > 0 && this.L.c) {
       put[0] = this.L.x;
       put[1] = this.L.y - this.L.sy - 1.5 * u;
       put[2] = half(this.L.c, 1.19);
       put[3] = high(this.L.c, 1.19);
+      put[4] = Math.hypot(this.L.c.x - P.x, this.L.c.z - P.z);
+      sh.push([put[0], put[1], put[2] - 0.6 * u, put[3]]);
       m = 1;
     }
     for (let i = 0; i < 5; i++) {
@@ -1080,7 +1093,7 @@ export class Hud {
         T.c = null;
         continue;
       }
-      const [D, c] = q,
+      const [D, c, d] = q,
         far = D > 70; // вдали имя не прочесть: остаётся одно здоровье
       if (!this.pr(c.x, this.g.y(c) + 1.36, c.z) || this.px < -40 || this.px > this.W + 40 || this.py < 0 || this.busy(this.px, this.py)) {
         show(T.e, false);
@@ -1094,20 +1107,37 @@ export class Hud {
       let y = Y;
       const hw = half(c, z, far),
         hh = far ? 0.8 * u * z : high(c, z);
-      for (let n = 0; n < 3; n++)
-        for (let j = 0; j < m * 4; j += 4) if (Math.abs(put[j] - X) < hw + put[j + 2] && y > put[j + 1] - put[j + 3] && y - hh < put[j + 1]) y = put[j + 1] - put[j + 3] - 0.15 * u;
-      put[m * 4] = X;
-      put[m * 4 + 1] = y;
-      put[m * 4 + 2] = hw;
-      put[m * 4 + 3] = hh;
+      // дальний всегда выше ближнего. Надпись поднимается заранее, пока они ещё только сближаются, поэтому не наезжает и не прыгает
+      for (let n = 0; n < 2; n++)
+        for (let j = 0; j < m * 5; j += 5) {
+          const up = put[j + 1] - put[j + 3] - 0.15 * u,
+            f = cl(1 - (Math.abs(put[j] - X) - hw - put[j + 2]) / (3 * u), 0, 1);
+          if (f > 0 && y > up && (d > put[j + 4] - 4 || y - hh < put[j + 1])) y += (up - y) * f;
+        }
+      put[m * 5] = X;
+      put[m * 5 + 1] = y;
+      put[m * 5 + 2] = hw;
+      put[m * 5 + 3] = hh;
+      put[m * 5 + 4] = d;
       m++;
-      const dy = y - Y;
-      // на другого соперника метка садится сразу, у того же отходит плавно
-      if (T.c !== c) {
-        T.c = c;
-        T.dy = dy;
-      } else T.dy += (dy - T.dy) * (1 - Math.exp(-dt * 18));
-      T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + T.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
+      // у того же соперника надпись отходит плавно, новая садится сразу
+      const p = mv.get(c) || { dy: y - Y },
+        w = hw - 0.6 * u * z;
+      p.dy += (y - Y - p.dy) * (1 - Math.exp(-dt * 30));
+      // и ни на миг не ложится на уже стоящую
+      for (let n = 0; n < 2; n++)
+        for (const o of sh) if (Math.abs(o[0] - X) < w + o[2] && Y + p.dy > o[1] - o[3] && Y + p.dy - hh < o[1]) p.dy = o[1] - o[3] - Y - 0.1 * u;
+      p.k = this.tk;
+      mv.set(c, p);
+      T.c = c;
+      // в тесной куче надпись ушла слишком высоко от своей машины: непонятно, чья она, лучше без неё. Друг подписан всегда
+      p.no = !c.isNet && p.dy < (p.no ? -8 : -10) * u;
+      if (p.no) {
+        show(T.e, false);
+        continue;
+      }
+      sh.push([X, Y + p.dy, w, hh]);
+      T.e.style.transform = `translate(${X.toFixed(1)}px,${(Y + p.dy).toFixed(1)}px) translate(-50%,-100%) scale(${z})`;
       set(T.n, far ? '' : c.nm || c.name);
       cls(T.e, 'fr', c.isNet);
       cls(T.e, 'bs', this.g.boss?.(c));
