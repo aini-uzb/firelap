@@ -3898,5 +3898,67 @@
    0.95,
    0.02
   ]
+ },
+ "afsona": {
+  "file": "Afsona EV",
+  "wb": 2.8,
+  "mat": {
+   "CarBodyDarkBlue": "paint1",
+   "BlackTemperedGlassRoof": "glass",
+   "WindowsGlass": "glass",
+   "LightMetal": "chrome",
+   "HeadlightsInvisiblePart": "trim",
+   "BluLineLight": "brake"
+  },
+  "eng": "нет",
+  "name": "Afsona EV",
+  "brand": "Afsona",
+  "kind": "Электро",
+  "sub": "Электрический гиперкар из Узбекистана. Имя значит «легенда», разгон ему подстать",
+  "st": [
+   95,
+   99,
+   90,
+   60,
+   38
+  ],
+  "ph": {
+   "power": 1.5,
+   "aero": 1.55,
+   "drag": 0.76,
+   "gripK": 1.12,
+   "off": 0.66,
+   "turnK": 0.74,
+   "driftK": 0.98,
+   "driftA": 0.96,
+   "tough": 1.2,
+   "ram": 0.95
+  },
+  "snd": "ev",
+  "pr": 36000,
+  "pl": "А 700 УЗ",
+  "cols": [
+   1920728,
+   13421772,
+   15909376,
+   1513499,
+   9310228
+  ],
+  "by": [
+   "Afsona, Modern Electric Hyper Car",
+   "gbarzu",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1"
+  ],
+  "col": 1920728,
+  "plate": 0.615,
+  "ps": 0.85,
+  "pp": -2.462,
+  "tl": [
+   0.74,
+   0.79,
+   -2.1
+  ],
+  "unf": 1
  }
 }

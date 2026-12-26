@@ -92,6 +92,7 @@
 | Hoonicorn V2 | [Hoonicorn V2 Rigged Blender](https://sketchfab.com/3d-models/hoonicorn-v2-rigged-blender-6d357b4c3fec4cee932d94de83333b40) | Speed12 | CC BY 4.0 |
 | Audi e-tron GT | [Audi e-Tron GT - made with Blender](https://sketchfab.com/3d-models/a48a8c4ac4474c47b8ddf5bba754db40) | gbarzu | CC BY 4.0 |
 | Koenigsegg Agera RS | [Koenigsegg Agera RS](https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13) | RongstadJ | CC BY 4.0 |
+| Afsona EV | [Afsona, Modern Electric Hyper Car](https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1) | gbarzu | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
