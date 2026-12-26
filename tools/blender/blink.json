@@ -4024,5 +4024,87 @@
   "ps": 0.62,
   "pp": -2.194,
   "unf": 1
+ },
+ "cyber": {
+  "file": "Tesla Cybertruck",
+  "wb": 3.807,
+  "join": 1,
+  "mat": {
+   "Material.001": "paint1",
+   "glass": "glass",
+   "Material.002": "head",
+   "Material.006": "brake",
+   "Material.003": "trim"
+  },
+  "wheel": {
+   "Material.003": "rim"
+  },
+  "eng": "нет",
+  "name": "Tesla Cybertruck",
+  "brand": "Tesla",
+  "kind": "Электро",
+  "sub": "Пикап из листов стали. Три тонны, которые срываются с места быстрее спорткара",
+  "st": [
+   74,
+   94,
+   52,
+   88,
+   46
+  ],
+  "ph": {
+   "power": 1.4,
+   "aero": 0.9,
+   "drag": 1.18,
+   "gripK": 1.0,
+   "off": 1.42,
+   "turnK": 0.58,
+   "driftK": 0.94,
+   "driftA": 0.94,
+   "tough": 0.56,
+   "ram": 1.65
+  },
+  "snd": "ev",
+  "pr": 26000,
+  "pl": "Т 003 СТ",
+  "cols": [
+   10461087,
+   1513499,
+   13421772,
+   5133135,
+   2050614
+  ],
+  "col": 10461087,
+  "by": [
+   "The Tesla Cybertruck",
+   "The Exceptionist",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/fb9ac6229f6d4b2aae553b141668ba2f"
+  ],
+  "unf": 1,
+  "eye": [
+   0.42,
+   1.62,
+   -0.25
+  ],
+  "plate": 0.93,
+  "ps": 0.85,
+  "pp": -3.05,
+  "floor": 0.44,
+  "dbl": [
+   0,
+   1.0,
+   1.18,
+   1.9,
+   -3.0,
+   -0.8
+  ],
+  "lin": [
+   0.5,
+   1.2,
+   0.4,
+   1.95,
+   -0.85,
+   2.2
+  ]
  }
 }

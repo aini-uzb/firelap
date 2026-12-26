@@ -784,14 +784,14 @@ def travel(res, H4, cfg):
 
 
 # ---------- то, чего в модели нет
-def floor(P, H4, zmin, zmax):
+def floor(P, H4, zmin, zmax, half=None):
     """сплошной пол и перегородки в носу и корме: при кувырке и сквозь решётки машина не пустая"""
     lo = np.concatenate([q['P'] for (k, m, _), q in P.items() if m != 'inner' and len(q['I'])])
     yb = max(.105, float(np.percentile(lo[(np.abs(lo[:, 2]) < .8), 1], .5)) + .008)
     z0, z1 = zmin + .52, zmax - .42
     hub = [(h[0], h[1]) for h in H4]
     RF, RB = H4[0][2], H4[2][2]
-    xi = min(abs(hub[0][0]), abs(hub[2][0])) - .27
+    xi = half or min(abs(hub[0][0]), abs(hub[2][0])) - .27 # half: у машины с очень широкими шинами пол уже
     xs = min(abs(hub[0][0]), abs(hub[2][0])) + .02
     fl = [box((0, yb + .006, (a + b) / 2), (x * 2, .010, b - a), 0, 1) for x, a, b in ((xi, z0, z1), (xs, hub[2][1] + RB + .11, hub[0][1] - RF - .11))]
     ba = cast_bvh([q for (k, m, _), q in P.items() if m not in CLEAR and len(q['I'])])
@@ -1205,7 +1205,7 @@ def build(i):
     main = {k: v for k, v in G.items() if k[0] not in ('y', 'st')}
     liner = arches(main, H4, cfg, [o['P'] for (c, m), v in TX.items() if m == 'paint1' for o in v])
     G.update(main)
-    fl, pr, yb = floor(main, H4, *ZM)
+    fl, pr, yb = floor(main, H4, *ZM, r.get('floor'))
     # салон: свой, если водителю есть на что смотреть
     own = r.get('own', int(sum(area(v) for (c, m, j), v in G.items() if m == 'accent') + sum(area(v) for (c, m, j), v in G.items() if c == 'st') > 1.2))
     cfg['own'] = int(own)
@@ -1220,7 +1220,7 @@ def build(i):
             if h_[0] is not None and p_[1] > h_[0][1] - .025: p_[1] = h_[0][1] - .025
         extra[('in', 'trim')]['col'] = np.tile([.022, .023, .025], (len(extra[('in', 'trim')]['P']), 1)).astype('f4')
     s.say('ниши готовы, руль до', round(math.degrees(cfg['st'])), 'градусов, пол', round(yb, 3), 'свой салон' if own else 'салон простой')
-    s.say('краски, видной из салона, граней', indoor(G, cfg['eye']))
+    s.say('краски, видной из салона, граней', 0 if r.get('lin') else indoor(G, cfg['eye'])) # lin: обивку кладём сами, лист остаётся целым
     # три ступени
     body = {k: v for k, v in G.items() if k[0] != 'y'}
     motor = {k: v for k, v in G.items() if k[0] == 'y'}
@@ -1273,6 +1273,26 @@ def build(i):
         for k in [k for k in res if k.endswith('_paint1')]:
             res[k], g_ = unflip(res[k])
             if g_: s.say('вывернуто обратно граней', k, g_)
+    # лист в один слой: dbl видно с двух сторон той же краской (кузов пикапа), lin изнутри закрыт чёрной обивкой (двери без изнанки)
+    for f_, lods in (('dbl', (0, 1)), ('lin', (0,))):
+        if not r.get(f_): continue
+        x0, x1, y0, y1, z0, z1 = r[f_]
+        for k in [f'L{lod}_Z_{m}' for lod in lods for m in ('paint1', 'trim', 'gloss')]:
+            if res.get(k) is None: continue
+            q = res[k]
+            c = q['P'][q['I']].mean(1)
+            w = (np.abs(c[:, 0]) >= x0) & (np.abs(c[:, 0]) <= x1) & (c[:, 1] > y0) & (c[:, 1] < y1) & (c[:, 2] > z0) & (c[:, 2] < z1)
+            if f_ == 'lin': # только грани, что смотрят наружу от середины салона: иначе обивка вылезет поверх краски
+                g_ = q['P'][q['I']]
+                w &= (np.cross(g_[:, 1] - g_[:, 0], g_[:, 2] - g_[:, 0]) * (c - [0, (y0 + y1) / 2, (z0 + z1) / 2])).sum(1) > 0
+            if not w.any(): continue
+            o = sub_(q, w)
+            o = {**o, 'N': -o['N'], 'I': o['I'][:, ::-1]}
+            if f_ == 'lin':
+                o = dict(P=o['P'] + o['N'] * .010, N=o['N'], I=o['I'])
+                k = 'L0_Z_inner'
+            res[k] = merge([res.get(k), o])
+            s.say('вторая сторона', f_, k, len(o['I']))
     s.say('упрощено, кусков с добавкой', len(BOOST), 'граней', sum(b[0] // 2 for b in BOOST))
     cutout(s, res, back, r)
     # картинки

@@ -94,6 +94,7 @@
 | Koenigsegg Agera RS | [Koenigsegg Agera RS](https://sketchfab.com/3d-models/a30e098257254fcfa1323f2841e26d13) | RongstadJ | CC BY 4.0 |
 | Afsona EV | [Afsona, Modern Electric Hyper Car](https://sketchfab.com/3d-models/9fa46080fb204b3ba0c4de40255c57e1) | gbarzu | CC BY 4.0 |
 | DeLorean DMC-12 | [Delorean (highpoly)](https://sketchfab.com/3d-models/18ecd0636aaa4373a903b76f9050c291) | Cristianolop | CC BY 4.0 |
+| Tesla Cybertruck | [The Tesla Cybertruck](https://sketchfab.com/3d-models/fb9ac6229f6d4b2aae553b141668ba2f) | The Exceptionist | CC BY 4.0 |
 <!-- конец новых машин -->
 
 **Важно.** Названия и облик машин принадлежат их производителям. Для себя и друзей играть можно, а чтобы продавать игру или выкладывать её в магазин, нужно согласие марок, либо придётся вернуть свои названия и формы. Для продажи также надо заменить Countach.
