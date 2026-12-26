@@ -5,7 +5,8 @@ const R = Array.from({ length: 7 }, (_, i) => { const c = new Rival(T, 0.75 + 0.
 const P = new Car(T); P.me = 1; P.tc = 1; P.place(-60, 0);
 const all = [P, ...R], S = all.map(c => ({ s: c.s, d: 0, st: 0, t: null, mx: 0, jump: 0, x: c.x, z: c.z, laps: [] }));
 let t = 0; const dt = 1 / 120, end = (L * laps) / 22;
-if (side && T.forks) T.pilotSide = 1;
+if (+side) P.fkP = 1;
+for (const F of T.forks || []) console.log(`развилка «${F.nm}» ${Math.round(F.s0)}–${Math.round(F.s1)} м, вторая ${Math.round(F.L)} м против ${Math.round(F.len)}, выигрыш ${F.gain.toFixed(2)} с, радиус от ${Math.round(1 / Math.max(...F.pts.map((_, k) => Math.abs(F.lk[(F.I + k) % T.N]))))} м, остров ${Math.round((F.i1 - F.i0) * T.ds)} м`);
 for (; t < end && S.some(e => e.d < L * laps); t += dt) {
   const I = pilot(P, {}, 0.95); if (P.wr) P.stepWreck(dt); else for (let k = 0; k < 2; k++) P.step(dt / 2, I);
   for (const c of R) c.step(dt, t, all, t);

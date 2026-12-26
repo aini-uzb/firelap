@@ -1,5 +1,6 @@
 // Новые карты: короткие кольца на рельефе готовых карт и свои локации. Только числа и формулы, как в lands.js: читают и физика, и мастерская (tools/land).
 // Короткое кольцо это тот же рельеф (nat готовой карты) и своя дорога: часть её идёт по местам большой трассы, часть по новому соединительному участку.
+import { own } from './lands_own.js';
 export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, seg, poly }) {
   // площадка у старта под трибуны и боксы: насколько она шире обычной обочины
   const pit = (s, L, w = 24) => w * ss(230, 180, s > L / 2 ? 0 : s) * ss(L - 200, L - 150, s < L / 2 ? L : s),
@@ -16,6 +17,10 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.marina = {
     ...SEAM,
     id: 'marina',
+    forks: [
+      { a: [0, -200], b: [1, 520], c: -34, i: 190, o: 230, n: 'Нижняя улица' },
+      { a: [5, -200], b: [6, 520], c: -34, i: 230, o: 270, n: 'Дорога у вилл' },
+    ],
     apron: (s, L, z, lf) => pit(s, L, lf ? 12 : 26) + (z.id == 'port' ? mid(s, z, lf ? 7 : 33) : z.id == 'town' ? mid(s, z, 33) : 0),
     bridges: [],
     tunnels: [],
@@ -40,6 +45,9 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.arch = {
     ...RED,
     id: 'arch',
+    forks: [
+      { a: [1, -360], b: [2, 200], c: -26, i: 230, o: 190, n: 'Сухое русло' },
+    ],
     road: level(RED),
     apron: (s, L) => pit(s, L),
     bridges: [],
@@ -68,6 +76,10 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.motel = {
     ...RED,
     id: 'motel',
+    forks: [
+      { a: [4, -200], b: [4, 520], c: 34, i: 190, o: 230, n: 'Старое шоссе' },
+      { a: [10, -200], b: [10, 520], c: 34, i: 190, o: 230, n: 'Сухое русло' },
+    ],
     apron: (s, L, z) => pit(s, L) + (z.id == 'motel' ? 12 : 0),
     bridges: [],
     tunnels: [],
@@ -98,6 +110,10 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.ozero = {
     ...LES,
     id: 'ozero',
+    forks: [
+      { a: [1, -200], b: [2, 520], c: -34, i: 190, o: 230, n: 'Старая дорога' },
+      { a: [6, -200], b: [7, 360], c: -34, i: 190, o: 230, n: 'Берег' },
+    ],
     apron: (s, L, z) => pit(s, L),
     bridges: [{ a: [4, 95], b: [5, -95], up: 3 }],
     tunnels: [],
@@ -124,6 +140,9 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.pereval = {
     ...LES,
     id: 'pereval',
+    forks: [
+      { a: [2, -360], b: [3, 200], c: 26, i: 230, o: 190, n: 'Дно ущелья' },
+    ],
     road: level(LES),
     apron: (s, L, z) => pit(s, L),
     bridges: [],
@@ -155,6 +174,9 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
   lands.serpan = {
     ...SEAM,
     id: 'serpan',
+    forks: [
+      { a: [8, -200], b: [9, 520], c: -26, i: 190, o: 230, n: 'Нижняя галерея' },
+    ],
     road: level(SEAM),
     apron: (s, L, z) => pit(s, L),
     bridges: [],
@@ -186,5 +208,7 @@ export function more({ LES, SEAM, RED, noise, ridge, cl, ss, mix, bump, line, se
       [-1760, 880, 150],
     ],
   };
-  return { lands, order: ['marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel'] };
+  // самостоятельные локации идут следом
+  const O = own({ LES, noise, ridge, cl, ss, mix, bump, poly, pit, mid });
+  return { lands: { ...lands, ...O.lands }, order: ['marina', 'arch', 'ozero', 'pereval', 'serpan', 'motel', ...O.order] };
 }

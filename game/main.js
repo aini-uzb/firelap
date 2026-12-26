@@ -12,6 +12,7 @@ import { Surfaces } from './tex.js';
 import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
+import { forkAt, forkTy, lane, midAt, onFork } from './forks.js';
 import { LANDN, LANDS } from './lands.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
@@ -542,7 +543,7 @@ async function boot() {
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : KIN, 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : (LANDS[LAND].set ?? KIN), 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
@@ -2397,12 +2398,15 @@ function guide() {
     c = gl_.geometry.attributes.c,
     s0 = Math.ceil((P.s + 7) / 2.4) * 2.4,
     G_ = guide.f || (guide.f = {}),
-    v = Math.max(P.speed, 24);
+    v = Math.max(P.speed, 24),
+    c2 = lane(trk, P.s, P.d);
   for (let i = 0; i < n; i++) {
     const s = s0 + i * 2.4,
       f = frame(trk, s, G_),
       a = (s - P.s - 7) / (n * 2.4),
-      d = lerp(clamp(P.d, -HF + 1, HF - 1), trk.line[f.i] * 0.62, sstep(0, 0.55, a)),
+      F2 = c2 && forkAt(trk, s), // по второй дороге развилки
+      m2 = F2 ? midAt(trk, F2, s) : 0,
+      d = m2 + lerp(clamp(P.d - c2, -HF + 1, HF - 1), (F2 ? F2.line : trk.line)[f.i] * 0.62, sstep(0, 0.55, a)),
       w = 0.72,
       r = v / V[f.i],
       fa = Math.min(1, a * 9) * Math.min(1, (1 - a) * 3) * (r > 0.93 ? 1 : 0.72);
@@ -5339,7 +5343,7 @@ function step(dt) {
     }
     const q = Math.floor((P.dist - (P.lapN - 1) * trk.L) / 20);
     if (q >= 0 && curG[q] == null) curG[q] = lapT;
-    if (!trk.free && Math.abs(P.d) > 7.6) valid = false;
+    if (!trk.free && Math.abs(P.d) > 7.6 && !(trk.fk && onFork(trk, P.f.i, P.d))) valid = false;
     if (trk.free && !P.wr) {
       RUN.lo = P.off > 95 && P.alt < 1 ? (RUN.lo || 0) + dt : 0;
       if (RUN.lo > 3) {
@@ -6178,7 +6182,7 @@ function camUpdate(dt, snap) {
       post.first = true;
       const hd = v > 3 ? Math.atan2(w.v[0], w.v[2]) : c.yaw,
         fw = Math.cos(hd - Math.atan2(c.f.tx, c.f.tz)) >= 0 ? 1 : -1,
-        on = !trk.free || Math.abs(c.d) < 12;
+        on = (!trk.free && !lane(trk, c.s, c.d)) || Math.abs(c.d) < 12;
       let bs = -9;
       for (const [k, sd] of [
         [1, 1],
@@ -6376,7 +6380,7 @@ function camUpdate(dt, snap) {
         (OPT.cd || 1),
       far = Math.min(1, Math.abs(cc.ox || 0) * 1.4),
       el = clamp(cc.oy || 0, -0.2, 1.2),
-      pt = -(c.f.ty || 0) * (c.fwd || 1);
+      pt = -((c.f.ty || 0) + forkTy(c.f, c.d)) * (c.fwd || 1);
     cam.position.set(
       c.x - a * R * Math.cos(el),
       y + 1.72 - 0.2 * Math.min(1, sp / 62) + (GK.H - 1.1) * 0.62 + Math.sin(el) * R + pt * R * (by ? -1 : 1) * 0.8 * (1 - far),

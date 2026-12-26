@@ -2,6 +2,7 @@
 // Все стрелки города или леса это одна сетка с повторами, один вызов. Место каждой считается один раз на загрузке, движение и помехи целиком в шейдере.
 import * as T from 'three';
 import { frame, groundY, HALF } from './sim.js';
+import { forkSide } from './forks.js';
 
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v),
   ss = (a, b, x) => ((x = cl((x - a) / (b - a), 0, 1)), x * x * (3 - 2 * x)),
@@ -190,6 +191,7 @@ void main(){vec3 c=C.rgb,W=vec3(1.);float day=1.-uN;
       const q = s + ds;
       if (K.inTun?.(q) && !o.roof) continue;
       frame(K, q, f);
+      if (forkSide(K, f.i, sd) && (sd > 0 ? f.wl : f.wr) > HALF + 5.6) continue; // там вторая дорога развилки
       frame(K, q - 42, b);
       const lx = f.tz * sd, // от оси дороги к знаку
         lz = -f.tx * sd,
@@ -255,7 +257,7 @@ void main(){vec3 c=C.rgb,W=vec3(1.);float day=1.-uN;
   }
   // короткие пути: жёлтые зовут сквозь дом, голубые на крышу
   ways(L, o) {
-    for (const D of this.trk.dia || []) {
+    for (const D of [...(this.trk.dia || []), ...(this.trk.forks || [])]) {
       const col = D.roof ? CYAN : YELLOW;
       let i = 0;
       for (const ds of [-96, -68, -42, -18]) {

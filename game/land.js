@@ -10,6 +10,8 @@ import { hamlet } from './hamlet.js';
 import { within } from './lands.js';
 import { scatter, scatLoad } from './scat.js';
 import { forest } from './world.js';
+import { forkRoad, forkGrass, forkTrees } from './forkroad.js';
+import { forkSide } from './forks.js';
 import { HALF, frame, locate, groundY, noise, rng, clamp, lerp, sstep, kerbAt, outside } from './sim.js';
 const pause = () => new Promise(q => setTimeout(q, 0)),
   FR = new T.Frustum(),
@@ -228,6 +230,7 @@ export async function buildLand(trk, A, Q) {
       }
     // посаженные нарочно: пальмы набережной, деревья на площади
     for (const t of plan?.trees || []) trees.push({ ...t, r: R() * 6.28, t: R() });
+    for (const t of forkTrees(trk, hAt)) trees.push({ ...t, r: R() * 6.28, t: R() }); // остров развилки
     // кусты у ограды
     for (let i = 0; i < (Q.lo ? 1600 : 5200); i++) {
       const f = frame(trk, R() * L, {}),
@@ -301,6 +304,7 @@ export async function buildLand(trk, A, Q) {
             if (d < HALF + 1.6 || (w > HALF + 10.5 && d < w - 0.5)) g = 0;
             else if (d < w + 0.5) g = Math.min(g, 0.34);
             if (straight(i) && d < 46) g = d < w ? g : 0;
+            g = forkGrass(trk, i, d, n > 0) ?? g; // остров и вторая дорога развилки
             // под дорогой и обочиной земля чуть ниже: их рисует своя сетка
             if (d < w + 6) cn = -1;
           }
@@ -494,18 +498,21 @@ export async function buildLand(trk, A, Q) {
     strip(
       f => {
         const W = sd > 0 ? f.wl : f.wr;
+        // у развилки в два уровня на острове излом: точки до и после стенки
+        if (f.fH && f.fg == sd) return [HALF - 0.12, HALF + 0.6, HALF + 2, Math.max(f.fb, HALF + 2.02), Math.max(f.fb, HALF + 2.02) + 0.02, W, W + 3, W + 6, W + 9, W + 11.5].map(d => d * sd);
         return [HALF - 0.12, HALF + 0.6, HALF + 2, lerp(HALF + 2, W, 0.4), lerp(HALF + 2, W, 0.8), W, W + 3, W + 6, W + 9, W + 11.5].map(d => d * sd);
       },
-      (f, d, j, x, z) => {
+      (f, d, j, x, z, i) => {
         const a = Math.abs(d),
           W = sd > 0 ? f.wl : f.wr;
-        let y = lerp(f.y + f.bank * clamp(d, -9, 9), hAt(x, z), sstep(W, W + 7, a));
+        let y = lerp(f.y + f.bank * clamp(d, -9, 9) + (f.fH && f.fg == sd && a > f.fb + 0.01 ? f.fH : 0), hAt(x, z), sstep(W, W + 7, a));
         if (j == 0) y -= 0.05;
         else if (j == 1) y -= 0.015;
         if (j == 9) y -= 0.85;
+        if (forkSide(trk, i, sd)) return j > 1 && j < 6 ? y - 0.06 : y; // сверху лежит вторая дорога развилки
         return y + (j > 1 && j < 8 ? noise(x * 0.35, z * 0.35) * 0.05 : 0);
       },
-      (f, d, s) => [d, s, sd > 0 ? f.wl : f.wr, 1],
+      (f, d, s, i) => [d, s, forkSide(trk, i, sd) ? Math.min(16.9, sd > 0 ? f.wl : f.wr) : sd > 0 ? f.wl : f.wr, 1],
       dry,
       mB,
       0,
@@ -600,7 +607,7 @@ export async function buildLand(trk, A, Q) {
         P = i => {
           const f = F[WI(i)],
             e = d(i);
-          return V(f.x + f.tz * e, f.y + f.bank * clamp(e, -9, 9), f.z - f.tx * e);
+          return V(f.x + f.tz * e, f.y + f.bank * clamp(e, -9, 9) + (f.fH && f.fg == sd ? f.fH : 0), f.z - f.tx * e);
         },
         a = P(i),
         b = P(i + 2),
@@ -614,7 +621,6 @@ export async function buildLand(trk, A, Q) {
       SEC[q][i >> 1] = { k, i, m: M, lk: [] };
     }
   }
-  rails(SEC, split);
   // ---------- арка, трибуны, баннеры, трамплины
   const one = V(1, 1, 1),
     at = (i, d, dy = 0, ry = 0, sc = one) => {
@@ -630,6 +636,7 @@ export async function buildLand(trk, A, Q) {
       o.computeBoundingSphere();
       return add(o, cs, rs);
     };
+  rails([...SEC, trk.forks ? forkRoad({ trk, F, strip, MT, add, at }) : []], split);
   outside(gAt);
   const BR = [0.075, 0.235, 0.43, 0.66, 0.79, 0.9].map(u => {
     // ближайшее ровное место
@@ -721,10 +728,16 @@ export async function buildLand(trk, A, Q) {
     sc?.(cam, dx, dz);
   };
   tileUp({ x: trk.x[0], z: trk.z[0] });
-  const CROWD = new Set(['village', 'camp', 'town', 'port', 'beach', 'ghost', 'motel']);
+  // между главной и второй дорогой развилки людей нет
+  const onSide = (x, z) => {
+    const i = Math.max(0, trk.near(x, z)),
+      d = (x - trk.x[i]) * trk.tz[i] - (z - trk.z[i]) * trk.tx[i];
+    return forkSide(trk, i, Math.sign(d)) && Math.abs(d) < (d > 0 ? trk.wl : trk.wr)[i] + 1;
+  };
+  const CROWD = new Set(['village', 'camp', 'town', 'port', 'beach', 'ghost', 'motel', 'alley', 'canal', 'modern']);
   const W = {
     // где ходят люди: у домов и на пляже, не в воде, не сквозь стены и не по склону
-    walk: (x, z, s) => CROWD.has(trk.zone(s).id) && trk.solidAt(s) && hAt(x, z) > SEA + 0.35 && dAt(x, z) > HALF + 5 && upAt(x, z) > 0.93 && !plan?.hit(x, z, 0.5) && (dAt(x, z) < HALF + 12 || !busy(x, z)),
+    walk: (x, z, s) => CROWD.has(trk.zone(s).id) && trk.solidAt(s) && hAt(x, z) > SEA + 0.35 && dAt(x, z) > HALF + 5 && upAt(x, z) > 0.93 && !plan?.hit(x, z, 0.5) && !(trk.forks && onSide(x, z)) && (dAt(x, z) < HALF + 12 || !busy(x, z)),
     k: 1, // лёгкий режим: до какой доли обычной дальности видна мелочь
     group: S,
     trees,

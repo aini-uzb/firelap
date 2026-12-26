@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { Bodies } from './phys.js';
 import { groundY } from './sim.js';
+import { isle } from './forks.js';
 // a, b: половина ширины и глубины, h: высота, v: с какой скорости ломается (м/с), w: какую долю скорости отнимает, d: насколько бьёт по кузову,
 // m: вес (машина это 1), mt: из чего (звук и крошки), c: цвет крошки, s: звук мелочи,
 // how: fly отлетает сразу; pole гнётся, потом срывается с основания; tree качается, потом ломается у пня; slab тяжело сдвигается; hard не поддаётся
@@ -267,6 +268,8 @@ export class Solids {
   wall(x, z, r, y) {
     const e = this.edge(x, z);
     if (!e || e.a > 1e7 || e.cut + r < 0) return null;
+    const f = this.T.fk && this.isle(e, x, z, r, y);
+    if (f) return f;
     // низко летящее отскакивает от ограды, а не проходит сквозь неё
     const s = y != null && this.E && (e.cut < e.a - e.w ? null : this.sx(e));
     if (s && y < s.y + s.h) {
@@ -278,6 +281,15 @@ export class Solids {
     const m = this.E ? this.E.R[e.sd][e.i] : 0,
       p = e.a + r - (e.w + (m > 2.3 ? m + 6 : m > 0.6 ? 1.2 : 0.1));
     return p > 0 ? [e.nx, e.nz, Math.min(p, 2)] : null;
+  }
+  // ограда острова развилки: держит с обеих сторон, y высота того, что летит
+  isle(e, x, z, r, y) {
+    const T_ = this.T,
+      d = e.sd ? -e.a : e.a,
+      p = isle(T_, e.i, d, r);
+    if (!p || (y != null && y > T_.y[e.i] + 1.1)) return null;
+    const g = (p > 0 ? -1 : 1) * T_.forks[T_.fk[e.i] - 1].sg;
+    return [T_.tz[e.i] * g, -T_.tx[e.i] * g, Math.min(Math.abs(p), 2), null];
   }
   // одна точка борта машины у края. null: здесь пусто; иначе [nx, nz, насколько зашёл]
   rim(c, x, z, r) {
@@ -304,6 +316,8 @@ export class Solids {
     const T_ = this.T,
       e = this.edge(x, z);
     if (!e) return T_.push ? T_.push(x, z, r, h) : null;
+    const f = T_.fk && this.isle(e, x, z, r);
+    if (f) return f;
     if (e.cut < 1e8 && e.cut < e.a - e.w) {
       const p = T_.push(x, z, r, h);
       if (!p) return null;
