@@ -70,7 +70,7 @@ for (const [n, f] of Object.entries(OPS)) {
     try {
       await f();
     } catch (e) {
-      if (e.message != 'свет погас') throw e;
+      if (!/свет погас|Не хватило места/.test(e.message)) throw e;
       cut = 1;
     }
     if (!cut) {

@@ -3,7 +3,7 @@
 (async () => {
   const { g, $, w, say, bad, is, yes, get, vis, end, errs, args } = (await import('./check/qa_lib.js')).qa();
   let s = +args[0] || 1, B = 0; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647), pick = L => L[(R() * L.length) | 0], N = +args[1] || 900, log = [], T0 = performance.now(), H = g.SHOP, J = JSON.stringify;
-  window.__noin = 1; g.OPT.sm = 0; g.MENU.flow.go = g.UX.travel = g.UX.launch = () => log.push('старт'); // в гонку отсюда не едем
+  window.__noin = 1; g.OPT.sm = 0; const F0 = [g.MENU.flow.go, g.UX.travel, g.UX.launch]; g.MENU.flow.go = g.UX.travel = g.UX.launch = () => log.push('старт'); // в гонку отсюда не едем
   g.UX.spend(-60000);
   const rubN = t => +(/за ([\d\s\u00a0\u202f]+)\s*₽/.exec(t)?.[1].replace(/\D/g, '') || NaN);
   const own = () => { const L = [...(g.OPT.have || []).map(i => 'машина ' + i)]; for (const c in g.OPT.own || {}) for (const k in g.OPT.own[c]) for (const i of g.OPT.own[c][k]) L.push(`${c} ${k} ${i}`); const U = get('ups', {}); for (const c in U) for (const k in U[c]) for (let i = 0; i < +U[c][k]; i++) L.push(`${c} улучшение ${k} ${i + 1}`); return L; };
@@ -43,7 +43,7 @@
         if (got.length != 1) wrong(`за «${what}» куплено вещей ${got.length}: ${got}`); buys++; spent += p;
         if (paid != p) { const f = p - paid; if (f > 0 && b.d != z.d) prize += f; else wrong(`«${what}» стоит ${p}, списано ${paid}`); }
       } else { no++; if (got.length || paid > 0) wrong(`отказался от «${what}», а куплено ${got}, списано ${paid}`); }
-    } else if ($('xgo').classList.contains('poor')) poor++;
+    } else if ($('xgo').classList.contains('poor')) { poor++; if (R() < 0.5) { g.UX.spend(g.CASH - pick([20000, 90000, 400000])); log.push('на счету ' + g.CASH); } }
     if (g.CASH < 0 || !Number.isFinite(g.CASH)) wrong('счёт ' + g.CASH); if (get('cash') !== g.CASH) wrong(`на диске ${get('cash')}, на счету ${g.CASH}`);
     if (J(get('opt2', {}).own || {}) !== J(g.OPT.own || {})) { await w(400); if (J(get('opt2', {}).own || {}) !== J(g.OPT.own || {})) wrong('купленные детали не записаны'); }
     if (errs.length) wrong('ошибка страницы ' + errs.splice(0).join(' ; '));
@@ -51,5 +51,5 @@
   }
   say(`шагов ${n}, вопросов ${asks}, куплено ${buys} на ${spent} ₽, отказов ${no}, наград за задания ${prize} ₽, не хватало денег ${poor} раз, вещей ${own().length}`);
   yes('покупок достаточно, чтобы верить проверке', buys >= Math.min(20, N / 40), buys); yes('отказы тоже были', no >= 3, no);
-  return end();
+  [g.MENU.flow.go, g.UX.travel, g.UX.launch] = F0; if (vis('ask')) key('Escape'); g.tabTo('home'); return end();
 })();
