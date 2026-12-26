@@ -1518,7 +1518,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         sx = Math.sin(P.yaw),
         sz = Math.cos(P.yaw);
       let b = null,
-        bl = P.mag > 0 ? 16 : 6.4;
+        bl = P.pkM > 0 ? 16 : 6.4;
       if (go_)
         for (const e of this.items) {
           const up = (P.alt || 0) - (e.h || 0);
@@ -1545,7 +1545,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           continue;
         }
         const la = (e.x - P.x) * sz - (e.z - P.z) * sx,
-          Mx = P.mag > 0 ? 15 : 4.6, // магнит тянет со всей дороги
+          Mx = P.pkM > 0 ? 15 : 4.6, // магнит тянет со всей дороги
           m = Math.max(-Mx, Math.min(Mx, -la * 0.92)),
           k = Math.min(1, dt * 9);
         // взлетел над ним: поднимается навстречу

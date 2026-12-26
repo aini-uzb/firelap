@@ -132,7 +132,7 @@ export class Perks {
       c.tough /= 0.5;
     }
     c.pkG = c.pkR = 0;
-    c.pkD = c.pkW = c.pkGT = c.pkRT = c.pkOT = c.pkF = c.pkL = c.smk = c.mag = 0;
+    c.pkD = c.pkW = c.pkGT = c.pkRT = c.pkOT = c.pkF = c.pkL = c.smk = c.pkM = 0;
   }
   // числа машины считаются заново: делить уже нечего
   clear(c) {
@@ -145,7 +145,7 @@ export class Perks {
   }
   // действует ли сейчас
   live(c) {
-    return c.pkD > 0 || c.pkGT > 0 || c.pkRT > 0 || c.pkOT > 0 || c.pkF > 0 || c.smk > 0 || c.mag > 0 || c.pkL > 0;
+    return c.pkD > 0 || c.pkGT > 0 || c.pkRT > 0 || c.pkOT > 0 || c.pkF > 0 || c.smk > 0 || c.pkM > 0 || c.pkL > 0;
   }
   go(c) {
     const h = this.h,
@@ -195,7 +195,7 @@ export class Perks {
       }
       if (p.off) c.pkOT = p.off;
       if (p.dr) c.pkF = p.dr;
-      if (p.mag) c.mag = p.mag;
+      if (p.mag) c.pkM = p.mag;
       if (p.blind)
         for (const o of h.cars()) if (o !== c && !o.isNet && !o.wr && h.gap(c, o) > 0 && h.gap(c, o) < 130) o.fcd = Math.max(o.fcd || 0, p.blind);
     } else if (!p.dash && (p.nos || p.grip || p.ram || p.off || p.dr || p.mag || p.blind)) {
@@ -280,7 +280,7 @@ export class Perks {
         c.pkF -= dt;
         if (c.ds && c.speed > 12 && c.air < 0.05) c.nos = Math.min(1, c.nos + dt * 0.15);
       }
-      if (c.mag > 0) c.mag -= dt;
+      if (c.pkM > 0) c.pkM -= dt;
       if (c.smk > 0) {
         c.smk -= dt;
         h.smoke(c, dt);

@@ -1426,8 +1426,8 @@ export class Play {
     let hn = 0;
     const pg = this.T.free ? this.T.gy(P.x, P.z) : 0,
       py = pg + (P.alt || 0) + 0.7,
-      R = P.mag > 0 ? 26 : P.air > 0.08 ? 8 : 3.4,
-      MG = P.mag > 0 ? 9 : 3; // магнит: изюминка машины
+      R = P.pkM > 0 ? 26 : P.air > 0.08 ? 8 : 3.4,
+      MG = P.pkM > 0 ? 9 : 3; // магнит: изюминка машины
     for (const e of this.pk) {
       // баллон сам летит к машине: в прыжке издалека, на дороге вблизи
       if (go && this.T.free && !P.wr && !(e.off > 0)) {
