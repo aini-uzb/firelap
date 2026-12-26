@@ -97,7 +97,7 @@ export class Warn {
     for (let i = 0; i <= N; i++) {
       const t = i * H,
         q = L[i],
-        u = Math.min(t, fire ? 1.5 : 0.6),
+        u = Math.min(t, fire ? 1.5 : Math.max(0.6, c.emp || 0)), // мотор заглох: тормозит, пока молчит
         go = va * t + ac * u * (t - u / 2); // разгон держится недолго
       if (cut) {
         const b = cut.b,
@@ -195,6 +195,8 @@ export class Warn {
       T_ = p.tg ? this.ghost(p.tg) : null,
       t0 = (p.t0 || 0) + 1e-6,
       nets = this.nets(p);
+    // летит не в тебя: тревога, только если заденет наверняка, а не краем
+    if (p.tg !== this.P && !p.rr) q.rr = p.k == 1 ? 3.3 : 2.5;
     this.cr = null;
     this.ph = p.hp;
     for (let i = 1 + i0; i <= n; i++) {
@@ -410,15 +412,17 @@ export class Warn {
       if (b.c !== P && !b.c.wr && b.x != null && reach(b.c.x, b.c.z, 150))
         see(b, 13, b.c.x, b.c.z, () => this.ray(b), 1);
     for (const w of A.waves) if (w.c !== P && !w.did.has(P) && !w.c.wr && w.t < 0.44) see(w, 6, w.c.x, w.c.z, () => this.wave(w), 1);
+    // высоту сравниваем в миг встречи: в прыжке над кругом молнии или миной тревоги нет
     const y = P.alt || 0,
       R = 30 + v * NEAR;
     for (const m of A.mines) {
-      if ((m.c === P && m.own > 0) || !reach(m.x, m.z, R + 30) || Math.abs(y + 0.3 - this.up(m)) > (m.fl ? 8 : 1.5)) continue;
+      if ((m.c === P && m.own > 0) || !reach(m.x, m.z, R + 30) || (m.fl && Math.abs(y + 0.3 - this.up(m)) > 8)) continue;
       // мина в полёте упрётся в чужую для неё сетку
       const net = m.fl && this.nets(m)?.some(w => w.t >= 0 && ballNet({ o: [m.x, m.y, m.z], x: m.x + m.vx * 0.6, y: m.y, z: m.z + m.vz * 0.6 }, w, 0.3) >= 0);
+      const h = this.up(m);
       see(m, 4, m.x, m.z, () =>
         this.spot((q, t) => {
-          if (m.a > t || (m.fl && t > 0.7) || (net && t > 0.1)) return false;
+          if ((!m.fl && Math.abs(q.a + 0.3 - h) > 1.5) || m.a > t || (m.fl && t > 0.7) || (net && t > 0.1)) return false;
           const f = m.fl ? t : 0,
             dx = q.x - m.x - (m.vx || 0) * f,
             dz = q.z - m.z - (m.vz || 0) * f,
@@ -428,10 +432,10 @@ export class Warn {
         }), 1);
     }
     for (const z of A.zones)
-      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - this.up(z)) < 4.5) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r - Math.min(1.5, t * 2), z.t < 0 ? 1.6 : NEAR), 1);
+      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60)) see(z, 7, z.x, z.z, () => this.spot((q, t) => Math.abs(q.a - (z.up_ ??= this.up(z))) < 4.5 && z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r - Math.min(1.5, t * 2), z.t < 0 ? 1.2 : NEAR), 1);
     for (const w of A.walls)
-      if (!(w.c === P && w.own > 0) && !w.did.has(P) && w.hp > 0 && w.L >= 1e9 && reach(w.x, w.z, R) && Math.abs(y - this.up(w)) < 2.6)
-        see(w, 14, w.x, w.z, () => this.spot((q, t) => w.t + t > 0.25 && Math.abs((q.x - w.x) * w.tx + (q.z - w.z) * w.tz) < 2.4 && Math.abs((q.x - w.x) * w.tz - (q.z - w.z) * w.tx) < w.w + 0.7 && !(P.com > t)), 1);
+      if (!(w.c === P && w.own > 0) && !w.did.has(P) && w.hp > 0 && w.L >= 1e9 && reach(w.x, w.z, R))
+        see(w, 14, w.x, w.z, () => this.spot((q, t) => Math.abs(q.a - (w.up_ ??= this.up(w))) < 2.6 && w.t + t > 0.25 && Math.abs((q.x - w.x) * w.tx + (q.z - w.z) * w.tz) < 2.4 && Math.abs((q.x - w.x) * w.tz - (q.z - w.z) * w.tx) < w.w + 0.7 && !(P.com > t)), 1);
     for (const z of A.holes) {
       if (z.c === P || z.did.has(P)) continue;
       // ещё летит: известно, где и когда раскроется
@@ -443,7 +447,8 @@ export class Warn {
         g = z.to || { x: f.x + f.tz * z.d1, z: f.z - f.tx * z.d1, s, y: groundY(f, z.d1) };
         t0 = z.t0 - z.t;
       }
-      if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2 - Math.min(1, t * 1.5), z.on ? NEAR : 1.6), 1);
+      const h = this.up(g);
+      if (reach(g.x, g.z, R + 20)) see(z, 8, z.x, z.z, () => this.spot((q, t) => Math.abs(q.a - h) < 5 && t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2 - Math.min(1, t * 1.5), z.on ? NEAR : 1.6), 1);
     }
     for (const b of hk.belts?.() || []) {
       if (b.hit || P.br || (P.alt || 0) > 0.5) continue;

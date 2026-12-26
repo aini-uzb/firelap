@@ -38,6 +38,7 @@ export function table(map, opt = {}) {
     B.hold = [];
     R.start({ lvl: 2, seed: 1, sec: 60, arm: 1, tr: 0, laps: 9, pace: 0.9, ...o });
     B.clear(); B.log.length = 0; B.cash = 0; B.st = {}; B.card = null;
+    for (const e of PL.pk || []) if (e.t == 1) e.off = 1e9; // и на дороге аптечек нет
     S.riv.forEach((c, j) => { c.hid = 0; c.arm = []; c.fcd = 99; c.dmg = 0; c.held = c.band = c.leg = 0; });
     S.riv.length = Math.min(S.riv.length, o.n || 3); // меньше машин, быстрее счёт
     P.arm = []; P.dmg = 0; P.ghost = 0; P.sh = 0;
