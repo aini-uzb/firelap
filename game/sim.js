@@ -1547,6 +1547,7 @@ export class Rival {
     frame(this.T, s, this.f);
     this.s = this.f.s;
     this.alt = this.va = this.gh = this.air = this.rp = this.rl = this.fp = 0;
+    this.tn = this.uT = this.rv = 0;
     this.tr = this.rf = this.cut = null;
     this.pose();
   }
@@ -1557,6 +1558,7 @@ export class Rival {
   }
   crash(vy, spin) {
     this.wr = new Tumble(this.T, this, vy, spin);
+    this.uT = this.rv = this.tn = 0;
     this.wrT = 0;
     this.nosOn = false;
     this.pop = 0;
@@ -1788,21 +1790,36 @@ export class Rival {
       this.nosC -= dt;
       this.fuel(dt, go, l, ace, i, pg, cars, me, grip, ch);
       // ---------- держится ли рядом с игроком
-      let base = null;
+      let base = null,
+        turned = false;
       if (me && this.hunt) {
         // своё место в строю назначает police.js: ord.g метров впереди игрока, ord.d поперёк дороги
         const o = this.ord,
           e = pg + (o?.g ?? -14); // сколько ещё ехать до своего места
+        // ты развернулся: строй разворачивается за тобой и гонит тебя против хода трассы (tn: твоя скорость в ту сторону, места в строю считаются по ходу погони)
+        turned = this.tn > 0 || this.uT > 0.4;
+        if (this.tn > 0) {
+          const far = (o?.g ?? -14) - pg;
+          let V = this.tn + clamp(far * 0.85, -18, 34);
+          if (this.tn > 8 && far < -9) V = Math.max(V, 7);
+          for (let j = 1; j < (this.rv || 0) * 1.4 + 20; j += 8) V = Math.min(V, Math.sqrt(T.v[(i - Math.round(j / T.ds) + T.N * 2) % T.N] ** 2 * K * K * 1.2 + 18 * j));
+          if (o?.ram) V = Math.max(V, this.tn + 5);
+          this.rvT = Math.max(0.01, o?.v != null ? Math.min(V, o.v) : V);
+        }
         cap = clamp(me.speed + clamp(e * 0.85, e < -70 ? Math.min(-18, me.speed * -0.45) : -18, 34), 0, T.v[i] * K * 1.24 + 9);
         if (me.speed > 8 && e < -9 && !me.wr) cap = Math.max(cap, 7); // далеко впереди тебя катится потихоньку, а не стоит столбом
         if (o?.v != null) cap = Math.min(cap, o.v);
-        if (me.speed < 7 && !me.wr && e < -2.5 && o) this.rvT = Math.min(11, -e * 0.7);
+        if (turned) {
+          cap = 0;
+          this.nosT = 0;
+          this.v = Math.max(0, this.v - 9 * dt);
+        } else if (me.speed < 7 && !me.wr && e < -2.5 && o) this.rvT = Math.min(11, -e * 0.7);
         this.cool -= dt;
-        if (o?.ram) this.ram = 0.12;
+        if (o?.ram && !turned) this.ram = 0.12;
         // застрял: через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад и просит поменять ему место
         const mv_ = Math.abs(this.dist - (this.jD ?? this.dist)) / dt;
         this.jD = this.dist;
-        if (go > 3 && me.speed > 8 && !me.wr && !(this.emp > 0) && !(this.back > 0) && Math.abs(e) > 9 && Math.min(mv_, this.v) < 3) {
+        if (go > 3 && !turned && me.speed > 8 && !me.wr && !(this.emp > 0) && !(this.back > 0) && Math.abs(e) > 9 && Math.min(mv_, this.v) < 3) {
           this.jam = (this.jam || 0) + dt;
           if (this.jam > 0.7 && !this.jS) {
             this.jS = (this.d > 0 ? -1 : 1) * (this.jN && this.jN % 2 ? -1 : 1); // туда, где больше дороги; второй раз с другой стороны
@@ -1978,13 +1995,39 @@ export class Rival {
     }
     // патруль проскочил, а ты встал: возвращается задним ходом и перекрывает
     if (this.hunt) {
-      const q = this.rvT > 0 && this.v < 2 && !(this.back > 0) && !(this.emp > 0) && !(this.air > 0.05) ? this.rvT : 0;
+      const tn = this.tn > 0,
+        u = this.uT || 0,
+        r = this.rv || 0;
+      // разворот юзом: сбросил ход, кузов провернулся, дальше едет носом вперёд против хода трассы
+      if (tn ? this.v < 24 : r < 16) {
+        if (tn && !u) this.uS = this.d > 0 ? -1 : 1; // нос идёт через свободную сторону дороги
+        this.uT = clamp(u + (tn ? dt : -dt) / 0.85, 0, 1);
+      }
+      const q = this.rvT > 0 && this.v < (tn ? 6 : 2) && !(this.back > 0) && !(this.emp > 0) && !(this.air > 0.05) && (!tn || u > 0.5) ? this.rvT : 0;
       this.rvT = 0;
-      this.rv = (this.rv || 0) + clamp(q - (this.rv || 0), -14 * dt, 7 * dt);
+      this.rv = r + clamp(q - r, (tn || u ? -20 : -14) * dt, (tn ? clamp(15 - r * 0.13, 4, 13) : 7) * dt);
       if (this.rv > 0.3) {
         bk += this.rv;
-        this.dv = clamp((this.ord ? this.ord.d - this.d : 0) * 0.9, -0.32 * this.rv, 0.32 * this.rv);
-      }
+        if (tn || u > 0) {
+          const me = cars.find(c => c.me);
+          let to = this.ord?.ram && me ? me.d : this.ord ? this.ord.d : this.d;
+          // навстречу идёт поток, рядом свои: объезжает
+          for (const c of cars) {
+            if (c === this || c.me) continue;
+            let g = this.s - c.s;
+            if (g > T.L / 2) g -= T.L;
+            else if (g < -T.L / 2) g += T.L;
+            const near = c.hunt ? 9 : 8 + (this.rv + Math.max(0, c.v || 0)) * 0.9;
+            if (g < -5 || g > near || Math.abs(c.d - this.d) > 6) continue;
+            const w = 2.5 + (c.hw > 1.1 ? 0.5 : 0);
+            if (Math.abs(to - c.d) < w) to = c.d + (this.d > c.d ? w : -w);
+          }
+          const W = (this.d > 0 ? f.wl : f.wr) - 1.6,
+            m = Math.min(8, 0.3 * this.rv);
+          this.rd = (this.rd || 0) + clamp(clamp((clamp(to, -W, W) - this.d) * 1.7, -m, m) - (this.rd || 0), -26 * dt, 26 * dt);
+          this.dv = this.rd;
+        } else this.dv = clamp((this.ord ? this.ord.d - this.d : 0) * 0.9, -0.32 * this.rv, 0.32 * this.rv);
+      } else this.rd = 0;
     }
     this.d += (this.dv + this.bv) * dt;
     const w = (this.d > 0 ? f.wl : f.wr) - 1.24;
@@ -2004,7 +2047,8 @@ export class Rival {
     this.dist += adv;
     frame(T, this.s + adv, f);
     this.s = f.s;
-    this.fwd = 1;
+    const flip = this.uT > 0.5;
+    this.fwd = flip ? -1 : 1;
     this.fly(dt);
     // пружины: после прыжка приседает и поднимается
     if (this.land > 0) {
@@ -2017,9 +2061,10 @@ export class Rival {
       q0 = T.ai ? clamp(Math.abs(this.d - T.ai.L[this.lv ?? 2][i]) / 4, 0, 1) : 1,
       lk = T.ai ? lerp(T.ai.K[this.lv ?? 2][i], T.k[i] / (1 - clamp(T.k[i] * this.d, -0.5, 0.5)), q0) : T.lk[i]; // дуга, по которой едет на самом деле
     this.ay += (this.v * this.v * lk - this.ay) * Math.min(1, dt * 7);
-    const hv = Math.atan2(this.dv, Math.max(this.v, 6)) * 0.9;
+    const hv = flip ? -Math.atan2(this.dv, Math.max(this.rv, 6)) * 0.9 : Math.atan2(this.dv, Math.max(this.v, 6)) * 0.9;
     this.yaw =
       Math.atan2(f.tx, f.tz) +
+      (this.uT > 0 ? Math.PI * (this.uS || 1) * sstep(0, 1, this.uT) : 0) +
       hv +
       clamp(-this.ay * 0.0022, -0.05, 0.05) +
       this.ys +
@@ -2031,11 +2076,16 @@ export class Rival {
           Math.min(1, dt * 3.2));
     this.steer = clamp(lk * 3.2 + (this.dv ? hv * 0.3 : 0) + this.ys * -0.6, -0.4, 0.4);
     this.pose();
-    this.speed = this.v - bk;
+    this.speed = flip ? bk - this.v : this.v - bk;
     const vr = this.v - (this.rv > 0.3 ? this.rv : 0);
-    this.vx = Math.sin(this.yaw) * vr + f.tz * this.bv;
-    this.vz = Math.cos(this.yaw) * vr - f.tx * this.bv;
-    this.wheel += (vr / RW) * dt;
+    if (this.uT > 0) {
+      this.vx = f.tx * vr + f.tz * (this.dv + this.bv);
+      this.vz = f.tz * vr - f.tx * (this.dv + this.bv);
+    } else {
+      this.vx = Math.sin(this.yaw) * vr + f.tz * this.bv;
+      this.vz = Math.cos(this.yaw) * vr - f.tx * this.bv;
+    }
+    this.wheel += ((flip ? -vr : vr) / RW) * dt;
     this.wheelR = this.wheel;
     const sp = Math.min(1, this.v / 20);
     this.pitch += (-this.ax * 0.0026 + noise(this.dist * 0.9, this.ph) * 0.003 * sp - this.pitch) * Math.min(1, dt * 9);
