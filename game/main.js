@@ -13,7 +13,8 @@ import { Sky, todOf } from './sky.js';
 import { buildTrack, Car, Rival, pilot, collide, shove, frame, groundY, ramp, clamp, lerp, sstep, noise, REDLINE } from './sim.js';
 import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
-import { LANDN } from './lands.js';
+import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
+import { LANDN, LANDS } from './lands.js';
 import { trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
@@ -157,12 +158,13 @@ if (!store.get('v10', 0)) {
   store.set('v10', 1);
 }
 {
-  const q = /check.*[?&]map=(\d)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
+  const q = /check.*[?&]map=(\d+)/.exec(location.search); // проверка сама говорит, на какой карте идёт (ключ --map)
   if (q && !sessionStorage.getItem('pk_go')) OPT.map = +q[1];
 }
-if (!(OPT.map >= 0 && OPT.map < LANDN.length)) OPT.map = 0;
+if (!(OPT.map == 0 || LANDN[OPT.map])) OPT.map = 0;
 const CITY = OPT.map == 0,
   LAND = LANDN[OPT.map], // имя открытой карты из lands.js
+  KIN = LAND && LANDS[LAND].kin, // чьи у неё деревья и поверхности: у короткого кольца и новой карты взяты у готовой
   KB = CITY ? 'bestG' : LAND == 'les' ? 'best3' : 'best_' + LAND, // best2 и ghost2 остались от прежней короткой лесной трассы
   KG = CITY ? 'ghostG' : LAND == 'les' ? 'ghost3' : 'ghost_' + LAND;
 if (!store.get('v12', 0)) {
@@ -504,7 +506,7 @@ async function boot() {
   BR.pass(post.quad, post.cam, [post.aa], null);
   bt('небо и обработка');
   const first = [...r.info.programs]; // без них нет ни неба, ни кадра
-  const TREES = LAND && LAND != 'les' ? '_' + LAND : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
+  const TREES = KIN && KIN != 'les' ? '_' + KIN : ''; // у каждой карты свои породы деревьев (tools/land/trees.py)
   const L = {
     grass: ['grass.jpg'],
     gravel: ['gravel.jpg'],
@@ -532,8 +534,8 @@ async function boot() {
     bark_oak: ['bark_oak.jpg'],
     bark_birch: ['bark_birch.jpg'],
     bark_pine: ['bark_pine.jpg'],
-    ...(LAND == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
-    ...(LAND == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
+    ...(KIN == 'sea' && { leaf_palm: ['leaf_palm.webp', { clamp: 1 }], leaf_boug: ['leaf_boug.webp', { clamp: 1 }], bark_palm: ['bark_palm.jpg'] }),
+    ...(KIN == 'red' && { leaf_yucca: ['leaf_yucca.webp', { clamp: 1 }], bark_cact: ['bark_cact.jpg'] }),
   };
   {
     const c = CARS.find(c => c.id == OPT.main) || CARS[OPT.car];
@@ -545,7 +547,7 @@ async function boot() {
     metaF = file(`trees${TREES}.json`, 'json');
   for (const k in L) A[k] = tex(...L[k]);
   // настоящие поверхности города: мелкие ступени сейчас, чёткие по кусочку в меню (tex.js)
-  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : LAND, 'w']);
+  if (REAL) TXR = new Surfaces(r, [CITY ? 'g' : (LANDS[LAND].set ?? KIN), 'w']);
   const txr = TXR?.start();
   txr?.catch(() => {});
   const rest = Promise.all([carF, file('civ.json', 'bin'), file('sfx.json', 'json'), ...Object.values(A).map(t => t.come)]);
@@ -2077,7 +2079,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: [0, 1, 2, 3], laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: LANDN.flatMap((q, i) => (!i || q ? [i] : [])), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2129,6 +2131,8 @@ const NET = new Net({
     f.lb?.remove();
   },
   remap(m, code) {
+    // у хозяина игра новее и карты с таким номером у нас нет: не зацикливаемся на перезагрузке, а говорим как есть
+    if (m && !LANDN[m]) return void (NET.quit(), hint('У друга новее версия игры: этой карты у тебя нет. Обнови игру', 6), netUI());
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}
@@ -2168,9 +2172,19 @@ const NET = new Net({
     grid();
     mode('grid');
   },
-  armed(f, k, b, z) {
+  armed(f, k, b, z, n) {
     const c = f.car;
-    if (c && AR && st == 'race') AR.remote(c, k, b, z);
+    if (c && AR && st == 'race') AR.remote(c, k, b, z, n);
+  },
+  // весть о встрече: снаряд ka, преграда kb, сколько потеряли. Вторая такая же ничего не меняет
+  met(f, e) {
+    if (AR && st == 'race') AR.told(...e);
+  },
+  // снаряды из этой машины больше не видят цели (1) или съедены (2); 3: друг закрылся дымом на столько секунд
+  lost(f, how, L) {
+    if (!AR || st != 'race') return;
+    if (how > 2) f.car && (f.car.smk = Math.max(0, Math.min(6, +L[0] || 0)));
+    else AR.lose(L, how);
   },
   said(f, i) {
     feed(NET.name(f) + ': ' + SAY[i], 't');
@@ -2182,8 +2196,9 @@ const NET = new Net({
   edited(f, k, v) {
     nsetTo(k, v, NET.name(f));
   },
-  kicked(vx, vz, big, f, kk, dm = 1) {
+  kicked(vx, vz, big, f, kk, dm = 1, key = '') {
     if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
+    if (key && (AR?.spent(key) || (P.hopT > 0 && P.alt > 0.55))) return; // у нас этот снаряд уже погашен или прошёл под прыжком
     if (big > 1) {
       const l = Math.hypot(vx, vz) || 1;
       // стрелок это машина друга: приборы показывают, с какой стороны прилетело
@@ -2412,12 +2427,15 @@ function guide() {
     c = gl_.geometry.attributes.c,
     s0 = Math.ceil((P.s + 7) / 2.4) * 2.4,
     G_ = guide.f || (guide.f = {}),
-    v = Math.max(P.speed, 24);
+    v = Math.max(P.speed, 24),
+    c2 = lane(trk, P.s, P.d);
   for (let i = 0; i < n; i++) {
     const s = s0 + i * 2.4,
       f = frame(trk, s, G_),
       a = (s - P.s - 7) / (n * 2.4),
-      d = lerp(clamp(P.d, -HF + 1, HF - 1), trk.line[f.i] * 0.62, sstep(0, 0.55, a)),
+      F2 = c2 && forkAt(trk, s), // по второй дороге развилки
+      m2 = F2 ? midAt(trk, F2, s) : 0,
+      d = m2 + lerp(clamp(P.d - c2, -HF + 1, HF - 1), (F2 ? F2.line : trk.line)[f.i] * 0.62, sstep(0, 0.55, a)),
       w = 0.72,
       r = v / V[f.i],
       fa = Math.min(1, a * 9) * Math.min(1, (1 - a) * 3) * (r > 0.93 ? 1 : 0.72);
@@ -2887,13 +2905,15 @@ function modeStep(dt) {
       // экипаж безнадёжно отстал, застрял или разбит: подмога приходит сзади, а каждый второй раз из-за поворота навстречу погоне
       if (hu && c.v < 5 && P.speed > 15) c.stk = (c.stk || 0) + dt;
       else c.stk = 0;
+      // ушёл по другой дороге развилки и отстал: подмога выедет на твою
+      c.oth = hu && trk.forks && g < -14 && split(trk, P, c) ? (c.oth || 0) + dt : 0;
       // сам не выбрался: Rival.step через 0,7 с ищет другую дорогу, через 1,4 с сдаёт назад
-      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
-        c.rj = c.stk = 0;
+      if (c.rj || c.stk > (hu ? 2.3 : 1.6) || c.oth > 1.8 || g < -(hu ? 130 : 70) || g > (hu ? 480 : 330)) {
+        c.rj = c.stk = c.oth = 0;
         const fw = hu && !P.wr && P.speed > 18 && !riv.some(q => q !== c && q.hunt && !q.wr && PO.rel(q) > 12),
           at = hu && fw ? PO.ahead() : P.dist + (hu ? -52 - (c.vi % 4) * 9 : 90 + Math.random() * 130 + c.vi * 14),
           i = ((Math.floor(at / trk.ds) % trk.N) + trk.N) % trk.N;
-        c.place(at, trk.line[i]);
+        put(c, at, beside(trk, P, at), trk.line[i]);
         c.v = hu ? (fw ? P.speed * 0.62 : Math.max(P.speed * 1.05, 22)) : trk.v[i] * 0.55;
         c.ghost = 1;
         if (hu) appear(c);
@@ -3024,7 +3044,7 @@ function mode(m, again) {
   }
 }
 // витрина: машина одна на солнечном участке
-const SHOW = CITY ? 7187.8 : { les: 404, sea: 330, red: 330 }[LAND];
+const SHOW = CITY ? 7187.8 : (LANDS[LAND].show ?? { les: 404, sea: 330, red: 330 }[KIN]);
 function toMenu() {
   st = 'menu';
   TUT?.hide();
@@ -3216,7 +3236,7 @@ function reset() {
     f = frame(trk, s),
     o = clamp(P.d, -3, 3),
     v0 = Math.min(12, Math.hypot(P.vx, P.vz) * 0.7); // возврат не разгоняет: быстрее, чем ехал, не станешь
-  P.place(s, o);
+  put(P, s, P.d, o);
   P.gear = v0 > 9 ? 2 : 1;
   if (riv.some(c => !c.wr && !c.out && Math.hypot(c.x - P.x, c.z - P.z) < 5)) P.ghost = Math.max(P.ghost || 0, 0.8);
   P.vx = Math.sin(P.yaw) * v0;
@@ -4187,7 +4207,7 @@ function respawn() {
   P.icy = P.fan = P.flat = 0;
   pv.repair();
   const nos = Math.max(P.nos, 0.2);
-  P.place(P.dist, clamp(trk.line[i], -4, 4));
+  put(P, P.dist, P.d, clamp(trk.line[i], -4, 4));
   P.nos = nos;
   const v0 = trk.v[i] * 0.5;
   P.gear = v0 > 28 ? 3 : 2;
@@ -4263,12 +4283,12 @@ const ARH = {
       if (!c.fT && Math.random() < 0.6) c.bm = 0.35 + Math.random() * 0.6;
     }
   },
-  // снаряд попал в машину города
-  civ(p) {
-    if (p.k == 1) SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
-    const c = PL.at(p.x, p.z, 0.7, p.y);
-    if (!c || p.cv?.has(c)) return false;
-    (p.cv || (p.cv = new Set())).add(c);
+  // ядро по пути сбивает вещи у дороги
+  poke(p) {
+    SO?.poke(p.x, p.y, p.z, 0.3, Math.sin(p.h), Math.cos(p.h), 14, p.c);
+  },
+  // снаряд попал в машину города c. Кого он задел, решает arms.js (fly1, meet)
+  civ(p, c) {
     const nx = Math.sin(p.h),
       nz = Math.cos(p.h),
       y = (c.y || 0) + 0.6,
@@ -4288,7 +4308,6 @@ const ARH = {
       stat('tram', 1);
       feed('Машина отлетела', 't');
     }
-    return p.k == 0;
   },
   cars: () => [P, ...riv],
   y: c => yOf(c),
@@ -4483,20 +4502,43 @@ const ARH = {
   },
   sent(c, k, back, z) {
     if (c === P && TUT?.on) TG.shot = { k, b: back };
-    if (c === P && CUR?.net) NET.arm(k, back, z);
+    if (c === P && CUR?.net) return NET.arm(k, back, z);
+  },
+  // комната: чья машина, номер гонщика (0 хозяин) и обратно, весть о встрече снарядов
+  room: () => !!CUR?.net,
+  peer: c => (c === P ? NET.me()?.peer : c.net?.p) || '',
+  who: c => (!CUR?.net || !c ? -1 : c === P ? NET.order() : c.net ? NET.orderOf(c.net) : -1),
+  whom: i => (i < 0 ? null : NET.order() == i ? P : NET.F.find(f => NET.orderOf(f) == i)?.car || null),
+  clash: e => NET.clash(e),
+  // снаряд погашен сеткой, волной или другим снарядом: вспышка в точке встречи, звон, короткая строчка. Ни денег, ни сбитых за это нет
+  stop(e) {
+    const { a, b } = e,
+      wall = b.tx != null,
+      wave = b.R != null,
+      d = Math.hypot(e.x - P.x, e.z - P.z);
+    VX.stop(e, wall ? 14 : wave ? 6 : (b.vk ?? (b.kd == 1 ? 15 : b.kd == 2 ? 4 : b.k)));
+    if (d < 170 && !e.land) snd.stop(wall ? 14 : wave ? 6 : 0, e);
+    if (!e.k) return;
+    const by = b.c === P ? (wall ? 'Сетка' : wave ? 'Волна' : '') : '';
+    if (by && a.kd != null && !e.land) {
+      if (wave) stat('blk', 1);
+      const n = a.kd == 1 ? 'дракона' : a.kd == 2 ? 'мину' : a.k == 1 ? 'таран' : a.k == 2 ? 'разряд' : 'ракету';
+      if (!(RUN.stT > U.time.value) || a.k == 1 || a.kd == 1) feed(by + (a.hp > 0 ? ' ослабила ' : ' погасила ') + n, 'g');
+      RUN.stT = U.time.value + 0.6; // залп роя: одна строчка на всех
+    } else if (!wall && !wave && !e.land && a.kd != null && (a.c === P || b.c === P)) {
+      const q = a.c === P ? b : a; // чужой снаряд
+      if (!(RUN.stT > U.time.value)) feed(q.hp > 0 ? 'Встречный выстрел ослабил снаряд' : 'Снаряд сбит встречным', 'g');
+      RUN.stT = U.time.value + 0.6;
+    }
   },
   block(c, k) {
     const d = Math.hypot(c.x - P.x, c.z - P.z);
     snd.block(k, c === P ? null : c);
     if (c === P) {
       shake = Math.min(1, shake + 0.25);
-      msg('Щит выдержал', ARMS[k].n + ' не прошёл', 1.1);
+      msg('Щит выдержал', ARMS[k].n + (/^(Таран|Разряд|Рой|Луч|Дракон|Щит)$/.test(ARMS[k].n) ? ' не прошёл' : ' не прошла'), 1.1);
       stat('blk', 1);
     } else if (d < 90) feed(c.name + ' закрылся щитом');
-  },
-  save(p) {
-    feed('Волна сбила ' + (p.k == 1 ? 'таран' : p.k == 2 ? 'разряд' : 'выстрел'), 'g');
-    stat('blk', 1);
   },
   mine(m) {
     const d = Math.hypot(m.x - P.x, m.z - P.z);
@@ -4636,7 +4678,7 @@ const ARH = {
     if (c === P) return armMe(k, by, nx, nz, p.dm || 1, kk);
     JT.kick(c, kk, nx, nz);
     if (c.isNet) {
-      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1);
+      if (k < 3) NET.kick(c.net, nx * 14, nz * 14, [2, 1, 3][k], kk, p.dm || 1, p.ct ? AR.key(p) : ''); // ключ снаряда: если у друга он уже погашен, удара нет
       if (mine) {
         c.mh = [U.time.value, kk];
         hitMark(c, k == 1, kk);
@@ -5048,28 +5090,36 @@ const PKH = {
   cast(c, k, b) {
     const me = c === P;
     let z = null;
-    if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
-    else if (k == 7) z = AR.storm(c, b);
-    else AR.use(c, k, b, null);
+    const ct = AR.cast(c, () => {
+      if (k < 3) AR.volley(c, k, me ? AR.tgt(c, k, b) : AR.pick(c, k, b, 420, 0.6, CF('lvl') | 0), b);
+      else if (k == 7) z = AR.storm(c, b);
+      else AR.use(c, k, b, null);
+    });
     if (Math.hypot(c.x - P.x, c.z - P.z) < 170) snd.arm(k, 0.8, me ? null : c, b);
     castFx(c, k, b);
-    if (me && CUR?.net) NET.arm(k, b, z);
+    if (me) AR.say(ct, k, b, z);
   },
-  // всё, что летит в машину, теряет её из виду
-  jam(c) {
+  // обманка (348 TB): всё, что летит в машину, теряет её из виду, но само остаётся в воздухе. Пожиратель (R32), eat: летящие снаряды съедены,
+  // каждый один раз; те, что ещё в стволе, только теряют цель
+  jam(c, eat) {
     let n = 0;
+    const K = [];
     for (const p of [...AR.shots, ...AR.q]) {
-      if (p.tg !== c) continue;
-      n++;
-      p.tg = null;
-      p.fr = 0;
-      p.win = null;
-      if (p.x == null) continue;
-      p.l = Math.min(p.l, 0.7);
-      p.h += (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.6);
-      VX.pop(p.x, p.y, p.z, p.k, 1.1);
+      if (p.tg !== c || p.dead) continue;
+      const fly = p.x != null;
+      if (fly || !eat) n++;
+      if (fly) {
+        K.push(AR.key(p));
+        VX.pop(p.x, p.y, p.z, p.vk ?? p.k, 1.1);
+      }
+      AR.drop1(p, eat && fly ? 2 : 1);
     }
+    if (c === P && CUR?.net && K.some(k => k)) NET.lose(eat ? 2 : 1, K.filter(k => k));
     return n;
+  },
+  // дымовая завеса: друзья в комнате тоже теряют тебя из прицела
+  veil(c, t) {
+    if (c === P && CUR?.net) NET.lose(3, [t]);
   },
   threat: c => AR.shots.some(p => p.tg === c && Math.hypot(p.x - c.x, p.z - c.z) < 36),
   side: c => [P, ...riv].some(o => o !== c && !o.wr && !o.out && Math.hypot(o.x - c.x, o.z - c.z) < 4.6),
@@ -5375,7 +5425,7 @@ function step(dt) {
     }
     const q = Math.floor((P.dist - (P.lapN - 1) * trk.L) / 20);
     if (q >= 0 && curG[q] == null) curG[q] = lapT;
-    if (!trk.free && Math.abs(P.d) > 7.6) valid = false;
+    if (!trk.free && Math.abs(P.d) > 7.6 && !(trk.fk && onFork(trk, P.f.i, P.d))) valid = false;
     if (trk.free && !P.wr) {
       RUN.lo = P.off > 95 && P.alt < 1 ? (RUN.lo || 0) + dt : 0;
       if (RUN.lo > 3) {
@@ -5536,6 +5586,22 @@ function vfxStep(dt) {
   if (AR?.on && go && !KC && camI == 0 && !lookB() && P.arm?.length) {
     const b = pv.g.L[1] - 0.9;
     FXL.glow(P.x + sy * b, y + 0.42, P.z + cy * b, 4.6, dm3(ARMS[P.arm[0]].c, 0.34 + 0.05 * Math.sin(U.time.value * 5)));
+  }
+  // стоп-сигналы красят дорогу за кормой: у себя и у двух ближних. Днём этого не видно, поэтому и не считаем
+  const dk = Math.max(U.night.value, U.wet.value * 0.55, U.rn.value.y * 0.7);
+  if (!LOW && dk > 0.08) {
+    let n = 0;
+    for (const c of [P, ...riv]) {
+      if (n > 2) break;
+      if (c.wr || c.hid || c.out || (c !== P && camD(c.x, c.z) > 34)) continue;
+      n++;
+      const v = vOf(c),
+        s = Math.sin(c.yaw),
+        k = Math.cos(c.yaw),
+        b = v.g.L[1] - 0.55,
+        e = (v.brk?.emissiveIntensity || 0) > 5 ? 1.5 : 0.42;
+      FXL.glow(c.x + s * b, yOf(c) + 0.34, c.z + k * b, e > 1 ? 5 : 3.7, [1.9 * e * dk, 0.1 * e * dk, 0.06 * e * dk]);
+    }
   }
   if (AR?.on && AR.lock && go && !KC && P.arm?.length) {
     const C = ARMS[P.arm[0]].c,
@@ -6215,7 +6281,7 @@ function camUpdate(dt, snap) {
       post.first = true;
       const hd = v > 3 ? Math.atan2(w.v[0], w.v[2]) : c.yaw,
         fw = Math.cos(hd - Math.atan2(c.f.tx, c.f.tz)) >= 0 ? 1 : -1,
-        on = !trk.free || Math.abs(c.d) < 12;
+        on = (!trk.free && !lane(trk, c.s, c.d)) || Math.abs(c.d) < 12;
       let bs = -9;
       for (const [k, sd] of [
         [1, 1],
@@ -6413,7 +6479,7 @@ function camUpdate(dt, snap) {
         (OPT.cd || 1),
       far = Math.min(1, Math.abs(cc.ox || 0) * 1.4),
       el = clamp(cc.oy || 0, -0.2, 1.2),
-      pt = -(c.f.ty || 0) * (c.fwd || 1);
+      pt = -((c.f.ty || 0) + forkTy(c.f, c.d)) * (c.fwd || 1);
     cam.position.set(
       c.x - a * R * Math.cos(el),
       y + 1.72 - 0.2 * Math.min(1, sp / 62) + (GK.H - 1.1) * 0.62 + Math.sin(el) * R + pt * R * (by ? -1 : 1) * 0.8 * (1 - far),

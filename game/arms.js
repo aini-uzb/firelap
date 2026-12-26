@@ -1,8 +1,10 @@
 // Оружие: семь способностей, до трёх зарядов в запасе. Подобрал значок на дороге, навёл, выстрелил вперёд или назад
 import * as T from 'three';
 import { frame, locate, groundY, HALF } from './sim.js';
+import { along, midAt, hidden } from './forks.js';
 import { glyphs } from './tile.js';
 import { Warn } from './warn.js';
+import { balls, hull, ballNet, ballRing, rayNet, posAt } from './contact.js';
 export const ARMS = [
   { n: 'Очередь', t: 'три выстрела вперёд, X бьёт веером назад', c: [2.6, 0.95, 0.1], h: '#ff9a1a' },
   { n: 'Таран', t: 'сносит машину, X катит широкое ядро назад', c: [2.9, 0.2, 0.85], h: '#ff2e7e' },
@@ -16,7 +18,7 @@ export const ARMS = [
   { n: 'Фантом', t: 'четыре секунды сквозь всё', c: [0.12, 2.2, 1.6], h: '#19f0c0' },
   { n: 'Масло', t: 'лужи под колёса передним, X льёт за собой', c: [2.2, 1.25, 0.3], h: '#ffb84a' },
   { n: 'Рой', t: 'шесть малых ракет, сами разбирают цели', c: [0.95, 2.4, 0.15], h: '#9cf01f' },
-  { n: 'Комета', t: 'три секунды летишь огнём и сносишь всех', c: [3.0, 0.85, 0.1], h: '#ff5a14' },
+  { n: 'Комета', t: 'четыре секунды летишь огнём и сносишь всех', c: [3.0, 0.85, 0.1], h: '#ff5a14' },
   { n: 'Луч', t: 'жжёт всё впереди, X бьёт назад', c: [0.15, 1.9, 2.6], h: '#1fe4ff' },
   { n: 'Сетка', t: 'электросетка поперёк дороги впереди, X ставит сзади', c: [0.35, 0.7, 3.0], h: '#4f7dff' },
   { n: 'Дракон', t: 'летит вдоль дороги и сбивает по очереди до четырёх машин, X назад', c: [3.0, 0.22, 2.2], h: '#ff2ad0' },
@@ -47,7 +49,22 @@ const AIM = [0.8, 0.9, 1.35, 1.9],
   FOREVER = 1e9;
 // своё не вредит: мина, лужа и сеть всегда помнят хозяина и пропускают его
 const OWN = 1e9;
+// Прочность: при встрече двух чужих предметов обе стороны теряют меньшее из двух чисел (clash). Урон уцелевшего прежний.
+// Лёгкая ракета, разряд, ракета Роя и мина в полёте 1; ядро Тарана и голова Дракона 3; у Сетки три нити; Волна снимает 2 один раз.
+// Те же числа показывает справочник (book.js)
+export const HP = { shot: 1, core: 3, drg: 3, mine: 1, wall: 3, wave: 2 };
+// виды летящего: 0 снаряд, 1 дракон, 2 мина. R и V круг встречи по дороге и по высоте, N насколько широк для сетки, W запас у фронта волны
+const KD = [
+    { R: 1.5, V: 0.8, N: 0.35, W: 1 },
+    { R: 2.25, V: 1.2, N: 1.1, W: 1.2 },
+    { R: 0.75, V: 0.6, N: 0.3, W: 0 },
+  ],
+  TICK = 0.2, // луч жжёт раз в столько секунд, и у него и у сетки один счёт
+  NETON = 0.25; // машину сетка ловит чуть позже, чем раскрылась; снаряд сразу
+let CID = 0;
 export class Arms {
+  // hk: что оружие просит у игры. Для встреч: stop(e) показать перехват, civAt и civ машины города, poke тяжёлый снаряд толкает вещи у дороги;
+  // для комнаты: room() мы в комнате, peer(c) чья машина, who и whom номер гонщика и обратно, sent вернёт номер выстрела, clash весть о встрече
   constructor(scene, trk, U, hk) {
     this.T = trk;
     trk.ak = () => (this.on ? this.road : []); // соперники целятся только в то, что лежит на самой дороге
@@ -65,6 +82,13 @@ export class Arms {
     this.walls = [];
     this.fly = [];
     this.drg = [];
+    this.nid = 0; // постоянные номера снарядов, мин, сеток и волн: при равном времени первым считается меньший
+    this.ct = null; // выстрел, из которого сейчас всё вылетает
+    this.en = 0;
+    this.evs = []; // последние встречи: { n, a, b, k, x, y, z }
+    this.done = new Map(); // какие встречи уже посчитаны (своя или весть друга): вторая такая же ничего не снимает
+    this.owe = new Map(); // весть пришла раньше самого снаряда: сколько с него снять, когда он появится
+    this.gone = new Set(); // номера погашенного: удар такого снаряда, пришедший по сети, не считается
     trk.haz = [];
     this.on = true;
     this.R = Math.random;
@@ -123,6 +147,18 @@ export class Arms {
         }
       }
     }
+    // вторая дорога развилки: тоже два ряда
+    for (const F of trk.forks || [])
+      for (const u of [0.32, 0.68]) {
+        const q = (F.s0 + F.len * u) % L,
+          f = frame(trk, q, {}),
+          c = midAt(trk, F, q);
+        n++;
+        for (const e of [-1, 1]) {
+          const d = c + e * 2.4;
+          this.items.push({ x: f.x + f.tz * d, z: f.z - f.tx * d, y: groundY(f, d) + 1.35, s: q, d, k: -1, t: 0, off: 0, p: n * 1.7 + e, g: n, ox: 0, oz: 0 });
+        }
+      }
     const NI = 48,
       g = new T.InstancedBufferGeometry(),
       b = new T.PlaneGeometry(1, 1);
@@ -179,6 +215,11 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       this.fly.length =
       this.drg.length =
         0;
+    this.evs.length = 0;
+    this.ct = null;
+    this.done.clear();
+    this.owe.clear();
+    this.gone.clear();
     this.T.haz.length = 0;
     this.wn.reset();
     this.threats = [];
@@ -216,7 +257,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       sx = Math.sin(h),
       sz = Math.cos(h);
     for (const o of this.hk.cars()) {
-      if (o === c || o.wr || o.out || o.hid || o.ghost > 0 || o.smk > 0) continue;
+      if (o === c || o.wr || o.out || o.hid || o.ghost > 0 || o.smk > 0 || hidden(this.T, c, o)) continue;
       const dx = o.x - c.x,
         dz = o.z - c.z,
         D = Math.hypot(dx, dz);
@@ -275,14 +316,51 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     let z = null;
     // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
     const soon = k < 3 && !c.me && tg?.me && Math.hypot(tg.x - c.x, tg.z - c.z) < 48 ? 0.26 : 0;
-    if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.q.push({ t: soon + i * 0.13, c, k, tg, back, soon });
-    else if (soon) this.q.push({ t: soon, c, k, tg, back, soon, vol: 1 });
-    else if (k < 3) this.volley(c, k, tg, back);
-    else if (k == 7) z = this.storm(c, back);
-    else this.use(c, k, back, tg);
+    const ct = this.cast(c, () => {
+      if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.wait({ t: soon + i * 0.13, c, k, tg, back, soon });
+      else if (soon) this.wait({ t: soon, c, k, tg, back, soon, vol: 1 });
+      else if (k < 3) this.volley(c, k, tg, back);
+      else if (k == 7) z = this.storm(c, back);
+      else this.use(c, k, back, tg);
+    });
     this.hk.shot(c, k, tg, back);
-    this.hk.sent?.(c, k, back, z);
+    this.say(ct, k, back, z);
     return k + 1;
+  }
+  // один выстрел: всё, что из него вылетит, помнит его номер. По нему друзья в комнате узнают один и тот же снаряд
+  cast(c, f, n = 0, L = null) {
+    const was = this.ct,
+      ct = (this.ct = { c, n, i: 0, L });
+    f();
+    this.ct = was;
+    return ct;
+  }
+  // рассказать друзьям о выстреле: чем, куда и в кого. Ответ сети это номер выстрела
+  say(ct, k, back, z) {
+    const w = this.hk.who;
+    ct.n = this.hk.sent?.(ct.c, k, back, z || (w && ct.L?.length ? ct.L.map(o => w(o)) : null)) || 0;
+  }
+  tag(o, kd) {
+    const c = this.ct;
+    o.id = ++this.nid;
+    if (kd != null) o.kd = kd;
+    if (c) {
+      o.ct = c;
+      o.ci = c.i++;
+    }
+    return o;
+  }
+  // вылетит чуть позже, а номер получает сразу: порядок не зависит от частоты кадров
+  wait(q) {
+    this.q.push(this.tag(q));
+  }
+  key(o) {
+    const c = o.ct;
+    return c?.n ? this.hk.peer?.(c.c) + '.' + c.n + '.' + o.ci : '';
+  }
+  // этот снаряд у нас уже погашен (сеткой, волной, встречным): удар от него не считается
+  spent(k) {
+    return this.gone.has(k);
   }
   // то, что не летит в цель
   use(c, k, back, tg, vis = 0) {
@@ -302,10 +380,15 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           .sort((a, b) => a[1] * (a[0] === tg ? 0 : a[0].me ? 0.6 : 1) - b[1] * (b[0] === tg ? 0 : b[0].me ? 0.6 : 1))
           .slice(0, 3)
           .map(q => q[0]);
+      if (this.ct) {
+        // в комнате цели выбирает тот, кто стрелял: у всех рой летит в одних и тех же
+        if (this.ct.L) L.splice(0, 9, ...this.ct.L.filter(Boolean));
+        else this.ct.L = L;
+      }
       const m = c.me || vis ? null : L.find(o => o.me),
         soon = m && Math.hypot(m.x - c.x, m.z - c.z) < 60 ? 0.3 : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
-        this.q.push({
+        this.wait({
           t: soon + i * 0.07,
           c,
           k: 0,
@@ -331,8 +414,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         v0 = Math.max(0, c.vx * Math.sin(h) + c.vz * Math.cos(h)),
         l = locate(this.T, c.x, c.z, c.s);
       if (this.drg.length > 2) this.drg.shift();
-      this.drg.push({
+      this.drg.push(this.tag({
         c,
+        hp: HP.drg,
         back,
         vis,
         x: c.x + Math.sin(h) * 2.6,
@@ -351,7 +435,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         tr: [],
         ph: this.R() * 6,
         n: 0,
-      });
+      }, 1));
       return;
     }
     if (k == 12) {
@@ -369,7 +453,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       return;
     }
     if (k == 13) {
-      this.beams.push({ c, t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, len: 80 }); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
+      this.beams.push(this.tag({ c, t: c.me || vis ? 0 : -0.42, L: 1.15, back, vis, tk: 0, tn: 0, len: 80 })); // соперник сначала накаляет излучатель: его видно, и датчик успевает предупредить
       return;
     }
     if (k == 14) {
@@ -383,8 +467,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         s = (((c.s + far) % T_.L) + T_.L) % T_.L,
         f = frame(T_, s, {}),
         cut = this.onCut(c.x, c.z);
-      let d = cl(tg ? tg.d || 0 : c.d || 0, -HALF + 5, HALF - 5),
-        w = { c, vis, bk: back, t: -t0, t0, L: FOREVER, s, d, w: 6.8, own: OWN, did: new Set(), x: f.x + f.tz * d, z: f.z - f.tx * d, tx: f.tx, tz: f.tz };
+      let d = along(T_, (tg || c).s, (tg || c).d || 0, s, 5),
+        w = this.tag({ c, vis, bk: back, t: -t0, t0, L: FOREVER, s, d, w: 6.8, hp: HP.wall, own: OWN, did: new Set(), x: f.x + f.tz * d, z: f.z - f.tx * d, tx: f.tx, tz: f.tz });
       if (cut) {
         const q = cut.b,
           i = Math.max(
@@ -400,6 +484,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         Object.assign(w, { x: g[0], z: g[1], tx: g.t[0], tz: g.t[1], s: null });
       }
       w.y = T_.gy ? T_.gy(w.x, w.z) + (T_.plat ? T_.plat(w.x, w.z) : 0) : groundY(f, d);
+      // земля под краями полотна: на вираже и на бровке край выше или ниже середины
+      w.g = [-1, 1].map(e => {
+        const x = w.x + w.tz * w.w * e,
+          z = w.z - w.tx * w.w * e;
+        return cl((T_.gy ? T_.gy(x, z) + (T_.plat ? T_.plat(x, z) : 0) : groundY(f, d + w.w * e)) - w.y, -1.2, 1.2);
+      });
       // откуда летит: нос или корма машины (по этим точкам рисуется полёт)
       w.x0 = c.x + Math.sin(c.yaw) * (back ? -2.2 : 2.2);
       w.z0 = c.z + Math.cos(c.yaw) * (back ? -2.2 : 2.2);
@@ -426,7 +516,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         s0: c.s,
         s: c.s,
         d0: c.d,
-        d1: cl(tg && tg !== c ? tg.d || 0 : c.d, -HALF + 4, HALF - 4),
+        d1: tg && tg !== c ? along(T_, tg.s, tg.d || 0, tg.s, 4) : along(T_, c.s, c.d, (((c.s + rng) % T_.L) + T_.L) % T_.L, 4),
         d: c.d,
         rng,
         t0,
@@ -465,7 +555,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       for (let i = 0; i < 4; i++) {
         const s = (((c.s + far + i * 11) % T_.L) + T_.L) % T_.L,
           f = frame(T_, s, {}),
-          d = cl(d0 * (1 - i * 0.2) + (i % 2 ? 1.6 : -1.6), -HALF + 3, HALF - 3);
+          d = g > 4 ? along(T_, tg.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6) : along(T_, c.s, d0, s, 3, 0, 1 - i * 0.2, i % 2 ? 1.6 : -1.6);
         this.ice.push({
           c,
           x: f.x + f.tz * d,
@@ -492,9 +582,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.sh = back > 1 ? back - 1 : back ? 4.5 : 6;
       c.shT = 0;
       c.shH = 0;
-      if (back === 1) this.waves.push({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) });
+      if (back === 1) this.waves.push(this.tag({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) }));
     } else if (k == 6)
-      this.waves.push({ c, bk: back ? 1 : 0, t: 0, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) });
+      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: 0, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
     else if (k == 4) {
       const f = back ? -1 : 1,
         v0 = Math.max(0, c.vx * sx + c.vz * sz);
@@ -528,8 +618,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           g = T_.gy ? T_.gy(x, z) : groundY(frame(T_, l.s, {}), l.d);
         vy = cl((g + 0.32 - y - 0.7) / 0.9 + 4.95, -9, 13);
       }
-      this.mines.push({
+      this.mines.push(this.tag({
         c,
+        hp: HP.mine,
         x: c.x + sx * 3 * f,
         z: c.z + sz * 3 * f,
         y: y + 0.7,
@@ -542,7 +633,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         own: OWN,
         r: this.R() * 6,
         fl: 1,
-      });
+      }, 2));
       this.trim(this.mines, KEEP.mine, 60);
     }
   }
@@ -562,7 +653,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     for (let i = 0; i < 3; i++) {
       const s = self ? L0.s - 20 - i * 20 : L.s + Math.max(38, (L.speed || 0) * 1.5) + i * (16 + (L.speed || 0) * 0.34),
         f = frame(T_, ((s % T_.L) + T_.L) % T_.L, {}),
-        d = cl((self ? 0 : Ld * [1, 0.7, 0.4][i]) + [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2, -HALF + 3, HALF - 3);
+        d = along(T_, L0.s, self ? (T_.forks ? L0.d || 0 : 0) : Ld, f.s, 3, 0, self ? 0 : [1, 0.7, 0.4][i], [0, 1, -1][i] * sg * 5.6 + (this.R() - 0.5) * 2);
       z.push(f.x + f.tz * d, f.z - f.tx * d, f.s, d);
     }
     this.addZones(c, z);
@@ -588,11 +679,20 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (this.zones.length > 9) this.zones.splice(0, this.zones.length - 9);
   }
   // чужой выстрел в комнате: рисуем полёт, а попадание считает тот, кто стрелял; мины, волны и молнии каждый проверяет на себе
-  remote(c, k, back, z) {
+  // n номер этого выстрела у друга, z цели (номера гонщиков в комнате) или места молний
+  remote(c, k, back, z, n = 0) {
     if (!this.on) return;
-    if (k < 3) this.volley(c, k, this.tgt(c, k, back), back, 1);
-    else if (k == 7) this.addZones(c, z);
-    else if (k != 3 && k < ARMS.length) this.use(c, k, back, null, 1);
+    const L = (k < 3 || k == 11) && z?.length && this.hk.whom ? z.map(i => this.hk.whom(i)) : null;
+    this.cast(
+      c,
+      () => {
+        if (k < 3) this.volley(c, k, L ? L[0] : this.tgt(c, k, back), back, 1);
+        else if (k == 7) this.addZones(c, z);
+        else if (k != 3 && k < ARMS.length) this.use(c, k, back, null, 1);
+      },
+      n,
+      L,
+    );
     this.hk.shot(c, k, null, back > 1 ? 0 : back);
   }
   blockd(c, k, x, y, z) {
@@ -604,6 +704,9 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   }
   // вперёд бьём точно, назад каждый снаряд ведёт себя по-своему: веер, широкое ядро, два разряда
   volley(c, k, tg, back, vis = 0) {
+    const ct = this.ct,
+      far = ct?.L; // в комнате: цели, которые выбрал сам стрелок
+    if (ct && !far) ct.L = [tg];
     if (!back) {
       this.launch(c, k, tg, 0, vis);
       return;
@@ -639,6 +742,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         b = o;
       }
     }
+    if (far) b = far[1] || null;
+    else if (ct) ct.L = [tg, b];
     const q = this.launch(c, 2, b, back, vis);
     q.dm = 0.7;
     q.h += b ? 0 : 0.12;
@@ -767,7 +872,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const f = frame(this.T, p.s, f0),
       s = f.tx * dx + f.tz * dz >= 0 ? 1 : -1,
       o = frame(this.T, (((p.s + s * look) % this.T.L) + this.T.L) % this.T.L, f0),
-      d = p.to ? 6 * (p.to.sg || 0) : cl(p.ld * 0.7 + (tg ? tg.d || 0 : p.ld) * 0.3, -HALF + 2, HALF - 2);
+      d = p.to ? 6 * (p.to.sg || 0) : this.T.forks ? along(this.T, p.s, p.ld, o.s, 2, tg) : cl(p.ld * 0.7 + (tg ? tg.d || 0 : p.ld) * 0.3, -HALF + 2, HALF - 2);
     return [o.x + o.tz * d, o.z - o.tx * d];
   }
   launch(c, k, tg, back, vis = 0) {
@@ -814,7 +919,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         tr: [],
         ph: this.R() * 9,
         vis,
-        hp: k == 1 ? 2 : 1,
+        hp: k == 1 ? HP.core : HP.shot,
         rx: new Map(),
       };
     if (c.dmK) p_.dm = c.dmK; // у полиции очереди слабее: её много
@@ -822,7 +927,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       p_.qj = this.qj;
       this.qj = null;
     }
-    this.shots.push(p_);
+    this.shots.push(this.tag(p_, 0));
     return p_;
   }
   // цель соперника: профи видят дальше и охотнее бьют по тебе, если ты едешь впереди. back: смотрит назад
@@ -1163,39 +1268,40 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       b.x = x0;
       b.z = z0;
       b.y = hk.y(c) + (b.back ? 1 : 0.7);
-      b.len = b.wl = L;
-      if (b.t >= 0) b.tk -= dt;
-      const go = !b.vis && b.t >= 0 && b.tk <= 0;
-      if (go) {
-        b.tk = 0.2;
-        for (let q = 4; q < L; q += 5) hk.civBeam?.(x0 + sx * q, z0 + sz * q, 1.4, c);
+      b.wl = L;
+      {
+        // луч идёт вдоль подъёма и спуска, а не по горизонтали: иначе на склоне он уходит в небо или в асфальт
+        const D = Math.min(L, 60),
+          x = x0 + sx * D,
+          z = z0 + sz * D,
+          a = T_.gy ? null : locate(T_, x, z, c.s + D * (Math.cos(b.h - Math.atan2(c.f?.tx || 0, c.f?.tz ?? 1)) > 0 ? 1 : -1)),
+          sl = cl((this.gnd(x, z, a?.s, a?.d) - this.gnd(c.x, c.z, c.s, c.d)) / D, -0.12, 0.12);
+        b.sl = b.sl == null ? sl : b.sl + (sl - b.sl) * Math.min(1, dt * 10);
       }
+      // такты идут по часам луча, а не по кадрам: 0, 0,2, 0,4… Сами такты вместе с остальными встречами считает meet
+      b.tk = b.tn * TICK - b.t;
+      // чужая сетка на пути держит луч до следующего такта, даже если этот такт порвал последнюю нить
+      const [w, f] = this.net1(b, L, b.t);
+      if (w) L = f;
+      else if (b.hold && b.hold[1] > b.t) L = Math.min(L, b.hold[0]);
+      b.len = L;
       for (const o of cars) {
-        if (o === c || !free(o)) continue;
-        const dx = o.x - x0,
-          dz = o.z - z0,
-          f = dx * sx + dz * sz;
-        if (f < 0 || f > L + 1 || Math.abs(dx * sz - dz * sx) > 2.3 || Math.abs(hk.y(o) - hk.y(c)) > 2.6) continue;
-        b.len = Math.min(b.len, f);
-        if (!go) continue;
-        if (o.sh > 0) {
-          this.blockd(o, 13, x0 + sx * f, b.y, z0 + sz * f);
-          continue;
-        }
-        hk.hit(o, 0, c, { x: x0 + sx * (f - 1), y: b.y, z: z0 + sz * (f - 1), h: b.h, k: 0, vk: 13, dm: 0.95 });
+        const f = o !== c && free(o) ? this.onRay(b, o) : -1;
+        if (f >= 0 && f < b.len) b.len = f;
       }
     }
     // дракон: ищет ближайшего по ходу, бьёт, летит к следующему
     for (let i = this.drg.length - 1; i >= 0; i--) {
       const d = this.drg[i];
       d.t += dt;
-      if (d.t > d.L || d.did.size >= 4) {
+      if (d.t > d.L || d.did.size >= 4 || d.hp <= 0) {
         // распадается с хвоста: рисунок доигрывает, пока точки не кончатся
         d.end = 1;
         for (let q = 0; q < 2; q++) d.tr.pop();
         if (!d.tr.length) this.drg.splice(i, 1);
         continue;
       }
+      d.o = [d.x, d.y, d.z];
       const { b, bg } = this.drg1(d, dt, cars);
       // голова виляет, тело повторяет её путь: точки хвоста через каждые 0,55 м
       const sw = Math.sin(d.t * 8.5 + d.ph) * 1.15 * Math.min(1, d.t * 2) * (b && bg < 14 ? 0.25 : 1),
@@ -1212,55 +1318,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (d.tr.length > 34) d.tr.length = 34;
       }
       if (!d.vis) hk.civBeam?.(d.x, d.z, 2, d.c);
-      for (let q = this.shots.length - 1; q >= 0; q--) {
-        const p = this.shots[q];
-        if (p.c !== d.c && (p.x - d.x) ** 2 + (p.z - d.z) ** 2 < 14) p.l = 0;
-      }
-      if (d.vis) continue;
-      for (const o of cars) {
-        if (o === d.c || d.did.has(o) || !free(o)) continue;
-        const dx = o.x - d.x,
-          dz = o.z - d.z;
-        if (dx * dx + dz * dz > 13 || Math.abs(hk.y(o) + 0.9 - d.y) > 3) continue;
-        d.did.add(o);
-        if (o.sh > 0) {
-          this.blockd(o, 15, d.x, d.y, d.z);
-          d.t = d.L;
-          break;
-        }
-        hk.hit(o, 1, d.c, { x: o.x - Math.sin(d.h) * 1.6, y: hk.y(o) + 0.7, z: o.z - Math.cos(d.h) * 1.6, h: d.h, k: 1, vk: 15, dm: 0.62 });
-      }
     }
-    // заслон: кто проехал сквозь, тот глохнет
+    // заслон стоит, пока цел. Кто проехал сквозь и что в него попало, считает meet
     for (let i = this.walls.length - 1; i >= 0; i--) {
       const w = this.walls[i];
       w.t += dt;
       w.own -= dt;
-      if (w.t > w.L) {
-        this.walls.splice(i, 1);
-        continue;
-      }
-      if (w.t < 0.25) continue;
-      for (const o of cars) {
-        if ((o === w.c && w.own > 0) || !free(o) || w.did.has(o) || w.L < FOREVER) continue;
-        const dx = o.x - w.x,
-          dz = o.z - w.z,
-          a = dx * w.tx + dz * w.tz,
-          l = dx * w.tz - dz * w.tx;
-        if (Math.abs(a) > 1.6 + Math.abs(o.speed || 0) * dt || Math.abs(l) > w.w + 0.7 || Math.abs(hk.y(o) - w.y) > 2.6) continue;
-        w.did.add(o);
-        w.L = w.t + 0.55; // поймала: обвисает и пропадает
-        if (w.vis ? !o.me : o.isNet) continue; // чужую машину в комнате считает её хозяин, а сеть исчезает у всех
-        if (o.sh > 0) {
-          this.blockd(o, 14, o.x, w.y + 0.8, o.z);
-          continue;
-        }
-        hk.hit(o, 2, w.c, { x: o.x, y: w.y + 0.8, z: o.z, h: o.yaw + Math.PI, k: 2, vk: 14, dm: 0.65 });
-        if (o.me) {
-          o.vx *= 0.5;
-          o.vz *= 0.5;
-        } else o.v = (o.v || 0) * 0.55;
-      }
+      if (w.t > w.L) this.walls.splice(i, 1);
     }
     for (const c of cars) {
       if (c.fan > 0 && (c.fan -= dt) <= 0) c.fan = 0;
@@ -1371,8 +1435,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       m.a -= dt;
       m.own -= dt;
       m.r += dt * 2.4;
-      let bang = m.l <= 0,
-        who = null;
+      m.o = [m.x, m.y, m.z];
+      m.f0 = m.fl; // в начале шага ещё летела: встречается как снаряд
       if (m.fl) {
         m.x += m.vx * dt;
         m.z += m.vz * dt;
@@ -1392,39 +1456,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           m.vx = m.vz = 0;
         }
       }
-      if (m.a <= 0)
-        for (const c of cars) {
-          if (!free(c) || (c === m.c && m.own > 0)) continue;
-          const dx = c.x - m.x,
-            dz = c.z - m.z,
-            fx = Math.sin(c.yaw),
-            fz = Math.cos(c.yaw),
-            q = cl(dx * fx + dz * fz, -1.9, 1.9),
-            ex = dx - fx * q,
-            ez = dz - fz * q;
-          if (ex * ex + ez * ez < 4.4 && Math.abs(hk.y(c) + 0.3 - m.y) < 1.5) {
-            who = c;
-            bang = true;
-            break;
-          }
-        }
-      // машины города мину не трогают: она ждёт гонщика
-      if (bang) {
-        this.mines.splice(i, 1);
-        if (m.l <= 0 && !who) {
-          this.boomFx(m.x, m.y, m.z, 4, 0.4);
-          continue;
-        }
-        this.boomFx(m.x, m.y + 0.4, m.z, 4, 1.3);
-        hk.mine(m);
-        if (who) {
-          if (who.sh > 0) this.blockd(who, 4, m.x, m.y + 0.5, m.z);
-          else hk.hit(who, 4, m.c, { x: m.x, y: m.y + 0.2, z: m.z, h: who.yaw, k: 4 });
-        }
-      }
     }
     for (let i = this.waves.length - 1; i >= 0; i--) {
       const w = this.waves[i];
+      w.r0 = Math.max(0, w.r || 0);
+      w.ox = w.x;
+      w.oz = w.z;
       w.t += dt;
       const r = w.R * Math.min(1, 1 - Math.pow(1 - Math.min(1, w.t / 0.42), 2.4));
       if (!w.c.wr) {
@@ -1463,22 +1500,6 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           else hk.wave(c, w.c, ux, uz, 1 - (D / w.R) * 0.6);
         }
       }
-      for (let q = this.shots.length - 1; q >= 0; q--) {
-        const p = this.shots[q];
-        if (p.c !== w.c && Math.hypot(p.x - w.x, p.z - w.z) < r + 1) {
-          this.shots.splice(q, 1);
-          this.boomFx(p.x, p.y, p.z, p.k, 0.8);
-          if (w.c.me) hk.save?.(p);
-        }
-      }
-      for (let q = this.mines.length - 1; q >= 0; q--) {
-        const m = this.mines[q];
-        if (m.c !== w.c && Math.hypot(m.x - w.x, m.z - w.z) < r) {
-          this.mines.splice(q, 1);
-          this.boomFx(m.x, m.y + 0.4, m.z, 4, 1);
-          hk.mine(m);
-        }
-      }
     }
     for (let i = this.zones.length - 1; i >= 0; i--) {
       const z = this.zones[i],
@@ -1493,13 +1514,430 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       hk.civZone?.(z);
       for (const c of cars) {
         if (c === z.c || z.did.has(c) || !free(c)) continue;
-        if (Math.hypot(c.x - z.x, c.z - z.z) < z.r && Math.abs(hk.y(c) - z.y) < 6) {
-          z.did.add(c);
+        if (Math.hypot(c.x - z.x, c.z - z.z) < z.r && Math.abs(hk.y(c) - z.y) < 4.5) {
+          z.did.add(c); // на крыше над кругом молния не достаёт
           if (c.sh > 0) this.blockd(c, 7, c.x, hk.y(c) + 1, c.z);
           else hk.hit(c, 7, z.c, { x: c.x, y: hk.y(c) + 0.7, z: c.z, h: c.yaw, k: 7 });
         }
       }
     }
+  }
+  // сколько метров по лучу b до машины o, мимо: -1
+  onRay(b, o) {
+    const dx = o.x - b.x,
+      dz = o.z - b.z,
+      sx = Math.sin(b.h),
+      sz = Math.cos(b.h),
+      f = dx * sx + dz * sz;
+    return f < 0 || f > b.wl + 1 || Math.abs(dx * sz - dz * sx) > 2.3 || Math.abs(this.hk.y(o) + 0.7 - b.y - (b.sl || 0) * f) > 2.6 ? -1 : f;
+  }
+  // первая целая чужая сетка на луче и расстояние до неё. lag: насколько раньше конца шага смотрим
+  net1(b, L, lag = 0) {
+    let w = null,
+      f = 1e9;
+    const sx = Math.sin(b.h),
+      sz = Math.cos(b.h);
+    for (const q of this.walls) {
+      if (q.c === b.c || !(q.hp > 0) || q.t - lag < 0) continue;
+      const d = rayNet(b.x, b.y, b.z, sx, sz, L, q, b.sl);
+      if (d < 0 || d > f + 1e-6 || (w && Math.abs(d - f) <= 1e-6 && q.id > w.id)) continue;
+      w = q;
+      f = d;
+    }
+    return [w, f];
+  }
+  // один такт луча: сетка принимает его на себя, иначе обжигает всех на линии
+  burn(b, u, dt, cars) {
+    const hk = this.hk,
+      c = b.c,
+      sx = Math.sin(b.h),
+      sz = Math.cos(b.h),
+      n = b.tn++;
+    b.tk = b.tn * TICK - b.t;
+    if (c.wr) return;
+    const [w, f] = this.net1(b, b.wl, dt * (1 - u));
+    let L = b.wl + 1;
+    const y = d => b.y + (b.sl || 0) * d;
+    if (w && this.clash(b, w, u, 1, '#' + n, [b.x + sx * f, b.y + (b.sl || 0) * f, b.z + sz * f])) {
+      L = f;
+      b.hold = [f, b.tn * TICK];
+      b.len = Math.min(b.len, f);
+    }
+    for (let q = 4; q < L - 1; q += 5) hk.civBeam?.(b.x + sx * q, b.z + sz * q, 1.4, c);
+    for (const o of cars) {
+      if (o === c || o.wr || o.out || o.hid || o.ghost > 0) continue;
+      const d = this.onRay(b, o);
+      if (d < 0 || d > L) continue;
+      if (o.sh > 0) this.blockd(o, 13, b.x + sx * d, y(d), b.z + sz * d);
+      else hk.hit(o, 0, c, { x: b.x + sx * (d - 1), y: y(d - 1), z: b.z + sz * (d - 1), h: b.h, k: 0, vk: 13, dm: 0.95 });
+    }
+  }
+  // ---------- встречи. Обе стороны теряют меньшую из двух прочностей; пара считается один раз, сколько бы шагов они ни были вместе
+  // a снаряд, луч; b сетка, волна, другой снаряд, мина. n сколько снять, s различает такты луча, q где
+  clash(a, b, u, n = Math.min(a.hp, b.hp), s = '', q = null) {
+    if (a.dead || b.dead || a.hp <= 0 || b.hp <= 0 || a.met?.has(b.id + s)) return 0;
+    (a.met ||= new Set()).add(b.id + s);
+    (b.met ||= new Set()).add(a.id + s);
+    q ||= posAt(a, u);
+    if (b.kd != null) {
+      const w = posAt(b, u);
+      q = q.map((v, i) => (v + w[i]) / 2);
+    }
+    let ka = this.key(a),
+      kb = this.key(b);
+    if (ka && kb && this.hk.room?.()) {
+      if (b.kd != null && ka > kb) [ka, kb] = [kb, ka];
+      this.once(ka + '|' + kb + s);
+      this.hk.clash?.([ka, kb + s, n, ...q]);
+    }
+    const e = this.note(a, b, n, q);
+    this.pay(a, n, u);
+    this.pay(b, n, u);
+    this.hk.stop?.(e);
+    return n;
+  }
+  note(a, b, k, q) {
+    const e = { n: ++this.en, t: this.t, a, b, k, x: q[0], y: q[1], z: q[2], land: (a.kd == 2 && !a.f0) || (b?.kd == 2 && !b.f0) };
+    this.evs.push(e);
+    if (this.evs.length > 64) this.evs.shift();
+    return e;
+  }
+  once(id) {
+    if (this.done.has(id)) return false;
+    this.done.set(id, 1);
+    if (this.done.size > 400) this.done.delete(this.done.keys().next().value);
+    return true;
+  }
+  pay(o, n, u) {
+    if (o.hp == null) return; // волна и луч прочности не теряют
+    o.hp = Math.max(0, o.hp - n);
+    if (!o.hp) this.off(o, u);
+  }
+  // прочность кончилась: гаснет без взрыва и урона. Только мина, которая уже лежит, подрывается
+  off(o, u) {
+    const k = this.key(o);
+    if (k) this.gone.add(k);
+    if (o.kd == null) {
+      o.L = Math.min(o.L, o.t + 0.55); // сетка обвисает и пропадает
+      return;
+    }
+    [o.x, o.y, o.z] = posAt(o, u);
+    if (o.kd == 1) {
+      o.t = Math.max(o.t, o.L + 1e-3); // дракон рассыпается от головы
+      return;
+    }
+    o.dead = 1;
+    if (o.kd == 2 && !o.f0) {
+      this.boomFx(o.x, o.y + 0.4, o.z, 4, 1);
+      this.hk.mine(o);
+    }
+  }
+  // снаряд потерял цель (1) или съеден (2). Снова сам никого не найдёт
+  drop1(p, how) {
+    p.tg = null;
+    p.fr = 0;
+    p.win = null;
+    if (p.x == null) return;
+    if (how == 2) {
+      const k = this.key(p);
+      if (k) this.gone.add(k);
+      p.hp = 0;
+      p.dead = 1;
+      this.shots.splice(this.shots.indexOf(p), 1);
+      return;
+    }
+    p.l = Math.min(p.l, 0.7);
+    // в сторону уводит номер снаряда, а не случай: у всех в комнате одинаково
+    const i = p.ct?.n ? p.ct.n * 3 + p.ci : p.id;
+    p.h += (i & 1 ? 1 : -1) * (0.5 + ((i * 7) % 10) * 0.06);
+  }
+  // то же по вести друга
+  lose(L, how) {
+    for (const p of [...this.shots, ...this.q]) if (L.includes(this.key(p))) this.drop1(p, how);
+  }
+  // весть друга: у него снаряд ka встретил kb и обе стороны потеряли n. Если мы это уже посчитали сами или весть пришла дважды, ничего не меняется
+  told(ka, kb, n, x, y, z) {
+    if (!this.on || !ka || !kb || !this.once(ka + '|' + kb)) return false;
+    const kw = kb.split('#')[0], // такты луча по одной сетке: номер такта в конце
+      L = [...this.shots, ...this.drg, ...this.mines, ...this.walls, ...this.waves, ...this.beams],
+      by = k => L.find(o => this.key(o) === k),
+      a = by(ka),
+      b = by(kw),
+      s = kb.slice(kw.length);
+    if (a && b) {
+      (a.met ||= new Set()).add(b.id + s);
+      (b.met ||= new Set()).add(a.id + s);
+    }
+    for (const [o, k] of [
+      [a, ka],
+      [b, kw],
+    ]) {
+      if (o) {
+        if (!o.dead && !(o.hp <= 0)) this.pay(o, n, 1);
+      } else this.owe.set(k, (this.owe.get(k) || 0) + n);
+    }
+    if (a && b) this.hk.stop?.(this.note(a, b, n, [x, y, z]));
+    return true;
+  }
+  // снаряд долетел: до машины o или до стены
+  land(p, o) {
+    const hk = this.hk;
+    if (p.dead || (o && (o.wr || o.out || o.hid || o.ghost > 0))) return; // машину в этом же шаге уже сбил другой: летит дальше
+    p.dead = 1;
+    if (o) {
+      // удар приходится в кузов, а не в воздух перед ним
+      const s = Math.sin(o.yaw),
+        c = Math.cos(o.yaw),
+        dx = p.x - o.x,
+        dz = p.z - o.z,
+        a = cl(dx * s + dz * c, -2.15, 2.15),
+        b = cl(dx * c - dz * s, -0.9, 0.9),
+        y = hk.y(o);
+      p.x = o.x + s * a + c * b;
+      p.z = o.z + c * a - s * b;
+      p.y = cl(p.y, y + 0.35, y + 1.05);
+    }
+    this.boomFx(p.x, p.y, p.z, p.vk ?? p.k, o ? 1 : 0.5);
+    if (!o) return void hk.miss(p);
+    if (o.sh > 0) this.blockd(o, p.vk ?? p.k, p.x, p.y, p.z);
+    else if (!p.vis) hk.hit(o, p.k, p.c, p);
+  }
+  // дракон догнал машину
+  bite(d, o) {
+    const hk = this.hk;
+    if (d.hp <= 0 || d.did.has(o) || d.did.size >= 4 || o.wr || o.out || o.hid || o.ghost > 0) return;
+    d.did.add(o);
+    if (o.sh > 0) {
+      this.blockd(o, 15, d.x, d.y, d.z);
+      d.hp = 0;
+      d.t = Math.max(d.t, d.L);
+      return;
+    }
+    hk.hit(o, 1, d.c, { x: o.x - Math.sin(d.h) * 1.6, y: hk.y(o) + 0.7, z: o.z - Math.cos(d.h) * 1.6, h: d.h, k: 1, vk: 15, dm: 0.62 });
+  }
+  // машина наехала на мину или поймала её на лету
+  step4(m, c) {
+    const hk = this.hk;
+    if (m.dead || c.wr || c.out || c.hid || c.ghost > 0) return;
+    m.dead = 1;
+    this.boomFx(m.x, m.y + 0.4, m.z, 4, 1.3);
+    hk.mine(m);
+    if (c.sh > 0) this.blockd(c, 4, m.x, m.y + 0.5, m.z);
+    else hk.hit(c, 4, m.c, { x: m.x, y: m.y + 0.2, z: m.z, h: c.yaw, k: 4 });
+  }
+  // машина в сетке: одна ловушка на любое число оставшихся нитей
+  trap(w, o) {
+    const hk = this.hk;
+    if (!(w.hp > 0) || w.did.has(o) || o.wr || o.out || o.hid || o.ghost > 0) return;
+    w.did.add(o);
+    w.hp = 0;
+    w.L = w.t + 0.55; // поймала: обвисает и пропадает
+    if (o.com > 0) return void hk.stop?.(this.note(o, w, 0, [o.x, w.y + 0.8, o.z])); // комета рвёт полотно и летит дальше
+    if (w.vis ? !o.me : o.isNet) return; // чужую машину в комнате считает её хозяин, а сеть исчезает у всех
+    if (o.sh > 0) return void this.blockd(o, 14, o.x, w.y + 0.8, o.z);
+    hk.hit(o, 2, w.c, { x: o.x, y: w.y + 0.8, z: o.z, h: o.yaw + Math.PI, k: 2, vk: 14, dm: 0.65 });
+    if (o.me) {
+      o.vx *= 0.5;
+      o.vz *= 0.5;
+    } else o.v = (o.v || 0) * 0.55;
+  }
+  // Все встречи одного шага. Сначала собираем, кто кого и в какой миг касается, потом разбираем по времени: раньше коснулся, раньше посчитан.
+  // В один и тот же миг порядок такой: стена, сетка, волна, снаряд о снаряд, щит, кузов; внутри него меньший номер. Порядок в списках ничего не меняет
+  meet(dt, cars) {
+    if (!(dt > 0)) return;
+    const hk = this.hk,
+      G = this.T.gr,
+      room = hk.room?.(),
+      E = [],
+      free = c => !c.wr && !c.out && !c.hid,
+      ok = (a, b) => a.c !== b.c && (!room || a.c?.me || b.c?.me), // свои не встречаются; чужих друг другу в комнате считают их хозяева
+      ev = (u, o, a, b, f) => E.push({ t: Math.round(u * dt * 1e6), o, a, b, f });
+    if (this.owe.size)
+      for (const L of [this.shots, this.drg, this.mines, this.walls])
+        for (const o of L) {
+          const k = this.key(o),
+            n = this.owe.get(k);
+          if (!n) continue;
+          this.owe.delete(k);
+          this.pay(o, n, 0);
+        }
+    const B = [];
+    for (const p of this.shots) if (!p.dead) B.push(p);
+    for (const d of this.drg) if (d.hp > 0 && !d.end) B.push(d);
+    for (const m of this.mines) if (m.f0 && !m.dead) B.push(m);
+    for (const p of B) {
+      p.lo = Math.min(p.o[0], p.x);
+      p.hi = Math.max(p.o[0], p.x);
+    }
+    for (const p of this.shots) {
+      if (p.dead) continue;
+      // машины города, которых задел по пути
+      if (p.cl) {
+        for (const [c, x, y, z, u] of p.cl)
+          ev(u, 0, p.id, 0, () => {
+            if (p.dead) return;
+            const q = [p.x, p.y, p.z];
+            [p.x, p.y, p.z] = [x, y, z];
+            hk.civ?.(p, c);
+            [p.x, p.y, p.z] = q;
+          });
+        p.cl = null;
+      }
+      const r = p.hx;
+      if (r === 1 || r === 'wall') ev(p.ce, 0, p.id, 0, () => this.land(p, null));
+      else if (r) ev(p.ce, r.sh > 0 ? 5 : 6, p.id, r.cid, () => this.land(p, r));
+    }
+    for (const d of this.drg) {
+      if (d.vis || d.end || !(d.hp > 0)) continue;
+      for (const o of cars) {
+        if (o === d.c || !free(o) || o.ghost > 0 || d.did.has(o)) continue;
+        const u = hull(d, o.x, hk.y(o) + 0.9, o.z, 3.6, 3);
+        if (u >= 0) ev(u, o.sh > 0 ? 5 : 6, d.id, o.cid, () => this.bite(d, o));
+      }
+    }
+    // сетки: против снарядов и против машин
+    for (const w of this.walls) {
+      if (!(w.hp > 0)) continue;
+      const a = (dt - w.t) / dt, // раскрылась посреди шага
+        b = (w.L - w.t + dt) / dt;
+      if (w.t >= 0)
+        for (const p of B) {
+          const K = KD[p.kd],
+            r = p.kd ? K.N : K.N * (p.k == 1 ? 2 : 1),
+            m = w.w + r + 3;
+          if (!ok(p, w) || p.lo > w.x + m || p.hi < w.x - m || p.met?.has(w.id)) continue;
+          const u = ballNet(p, w, r, a, b);
+          if (u >= 0) ev(u, 1, p.id, w.id, () => this.clash(p, w, u));
+        }
+      if (w.t < NETON) continue;
+      for (const o of cars) {
+        if ((o === w.c && w.own > 0) || !free(o) || o.ghost > 0 || w.did.has(o) || w.L < FOREVER || Math.abs(hk.y(o) - w.y) > 2.6) continue;
+        // откуда приехала за шаг. Прыжок сквозь пространство (возврат на трассу, рывок во времени) не путь
+        const q = o.was,
+          far = q && Math.hypot(o.x - q[0], o.z - q[1]) > (Math.abs(o.speed || 0) + 30) * dt + 1.5,
+          go = q && !far ? { o: [q[0], w.y + 1, q[1]], x: o.x, y: w.y + 1, z: o.z } : { x: o.x, y: w.y + 1, z: o.z },
+          u = ballNet(go, w, 0.7, (dt - w.t + NETON) / dt, b, 0.6);
+        if (u >= 0) ev(u, 6, w.id, o.cid, () => this.trap(w, o));
+      }
+    }
+    for (const w of this.waves) {
+      if (w.t < 0) continue;
+      const a = (dt - w.t) / dt,
+        b = (0.44 - w.t + dt) / dt;
+      if (b < 0) continue;
+      for (const p of B) {
+        if (!ok(p, w) || p.met?.has(w.id)) continue;
+        const u = ballRing(p, w, KD[p.kd].W, 2.4, a, b);
+        if (u < 0) continue;
+        const q = posAt(p, u);
+        if (G?.see && G.see(w.c.x, w.c.z, q[0], q[2], 0) < 1) continue; // за углом дома волна не достаёт
+        ev(u, 2, p.id, w.id, () => this.clash(p, w, u, Math.min(p.hp, HP.wave)));
+      }
+      for (const m of this.mines) {
+        if (m.f0 || m.dead || !ok(m, w) || m.met?.has(w.id)) continue;
+        const u = ballRing({ x: m.x, y: m.y, z: m.z }, w, 0, 3, a, b);
+        if (u >= 0) ev(u, 2, m.id, w.id, () => this.clash(m, w, u, HP.mine));
+      }
+    }
+    // снаряд о снаряд: по порядку вдоль x, далёких отсекаем сразу
+    B.sort((p, q) => p.lo - q.lo || p.id - q.id);
+    for (let i = 0; i < B.length; i++) {
+      const p = B[i];
+      for (let j = i + 1; j < B.length && B[j].lo <= p.hi + 5; j++) {
+        const q = B[j],
+          A = KD[p.kd],
+          C = KD[q.kd];
+        if (!ok(p, q) || p.met?.has(q.id)) continue;
+        const u = balls(p, q, A.R + C.R, A.V + C.V);
+        if (u < 0) continue;
+        const [x, y] = p.id < q.id ? [p, q] : [q, p];
+        ev(u, 3, x.id, y.id, () => this.clash(x, y, u));
+      }
+      // чужая мина на дороге: снаряд её подрывает
+      if (p.kd) continue;
+      for (const m of this.mines) {
+        if (m.f0 || m.dead || !ok(p, m) || Math.abs(m.x - p.x) > 40) continue;
+        const u = balls(p, m, 2.236, 2);
+        if (u >= 0) ev(u, 3, p.id, m.id, () => this.clash(p, m, u));
+      }
+    }
+    for (const m of this.mines) {
+      if (m.a > 0 || m.dead) continue;
+      let who = null,
+        hd = 4.4,
+        at = 2;
+      const n = m.f0 ? Math.max(1, Math.ceil(Math.hypot(m.x - m.o[0], m.z - m.o[2]) / 1.5)) : 1;
+      for (let i = 1; i <= n && !who; i++) {
+        const [x, y, z] = i == n ? [m.x, m.y, m.z] : posAt(m, i / n);
+        for (const c of cars) {
+          if (!free(c) || c.ghost > 0 || (c === m.c && m.own > 0)) continue;
+          const dx = c.x - x,
+            dz = c.z - z,
+            fx = Math.sin(c.yaw),
+            fz = Math.cos(c.yaw),
+            q = cl(dx * fx + dz * fz, -1.9, 1.9),
+            e = (dx - fx * q) ** 2 + (dz - fz * q) ** 2;
+          if (e < hd - 1e-9 && Math.abs(hk.y(c) + 0.3 - y) < 1.5) {
+            who = c;
+            hd = e;
+            at = i / n;
+          }
+        }
+      }
+      if (who) ev(at, who.sh > 0 ? 5 : 6, m.id, who.cid, () => this.step4(m, who));
+    }
+    // такты луча: по часам самого луча
+    for (const b of this.beams) {
+      if (b.vis || b.t < 0 || b.x == null) continue;
+      for (let i = b.tn; i * TICK <= b.t + 1e-9 && i * TICK <= b.L; i++) {
+        const u = cl((i * TICK - b.t + dt) / dt, 0, 1);
+        ev(u, 1, b.id, i, () => this.burn(b, u, dt, cars));
+      }
+    }
+    if (E.length) {
+      E.sort((p, q) => p.t - q.t || p.o - q.o || p.a - q.a || p.b - q.b);
+      for (const e of E) e.f();
+    }
+    for (const L of [this.shots, this.mines]) {
+      let j = 0;
+      for (const o of L) if (!o.dead) L[j++] = o;
+      L.length = j;
+    }
+    for (const c of cars) {
+      const q = (c.was ||= [0, 0]);
+      q[0] = c.x;
+      q[1] = c.z;
+    }
+  }
+  // Можно ли перехватить: чем машина c погасит летящий в неё снаряд p (снаряд, дракон или мина в полёте). Считает по тем же числам, что и настоящая встреча.
+  // Ответ: список { j место в запасе, k способность, back 1 назад, left сколько прочности у снаряда останется, by 'сетка'|'волна'|'выстрел'|'щит'|'фантом', now уже пора },
+  // лучшее первым. Пустой список: перехватить нечем. t: сколько секунд до удара
+  canStop(c, p) {
+    const out = [];
+    if (!this.on || !c.arm?.length || !(p.hp > 0) || p.c === c || p.dead) return Object.assign(out, { t: 9 });
+    const dx = p.x - c.x,
+      dz = p.z - c.z,
+      D = Math.hypot(dx, dz) || 1,
+      v = Math.max(1, (((p.kd == 2 ? 0 : p.v * Math.sin(p.h)) - (c.vx || 0)) * -dx + ((p.kd == 2 ? 0 : p.v * Math.cos(p.h)) - (c.vz || 0)) * -dz) / D),
+      t = D / v,
+      f = (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / D, // 1 летит спереди, -1 сзади
+      back = f < 0 ? 1 : 0,
+      // Сетка вперёд ляжет на far метров и раскроется через 0,36 с: успеет, только если снаряд ещё за ней, а впереди нет машины, под нос которой она уйдёт
+      far = Math.max(0, (c.vx || 0) * Math.sin(c.yaw) + (c.vz || 0) * Math.cos(c.yaw)) * 0.6 + 55,
+      w0 = p.kd == 2 ? 0 : p.v || 0,
+      see = !this.T.gr?.see || this.T.gr.see(c.x, c.z, p.x, p.z, 0) >= 1,
+      add = (j, k, n, by, now, w) => out.push({ j, k, back: by == 'волна' || by == 'щит' || by == 'фантом' ? 0 : back, left: Math.max(0, p.hp - n), by, now, w });
+    c.arm.forEach((k, j) => {
+      if (k == 14 && (back ? t > 0.2 && D > 9 : f > 0.9 && D - w0 * 0.42 > far && !this.aim(c, 0, 170, 0.4))) add(j, k, HP.wall, 'сетка', t < 1.2, 1);
+      else if (k == 6 && t > 0.1) add(j, k, HP.wave, 'волна', D < 20 || t < 0.35, 2);
+      else if (k < 3 && Math.abs(f) > 0.92 && see && D > 14) add(j, k, k == 1 ? HP.core : HP.shot, 'выстрел', t < 1.1, 0);
+      else if (k == 15 && Math.abs(f) > 0.8 && D > 20) add(j, k, HP.drg, 'выстрел', t < 1.1, 5);
+      else if (k == 5) add(j, k, 9, 'щит', t < 0.5, 3);
+      else if (k == 9) add(j, k, 9, 'фантом', t < 0.4, 4);
+    });
+    out.sort((a, b) => a.left - b.left || a.w - b.w || a.j - b.j);
+    out.t = t;
+    return out;
   }
   // шаг полёта дракона: ищет ближайшего по ходу и доворачивает. Тоже общий с предупреждением
   drg1(d, dt, cars) {
@@ -1534,10 +1972,17 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     d.v += ((b ? Math.max(d.vt, (b.speed || 0) + 58) : d.vt) - d.v) * Math.min(1, dt * 3.2);
     d.x += Math.sin(d.h) * d.v * dt;
     d.z += Math.cos(d.h) * d.v * dt;
-    const g = T_.gy ? T_.gy(d.x, d.z) + (T_.plat ? T_.plat(d.x, d.z) : 0) : groundY(frame(T_, d.s, F), d.ld),
+    const g = this.gnd(d.x, d.z, d.s, d.ld),
       yt = b && bg < 26 ? hk.y(b) + 0.9 : g + 2.1 + Math.sin(d.t * 5 + d.ph) * 0.7;
-    d.y += (yt - d.y) * Math.min(1, dt * 7);
+    if (d.g0 != null && Math.abs(g - d.g0) < d.v * dt * 0.3 + 0.05) d.y += g - d.g0;
+    d.g0 = g;
+    d.y += (yt - d.y) * (1 - Math.exp(-7.4 * dt));
     return { b, bg };
+  }
+  // земля или настил крыши под точкой; s и d её место на трассе (в лесу высоту знает только дорога)
+  gnd(x, z, s, d) {
+    const T_ = this.T;
+    return T_.gy ? T_.gy(x, z) + (T_.plat ? T_.plat(x, z) : 0) : groundY(frame(T_, s, F), d);
   }
   boomFx(x, y, z, k, n = 1, c = null) {
     this.hk.pop?.(x, y, z, k, n, c);
@@ -1556,6 +2001,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const l = locate(T_, p.x, p.z, p.s);
     p.s = l.s;
     p.ld = l.d;
+    if (p.g0 == null) p.g0 = this.gnd(p.x, p.z, p.s, l.d);
     let rail = 0;
     this.chase(p, tg);
     const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
@@ -1574,7 +2020,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (d > 62 && g > 20 && !p.bq && !p.ov && !(p.to && p.tg_ < 70)) {
         rail = 1;
         const f = frame(T_, (((p.s + p.v * dt * (p.back ? -1 : 1)) % T_.L) + T_.L) % T_.L, {}),
-          q = cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
+          q = T_.forks ? along(T_, l.s, l.d, f.s, 1.5, tg) : cl(l.d + ((tg.d || 0) - l.d) * Math.min(1, dt * 2), -HALF + 1.5, HALF - 1.5);
         p.x = f.x + f.tz * q;
         p.z = f.z - f.tx * q;
         p.s = f.s;
@@ -1626,34 +2072,65 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     const n = Math.max(1, Math.ceil((p.v * dt) / 2.2));
     let dead = p.l <= 0;
+    p.ce = dead ? 0 : 1; // доля шага, на которой путь кончился
     for (let q = 0; q < n && !dead && !rail; q++) {
       p.x += (Math.sin(p.h) * p.v * dt) / n;
       p.z += (Math.cos(p.h) * p.v * dt) / n;
+      let hd = 1e9;
       for (const c of cars) {
-        if (c === p.c || c.wr || c.out || c.hid || c.ghost > 0) continue;
+        if (c === p.c || c.wr || c.out || c.hid || p.gs?.has(c.cid)) continue;
         if (p.fr && p.win && p.tg?.me && !p.c?.me && !c.me) continue; // точный выстрел по тебе обходит чужие машины
         const dx = c.x - p.x,
           dz = c.z - p.z,
-          a = Math.abs(this.hk.y(c) + 0.55 - p.y);
-        if (dx * dx + dz * dz < (p.rr || D.r) ** 2 && a < 2.3) {
+          a = Math.abs(this.hk.y(c) + 0.55 - p.y),
+          d2 = dx * dx + dz * dz;
+        if (!(d2 < (p.rr || D.r) ** 2 && a < 2.3)) continue;
+        if (c.ghost > 0 || (c.hopT > 0 && (c.alt || 0) > 0.55)) {
+          // прошёл сквозь призрака или под подпрыгнувшей машиной: эту машину он больше не тронет
+          if (!sim) (p.gs ||= new Set()).add(c.cid);
+          continue;
+        }
+        // задел сразу двоих: берёт ближнего, порядок машин в списке ничего не решает
+        if (d2 < hd - 1e-9 || (Math.abs(d2 - hd) <= 1e-9 && c.cid < hx.cid)) {
+          hd = d2;
           hx = c;
           dead = true;
-          break;
         }
       }
-      if (!dead && !p.ov && !(p.fr && p.win) && (sim ? !p.k && p.t0 - sim < 0.3 && hk.civAt?.(p.x, p.z, 0.7, p.y) : hk.civ?.(p))) {
-        dead = true;
-        hx = 'wall';
+      if (!sim && p.k == 1) hk.poke?.(p);
+      if (!dead && !p.ov && !(p.fr && p.win)) {
+        if (sim) {
+          if (!p.k && p.t0 - sim < 0.3 && hk.civAt?.(p.x, p.z, 0.7, p.y)) {
+            dead = true;
+            hx = 'wall';
+          }
+        } else {
+          // машина города: лёгкий снаряд кончается, тяжёлый летит дальше. Сам удар считает meet: вдруг снаряд погасили раньше
+          const c = hk.civAt?.(p.x, p.z, 0.7, p.y);
+          if (c && !p.cv?.has(c)) {
+            (p.cv ||= new Set()).add(c);
+            (p.cl ||= []).push([c, p.x, p.y, p.z, (q + 1) / n]);
+            if (!p.k) {
+              dead = true;
+              hx = 'wall';
+            }
+          }
+        }
       }
       if (!dead && !p.ov && !(p.bq && tg) && !(p.fr && p.win) && T_.push && T_.push(p.x, p.z, 0.25, 0)) {
         dead = true;
         hx = 'wall';
       }
+      if (dead) p.ce = (q + 1) / n;
     }
-    const gy = (T_.gy ? T_.gy(p.x, p.z) + (T_.plat ? T_.plat(p.x, p.z) : 0) + (p.up || 0) : groundY(frame(T_, p.s, F), l.d)) + 0.72,
+    const g0 = this.gnd(p.x, p.z, p.s, l.d),
+      gy = g0 + (T_.gy ? p.up || 0 : 0) + 0.72,
       dY = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
       ty = dY < 34 ? hk.y(tg) + 0.6 : p.ov ? gy + Math.min(24, (dY - 34) * 0.5) : gy; // напрямую: взлетает над домами и падает на цель
-    p.y += (ty - p.y) * Math.min(1, dt * 9);
+    // подъём и спуск повторяет сразу, иначе на склоне быстрый снаряд идёт на метр выше или ниже дороги. Край крыши не склон
+    if (Math.abs(g0 - p.g0) < p.v * dt * 0.3 + 0.05) p.y += g0 - p.g0;
+    p.g0 = g0;
+    p.y += (ty - p.y) * (1 - Math.exp(-9.5 * dt));
     return dead ? hx || 1 : 0;
   }
   update(dt, P, go) {
@@ -1662,14 +2139,20 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const T_ = this.T,
       hk = this.hk,
       cars = hk.cars();
+    for (const c of cars) c.cid ||= ++CID;
     for (let i = this.q.length - 1; i >= 0; i--) {
       const q = this.q[i];
       if ((q.t -= dt) <= 0) {
         this.q.splice(i, 1);
         if (!q.c.wr) {
           this.qj = q.soon ? q : null; // тревога о выстреле и о самом снаряде одна и та же
+          this.ct = q.ct || null;
           const p = q.vol ? this.volley(q.c, q.k, q.tg, q.back) : this.launch(q.c, q.k, q.tg, q.back, q.vis);
-          this.qj = null;
+          this.ct = this.qj = null;
+          if (p) {
+            p.id = q.id;
+            p.ci = q.ci;
+          }
           if (q.o) {
             const { dh, ...o } = q.o;
             Object.assign(p, o);
@@ -1768,58 +2251,18 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
       c.shH = Math.max(0, (c.shH || 0) - dt * 2.6);
     }
+    // всё движется, потом разбираются встречи этого шага
     this.rest(dt, cars);
-    for (let i = this.shots.length - 1; i >= 0; i--) {
-      const p = this.shots[i];
-      if (!p) continue;
-      const r = this.fly1(p, dt, cars);
-      let dead = !!r,
-        hx = r === 1 ? null : r;
-      // снаряд гасит чужой снаряд и подрывает мину
-      if (!dead)
-        for (const o of this.shots)
-          if (o !== p && o.c !== p.c && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < 9) {
-            dead = true;
-            o.hp--;
-            if (o.hp <= 0) o.l = 0;
-            break;
-          }
-      if (!dead)
-        for (let q = this.mines.length - 1; q >= 0; q--) {
-          const m = this.mines[q];
-          if ((m.x - p.x) ** 2 + (m.z - p.z) ** 2 < 5 && Math.abs(m.y - p.y) < 2) {
-            this.mines.splice(q, 1);
-            this.boomFx(m.x, m.y + 0.4, m.z, 4, 1);
-            hk.mine(m);
-            dead = true;
-            break;
-          }
-        }
+    for (const p of this.shots) {
+      const o = (p.o ||= [0, 0, 0]);
+      o[0] = p.x;
+      o[1] = p.y;
+      o[2] = p.z;
+      p.hx = this.fly1(p, dt, cars);
       p.tr.unshift([p.x, p.y, p.z]);
       if (p.tr.length > (p.k ? 12 : 7)) p.tr.pop();
-      if (dead) {
-        // удар приходится в кузов, а не в воздух перед ним
-        if (hx && hx !== 'wall') {
-          const s = Math.sin(hx.yaw),
-            c = Math.cos(hx.yaw),
-            dx = p.x - hx.x,
-            dz = p.z - hx.z,
-            a = cl(dx * s + dz * c, -2.15, 2.15),
-            b = cl(dx * c - dz * s, -0.9, 0.9),
-            y = hk.y(hx);
-          p.x = hx.x + s * a + c * b;
-          p.z = hx.z + c * a - s * b;
-          p.y = cl(p.y, y + 0.35, y + 1.05);
-          if (p.tr[0]) p.tr[0] = [p.x, p.y, p.z];
-        }
-        this.shots.splice(i, 1);
-        this.boomFx(p.x, p.y, p.z, p.vk ?? p.k, hx ? 1 : 0.5);
-        if (hx && hx !== 'wall') {
-          if (hx.sh > 0) this.blockd(hx, p.k, p.x, p.y, p.z);
-          else if (!p.vis) hk.hit(hx, p.k, p.c, p);
-        } else hk.miss(p);
-      }
     }
+    this.meet(dt, cars);
     this.threats = this.wn.step(dt, P, cars, go && !P.wr && !P.out);
     for (const e of this.items) if (e.on < 1) e.on += dt;
     for (let i = this.fly.length - 1; i >= 0; i--) if ((this.fly[i].l -= dt) <= 0) this.fly.splice(i, 1);

@@ -16,7 +16,8 @@ function Get-Slot {
     # пока владелец играет в установленную игру, проверок не больше двух, чтобы у него не проседали кадры
     $own = Get-Process PolnyyKrug -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Programs\Polnyy krug\*' }
     $n = if ($f) { 0 } elseif (Get-Process cs2 -ErrorAction SilentlyContinue) { 1 } elseif ($own) { [Math]::Min(2, $Max) } else { $Max }
-    if ($n -gt 2 -and $small) { $n = 2 } # 16 ГБ памяти: три окна игры не помещаются
+    # 16 ГБ памяти: третье окно только когда памяти свободно с запасом
+    if ($n -ge 2 -and $small) { $o = Get-CimInstance Win32_OperatingSystem; $n = if ($o.FreePhysicalMemory -gt 5MB -and -not $own) { 3 } else { 2 } }
     for ($i = 1; $i -le $n; $i++) { try { return [IO.File]::Open("$slots\slot$i", 'OpenOrCreate', 'ReadWrite', 'None') } catch {} }
     Stop-Hung
     foreach ($r in $script:run) { if ($r.s -and $r.p.HasExited) { $r.s.Dispose(); $r.s = $null } }
@@ -27,13 +28,15 @@ function Get-Slot {
 function Stop-Hung { foreach ($r in $script:run) { if (-not $r.p.HasExited -and ((Get-Date) - $r.t).TotalSeconds -gt $Limit) { try { $r.p.Kill() } catch {}; $r.hung = $true } } }
 foreach ($j in $Jobs) {
   $n, $js, $a = $j -split '\|', 3
-  $mp = ''; if ($n -match '^(.+)@(\d)$') { $n = $Matches[1] + '_' + $Matches[2]; $mp = '--map=' + $Matches[2] } # имя@2: на карте 2
+  $mp = ''; if ($n -match '^(.+)@(\d+)$') { $n = $Matches[1] + '_' + $Matches[2]; $mp = '--map=' + $Matches[2] } # имя@2: на карте 2
   $s = Get-Slot
   Remove-Item "check\$n.txt" -ErrorAction SilentlyContinue
   $pr = Start-Process windows\PolnyyKrug.exe -PassThru -ArgumentList "--js=check/$js", "--out=$n", "--size=$Size", "--shot=check/shots/$n.png", "`"--args=$a`"", "--check $mp"
   if (Get-Process cs2 -ErrorAction SilentlyContinue) { try { $pr.PriorityClass = 'BelowNormal' } catch {} }
   $run += [pscustomobject]@{ n = $n; p = $pr; s = $s; t = Get-Date; hung = $false }
 }
-foreach ($r in $run) { while (-not $r.p.WaitForExit(500)) { Stop-Hung }; if ($r.s) { $r.s.Dispose(); $r.s = $null } }
+# место освобождается сразу, как закончилась любая часть, а не по очереди
+while ($run | Where-Object { -not $_.p.HasExited }) { Stop-Hung; foreach ($r in $run) { if ($r.s -and $r.p.HasExited) { $r.s.Dispose(); $r.s = $null } }; Start-Sleep -Milliseconds 400 }
+foreach ($r in $run) { $r.p.WaitForExit(); if ($r.s) { $r.s.Dispose(); $r.s = $null } }
 "всего $([int]$t.Elapsed.TotalSeconds) с"
 foreach ($r in $run) { "=== $($r.n): код $($r.p.ExitCode)$(if ($r.hung) { " ЗАВИСЛА, закрыта через $Limit с" })"; Get-Content "check\$($r.n).txt" -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'X3595' } }
