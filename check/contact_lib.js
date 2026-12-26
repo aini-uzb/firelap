@@ -810,3 +810,36 @@ export function room(env) {
       }
   return rows;
 }
+// Можно ли перехватить: слушаемся AR.canStop(c, p) буквально. Сказал «пора» и чем: стреляем. Обещал погасить (left 0): снаряд не должен дойти
+export function answers(env, fps = 60) {
+  const trk = straight(),
+    { mk } = arena({ ...env, trk }),
+    rows = [];
+  for (const k of [0, 1, 2, 15])
+    for (const D of [70, 130, 200])
+      for (const front of [0, 1])
+        for (const j of [14, 6, 0, 1, 11, 15, 5, 9]) {
+          const W = mk([{ v: 45 }, { s: front ? D : -D, v: 45 }], { fps }),
+            A = W.A,
+            [c, foe] = W.C;
+          W.run(0.1);
+          c.arm = [j];
+          foe.arm = [k];
+          if (k == 15) A.fire(foe, front, c);
+          else W.shot(foe, k, { tg: c, back: front, o: { win: true } });
+          const p = A.shots[0] || A.drg[0];
+          let said = null;
+          W.run(4, () => {
+            if (said || p.dead || !(p.hp > 0)) return;
+            const q = A.canStop(c, p)[0];
+            if (!q?.now) return;
+            said = q;
+            c.sct = 0;
+            c.mag = 1;
+            A.fire(c, q.back, q.by == 'выстрел' ? foe : undefined, q.j);
+          });
+          const hit = W.log.hit.filter(h => h.c === c).length;
+          rows.push({ k, D, front, j, said: !!said, by: said?.by || '', left: said?.left ?? null, hit });
+        }
+  return rows;
+}

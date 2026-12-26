@@ -21,6 +21,7 @@
     yes(`личные умения живут по тем же правилам: ${R.length} машин`, !B.length, B.join('; '));
   }
   if (part.includes('room')) { const R = L.room(env), B = R.filter(r => !r.same || !r.good); yes(`комната из двух миров с задержкой 40, 120 и 250 мс и повтором вестей: ${R.length - B.length} из ${R.length} одинаково у обоих`, !B.length, B.map(r => r.name + ' ' + r.lag).join('; ')); }
+  if (part.includes('room')) { const R = L.answers(env).filter(r => r.said && !r.left), B = R.filter(r => r.hit); yes(`AR.canStop обещал погасить ${R.length} раз и ни разу не ошибся`, R.length > 100 && !B.length, B); }
   if (part.includes('warn')) for (const fps of [60, 30, 144]) { const { ok, lines } = L.warnSum(L.episodes(env, fps)); lines.forEach((q, i) => (fps == 60 || i < 2) && say(q)); yes(`датчик снарядов при ${fps} кадрах: ни пропусков, ни ложных`, ok); await w(0); }
   if (part.includes('live') || part.includes('pic')) {
     const film = part.includes('pic'), raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; await w(120);

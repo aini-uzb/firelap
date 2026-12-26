@@ -1880,12 +1880,15 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       t = D / v,
       f = (dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw)) / D, // 1 летит спереди, -1 сзади
       back = f < 0 ? 1 : 0,
+      // Сетка вперёд ляжет на far метров и раскроется через 0,36 с: успеет, только если снаряд ещё за ней, а впереди нет машины, под нос которой она уйдёт
+      far = Math.max(0, (c.vx || 0) * Math.sin(c.yaw) + (c.vz || 0) * Math.cos(c.yaw)) * 0.6 + 55,
+      w0 = p.kd == 2 ? 0 : p.v || 0,
       see = !this.T.gr?.see || this.T.gr.see(c.x, c.z, p.x, p.z, 0) >= 1,
       add = (j, k, n, by, now, w) => out.push({ j, k, back: by == 'волна' || by == 'щит' || by == 'фантом' ? 0 : back, left: Math.max(0, p.hp - n), by, now, w });
     c.arm.forEach((k, j) => {
-      if (k == 14 && ((back && t > 0.2 && D > 9) || (!back && f > 0.9 && D > 90 && t > 0.6))) add(j, k, HP.wall, 'сетка', t < 1.2, 1);
+      if (k == 14 && (back ? t > 0.2 && D > 9 : f > 0.9 && D - w0 * 0.42 > far && !this.aim(c, 0, 170, 0.4))) add(j, k, HP.wall, 'сетка', t < 1.2, 1);
       else if (k == 6 && t > 0.1) add(j, k, HP.wave, 'волна', D < 20 || t < 0.35, 2);
-      else if ((k < 3 || k == 11) && Math.abs(f) > 0.92 && see && D > 14) add(j, k, k == 1 ? HP.core : HP.shot, 'выстрел', t < 1.1, 0);
+      else if (k < 3 && Math.abs(f) > 0.92 && see && D > 14) add(j, k, k == 1 ? HP.core : HP.shot, 'выстрел', t < 1.1, 0);
       else if (k == 15 && Math.abs(f) > 0.8 && D > 20) add(j, k, HP.drg, 'выстрел', t < 1.1, 5);
       else if (k == 5) add(j, k, 9, 'щит', t < 0.5, 3);
       else if (k == 9) add(j, k, 9, 'фантом', t < 0.4, 4);
