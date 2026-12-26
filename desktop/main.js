@@ -83,7 +83,13 @@ function start() {
   web.on('before-input-event', (e, k) => {
     if (k.type !== 'keyDown') return;
     if (k.key === 'F11' || (k.alt && k.key === 'Enter')) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
-    if (k.key === 'F5') { web.reloadIgnoringCache(); e.preventDefault(); }
+    // F5 перезапускает игру изнутри, тогда она успевает сказать друзьям в комнате, что сейчас вернётся. Не ответила: перезапускаем снаружи
+    if (k.key === 'F5' && !k.isAutoRepeat) {
+      const t = setTimeout(() => web.reloadIgnoringCache(), 1500);
+      web.once('did-start-navigation', () => clearTimeout(t));
+      web.executeJavaScript('location.reload()').catch(() => {});
+      e.preventDefault();
+    }
     if (k.key === 'F12') { web.toggleDevTools(); e.preventDefault(); }
   });
   const errs = [];

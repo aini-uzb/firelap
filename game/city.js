@@ -1194,6 +1194,24 @@ export async function buildCity(trk, A, Q) {
         trees.push({ x, z, k: (RQ() * 4) | 0, s: 0.85 + RQ() * 0.6, r: RQ() * 6.28, t: RQ() * 0.6, y: y - 0.3 });
       }
   }
+  // поля у шоссе и деревни: межи с кустами уходят от дороги вглубь, между ними редкие кусты. Издали это картинки, цена как у дальних деревьев
+  if (!LITE) {
+    const f = rng(4127),
+      put = (i, d, s) => {
+        const p = pt(i, d),
+          y = G.terr(p[0], p[1]);
+        if (y < 0.3 || G.loc(p[0], p[1]).a < 34 || G.locB(p[0], p[1]).a < 24 || !G.free_(G.cor(p[0], p[1], 2, 2, 0), 5)) return;
+        trees.push({ x: p[0], z: p[1], k: (f() * 4) | 0, s, r: f() * 6.28, t: f() * 0.6, y: y - 5.2 * s });
+      };
+    for (let s = 30; s < trk.L - 30; s += 9) {
+      const i = Math.round(s / ds);
+      if (!/^(hwy|vill|air|uni)$/.test(zn(i))) continue;
+      for (const sd of [1, -1]) {
+        if (((s / 9) | 0) % 13 == (sd > 0 ? 3 : 9)) for (let d = 40; d < 230; d += 3.2 + f() * 3) put(WI(i + Math.round(((d - 40) * 0.22 + (f() - 0.5) * 2) / ds)), sd * d, 0.2 + f() * f() * 0.34);
+        if (f() < 0.55) put(i, sd * (38 + f() * 170), 0.16 + f() * 0.16);
+      }
+    }
+  }
   const bn = mergeGeometries([
     col(B(1.9, 0.07, 0.42, 0, 0.46, 0), 0x7a5230),
     col(B(1.9, 0.34, 0.05, 0, 0.78, -0.2), 0x7a5230),
@@ -1881,7 +1899,7 @@ export async function buildCity(trk, A, Q) {
       f: [
         [
           '#include <color_fragment>',
-          `{float s=vQ.x,v=min(vQ.y,${vl}-vQ.y);vec3 n=texture2D(tN,vec2(s,vQ.y)*.05).rgb;vec2 t=abs(fract(vec2(s/1.2,v/.6))-.5);float px=fwidth(s/1.2)+fwidth(v/.6);float j=mix(smoothstep(.5,.46,max(t.x,t.y)),1.,smoothstep(.1,.5,px));vec3 c=v<3.5?vec3(.62,.63,.60)*(.65+.35*j)*(.75+.4*n.g):vec3(.24,.235,.225)*(.7+.6*n.g);c=mix(c,vec3(.75,.42,.05),step(abs(v-1.5),.16));c*=.55+.45*smoothstep(0.,1.6,v);float k=fract(s/9.);float lp=step(abs(v-4.9),.22)*step(abs(k-.5),.26);float gl=exp(-pow((v-4.6)/2.4,2.))*(.35+.65*exp(-pow((k-.5)/.34,2.)));vec3 lc=vec3(1.,.80,.52);rE=c*lc*gl*1.5+lc*lp*5.;float ex=step(abs(v-2.5),.35)*step(abs(fract(s/54.)-.5),.012);rE+=vec3(.05,1.6,.5)*ex;diffuseColor.rgb=c;}`,
+          `{float s=vQ.x,v=min(vQ.y,${vl}-vQ.y);vec3 n=texture2D(tN,vec2(s,vQ.y)*.05).rgb;vec2 t=abs(fract(vec2(s/1.2,v/.6))-.5);float px=fwidth(s/1.2)+fwidth(v/.6);float j=mix(smoothstep(.5,.46,max(t.x,t.y)),1.,smoothstep(.1,.5,px));vec3 c=v<3.5?vec3(.62,.63,.60)*(.65+.35*j)*(.75+.4*n.g):vec3(.24,.235,.225)*(.7+.6*n.g);c=mix(c,vec3(.75,.42,.05),step(abs(v-1.5),.16));c*=.55+.45*smoothstep(0.,1.6,v);float k=fract(s/9.);float lp=step(abs(v-4.9),.22)*step(abs(k-.5),.26);float gl=exp(-pow((v-4.6)/2.4,2.))*(.35+.65*exp(-pow((k-.5)/.34,2.)));gl=max(gl,.34*exp(-max(v-4.6,0.)/7.)*smoothstep(3.6,5.2,v)*(.8+.2*exp(-pow((k-.5)/.34,2.))));vec3 lc=vec3(1.,.80,.52);rE=c*lc*gl*1.5+lc*lp*5.;float ex=step(abs(v-2.5),.35)*step(abs(fract(s/54.)-.5),.012);rE+=vec3(.05,1.6,.5)*ex;diffuseColor.rgb=c;}`,
         ],
         ['#include <emissivemap_fragment>', 'totalEmissiveRadiance+=rE;'],
       ],
@@ -2539,7 +2557,7 @@ export async function buildCity(trk, A, Q) {
     await pause();
   }
   U.nearR = { value: 0 };
-  const upd = forest(trees, { A, Q, add, S });
+  const upd = forest(trees, { A, Q, add, S, lamps: !LITE });
   // гирлянды через улицу
   {
     const w = [],
@@ -3124,8 +3142,21 @@ export async function buildCity(trk, A, Q) {
     hAt,
     F,
     night,
-    c: [CX, CZ],
-    ex: 900,
+    // карта крыш снимается со всем городом сразу, а не с тем, что рядом с камерой
+    bare: on => {
+      for (const c of cells) {
+        if (c[3] < 300) continue;
+        if (on) ((c.v = c[0].visible), (c[0].visible = true));
+        else c[0].visible = c.v;
+      }
+      for (const o of S.children) if (o.multi) o.multi.all = on;
+    },
+    // середина и половина ширины всего города: по ним снимаются карта «что закрыто от дождя» и дальние тени
+    ...(() => {
+      const lo = q => Math.min(...F.map(f => f[q])),
+        hi = q => Math.max(...F.map(f => f[q]));
+      return { c: [(lo('x') + hi('x')) / 2, (lo('z') + hi('z')) / 2], ex: Math.max(hi('x') - lo('x'), hi('z') - lo('z')) / 2 + 90 };
+    })(),
     parked: park_,
     cones: S.userData.cones,
     posts,
