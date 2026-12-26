@@ -53,11 +53,28 @@ export const L1 = {
   // Lamborghini Centenario
   cent: {},
   // Lamborghini Gallardo
-  gall: {},
+  gall: {
+    fs: 'chrome',
+    f: [
+      ['ol', 0.797, 0.652, 0.034],
+      ['od', 0.68, 0.565, 0.012],
+      ['ld', 0.704, 0.526, 0.752, 0.604, 0.009],
+    ],
+  },
   // Lamborghini Huracan Falcon
   falcon: {},
   // Koenigsegg Agera RS
-  agera: {},
+  agera: {
+    fs: 'chrome',
+    f: [
+      ['ol', 0.74, 0.616, 0.044],
+      ['od', 0.805, 0.597, 0.009],
+      ['od', 0.8215, 0.6115, 0.009],
+      ['od', 0.8335, 0.628, 0.009],
+      ['od', 0.843, 0.6425, 0.009],
+      ['od', 0.847, 0.656, 0.009],
+    ],
+  },
   // Lamborghini Urus
   urus: {},
   // Ferrari 488 Pista
@@ -66,6 +83,11 @@ export const L1 = {
       ['rt', 0.829, 0.804, 0.076, 0.011],
       ['rs', 0.829, 0.804, 0.045, 0.013],
       ['ot', 0.829, 0.804, 0.012],
+    ],
+    fs: 'trim',
+    f: [
+      ['ol', 0.75, 0.596, 0.034],
+      ['ld', 0.821, 0.664, 0.853, 0.765, 0.013],
     ],
   },
   // Ferrari F40
