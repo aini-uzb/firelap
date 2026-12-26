@@ -689,6 +689,7 @@ export class Play {
       scene.add(this.halo);
     }
     T_.pk = L.filter(e => e.t == 0 && e.s != null && !e.jp);
+    T_.med = L.filter(e => e.t == 1 && e.s != null && !e.jp); // аптечки: битый соперник тоже едет чиниться
     for (const e of L) {
       e.hx = e.x;
       e.hy = e.Y;
@@ -799,7 +800,7 @@ export class Play {
         this.pose(c);
         this.cars.push(c);
       }
-      return true;
+      return [s, (gap * (5.55 + HALF)) / 2, HALF - 5.55]; // где свободный проезд
     }
     return false;
   }
