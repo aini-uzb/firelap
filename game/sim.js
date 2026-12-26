@@ -1533,6 +1533,8 @@ export class Rival {
       block: 0,
       dodge: 0,
       band: 0,
+      edge: 1, // во сколько раз он сильнее полностью прокачанной машины игрока: профи и легенды (EDGE в main.js)
+      held: false, // охотник: держится рядом с тобой, пока не пора уезжать
       hunt: false,
       cool: 0,
       sl: 0,
@@ -1581,7 +1583,7 @@ export class Rival {
     this.speed = this.v = Math.hypot(b.v[0], b.v[2]);
     this.vx = b.v[0];
     this.vz = b.v[2];
-    if (this.wrT > 4.2) {
+    if (this.wrT > 4.2 / this.edge ** 2) {
       this.wr = null;
       this.dmg = 0;
       this.fixed = true;
@@ -1589,7 +1591,7 @@ export class Rival {
       const i = Math.floor(this.s / T.ds) % T.N;
       this.place(this.dist, T.line[i]);
       this.alt = this.air = this.va = this.rp = 0;
-      this.v = T.v[i] * 0.5;
+      this.v = T.v[i] * 0.5 * this.edge ** 2;
     }
   }
   // короткий путь через крышу: соперники тоже по нему летают
@@ -1597,8 +1599,8 @@ export class Rival {
     const T = this.T,
       r = this.rf,
       P = r.D.pts,
-      v0 = Math.min(74, 40 + 30 * this.skill) + (this.nosOn ? 5 : 0);
-    this.v += clamp(v0 - this.v, -9 * dt, 7 * dt);
+      v0 = (Math.min(74, 40 + 30 * this.skill) + (this.nosOn ? 5 : 0)) * Math.min(1.08, this.edge);
+    this.v += clamp(v0 - this.v, -9 * dt, 7 * this.edge ** 2 * dt);
     r.u += this.v * dt;
     let k = r.k;
     while (k < P.length - 2 && P[k + 1][2] < r.u) k++;
@@ -1680,13 +1682,27 @@ export class Rival {
         }
       }
     if (go > this.react) {
-      if (T.free && !this.hunt && (this.cgT = (this.cgT || 0) + dt * (this.iq ?? 0.5)) > (this.pro ? 7 : 15)) {
+      const K = this.edge,
+        ace = K > 1.1 ? 2 : K > 1.02 ? 1 : 0; // 1 профи, 2 легенда
+      if (T.free && !this.hunt && (this.cgT = (this.cgT || 0) + dt * (this.iq ?? 0.5)) > (ace > 1 ? 4.6 : ace ? 6 : this.pro ? 7 : 15)) {
         this.cgT = 0;
         this.cg = Math.min(2, (this.cg ?? 1) + 1);
       }
       this.nosC -= dt;
       if (this.nosT > 0) this.nosT -= dt;
-      else if (this.nosC < 0 && go > 4 && (!T.free || this.hunt || (this.cg ?? (this.cg = 1)) > 0)) {
+      else if (ace && !this.hunt) {
+        // профи и легенда жмут сразу, как только есть запас и дорога впереди это позволяет: на старте, на выходе из поворота, в погоне за тобой
+        if ((T.free ? (this.cg ??= 1) > 0 : this.nosC < 0) && go > 0.7 && this.air < 0.05 && !(this.hold_ > 0)) {
+          let ok = this.v > 6;
+          for (let q = 0, n = Math.max(14, Math.round((this.v * 1.7) / T.ds)), i0 = Math.floor(this.s / T.ds); ok && q <= n; q += 4) if ((this.pw ? T.vb : T.v)[(i0 + q) % T.N] * (this.crn || 1) * this.skill * K < this.v * 1.05) ok = false;
+          if (ok) {
+            this.nosT = 1.7 + this.R() * 0.9;
+            this.n2 = this.R() < (ace > 1 ? 0.9 : 0.7);
+            if (T.free) this.cg--;
+            else this.nosC = ace > 1 ? 4.5 + this.R() * 4 : 6.5 + this.R() * 6;
+          }
+        }
+      } else if (this.nosC < 0 && go > 4 && (!T.free || this.hunt || (this.cg ?? (this.cg = 1)) > 0)) {
         const i = Math.floor(this.s / T.ds) % T.N;
         const pq = cars.find(c => c.me),
           lead = pq ? this.dist - pq.dist : 0;
@@ -1704,7 +1720,7 @@ export class Rival {
       this.nosOn = this.nosT > 0 && this.air < 0.05;
       this.nosM = this.nosOn ? (this.n2 ? 2 : 1) : 0;
       const i = Math.floor(this.s / T.ds) % T.N;
-      let cap = (this.pw ? T.vb[i] * (this.crn || 1) : T.v[i]) * this.skill * (1 + 0.012 * Math.sin(t * 0.21 + this.ph * 3)); // повороты: сколько держат его шины и как хорошо он водит. Прямую решают мотор и воздух ниже
+      let cap = (this.pw ? T.vb[i] * (this.crn || 1) : T.v[i]) * this.skill * K * (1 + (ace > 1 ? 0.003 : ace ? 0.006 : 0.012) * Math.sin(t * 0.21 + this.ph * 3)); // повороты: сколько держат его шины и как хорошо он водит. Прямую решают мотор и воздух ниже
       if (this.emp > 0) {
         this.emp -= dt;
         cap *= 0.4;
@@ -1780,6 +1796,14 @@ export class Rival {
           else want = me.d + (this.d >= me.d ? 1 : -1) * 3;
         } else {
           if (this.band && pg < -40) cap *= 1 - this.band * sstep(25, 190, -pg);
+          // охотник не уезжает: держится у тебя на прицеле и только в конце гонки едет во всю силу
+          this.hold_ = 0;
+          if (this.held && pg < -14 && this.dist < (this.end || 1e9) * 0.75) {
+            // тебя сбили или ты стоишь: охотник ждёт впереди на тихом ходу, а не уезжает
+            const q = sstep(14, this.held > 1 ? 260 : 80, -pg);
+            cap = Math.min(cap, lerp(cap, Math.max(me.speed, this.held > 1 ? 45 : 24) * (this.held > 1 ? 0.985 : 0.9), q));
+            this.hold_ = q > 0.25 ? 1 : 0;
+          }
           if (pg > 14) cap *= 1 + 0.035 * sstep(14, 90, pg); // отстал: едет на пределе, но не быстрее, чем может его машина
           if (this.agg && Math.abs(pg) < 3.5 && Math.abs(me.d - this.d) < 4.2 && go > 8 && this.cool < 0 && this.R() < dt * this.agg) {
             this.ram = 0.7;
@@ -1892,20 +1916,23 @@ export class Rival {
       if (Math.abs(this.d) > HALF) cap *= 0.8;
       // тот же мотор, тот же воздух и то же нитро, что у машины игрока (Car.step)
       const pw = this.pw || 1,
+        v_ = this.v / K, // сильнее в K раз: та же машина, но всё происходит в K раз быстрее (скорость ×K, разгон и тормоза ×K²)
         amax =
-          Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(this.v, 9)) * (1 - sstep(90, 93, this.v)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
-          (DRAG * (this.dragK || 1) * this.v * this.v) / MASS -
+          (Math.min(8.8 * Math.min(1.35, Math.sqrt(pw)), (410000 * pw * (1 - 0.28 * Math.min(1, this.dmg || 0))) / MASS / Math.max(v_, 9)) * (1 - sstep(90, 93, v_)) - // коробка кончается на той же скорости, дальше разгоняет только нитро
+          (DRAG * (this.dragK || 1) * v_ * v_) / MASS -
           f.ty * 9.81 +
-          (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, this.v)) : 9.4 * (1 - sstep(102, 124, this.v))) : 0);
+          (this.nosOn ? (this.nosP || 1) * (this.n2 ? 15 * (1 - sstep(116, 140, v_)) : 9.4 * (1 - sstep(102, 124, v_))) : 0)) *
+          K *
+          K;
       const e = cap - this.v;
-      const a = clamp(e * 3.2, -17 * (this.brkQ || 1), amax + (this.sl > 0 ? 2.6 * Math.min(1, this.sl) : 0));
+      const a = clamp(e * 3.2 * K, -17 * (this.brkQ || 1) * K * K, amax + (this.sl > 0 ? 2.6 * Math.min(1, this.sl) : 0));
       this.v = Math.max(0, this.v + a * dt);
       this.ax += (a - this.ax) * Math.min(1, dt * 10);
       this.brk = a < -3 ? 1 : 0;
       if (this.dodge > 0) this.dodge -= dt;
       const mv = Math.min(ramming ? 7.5 : this.dodge > 0 ? 6.5 : this.pro ? 4.4 : 3.4, this.v * (ramming || this.dodge > 0 ? 0.2 : 0.1));
-      const dd = clamp((want - this.d) * 1.7, -mv, mv);
-      this.dv += clamp(dd - this.dv, (ramming || this.dodge > 0 ? -24 : -9) * dt, (ramming || this.dodge > 0 ? 24 : 9) * dt);
+      const dd = clamp((want - this.d) * 1.7 * K, -mv * K, mv * K);
+      this.dv += clamp(dd - this.dv, (ramming || this.dodge > 0 ? -24 : -9) * K * dt, (ramming || this.dodge > 0 ? 24 : 9) * K * dt);
     } else this.v *= 1 - dt;
     this.bv *= Math.exp(-dt * 2.2);
     // корма от удара уходит и возвращается сама за секунду, пока машина боком, она теряет ход

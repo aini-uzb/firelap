@@ -149,6 +149,13 @@ export function initShop(g, MENU) {
     sold = k => k == 'rim' || !!part(k), // в этом разделе есть платное
     has = (k, i) => (k == 'rim' ? !cost(id(), k, i) || !!OPT.own[id()]?.rim?.includes(i) : owned(OPT.own, id(), k, i) || (KDF[id()]?.[k] ?? 0) === i);
   if (keepOwn(OPT, CARS)) g.save();
+  // рисунки, выбранные до 26.12.2026, лежали под именем liv: машина их не видела
+  for (const k in OPT.sty) {
+    const s = OPT.sty[k];
+    if (s?.liv == null) continue;
+    if (!(s.lk >= 0)) s.lk = s.liv;
+    delete s.liv;
+  }
   // деталь ушла из продажи: на машине штатная, уплаченное возвращается один раз
   const gone = refit(OPT);
   if (gone) {
@@ -241,6 +248,10 @@ export function initShop(g, MENU) {
       l.b.style.setProperty('--u', (u * u).toFixed(3));
     });
   };
+  // под каким именем выбор раздела лежит в стиле машины: рисунок это lk (раньше писали liv, и машина его не видела)
+  const FLD = { liv: 'lk' },
+    fld = k => FLD[k] || k,
+    nowOf = s => s[fld(sec)] ?? (sec == 'rim' ? null : sec == 'liv' ? -1 : 0);
   // раздел отмечен, если на машине стоит не заводское
   const KEYS = { liv: ['lk'], rim: ['rim', 'rc'], cal: ['cal', 'lt'], low: ['low'], xm: ['xm'], gls: ['tint', 'tc', 'lamp'], smk: ['fl', 'smc'], tun: ['ts', 'td', 'tg', 'tk'] };
   const changed = (k, s) => {
@@ -264,7 +275,9 @@ export function initShop(g, MENU) {
 
   // ---------- дуга вариантов
   const D = new Deck($('xvars'), {
-    w: 17.5,
+    w: 13,
+    gap: 0.7,
+    side: 30.2, // слева числа, справа цвет и материал
     on: i => {
       UIS.pick(sec);
       show(i);
@@ -288,8 +301,7 @@ export function initShop(g, MENU) {
       const l = g.upOf(it.id);
       return l >= UPM ? ['max', 'Максимум'] : ['buy', rub(upCost(l))];
     }
-    const now = S()[sec] ?? (sec == 'rim' ? null : 0);
-    if (it.id === now) return ['on', 'Установлено'];
+    if (it.id === nowOf(S())) return ['on', 'Установлено'];
     if (!sold(sec)) return ['free', 'Бесплатно'];
     const p = cost(id(), sec, it.id);
     return !p ? ['free', 'Бесплатно'] : has(sec, it.id) ? ['own', 'Куплено'] : ['buy', rub(p)];
@@ -311,7 +323,7 @@ export function initShop(g, MENU) {
     items = listFor(sec);
     SH.clear();
     const s = S(),
-      cur = sec == 'up' ? 0 : items.findIndex(i => i.id === (s[sec] ?? (sec == 'rim' ? null : 0)));
+      cur = sec == 'up' ? 0 : items.findIndex(i => i.id === nowOf(s));
     D.set(
       items.map(it => {
         const b = el('button', 'x-var');
@@ -353,7 +365,7 @@ export function initShop(g, MENU) {
       spot(UPAT[it.id] || 'engine');
       ride(it.id);
     } else {
-      tryOn(sec, it.id);
+      tryOn(fld(sec), it.id);
       ride();
     }
     button();
@@ -390,7 +402,7 @@ export function initShop(g, MENU) {
         g.spend(p);
         addOwn(OPT.own, id(), sec, it.id);
       }
-      const k = sec;
+      const k = fld(sec);
       over = null;
       g.over(null);
       const wait = lateFn; // примерка ещё не легла на машину: кладём сейчас
@@ -632,6 +644,11 @@ export function initShop(g, MENU) {
     if (k !== sec) drop();
     const ch = k !== sec;
     sec = k;
+    // цвет полос по умолчанию спорит с краской: на тёмной машине белый, на светлой чёрный, иначе рисунок не разглядеть
+    if (k == 'liv' && OPT.sty[id()]?.lc == null && g.pv) {
+      const c = g.pv.p1.color;
+      OPT.sty[id()] = { ...(OPT.sty[id()] || {}), lc: c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.16 ? 0x0a0a0b : 0xd9d8d2 };
+    }
     if (ch) g.face();
     if (ch && k != null && !quiet) UIS.sect();
     $('menu').classList.toggle('picked', k != null);

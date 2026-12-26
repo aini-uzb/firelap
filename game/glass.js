@@ -17,6 +17,38 @@ export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // простая раскладка для узкого окна
 export const slim = () => innerWidth <= 860 || innerHeight <= 520;
 const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+// Крупное имя, которое не помещается в свою плиту, само становится меньше. Работает во всех окнах: смотрим, что окно открылось или в нём появилось новое
+const BIG = '.x-mt > b, .x-post > b, .x-photo b, .x-task b, .x-place b, .x-pin em, .x-var b, .x-how b, .x-name, .x-pane h3, .x-modal h3, .x-crew b, .x-me b, .x-code, .x-sum, .x-pay b, .x-carsw b, .x-key .x-t',
+  roots = new Set();
+let soon = 0;
+export function fitNow() {
+  soon = 0;
+  const L = [];
+  for (const r of roots) if (r.isConnected && r.offsetWidth) for (const e of r.querySelectorAll(BIG)) if (e.offsetWidth) L.push(e);
+  for (const e of L) if (e.style.getPropertyValue('--fz')) (e.style.removeProperty('--fz'), e.style.removeProperty('font-size'));
+  // сначала читаем всё, потом пишем: раскладка считается два раза, а не на каждом слове
+  const Z = L.map(e => {
+    const s = getComputedStyle(e),
+      room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight),
+      need = e.scrollWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    return s.display != 'inline' && need > room + 1 && room > 8 ? parseFloat(s.fontSize) * Math.max(0.5, (room / need) * 0.985) : 0;
+  });
+  // названия карт стоят в ряд: меньше становятся все сразу, иначе одно выглядит случайным
+  const M = L.map((e, i) => (e.parentNode.className == 'x-mt' ? i : -1)).filter(i => i >= 0),
+    lo = Math.min(...M.map(i => Z[i] || 1e9));
+  if (lo < 1e9) M.forEach(i => (Z[i] = lo));
+  Z.forEach((z, i) => z && (L[i].style.setProperty('--fz', 1), (L[i].style.fontSize = z.toFixed(2) + 'px')));
+}
+const later = () => (soon ||= requestAnimationFrame(fitNow));
+const eye = new MutationObserver(M => M.some(m => (m.type == 'attributes' ? roots.has(m.target) || m.target.classList.contains('x-page') : [...m.addedNodes].some(n => n.nodeType == 1))) && later());
+const fits = r => roots.has(r) || (roots.add(r), eye.observe(r, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }), later());
+export const fitAll = () => {
+  const L = () => document.querySelectorAll('body > :is(#menu, .x-modal, #over, #how, #sets, #acc, #book)').forEach(fits);
+  L();
+  new MutationObserver(L).observe(document.body, { childList: true });
+};
+addEventListener('resize', later);
+document.fonts?.ready.then(later);
 
 // плита: текст, действие, вид (main главная, sm маленькая, mid текст посередине), значок
 export function key(text, fn, c = '', ic) {

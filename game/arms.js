@@ -22,7 +22,7 @@ export const ARMS = [
 ];
 // что чаще лежит на дороге
 const POOL = [15, 0, 0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 6, 6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11, 12, 12, 13, 13, 14, 14];
-const DODGE = [0.12, 0.35, 0.62, 0.82];
+const DODGE = [0.12, 0.35, 0.72, 0.92];
 // Знаки способностей рисует tile.js: лента из шестнадцати, вверх значит вперёд по ходу машины
 export const icons = glyphs;
 const V = new T.Vector3(),
@@ -36,10 +36,10 @@ const DM = [
   { sp: 108, life: 5.2, h: 5.8, r: 3.7 },
 ];
 // соперники по уровням (новички, гонщики, профи, легенды): как резко их снаряд доворачивает на тебя, как часто выстрел точный, во сколько раз дальше видят
-const AIM = [0.8, 0.9, 1, 1],
-  THINK = [2.4, 1.7, 1.15, 0.8], // сколько секунд думает, прежде чем применить взятое
-  HOLD = [0.9, 0.65, 0.42, 0.3], // и сколько держит цель на прицеле перед выстрелом
-  SURE = [0.5, 0.7, 0.86, 0.94], // у тебя 0,94–0,98
+const AIM = [0.8, 0.9, 1.35, 1.9],
+  THINK = [2.4, 1.7, 0.5, 0.18], // сколько секунд думает, прежде чем применить взятое
+  HOLD = [0.9, 0.65, 0.2, 0.08], // и сколько держит цель на прицеле перед выстрелом
+  SURE = [0.5, 0.7, 0.86, 0.92], // у тебя 0,94–0,98
   SEE = [1.2, 1.5, 1.9, 2.3],
   // мина и сетка лежат, пока в них не попадут; чтобы трасса не превратилась в свалку, у каждого лежит не больше стольких, старая пропадает первой
   KEEP = { mine: 8, wall: 3 },
@@ -184,7 +184,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     for (const c of this.hk.cars()) {
       c.arm = [];
-      c.fcd = (6 + this.R() * 6) * ((this.hk.lvl?.() ?? 1) > 1 ? 0.5 : 1);
+      c.fcd = (6 + this.R() * 6) * [1, 1, 0.5, 0.25][this.hk.lvl?.() ?? 1];
       c.rwT = c.mag = c.sct = c.emp = c.sh = c.shH = c.fan = c.icy = c.ics = c.ev = c.com = 0;
     }
     this.im.visible = on;
@@ -291,7 +291,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
             return [o, D, (dx * Math.sin(h) + dz * Math.cos(h)) / D];
           })
           .filter(q => q[1] < 520 && q[2] > 0.15)
-          .sort((a, b) => a[1] * (a[0].me ? 0.6 : 1) - b[1] * (b[0].me ? 0.6 : 1))
+          .sort((a, b) => a[1] * (a[0] === tg ? 0 : a[0].me ? 0.6 : 1) - b[1] * (b[0] === tg ? 0 : b[0].me ? 0.6 : 1))
           .slice(0, 3)
           .map(q => q[0]);
       for (let i = 0; i < 6; i++)
@@ -777,6 +777,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         t = Math.min(0.8, d / (DM[k].sp + 20));
       if (d < 230) h += cl(wrap(Math.atan2(dx + ((tg.vx || 0) - c.vx) * t, dz + ((tg.vz || 0) - c.vz) * t) - h), -0.4, 0.4);
     }
+    // профи и легенды пускают в тебя снаряд, который сам идёт по дороге: дальше решает SURE, щит и рывок в занос
+    const ace = !c.me && !vis && lv > 1 && tg?.me;
     const sx = Math.sin(h),
       sz = Math.cos(h),
       D = DM[k],
@@ -792,8 +794,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         h,
         v: v0 + D.sp * 1.12,
         s: c.s,
-        l: c.me || vis || (lv > 0 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 0 ? 1.4 : 1),
-        fr: k == 2 && tg && (c.me || vis || lv > 0) ? 1 : 0,
+        l: c.me || vis || ace || (lv > 0 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 0 ? 1.4 : 1),
+        fr: ace || (k == 2 && tg && (c.me || vis || lv > 0)) ? 1 : 0,
         back,
         win: c.me ? this.R() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : this.R() < SURE[lv] || null,
         mz: this.R() < 0.5 ? -1 : 1,
@@ -818,7 +820,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     // по прямой видно не всегда: Таран и Разряд сами идут по дороге, Очереди нужен прямой выстрел
     if (k == 0 && Math.abs(wrap(Math.atan2(m.x - c.x, m.z - c.z) - c.yaw - (back ? Math.PI : 0))) > 0.3 + 8 / Math.max(g, 8)) return t;
     if (!t) return m;
-    return g * (lv == 3 ? 0.4 : 0.55) < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
+    return g * [1, 0.55, 0.3, 0.12][lv] < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
   }
   // лишнее старое убираем: не больше n на хозяина и lim всего
   trim(L, n, lim) {
@@ -902,6 +904,38 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       // на хвосте: профи замечает и дальше, и чуть сбоку, а тебя предпочитает остальным
       if (g < -6 && g > (lv > 0 ? -62 : -38) && Math.abs(o.d - c.d) < (lv > 0 ? 5.5 : 3.4) && (!tail || (lv > 0 && o.me) || (g > gp(tail) && !(lv > 0 && tail.me)))) tail = o;
       if (Math.hypot(o.x - c.x, o.z - c.z) < 9) side++;
+    }
+    // профи и легенды охотятся на тебя: сразу берут подходящий заряд, сами решают, вперёд он летит или назад, и не тратят его на других, пока ты рядом
+    const me = lv > 1 && !c.hunt ? cars.find(o => o.me) : null;
+    if (me && ok_(me)) {
+      const g = this.gapTo(c, me),
+        D = Math.abs(g),
+        bk = g < 0 ? 1 : 0,
+        far = lv > 2 ? 1.25 : 1,
+        open = !(me.sh > 0) || this.R() < 0.02; // в щит не стреляют, ждут, пока погаснет
+      if (open)
+        for (j = 0; j < A.length; j++) {
+          const k = A[j];
+          let b = bk,
+            t = me;
+          if (k == 0) t = D < (bk ? 110 : 190) * far ? me : null;
+          else if (k == 1) t = D < (bk ? 180 : 330) * far ? me : null;
+          else if (k == 2) t = D < 700 * far ? me : null;
+          else if (k == 11) t = D < (bk ? 150 : 240) ? me : null;
+          else if (k == 15) t = D < (bk ? 60 : 230) ? me : null;
+          else if (k == 13) t = this.aim(c, bk, 76, 0.17) === me ? me : null;
+          else if (k == 4 || k == 10 || k == 14) t = bk ? (D < 62 && Math.abs(me.d - c.d) < 6 ? me : null) : D > 14 && D < 95 ? me : null;
+          else if (k == 6) t = D < 20 || (bk && D < 30) ? me : null;
+          else if (k == 7) t = L[0] === me || (bk && D < 90) ? me : null;
+          else if (k == 8) t = bk ? (D < 55 ? me : null) : D > 20 && D < 130 ? me : null;
+          else t = null;
+          if (k == 7 && L[0] === me) b = 0;
+          if (t && ok(t)) {
+            this.fire(c, b, k == 4 || k == 10 || k == 14 || k == 6 || k == 7 ? null : t, j);
+            return next();
+          }
+        }
+      if (D < 340 && A.length < 3 && c.dmg < 0.7) return;
     }
     for (j = 0; j < A.length; j++) {
       const k = A[j];
@@ -1579,6 +1613,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       p.s = l.s;
       p.ld = l.d;
       let rail = 0;
+      if (tg?.me && p.k) warn = Math.max(warn, 1 - Math.hypot(tg.x - p.x, tg.z - p.z) / 220);
       this.chase(p, tg);
       const dT = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : 1e9,
         blk = tg && dT > 22 && T_.gr?.see && T_.gr.see(p.x, p.z, tg.x, tg.z, 0) < 1,
@@ -1630,9 +1665,6 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           const w = wy_ || this.way(p, 26, tg, F);
           ax = w[0];
           az = w[1];
-        }
-        if (tg.me && p.k) {
-          warn = Math.max(warn, 1 - d / 220);
         }
       } else if (wy_ && (p.k || p.t0 > 0.25)) {
         ax = wy_[0];

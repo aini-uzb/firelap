@@ -23,6 +23,7 @@ const cl = (x, a, b) => (x < a ? a : x > b ? b : x),
 const HUE = ARMS.map(a => C01(a.h)),
   cW = [1, 1, 1],
   cR = C01(STOP),
+  cD = [1, 0.13, 0.1], // тебя взяли на прицел
   cG = C01(GREEN),
   cY = C01('#ffd21a'),
   cS = C01(SKY),
@@ -256,6 +257,15 @@ export class Hud {
     this.sT = 0;
     this.cx = null;
     this.al = 0;
+    this.heal();
+  }
+  // приборы не должны пропасть, что бы ни случилось: одно «не число» живёт в сглаживании вечно, поэтому такие места возвращаются к началу
+  heal() {
+    const k = this.kick;
+    for (const a in k) if (!isFinite(k[a])) k[a] = 0;
+    if (!isFinite(this.cx) || !isFinite(this.cy) || !isFinite(this.ry)) this.cx = null;
+    for (const a of ['al', 'nv', 'hp', 'hg', 'hF', 'nF', 'nb']) if (!isFinite(this[a] ?? 0)) this[a] = 0;
+    for (const s of this.it) if (!isFinite(s.x + s.y + s.s + s.on + s.vx + s.vy + s.vs)) s.x = null;
   }
 
   // ---------- каждый кадр
@@ -264,6 +274,7 @@ export class Hud {
       G = this.gl;
     if (g.st == 'menu') return;
     this.fr++;
+    this.heal();
     G.begin(this.W, this.H, g.calm ? 0 : dt);
     if (g.P.wr && this.du) prop(this.du, '--v', cl((g.P.wrT || 0) / 3.1, 0, 1).toFixed(2));
     this.center(dt);
@@ -366,6 +377,8 @@ export class Hud {
     const P = this.g.P,
       A = this.arcs;
     // мина и гроза бьют в упор: направления нет, загораются все края
+    // стрелок без места (его машина в комнате ещё не приехала): направления тоже нет. Раньше отсюда в отдачу попадало «не число», и плитки с нитро пропадали до перезапуска
+    if (src && !(isFinite(src.x) && isFinite(src.z))) src = null;
     let all = !src;
     const p = src && { x: src.x, z: src.z };
     if (p && Math.hypot(p.x - P.x, p.z - P.z) < 1) all = true;
@@ -406,7 +419,7 @@ export class Hud {
     for (let i = A.length - 1; i >= 0; i--) if ((A[i].t += dt) > LIFE || P.wr) A.splice(i, 1);
     for (const a of A) {
       const s = a.src;
-      if (s && !a.all && !s.wr && !s.out && !s.hid) {
+      if (s && !a.all && !s.wr && !s.out && !s.hid && isFinite(s.x)) {
         a.p.x = s.x;
         a.p.z = s.z;
       }
@@ -490,6 +503,43 @@ export class Hud {
       m.n = cl(1 - m.D / 190, 0, 1); // сам снаряд на экране не показываем: по этому числу main.js красит корму красным
     }
     if (near) this.g.snd.warn(1 - near.D / 220, Math.sin(near.a)); // тревога нарастает сама
+    this.danger(dt);
+  }
+  // тебя взяли на прицел: красные уголки сходятся к твоей машине, пока снаряд летит (сошлись, значит удар: щит или рывок сейчас),
+  // край экрана с той стороны наливается красным. Моргает всё чаще. Дуги на асфальте и свет на корме рисует threat в main.js
+  danger(dt) {
+    const { P, calm } = this.g,
+      { u, W, H } = this,
+      G = this.gl,
+      Q = this.dgr || (this.dgr = { o: 0, n: 0, ph: 0, a: 0, x: 0, y: 0, s: 0 });
+    let b = null;
+    for (const m of this.wt) if (!b || (m.n || 0) > (b.n || 0)) b = m;
+    Q.o = b ? b.o : Math.max(0, Q.o - dt / 0.16);
+    if (b) {
+      if (!Q.s) ((Q.n = b.n || 0), (Q.a = b.a), (Q.ph = 0));
+      Q.n += ((b.n || 0) - Q.n) * (1 - Math.exp(-dt * 16));
+      Q.a += wrap(b.a - Q.a) * (1 - Math.exp(-dt * 14));
+    }
+    if (Q.o <= 0.01) {
+      Q.s = 0;
+      return;
+    }
+    Q.ph += dt * (9 + 34 * Q.n * Q.n);
+    const p = calm ? 0.7 : 0.5 + 0.5 * Math.cos(Q.ph),
+      al = Q.o * this.al;
+    G.add(K.EDGE, W / 2, H / 2, W, H, cD, al * (0.3 + 0.85 * Q.n) * (0.5 + 0.5 * p), Q.a, 1.15, 0, 0, 0, 0, 0, 0);
+    if (!this.pr(P.x, this.g.y(P) + 0.6, P.z)) return;
+    const X = this.px,
+      Y = this.py,
+      f = this.g.cam.projectionMatrix.elements[5] * H * 0.5,
+      e = Q.s ? 1 - Math.exp(-dt * 26) : 1,
+      m = 1.02 + 1.35 * Math.pow(1 - Q.n, 1.4);
+    Q.x += (X - Q.x) * e;
+    Q.y += (Y - Q.y) * e;
+    Q.s = 1;
+    const w = cl((1.32 * f) / this.pw, 3 * u, 34 * u) * 2 * m,
+      h = cl((0.92 * f) / this.pw, 2.4 * u, 24 * u) * 2 * m;
+    G.add(K.LOCK, Q.x, Q.y, w, h, cD, al * (0.45 + 0.55 * Q.n) * (0.62 + 0.38 * p), 1, 0.35 * p + 0.5 * Q.n * p, 0, 0, 0, 0, 0, 0.3 + 0.1 * Q.n);
   }
 
   // ---------- плитки у бампера: первая крупная, она стреляет; остальные ждут справа

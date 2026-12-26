@@ -1,8 +1,7 @@
 /* Окна игры: меню, мастерская, пауза, итоги, настройки. Вид «Огненный круг», правила в docs/ui-fire.md.
    Почерк тот же, что у карты и шкалы скорости в гонке: тёмное стекло, тонкие светящиеся линии от фиолетового к розовому, белое ядро, мелкие искры (glow.js).
    Выбранное не белеет, а загорается: светлеет стекло и светится кромка. Размеры в rem: 1rem это 1/72 высоты экрана. */
-@font-face { font-family: Fire; src: url(assets/fonts/fire.woff2) format('woff2'); font-weight: 600 1000; font-display: block; }
-@font-face { font-family: Fire; src: url(assets/fonts/fire-rub.woff2) format('woff2'); font-weight: 600 1000; font-display: block; unicode-range: U+20BD; }
+@font-face { font-family: Fire; src: url(assets/fonts/fire.woff2) format('woff2'); font-weight: 600 900; font-display: block; }
 @font-face { font-family: Onest; src: url(assets/fonts/onest.woff2) format('woff2'); font-weight: 400 900; font-display: block; }
 :root {
   --ink: #0c0714;
@@ -25,7 +24,7 @@
   --stop: #ff4358;
   --edge: 3.8rem; /* поле экрана */
   --gap: 0.9rem;
-  --geo: Fire, 'Sofia Sans Extra Condensed', sans-serif;
+  --geo: Fire, 'Exo 2', sans-serif;
   --c: Onest, sans-serif;
   --go: cubic-bezier(0.2, 0.9, 0.2, 1);
   --pop: cubic-bezier(0.25, 1.4, 0.4, 1);
@@ -652,7 +651,7 @@ body.w-menu #names { z-index: 0; }
 .x-maps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--gap); min-height: 0; margin-bottom: 8.6rem; }
 .x-mapc { --r: 1.3rem; padding: 0; height: 100%; }
 .x-mapc::after { background: #1a0f28; }
-.x-mt { position: absolute; left: 1.8rem; right: 1.4rem; bottom: 1.8rem; display: grid; gap: 0.8rem; text-align: left; }
+.x-mt { position: absolute; left: 1.8rem; right: 1.4rem; bottom: 1.8rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; text-align: left; }
 .x-mt > b { font: 800 4.4rem/0.86 var(--geo); text-transform: uppercase; }
 .x-mt > span { font: 600 1.45rem/1.3 var(--c); text-wrap: balance; }
 .x-mapc > .x-map { position: absolute; right: 1.6rem; top: 1.6rem; width: 17rem; height: 17rem; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(14, 7, 34, 0.72) 55%, transparent); }
@@ -692,6 +691,19 @@ body.w-menu #names { z-index: 0; }
 .x-askb .x-key:not(.main, :hover, :focus) { --bg: var(--in); }
 .x-shine { position: absolute; inset: 0 auto 0 0; width: 45%; z-index: 3; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent); }
 
+/* мастерская: карточки посередине, под ними кнопка, слева числа, справа цвет. Друг на друга не заходят */
+@media (min-width: 861px) and (min-height: 521px) {
+  #xvars { height: 11.4rem; bottom: 10.5rem; }
+  #xvars + .x-ticks { bottom: 9.2rem; }
+  #xvars > .x-card { width: 13rem; padding: 1.1rem 1.1rem 1rem; }
+  #xvars > .pic { padding: 0 1.1rem 1rem; }
+  #xvars .x-cells { left: 1.1rem; right: 1.1rem; }
+  .x-var b { font-size: 1.75rem; }
+  #menu[data-w='shop'] .x-act { left: 50%; translate: -50% 0; bottom: 1.8rem; }
+  #menu[data-w='shop'] .x-act .x-key { min-width: 30rem; min-height: 6rem; font-size: 3.3rem; }
+  #menu[data-w='shop'] #xsub { position: absolute; left: calc(100% + 1.6rem); width: 15rem; font-size: 1.25rem; }
+}
+
 /* почти квадратный экран */
 @media (max-aspect-ratio: 3/2) {
   .x-tab { padding: 0.4rem 1rem 0; font-size: 2.1rem; }
@@ -699,6 +711,7 @@ body.w-menu #names { z-index: 0; }
   .x-hero { --fs: 7.4rem; }
   .x-who { max-width: 36rem; }
   .x-act .x-key, #menu[data-w='home'] .x-act .x-key { min-width: 28rem; }
+  #menu[data-w='shop'] #xsub { display: none; }
   .x-page[data-p='task'] .x-wing.l { width: calc(100vw - 32rem - 3 * var(--edge)); }
   .x-page[data-p='task'] .x-list { grid-template-columns: 1fr 1fr; }
   :is(#book.x-modal, .x-page[data-p='arms']) .x-wing.l { width: 48rem; }

@@ -1,6 +1,6 @@
 // Меню вокруг машины: главное окно, карьера, режимы, гараж, задания, комната. Мастерская в shop.js, гонщик, рекорды, трасса, испытания и арсенал в pages.js,
 // общие детали в glass.js, вид в fire.css, правила в docs/ui-fire.md
-import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, Deck, Pick } from './glass.js';
+import { el, key, label, group, seg, colors, cells, stars, tier, hex, cl, rub, many, calm, slim, fitAll, Deck, Pick } from './glass.js';
 import { icon, TASKIC } from './icons.js';
 import { initPages, MAPS } from './pages.js';
 import { Fx, glowLine, ring } from './glow.js';
@@ -1362,6 +1362,7 @@ export function initMenu(g) {
     lit();
   });
   document.fonts?.ready.then(slide);
+  fitAll();
   M.turn = turn;
   M.nav = nav;
   M.list = list;

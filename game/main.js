@@ -102,7 +102,8 @@ const DEFS = {
   vs: 1,
   mus: 1,
   vm: 0.8,
-  vc: 1, // голос комментатора
+  vc: 1, // громкость диктора
+  vq: 1, // и включён ли он
 };
 const OPT = Object.assign(
   { ...DEFS, map: 0, mode: 0, tod: 0, tr: 1, stage: 0, laps: 1, sens: 1, line: 1, lvl: 1, tc: 1, car: 0, q: touch ? 0 : 2, cols: {} },
@@ -1811,6 +1812,8 @@ function grid() {
           rivalLook(c, lv);
           c.arm = [];
           c.iq = [0.45, 0.8, 0.93, 1][lv];
+          c.held = lv > 1 && /race|elim|duel/.test(M.id) ? (i < 2 ? 2 : 1) : 0; // двое едут за победой, остальные охотятся на тебя
+          c.end = (LAPS() || 1e3) * trk.L;
           if (c.hunt) {
             c.place(-(46 + 9 * i), (i - 1) * 3);
             c.react = 1.2;
@@ -1951,6 +1954,9 @@ function tune() {
 }
 // Шансы равные: у соперника та же машина и те же восемь ступеней улучшений, что можно купить тебе, та же формула ride и тот же урон.
 // Новичок почти на заводской, гонщик вложился в две-три вещи, у профи и легенды всё на сто процентов
+// Во сколько раз сильнее: новичок и гонщик наравне, профи на 6,5 %, легенда на 16,5 %. В карьере ступень надо суметь пройти, там скорость берёт половину прибавки, а стреляют и жмут нитро так же
+const EDGE = [1, 1, 1.065, 1.165],
+  edgeOf = lv => (CUR?.net ? 1 : CUR ? 1 + (EDGE[lv] - 1) / 2 : EDGE[lv]) || 1;
 function rivalTune(c, lv, i) {
   const k = CARS[RV[c.vi]?.[0]],
     r = () => c.R(),
@@ -1964,7 +1970,9 @@ function rivalTune(c, lv, i) {
   c.brkQ = R.brkK / 1.45;
   c.nosP = R.nosP;
   c.nosK = R.nosK;
-  c.tough = R.tough;
+  // профи и легенда сильнее полностью прокачанной машины игрока во всём: так велел владелец 26.12.2026
+  c.edge = c.hunt ? 1 : edgeOf(lv);
+  c.tough = R.tough / c.edge;
   // настоящие размеры кузова: столкновения считаются по ним
   const g = views[c.vi + 1]?.g || k?.g;
   if (g?.L) {
@@ -2046,6 +2054,12 @@ const NET = new Net({
     };
     paused = false;
     $('over').hidden = true;
+    // хозяин начал гонку, а у тебя открыты настройки или справка: закрываем, иначе они останутся поверх гонки
+    if (!$('sets').hidden) UI2.closeSets();
+    if (!$('how').hidden) TUT.close();
+    if (!$('book').hidden) BOOK.close();
+    $('acc').hidden = true;
+    document.activeElement?.blur?.();
     snd.start();
     SC?.reveal(CUR.n, CUR.t);
     grid();
@@ -2065,7 +2079,8 @@ const NET = new Net({
     if (st != 'race' || P.wr || P.ghost > 0 || (P.sh > 0 && !(big > 1))) return;
     if (big > 1) {
       const l = Math.hypot(vx, vz) || 1;
-      return armMe(big == 2 ? 0 : 2, { name: NET.name(f), net: 1 }, vx / l, vz / l, dm, kk ?? (big == 2 ? 0 : 2));
+      // стрелок это машина друга: приборы показывают, с какой стороны прилетело
+      return armMe(big == 2 ? 0 : 2, { name: NET.name(f), net: 1, x: f.car?.x, z: f.car?.z }, vx / l, vz / l, dm, kk ?? (big == 2 ? 0 : 2));
     }
     P.dmg = 1;
     crashMe(vx, vz, big, NET.name(f), kk > 10 ? kk : undefined);
@@ -4096,8 +4111,8 @@ const ARH = {
   y: c => yOf(c),
   back: () => (lookB() ? 1 : 0),
   show: () => !!KC || !!P.wr,
-  gap: () => [4, 2.8, 2, 1.6][CF('lvl')] ?? 2.8, // не чаще раза в столько секунд все вместе целятся в тебя
-  cool: () => [3.2, 2.3, 1.6, 1.2][CF('lvl')] ?? 2,
+  gap: () => [4, 2.8, 2.2, 1.5][CF('lvl')] ?? 2.8, // не чаще раза в столько секунд все вместе целятся в тебя
+  cool: () => [3.2, 2.3, 1.1, 0.6][CF('lvl')] ?? 2,
   lvl: () => CF('lvl'),
   shot(c, k, tg, bk) {
     const d = c === P ? 0 : Math.hypot(c.x - P.x, c.z - P.z);
@@ -5100,7 +5115,8 @@ const dm3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // Предупреждение «в тебя летит»: корма наливается красным с той стороны, откуда беда. Сам снаряд не показываем.
 // Чем он ближе, тем краснее и тем чаще моргает. Список угроз собирает hud.js (incoming)
 let ftD = 0.016,
-  thP = 0;
+  thP = 0,
+  thR = 0;
 function threat(y) {
   if (st != 'race' || P.wr || KC) return;
   let b = null;
@@ -5120,8 +5136,15 @@ function threat(y) {
     d = Math.sin(b.w - P.yaw) * 1.1,
     X = P.x + sy * s * (L - 0.1) + cy * d,
     Z = P.z + cy * s * (L - 0.1) - sy * d;
-  FXL.wave(P.x, y + 0.06, P.z, 0.35, 7, 0.5 + 0.35 * n, dm3(C, k * 0.75), 0, b.w + Math.PI, -2.2);
-  FXL.glow(X, y + 0.55, Z, 3.2 + 1.8 * n, dm3(C, k * 0.9));
+  FXL.wave(P.x, y + 0.06, P.z, 0.35, 7, 0.5 + 0.35 * n, dm3(C, k * 1.1), 0, b.w + Math.PI, -2.2);
+  // дуги бегут по дороге к машине с той стороны, откуда летит
+  thR = (thR + ftD * (0.9 + 2.2 * n)) % 1;
+  if (!calm)
+    for (let i = 0; i < 3; i++) {
+      const q = (thR + i / 3) % 1;
+      FXL.wave(P.x, y + 0.06, P.z, 0.6 + 6.6 * (1 - q), 8.5, 0.28 + 0.3 * n, dm3(C, b.o * (0.5 + 1.1 * n) * Math.sin(q * 3.1416)), 0, b.w + Math.PI, -1.5);
+    }
+  FXL.glow(X, y + 0.55, Z, 3.4 + 2.2 * n, dm3(C, k * 1.35));
 }
 // вспышки каждого кадра: свет под снарядами, полосы скорости, искры днища и заноса
 function vfxStep(dt) {
@@ -6902,7 +6925,7 @@ function ui() {
     perf: perfInfo,
     apply(k) {
       if (/vol|mus|^v[esm]$/.test(k)) snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
-      if (k == 'vc') ((VO.vol = OPT.vc), VO.reset(), VO.say('go'));
+      if (k == 'vc' || k == 'vq') ((VO.vol = OPT.vq ? OPT.vc : 0), VO.reset(), VO.say('go'));
       if (/bri|mbl|blm/.test(k)) setPost();
       if (k == 'tod' || k == 'wet') wetSet();
       if (k == 'rv') raceSub(), st == 'menu' && headUI();
@@ -6916,7 +6939,7 @@ function ui() {
   UI2 = initUI2(UX);
   bake.wait = () => st == 'menu' && !!window.ready;
   snd.levels(OPT.vol, OPT.ve, OPT.vs, OPT.mus ? OPT.vm : 0);
-  VO.vol = OPT.vc ?? 1;
+  VO.vol = OPT.vq ? (OPT.vc ?? 1) : 0;
   setPost();
   paintUp(pv, CARS[OPT.car]);
   UX.SC = SC = initScene(sceneHooks());
