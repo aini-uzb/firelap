@@ -1,6 +1,6 @@
 import { buildCityMap, base as gridBase, ROUTE, HW } from './grid.js';
 import { LANDS, pathOf, profile, within, zones } from './lands.js';
-import { makeForks, forkSpeeds, forkStep, forkWall, forkAt, midAt, onFork, mouth, level, put } from './forks.js';
+import { makeForks, forkSpeeds, forkStep, forkWall, forkAt, midAt, onFork, mouth, level, put, isle, forkTy } from './forks.js';
 import { noise, rng } from './noise.js';
 // Трасса, физика и соперники. Без зависимостей от графики.
 export const clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -2364,7 +2364,7 @@ export class Tumble {
           z = this.p[2] + r[2],
           d = (x - f.x) * f.tz - (z - f.z) * f.tx,
           al = (x - f.x) * f.tx + (z - f.z) * f.tz,
-          gy = f.y + al * f.ty + f.bank * clamp(d, -9, 9),
+          gy = f.y + al * (f.ty + forkTy(f, d)) + f.bank * clamp(d, -9, 9) + (f.fH && d * f.fg > f.fb ? f.fH : 0),
           pen = gy - y;
         if (pen > 0) {
           rest++;
@@ -2380,6 +2380,18 @@ export class Tumble {
             const i = this.hitP(r, [P[0], 0, P[1]], P[2], 0.3, 0.3);
             if (i > 2.2) this.ev.push([x, y, z, i, 1]);
           }
+          continue;
+        }
+        // ограда острова между двумя дорогами держит кузов на любой высоте: он остаётся на своей дороге
+        const is = this.T.fk && isle(this.T, f.i, d, 0.05);
+        if (is) {
+          const g = (is > 0 ? -1 : 1) * this.T.forks[this.T.fk[f.i] - 1].sg,
+            n = [f.tz * g, 0, -f.tx * g],
+            q = Math.min(Math.abs(is), 1.2);
+          this.p[0] += n[0] * q * 0.5;
+          this.p[2] += n[2] * q * 0.5;
+          const i = this.hitP(r, n, q, 0.35, 0.3);
+          if (i > 2.2) this.ev.push([x, y, z, i, 1]);
           continue;
         }
         const W = d > 0 ? f.wl : f.wr,
