@@ -4,7 +4,13 @@ import inspect, os, re, struct, sys; sys.path.insert(0, os.path.dirname(os.path.
 import numpy as np, cv2, cario
 from scipy.spatial import Delaunay
 from cario import sub, tris, mid, area, pieces
-exec(inspect.getsource(cario.raster).replace('0x4000', '0'), cario.__dict__) # короткая работа с обычным приоритетом, иначе ждёт минутами, когда компьютер занят
+class Raster: # карта глубины: один процесс node на весь запуск
+    p = None
+    def run(a, *_, **__):
+        import subprocess
+        if Raster.p is None: Raster.p = subprocess.Popen(['node', f'{os.path.dirname(os.path.abspath(__file__))}/rasterd.mjs'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        Raster.p.stdin.write('|'.join(a[2:]) + '\n'); Raster.p.stdin.flush(); assert Raster.p.stdout.readline().strip() == 'ok', 'rasterd.mjs'
+cario.__dict__['Raster'] = Raster; exec(inspect.getsource(cario.raster).replace('subprocess.run(', 'Raster.run('), cario.__dict__)
 HERE = os.path.dirname(os.path.abspath(__file__)); BASE = f'{HERE}/out/base4'
 COL = dict(gloss=(.02, .02, .022), chrome=(.6, .6, .62), trim=(.02, .02, .022), metal=(.3, .3, .32), accent=(.04, .03, .03)); SC = 2000 # точек на метр при работе с очертаниями
 def rr(x0, x1, y0, y1, r=.01, n=6): # прямоугольник со скруглением
@@ -60,7 +66,7 @@ class Build:
         for q in [q for n, q in s.P.items() if not re.match(r'L\d_Z(sp|ty|dc|cl)\d?_|L\d_Zk', n)]: p = q['P'].copy(); p[:, 0] -= a + k * p[:, 2]; q['P'] = p
         s.log.append(f'кузов поставлен ровно: сдвиг {a * 1000:.1f} мм, поворот {k * 57.3:.2f}°')
     # ---- убрать старое
-    def rm(s, m, box, by='mid', to=None, col=None, pan=None, lods=(0, 1, 2), rgb=None, tol=.06, n=None, side=0, near=None):
+    def rm(s, m, box, by='mid', to=None, col=None, pan=None, lods=(0, 1, 2), rgb=None, tol=.06, n=None, side=0, near=None, size=None):
         """грани материала m (выражение: 'brake|lensr', с панелью 'u_brake') внутри рамки: |x| от до, y от до, z от до. by piece: кусок целиком внутри рамки; to: не убрать, а перевести в другой вид"""
         c = 0; b = box
         for k in [k for k in s.P if '_Zk' not in k and int(k[1]) in lods]:
@@ -71,12 +77,149 @@ class Build:
             if by == 'mid': on = box_(t.mean(1))
             elif by == 'all': on = box_(t).all(1)
             else: pc = pieces(q); bad = np.bincount(pc, ~box_(t).all(1)) > 0; on = ~bad[pc]; on &= True if n is None else (np.bincount(pc)[pc] >= n[0]) & (np.bincount(pc)[pc] <= n[1])
+            if by == 'piece' and size is not None: lo = np.full((pc.max() + 1, 3), 9.); hi = -lo; np.minimum.at(lo, pc, t.min(1)); np.maximum.at(hi, pc, t.max(1)); on &= ((hi - lo).max(1) < size)[pc]
             if side: on &= t.mean(1)[:, 0] * side > 0
             if rgb is not None and 'col' in q: on &= np.abs(q['col'][q['I']].mean(1) - np.array(rgb)).max(1) < tol
             elif rgb is not None: on &= False
             if near is not None: on &= near(t.mean(1))
             if on.any(): c += cario.move(s.P, k, on, f'{k[:4]}{g[1] if pan is None else pan}_{to}' if to else None, col)
         s.log.append(f'{m}{"→" + to if to else " убрано"} {c}'); return c
+    # ---- ремонт кузова
+    def under_side(s, m, box, by='carbon', d=.008, lods=(0, 1), far=.03):
+        """материал m, торчащий сквозь накладку by (расширители арок), уходит под неё на d метров; вид сбоку, обе стороны"""
+        g = .004; n = 0
+        for l in s.lod(lods):
+            for sd in (1, -1):
+                D = cario.raster(s.P, [k for k in s.P if re.fullmatch(f'L{l}_Z[a-z]?_(?:{by})', k)], ax=(2, 1, 0), sg=sd, x0=-2.8, x1=2.8, y0=0, y1=1.5, d=g, near=-99)[0]; D = cv2.erode(np.where(D > -5, D, -9).astype('f4'), np.ones((3, 3), 'u1'))
+                for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                    p = s.P[k]['P'].copy(); i = np.clip((p[:, 1] / g).astype(int), 0, D.shape[0] - 1); j = np.clip(((p[:, 2] + 2.8) / g).astype(int), 0, D.shape[1] - 1); h = D[i, j]; x = p[:, 0] * sd; on = (h > .3) & (x > h - d) & (x < h + far) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]); p[on, 0] = (h[on] - d) * sd; s.P[k]['P'] = p; n += int(on.sum())
+        s.log.append(f'{m} спрятано под {by} сбоку: {n} точек')
+    def tuck(s, m, box, by='paint1', d=.012, lods=(0, 1), rear=None, far=.12):
+        """подкладка крышки (заплатка) вылезла наружу сквозь кузов: вершины материала m уходят под поверхность by на d метров; смотрим сзади или спереди"""
+        rear = s.rear if rear is None else rear; w = 1. if rear else -1.; g = .003; n = 0
+        for l in s.lod(lods):
+            D = cario.raster(s.P, [k for k in s.P if re.fullmatch(f'L{l}_Z[a-z]?_(?:{by})', k)], ax=(0, 1, 2), sg=-w, x0=-1.2, x1=1.2, y0=0, y1=1.5, d=g, near=-99)[0]; D = cv2.dilate(D.astype('f4'), np.ones((3, 3), 'u1'))
+            for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                p = s.P[k]['P'].copy(); i = np.clip(((p[:, 1]) / g).astype(int), 0, D.shape[0] - 1); j = np.clip(((p[:, 0] + 1.2) / g).astype(int), 0, D.shape[1] - 1); z = -w * D[i, j]; on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]) & (D[i, j] > -5) & ((p[:, 2] - z) * w < d) & ((p[:, 2] - z) * w > -far); p[on, 2] = z[on] + w * d; s.P[k]['P'] = p; n += int(on.sum())
+        s.log.append(f'{m} спрятано под {by}: {n} точек'); return n
+    def smooth(s, m, box=(0, 9, -9, 9, -9, 9), ang=38, weld=4e-4, lods=(0, 1)):
+        """гладкие нормали заново: у сжатых поверхностей они сбиты и блик рвётся зубцами; рёбра острее ang градусов остаются острыми"""
+        c = np.cos(np.radians(ang))
+        for l in s.lod(lods):
+            for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                q = s.P[k]; t = q['P'][q['I']].astype('f8'); mm = t.mean(1); on = (np.abs(mm[:, 0]) >= box[0]) & (np.abs(mm[:, 0]) <= box[1]) & (mm[:, 1] >= box[2]) & (mm[:, 1] <= box[3]) & (mm[:, 2] >= box[4]) & (mm[:, 2] <= box[5]); f = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); ar = np.linalg.norm(f, axis=1, keepdims=True); fn = f / np.maximum(ar, 1e-14); key = np.unique(np.round(t.reshape(-1, 3) / weld).astype('i8'), axis=0, return_inverse=True)[1].reshape(-1, 3); nv = key.max() + 1
+                e = [t[:, (a + 1) % 3] - t[:, a] for a in range(3)]; an = np.stack([np.arccos(np.clip(-(e[a] * e[a - 1]).sum(1) / np.maximum(np.linalg.norm(e[a], axis=1) * np.linalg.norm(e[a - 1], axis=1), 1e-14), -1, 1)) for a in range(3)], 1) # углы граней
+                o = np.argsort(key.ravel(), kind='stable'); st = np.searchsorted(key.ravel()[o], np.arange(nv + 1)); N = q['N'][q['I']].astype('f8').copy(); W = (fn[:, None] * an[..., None] * np.sqrt(ar)[:, None]).reshape(-1, 3); FF = np.repeat(np.arange(len(t)), 3)
+                for v in range(nv):
+                    z = o[st[v]:st[v + 1]]; F = fn[FF[z]]; A = F @ F.T > c; R = A @ W[z]; R /= np.maximum(np.linalg.norm(R, axis=1, keepdims=True), 1e-12)
+                    for r, zz in zip(R, z):
+                        if on[zz // 3] and r @ r > .5: N[zz // 3, zz % 3] = r
+                oi = q['I'].ravel(); U, ix, inv = np.unique(np.concatenate([oi[:, None], np.round(N.reshape(-1, 3) * 60).astype('i4')], 1), axis=0, return_index=True, return_inverse=True); s.P[k] = {**{a: q[a][oi[ix]] for a in q if a not in ('I', 'N')}, 'N': N.reshape(-1, 3)[ix].astype('f4'), 'I': inv.reshape(-1, 3).astype('i4')}
+        s.log.append(f'{m} нормали заново')
+    def wheel(s, src, what=('dc0', 'dc1', 'cl0', 'cl1'), r=1., dx=0., cx=None, both=None, keep=0):
+        """тормозной диск и суппорт взяты у другой машины: колесо у всех стоит одинаково (ось в нуле, x наружу); r размер, dx сдвиг наружу"""
+        if src not in s.sk: s.sk[src] = cario.load(f'{BASE}/{src}.glb')[0]
+        S = s.sk[src]
+        for w in what:
+            for k in [k for k in s.P if re.match(rf'L\d_Z{w}_(disc|caliper)', k)]:
+                if keep and 'disc' in k: cario.move(s.P, k, np.ones(len(s.P[k]['I']), bool), f'{k[:4]}sp{w[2]}_gloss', (.022, .022, .024)) # лепестки обода лежали в диске тормоза и не крутились с колесом
+                else: del s.P[k]
+            f = w if both is None else w[:2] + both
+            for k in [k for k in S if re.match(rf'L\d_Z{f}_(disc|caliper)', k)]: q = {a: v.copy() for a, v in S[k].items()}; q['P'] = (q['P'] * np.array([1, r, r]) + np.array([dx, 0, 0])).astype('f4'); s.P[k.replace(f, w)] = q
+        s.log.append(f'{" ".join(what)} от {src}')
+    def fit_rim(s, k):
+        """обод колеса k встаёт в центр, а шина подгоняется под его настоящий размер: внутренний край и задняя крышка по краю обода"""
+        for l in s.lods:
+            ks = [n for n in s.P if re.match(rf'L{l}_Zsp{k}_', n)]
+            if not ks: continue
+            if l == 0:
+                q = np.concatenate([s.P[n]['P'] for n in ks]); q = q[q[:, 0] > -.02]; y, z = q[:, 1], q[:, 2]; c = np.zeros(2)
+                for _ in range(10): # окружность по самым дальним точкам каждого сектора
+                    r = np.hypot(y - c[0], z - c[1]); a = ((np.arctan2(z - c[1], y - c[0]) + np.pi) / (2 * np.pi) * 24).astype(int) % 24; e = [w[np.argmax(r[w])] for w in (np.nonzero(a == u)[0] for u in range(24)) if len(w)]; Y, Z = y[e], z[e]; h = np.linalg.lstsq(np.stack([Y, Z, np.ones(len(e))], 1), Y * Y + Z * Z, rcond=None)[0]; c = h[:2] / 2; R = float(np.sqrt(h[2] + c @ c))
+            for n in ks: p = s.P[n]['P'].copy(); p[:, 1:] -= c; s.P[n]['P'] = p.astype('f4')
+            for n in [n for n in s.P if re.match(rf'L{l}_Zty{k}_', n)]:
+                p = s.P[n]['P'].copy(); r = np.hypot(p[:, 1], p[:, 2]); r0, r1 = r.min(), r.max(); R1 = R - .002; p[:, 1:] *= ((R1 + (r - r0) / (r1 - r0) * (r1 - R1)) / r)[:, None]; s.P[n]['P'] = p.astype('f4')
+            for n in [n for n in s.P if re.match(rf'L{l}_Zdc{k}_gap', n)]: p = s.P[n]['P'].copy(); p[:, 1:] *= R / np.hypot(p[:, 1], p[:, 2]).max(); s.P[n]['P'] = p.astype('f4')
+        s.info['rr'][int(k)] = round(R, 4); s.log.append(f'обод {k}: центр был {c[0] * 1000:.0f} {c[1] * 1000:.0f} мм, радиус {R:.3f}')
+    def lathe(s, k, mat, prof, col=None, lods=(0, 1), n=56, ao=.6): # тело вращения в колесе k: точки (x наружу, радиус), лицом к оси и наружу
+        for l in s.lod(lods):
+            u = np.linspace(0, 2 * np.pi, (n if l == 0 else n // 2) + 1)[:-1]; m = len(u); c, h = np.cos(u), np.sin(u); V, N, T = [], [], []
+            for (x0, r0), (x1, r1) in zip(prof, prof[1:]):
+                d = np.array([r1 - r0, x0 - x1]); d = d / np.hypot(*d); d = -d if d[1] > 0 or (abs(d[1]) < 1e-6 and d[0] < 0) else d; g = 2 * m * len(V); i = np.arange(m); j = (i + 1) % m
+                V.append(np.concatenate([np.stack([np.full(m, x), r * c, r * h], 1) for x, r in ((x0, r0), (x1, r1))])); N.append(np.concatenate([np.stack([np.full(m, d[0]), d[1] * c, d[1] * h], 1)] * 2)); T.append(np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]) + g)
+            q, s.mir = s.mir, 0; s.put(l, mat, np.concatenate(V), np.concatenate(N), np.concatenate(T), col, ao, f'sp{k}'); s.mir = q
+    def patch_top(s, pan, box, step=.006, lods=(0, 1), mat='paint1', sd=0):
+        """заделывает дыру в капоте или крыле: вид сверху, рамка |x| от до, z от до; гладкая поверхность натянута по краям дыры из той же детали pan. sd: 0 дыра одинаковая с двух сторон, 1 и -1 только с одной"""
+        from scipy.interpolate import RBFInterpolator
+        x0, x1, z0, z1 = box; m = .03
+        for l in s.lod(lods):
+            h = step * (1, 2)[l]; kk = f'L{l}_Z{pan}_{mat}'; D = cario.raster({kk: {**s.P[kk], 'P': s.P[kk]['P'] * np.array([sd or 1, 1, 1], 'f4')}}, [kk], ax=(0, 2, 1), sg=1, x0=x0 - m, x1=x1 + m, y0=z0 - m, y1=z1 + m, d=h, near=-99)[0]; ny, nx = D.shape; gx, gz = np.meshgrid(x0 - m + (np.arange(nx) + .5) * h, z0 - m + (np.arange(ny) + .5) * h); md = cv2.medianBlur(np.where(D > -5, D, 0).astype('f4'), 5); top = float(np.median(D[D > -5]))
+            bad = D < top - .12; inb = (gx > x0) & (gx < x1) & (gz > z0) & (gz < z1); hole = bad & inb
+            if not hole.any(): continue
+            near = cv2.dilate(hole.astype('u1'), np.ones((9, 9), 'u1')) > 0; ring = near & ~cv2.dilate(bad.astype('u1'), np.ones((3, 3), 'u1')).astype(bool); i, j = np.nonzero(ring); k = np.random.default_rng(1).permutation(len(i))[:700]; f = RBFInterpolator(np.stack([gx[i[k], j[k]], gz[i[k], j[k]]], 1), D[i[k], j[k]], kernel='thin_plate_spline', smoothing=1e-7)
+            use = cv2.dilate(hole.astype('u1'), np.ones((3, 3), 'u1')) > 0; c = np.pad(use, 1); v = np.zeros((ny + 1, nx + 1), bool); v[:-1, :-1] |= use; v[1:, :-1] |= use; v[:-1, 1:] |= use; v[1:, 1:] |= use; hv = np.pad(hole, ((1, 1), (1, 1))); inn = hv[:-1, :-1] | hv[1:, :-1] | hv[:-1, 1:] | hv[1:, 1:]
+            a, b_ = np.nonzero(v); idx = -np.ones(v.shape, int); idx[a, b_] = np.arange(len(a)); X = np.stack([x0 - m + b_ * h, z0 - m + a * h], 1); y = f(X); e = 1e-3; dx = (f(X + [e, 0]) - f(X - [e, 0])) / 2 / e; dz = (f(X + [0, e]) - f(X - [0, e])) / 2 / e; y = y - np.where(inn[a, b_], 0, .0012); p, q = np.nonzero(use); T = np.concatenate([np.stack([idx[p, q], idx[p, q + 1], idx[p + 1, q + 1]], 1), np.stack([idx[p, q], idx[p + 1, q + 1], idx[p + 1, q]], 1)])
+            mir, s.mir = s.mir, s.mir and not sd; s.put(l, mat, np.stack([X[:, 0] * (sd or 1), y, X[:, 1]], 1), np.stack([-dx * (sd or 1), np.ones(len(X)), -dz], 1), T, None, .95, pan); s.mir = mir; s.log.append(f'дыра L{l} {pan or "кузов"}: {int(hole.sum() * h * h * 1e4)} см2')
+    def close_side(s, m, box, sd, lods=(0, 1), weld=6e-4, g=.0015):
+        """сквозная дырка в боку (при сжатии потерялись грани): рамка z от до, y от до; дыра затягивается гранями по её же краям, поэтому блик идёт дальше без шва"""
+        n = 0; z0, z1, y0, y1 = box
+        for l in s.lod(lods):
+            k = f'L{l}_Z{m}'; q = s.P.get(k)
+            if q is None: continue
+            D = cario.raster(s.P, [k], ax=(2, 1, 0), sg=sd, x0=z0, x1=z1, y0=y0, y1=y1, d=g, near=-99)[0]; ref = cv2.GaussianBlur(np.where(D > .5, D, np.median(D[D > .5])).astype('f4'), (0, 0), 12); w = np.unique(np.round(q['P'] / weld).astype('i8'), axis=0, return_inverse=True)[1].ravel(); t = q['I']; E = {}
+            for a in range(3):
+                for u, v in zip(w[t[:, a]].tolist(), w[t[:, (a + 1) % 3]].tolist()): E[min(u, v), max(u, v)] = E.get((min(u, v), max(u, v)), 0) + 1
+            B = {x for e, c in E.items() if c == 1 for x in e}; p = q['P']; i = np.array([j for j in range(len(p)) if w[j] in B and z0 < p[j, 2] < z1 and y0 < p[j, 1] < y1 and p[j, 0] * sd > .5 and q['N'][j, 0] * sd > .2], int); i = i[np.unique(w[i], return_index=True)[1]]
+            if len(i) < 3: continue
+            T = Delaunay(p[i][:, [2, 1]]).simplices; c = p[i][T]; W = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4]]) / np.array([[3], [6], [6], [6]]); X = np.einsum('ab,nbc->nac', W, c); a = np.clip(((X[..., 1] - y0) / g).astype(int), 0, D.shape[0] - 1); b = np.clip(((X[..., 2] - z0) / g).astype(int), 0, D.shape[1] - 1); on = (D[a, b] < X[..., 0] * sd - .012).sum(1) >= 3; T = i[T[on]]
+            f = np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]); T = np.where((f[:, 0] * sd < 0)[:, None], T[:, ::-1], T); s.P[k] = {**q, 'I': np.concatenate([t, T]).astype('i4')}; n += len(T)
+        s.log.append(f'{m} дыра в боку: {n} граней'); return n
+    def mirror_copy(s, a, b, also=None):
+        """зеркало b (m или n) становится отражением зеркала a: у машины они стояли на разных местах двери"""
+        for k in [k for k in s.P if re.match(rf'L\d_Z{b}_', k)]: del s.P[k]
+        for k in [k for k in s.P if re.match(rf'L\d_Z{a}_', k)]: q = {e: v.copy() for e, v in s.P[k].items()}; q['P'][:, 0] *= -1; q['N'][:, 0] *= -1; q['I'] = q['I'][:, ::-1].copy(); s.P[k.replace(f'_Z{a}_', f'_Z{b}_')] = q
+        if also: # мелочь кузова у ножки: куски материала also[0] слева в рамке also[1] отражаются вправо
+            x0, x1, y0, y1, z0, z1 = also[1]
+            for l in s.lods:
+                k = f'L{l}_Z{also[0]}'; q = s.P.get(k)
+                if q is None: continue
+                t = tris(q); pc = pieces(q); bad = np.bincount(pc, ~((t[..., 0] > x0) & (t[..., 0] < x1) & (t[..., 1] > y0) & (t[..., 1] < y1) & (t[..., 2] > z0) & (t[..., 2] < z1)).all(1)) > 0; on = ~bad[pc]
+                if on.any(): I = q['I'][on]; u, i = np.unique(I, return_inverse=True); n = len(q['P']); s.P[k] = {**{e: np.concatenate([v, v[u] * np.array([-1, 1, 1], 'f4') if e in 'PN' else v[u]]) for e, v in q.items() if e != 'I'}, 'I': np.concatenate([q['I'], i.reshape(-1, 3)[:, ::-1] + n]).astype('i4')}
+        s.log.append(f'зеркало {b} отражено с {a}')
+    def graft(s, src, pans, off=(0, 0, 0), to={}):
+        """детали pans (например зеркала 'mn') от другой машины, сдвиг off для левой стороны, правая зеркально; to: замена материалов"""
+        if src not in s.sk: s.sk[src] = cario.load(f'{BASE}/{src}.glb')[0]
+        for k, v in s.sk[src].items():
+            g = re.fullmatch(rf'(L\d_Z)([{pans}])_(\w+)', k)
+            if not g or int(k[1]) not in s.lods: continue
+            q = {e: x.copy() for e, x in v.items()}; q['P'] = (q['P'] + np.where(q['P'][:, :1] > 0, 1, -1) * np.array([[off[0], 0, 0]]) + np.array([0, off[1], off[2]])).astype('f4'); mt = to.get(g[3], g[3]); mir, s.mir = s.mir, 0
+            s.put(int(k[1]), mt, q['P'], q['N'], q['I'], None if mt != g[3] or 'col' not in q else q['col'].mean(0), q.get('ao', .95), g[2]); s.mir = mir
+        s.log.append(f'{pans} от {src}')
+    def pipe(s, mat, P3, r, n=10, col=None, pan='', lods=(0, 1), ao=.9, cap=1):
+        """труба по точкам в пространстве (x, y, z); r: радиус или пары (по высоте, вбок); обе стороны машины"""
+        P3 = np.array(P3, 'f8'); r = np.broadcast_to(np.array(r, 'f8').reshape(-1, 1) if np.ndim(r) == 1 and len(np.ravel(r)) == len(P3) and np.ndim(r[0]) == 0 else np.array(r, 'f8'), (len(P3), 2)); t = np.gradient(P3, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); up = np.array([0, 1., 0]); b = np.cross(t, up); bad = np.linalg.norm(b, axis=1) < .2; b[bad] = np.cross(t[bad], [0, 0, 1.]); b /= np.linalg.norm(b, axis=1, keepdims=True); u = np.cross(b, t)
+        for l in s.lod(lods):
+            m = n if l == 0 else max(5, n // 2); a = np.arange(m) / m * 2 * np.pi; c, d = np.cos(a), np.sin(a); O = u[:, None] * c[None, :, None] * r[:, None, :1] + b[:, None] * d[None, :, None] * r[:, None, 1:]; N = u[:, None] * c[None, :, None] / r[:, None, :1] + b[:, None] * d[None, :, None] / r[:, None, 1:]; V = P3[:, None] + O; i = np.arange(len(P3) - 1)[:, None] * m; j = np.arange(m)[None]; k = (j + 1) % m; T = [np.stack([i + j, i + k, i + m + k], -1).reshape(-1, 3), np.stack([i + j, i + m + k, i + m + j], -1).reshape(-1, 3)]; V, N = V.reshape(-1, 3), N.reshape(-1, 3)
+            if cap:
+                for e, w in ((0, -1), (len(P3) - 1, 1)): q = len(V); V = np.concatenate([V, V[e * m:e * m + m], P3[e:e + 1]]); N = np.concatenate([N, np.repeat(t[e:e + 1] * w, m + 1, 0)]); T.append(np.stack([q + j[0], q + k[0], np.full(m, q + m)], 1))
+            s.put(l, mat, V, N, np.concatenate(T), col, ao, pan)
+    def nudge(s, m, box, d, lods=(0, 1)):
+        """точки деталей m внутри рамки (|x|, y, z) сдвигаются на d (x наружу), чтобы нутро не торчало сквозь краску"""
+        n = 0
+        for l in s.lod(lods):
+            for k in [k for k in s.P if re.fullmatch(f'L{l}_Z(?:{m})', k)]:
+                p = s.P[k]['P'].copy(); on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]); p[on] += np.stack([np.sign(p[on, 0]) * d[0], np.full(on.sum(), d[1]), np.full(on.sum(), d[2])], 1); s.P[k]['P'] = p.astype('f4'); n += int(on.sum())
+        s.log.append(f'{m} сдвинуто {n} точек')
+    def letters(s, r=.3185): # обрывки букв на боковине шины: колесо красится в мастерской, а буквы от старой шины рваные
+        n = 0
+        for k in [k for k in s.P if re.match(r'L\d_Zsp\d_', k)]:
+            q = s.P[k]; t = tris(q); a = np.hypot(t[..., 1], t[..., 2]); on = (a.min(1) > r - .035) & (a.max(1) > r) & (t[..., 0].min(1) > .10)
+            if on.any(): n += cario.move(s.P, k, on, None)
+        s.log.append(f'буквы на шине убрано {n}')
+    def light_ao(s, m, box, v=.95, side=0): # тёмное пятно запечённой тени там, где убрана деталь
+        for k in [k for k in s.P if re.fullmatch(f'L\\d_Z(?:{m})', k)]: p = s.P[k]['P']; on = (np.abs(p[:, 0]) >= box[0]) & (np.abs(p[:, 0]) <= box[1]) & (p[:, 1] >= box[2]) & (p[:, 1] <= box[3]) & (p[:, 2] >= box[4]) & (p[:, 2] <= box[5]) & (p[:, 0] * side >= 0); s.P[k]['ao'] = np.where(on, np.maximum(s.P[k]['ao'], v), s.P[k]['ao']).astype('f4')
+    def under(s, keys, x, y, R, m=.004): # глубина для линзы радиуса R: самая низкая точка стекла над ней, минус запас
+        d = .003; D = cario.raster(s.P, [k for k in s.P if re.fullmatch(f'L0_Z{keys}', k)], ax=(0, 1, 2), sg=1, x0=x - R, x1=x + R, y0=y - R, y1=y + R, d=d, near=-99)[0]; g = np.arange(D.shape[1]) * d - R; h = np.arange(D.shape[0]) * d - R; on = (g[None] ** 2 + h[:, None] ** 2 < R * R) & (D > -5); return float(np.percentile(D[on], 3)) - m
     # ---- добавить
     def put(s, l, mat, V, N, T, col=None, ao=.95, pan=None):
         V, N, T = np.asarray(V, 'f8'), np.asarray(N, 'f8'), np.asarray(T, 'i4')
