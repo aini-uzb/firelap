@@ -34,6 +34,7 @@ def chal70(b):
     b.rear = 0; b.rm('lensr', (.55, .85, .36, .47, 2.2, 2.5), to='lenso'); b.rm('lensr', (.85, 1.1, .4, .7, 1.4, 2.5), to='lenso')
     for x, zz, q in ((.619, 2.322, .0755), (.7965, 2.338, .077)): b.clear(x, .652, .0785, 2.2, 2.36); b.eye(x, .652, q, zz, ball=.017, depth=.055, bowl='head', flut=.02, dome=.014, bulge=.8, rim=.0045, fire='l', low=1.1, glow=.34)
 def charger(b):
+    b.tuck('u_(trim|gloss)', (0, .72, .68, .825, -2.78, -2.45), rear=1) # подкладка крышки вылезала рваной чертой справа
     b.wheel('demon', r=1.18, dx=.0); b.light_ao('t?_paint1', (.2, .62, .82, .96, -2.8, -2.55), side=-1); b.rm('sp0_rim', (0, 9, -9, 9, -9, 9)) if 0 else None
     for l in '012': b.P.pop(f'L{l}_Zsp0_rim', None)
     b.fit_rim('0'); b.fit_rim('1')
@@ -61,18 +62,34 @@ def stang(b):
     b.rear = 0; b.rm('head', (.5, .9, .6, .8, 2, 2.4)); b.eye(.768, .704, .044, Flat(2.140, -.45, -.3, (.768, .704)), ball=.036, depth=.018, bowl='gloss', rim=0, glass=0, fire='l'); zf = Surf(b, 'b?_lens', (.6, .73, .655, .735), 3, rear=0)
     for a, c in (((.612, .712), (.668, .662)), ((.640, .722), (.697, .667)), ((.668, .729), (.722, .674))): b.tube('head', [a, c], zf, -.001, .0045, .004, n=5); b.light('ld', *a, *c, .0045)
 def hoon(b):
+    b.rm('[a-z]?_(trim|gloss|metal)', (.36, .46, .70, .86, 1.98, 2.12), by='piece', side=-1) # лишняя табличка на капоте, только справа
+    b.rm('_(glass|lens|carbon)', (.3, 1.3, .2, 1.3, -2.6, 2.6), by='piece', n=(1, 2), size=.045); b.rm('_trim', (.72, 1.1, .48, .84, 1.0, 2.0), by='piece', n=(1, 5)) # клочки картинок болтов и ремней
+    b.nudge('_trim', (.70, .83, .785, .812, 1.3, 1.8), (0, -.022, 0)); b.nudge('_trim', (.87, .97, .555, .69, 1.72, 1.89), (-.035, 0, 0))
+    for sd in (1, -1): b.patch_top('', (.70, .84, 1.36, 1.80), step=.004, sd=sd); b.close_side('_paint1', (1.78, 1.92, .53, .66), sd); b.close_side('_paint1', (1.90, 2.12, .52, .70), sd) # потерянные грани крыла: видно было чёрный подкрылок
+    b.rm('_(gloss|inner|trim|chrome)', (.84, .94, .735, .83, -.72, -.49), by='piece') # смятая ручка двери: новая, штанга с кнопкой
+    b.pipe('gloss', [(.860, .772, -.655), (.872, .772, -.655), (.874, .772, -.655)], [(.021, .021), (.021, .021), (.017, .017)], n=20); b.pipe('gloss', [(.870, .772, -.655), (.897, .773, -.655), (.899, .773, -.655)], [(.014, .014), (.0135, .0135), (.011, .011)], n=16); b.pipe('chrome', [(.897, .773, -.655), (.904, .773, -.655), (.9055, .773, -.655)], [(.009, .009), (.009, .009), (.007, .007)], n=14, lods=(0,)); b.pipe('gloss', [(.862, .772, -.497), (.872, .772, -.500), (.884, .773, -.512), (.892, .774, -.535), (.895, .775, -.570), (.895, .775, -.610), (.893, .774, -.655)], [(.011, .011), (.0105, .009), (.0095, .0065), (.009, .0055), (.0095, .0055), (.0105, .006), (.012, .007)], n=12)
     b.rear = 1; b.rm('glass', (.55, .8, .54, .72, -2.5, -2.38), to='lensr'); b.opt['warm'] = 1
     b.rear = 0; b.rm('head', (.6, .9, .5, .75, 1.9, 2.1)); b.rm('glass', (.6, .9, .5, .75, 1.9, 2.15), to='lens'); b.eye(.747, .638, .083, 2.052, ball=.020, depth=.06, bowl='head', flut=.02, bulge=.8, glass=0, fire='l', glow=.34)
 def tail_round(b, x, y, R, z, core='t', col=DR): # круглый фонарь: выпуклое красное стекло, ступенчатый отражатель, лампа в середине
     zf = Flat(z); b.bowl('gloss', x, y, [R + .006, R + .006, R + .002, R - .001], [.02, -.004, -.006, .002], zf, (.014, .014, .016), n=48, lods=(0, 1)); b.bowl('brake', x, y, [R, R * .97, R * .70, R * .68, R * .42, R * .40], [.004, .014, .020, .013, .018, .008], zf, n=44, lods=(0, 1)); b.ball('brake', x, y, R * .40, zf, .008, .010, n=30, m=4, lods=(0, 1)); b.ball('lensr', x, y, R, zf, .002, .012, n=44, m=4, lods=(0, 1)); b.sheet('brake', circ(x, y, R, 14), zf, 0, lods=(2,), step=.02)
     b.light('rt', x, y, R * .69, R * .22); b.light('o' + core, x, y, R * .36)
 def camaro(b):
+    for l in b.lods: # вместо кусков капота слева и справа стояли плоские листы, торчащие вперёд над решёткой: убраны, дыры заделаны по форме капота
+        n = f'L{l}_Zb_paint1'; q = b.P.get(n)
+        if q is None: continue
+        pc = cario.pieces(q, 1e-3); m = cario.mid(q); on = [u for u in range(pc.max() + 1) if .33 < abs(m[pc == u][:, 0].mean()) < .62 and m[pc == u][:, 1].min() > .60 and m[pc == u][:, 2].mean() > 1.8]; hit = np.isin(pc, on); good = hit & (m[:, 0] < 0)
+        if hit.any(): g = cario.sub(q, good) if good.any() else None; cario.move(b.P, n, hit, None); b.log.append(f'полоса капота L{l}: кусков {len(on)}, граней {int(hit.sum())}')
+    b.patch_top('h', (.38, .545, 1.86, 2.135)); b.patch_top('', (.392, .462, 2.150, 2.298)); b.patch_top('', (.495, .535, 2.195, 2.24))
     b.tuck('t_(gloss|trim)', (0, .85, .68, .88, -2.6, -1.9), rear=1)
     b.rear = 1; b.opt['warm'] = 1
     for x, y, c in ((.7115, .596, 't'), (.5055, .597, 'r')): b.clear(x, y, .0735, -2.42, -2.28, mats='(brake|lensr|chrome|gloss|metal|trim)'); tail_round(b, x, y, .069, -2.333, c)
     b.rear = 0; b.clear(.776, .571, .094, 2.15, 2.31); b.clear(.551, .540, .060, 2.15, 2.31); b.eye(.776, .571, .096, 2.262, ball=.021, depth=.06, bowl='head', flut=.015, bulge=.8, dome=.014, fire='l', glow=.34); b.eye(.551, .540, .063, 2.258, ball=.016, depth=.035, bowl='chrome', bulge=.8, dome=.010, fire='c', low=1.6)
 def camls(b):
-    b.smooth('[a-z]?_carbon'); b.letters()
+    b.rm('b_carbon', (.3, .8, .08, .27, 2.2, 2.6)); b.letters(); b.wheel('gt3', dx=-.03)
+    b.rm('_(gloss|trim|glass|chrome|inner)', (.80, 1.10, .85, 1.15, .2, .65), by='piece'); b.graft('stang', 'mn', (-.010, -.035, .045), to={'paint1': 'gloss'}) # зеркала были смяты в клочья
+    for sd in (1, -1): b.close_side('_gloss', (-1.62, -1.30, .757, .84), sd)
+    b.smooth('_gloss', (.75, 1.3, .15, 1.06, -2.3, 2.3)); b.under_side('[a-z]?_(paint1|inner)', (0, 2, .15, 1.0, -2.3, 2.3), by='gloss')
+    b.lathe('0', 'gloss', [(.122, .0245), (.127, 0)]); b.lathe('1', 'gloss', [(.122, .0245), (.127, 0)])
     b.rear = 1; bx = (.25, .9, .84, 1.02); R = b.outline('_(lensr|brake)', bx); z = Surf(b, '_lensr', bx, 5); I = inset(R, .003); b.rm('brake|lensr', (.25, .9, .84, 1.02, -2.5, -2.1)); b.rm('trim|gloss', (.25, .9, .85, 1.01, -2.45, -2.1), near=lambda c: inside(I, np.abs(c[:, :2])))
     b.sheet('lensr', R, z, 0, .014, lods=(0, 1)); b.sheet('brake', I, z, .034, .014, sx=1.4); b.wall('gloss', I, z, .001, .035, DK, step=.012)
     for D in ([(.795, .962), (.770, .915), (.755, .905), (.61, .905)], [(.590, .958), (.565, .915), (.550, .905), (.362, .905)]): D = round_(D, [0, .02, .02, 0])[::1]; b.tube('brake', D, z, .018, .010, .011, n=6); b.tube('gloss', D, z, .034, .0125, .016, flat=1, col=DK); b.trace('pt', D, .0095, closed=0, eps=.002)
@@ -81,8 +98,9 @@ def camls(b):
     b.light('ol', .718, .705, .032); b.trace('pd', [(.842, .737), (.818, .680), (.795, .657), (.72, .640), (.655, .636), (.60, .652), (.535, .655)], .0095, closed=0)
 def capri(b):
     b.rear = 1; x0, x1, y0, y1 = .307, .729, .505, .645; R = rr(x0, x1, y0, y1, .006); z = Flat(-2.117); b.rm('brake|signal|texe|tex|gloss|trim', (.29, .74, .49, .66, -2.14, -2.09)); h = (y1 - y0) / 3
-    b.sheet('brake', R, z, lambda X: -.0045 * np.abs(np.sin((X[:, 1] - y0) / h * np.pi)) ** .6 + .004, .012, sx=2.4, sy=.45); b.wall('gloss', R, z, -.004, .03, (.02, .02, .022), out=1); b.sheet('lens', R, z, -.007, .03, lods=(0,)); b.wall('lens', R, z, -.007, .004, out=1, lods=(0,)); b.opt['warm'] = 1
-    for q in range(3): y = y0 + h * (q + .5); b.light('ba', .660, y, .066, h * .44, .006); b.light('bt', .497, y, .092, h * .44, .006); b.light('br', .356, y, .044, h * .44, .006) if q else b.light('bt', .356, y, .044, h * .44, .006)
+    for e, xa, xb in (('brake', x0, .5935), ('signal', .5945, x1)): b.sheet(e, rr(xa, xb, y0, y1, .003), z, lambda X: -.0045 * np.abs(np.sin((X[:, 1] - y0) / h * np.pi)) ** .6 + .004, .012, sx=2.4, sy=.45) # поворотник отдельной деталью: на торможении не краснеет
+    b.wall('gloss', R, z, -.004, .03, (.02, .02, .022), out=1); b.sheet('lens', R, z, -.007, .03, lods=(0,)); b.wall('lens', R, z, -.007, .004, out=1, lods=(0,)); b.opt['warm'] = 1
+    for q in range(3): y = y0 + h * (q + .5); b.light('bt', .497, y, .092, h * .44, .006); b.light('br', .356, y, .044, h * .44, .006) if q else b.light('bt', .356, y, .044, h * .44, .006)
     b.rear = 0; b.clear(.684, .389, .0775, 2.18, 2.30, mats='(head|lens)'); b.eye(.684, .389, .0765, 2.262, ball=.018, depth=.05, bowl='head', flut=.015, bulge=.8, dome=.016, fire='l', glow=.34, rim=.004)
 def gt3(b):
     b.rear = 1; bx = (.42, .92, .70, .84); R = b.outline('_lensr', bx); z = Surf(b, '_lensr', bx, 5); I = inset(R, .003); b.rm('brake|lensr|lens', (.42, .92, .70, .84, -2.4, -1.7)); b.rm('trim|chrome', (.42, .92, .70, .84, -2.4, -1.7), near=lambda c: inside(I, np.abs(c[:, :2])))
@@ -104,7 +122,7 @@ def p930(b):
     b.light('bt', .531, .5555, .037, .033, .006); b.light('br', .597, .5555, .018, .033, .005); b.light('bs', .430, .5555, .036, .033, .006, .75)
     b.rear = 0; b.rm('b_tex', (0, 1, .48, .51, 1.8, 2.4)); b.rm('head', (.5, .9, .55, .78, 1.8, 2.0)); b.eye(.668, .660, .088, 1.905, ball=.018, depth=.05, bowl='head', flut=.015, bulge=.8, glass=0, fire='l', glow=.34)
 def rwb(b):
-    b.fit_rim('0')
+    b.fit_rim('0'); b.rm('_trim', (.75, .82, .79, .86, .27, .40), by='piece', side=-1); b.mirror_copy('m', 'n', ('_trim', (.75, .82, .79, .86, .3, .55))) # вместе с уплотнителем ножки
     b.tuck('t_(gloss|trim)', (0, .72, .74, .95, -2.4, -1.75), rear=1)
     b.rear = 1; b.opt['warm'] = 1; bx = (0, .775, .545, .650); R = b.outline('_(lens|lensr)', (.485, .775, .545, .650)); z = Surf(b, '_(lens|lensr)', bx, 6, even=1, tol=.006); b.rm('lensr|brake|lens|chrome', (0, .775, .545, .652, -2.2, -1.80))
     y0, y1 = .554, .6435; xm = float(R[:, 0].max()) - .002; A = np.array([p for p in resample(R, .004) if p[0] > .628]); A = A[np.argsort(np.arctan2(A[:, 1] - .6, A[:, 0] - .63))]; A = np.clip(A, [0, y0], [9, y1]); A = np.concatenate([[(.627, y0)], A, [(.627, y1)]])
@@ -125,7 +143,13 @@ def delor(b):
         b.light('bl', cx, cy, .074, .042, .012, .30); b.light('ol', cx, cy, .019, .9)
     b.light('bc', .513, .5675, .061, .024, .003, 1.6)
 def afsona(b):
-    b.barrel('0', .311); b.barrel('1', .311); b.rm('head', (0, .12, .2, .6, 1.5, 2.8), to='chrome')
+    
+    for w in '01':
+        for l in '01': # бочка обода была смята и рвалась белыми клочками: точёная заново, спицы прежние
+            n = f'L{l}_Zsp{w}_rim'; q = b.P.get(n)
+            if q is not None: pc = cario.pieces(q); r = np.hypot(tris(q)[..., 1], tris(q)[..., 2]).min(1); bad = np.array([r[pc == u].min() > .27 for u in range(pc.max() + 1)]); cario.move(b.P, n, bad[pc], None)
+        b.lathe(w, 'rim', [(.128, .3035), (.137, .3075), (.139, .3172)]); b.lathe(w, 'gloss', [(-.135, .3150), (.100, .3010), (.128, .3035)], (.02, .02, .022))
+    b.rm('head', (0, .12, .2, .6, 1.5, 2.8), to='chrome')
     b.wheel('gt3', r=1.09, dx=-.07)
     b.rear = 0; O = [(.655, .5665), (.70, .5595), (.80, .582), (.875, .602), (.894, .609), (.9035, .652), (.898, .655), (.85, .640), (.75, .606), (.70, .590), (.67, .582)]; zf = Surf(b, '_(lens|head)', (.64, .91, .555, .66), 3, rear=0); q = round_(O, .004, 3)
     b.sheet('gloss', q, zf, lambda X: np.full(len(X), .034), .014, col=(.012, .012, .014), lods=(0, 1, 2)); b.wall('gloss', q, zf, .003, .036, (.02, .02, .022), lods=(0, 1, 2)) # корпус фары: раньше сквозь стекло было видно колесо
