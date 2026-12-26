@@ -108,6 +108,9 @@ def r32(P, info, log):
         rings(P, A, a, [('chrome', [(.0762, -.006), (.0760, .005), (.0730, .0085), (.0685, .0035), (.0640, -.003), (.0628, -.012)], CH), ('brake', lambda l: [(.0640, -.010), (.0590, -.011)] + tor(.0460, .0105, -.012, l=l) + [(.0330, -.012), (.0215, -.011)] + dome(.0200, -.009, .32, l)), ('lensr', lambda l: dome(.0636, -.003, .13, l))])
     log.append(f'фонари заново; между ними поворотник вместо хрома: {take(P, "_chrome", (.53, .58, .7, .82, -2.32, -2.27), "signal")}; отражатели у номера стали секциями заднего хода: {take(P, "u?_(trim|chrome)", (.17, .37, .43, .58, -2.40, -2.29), "chrome", "mid", col=(.62, .62, .64), test=lambda q, c, p: rear(q))}')
     log.append(f'поворотник между фонарями янтарный: {take(P, "_signal", (.5, .62, .7, .82, -2.35, -2.2), "gloss", col=AMB)}')
+    # суппортов не было: с 240Z по месту диска. Сам диск ставит brake.py (python tools/blender/brake.py r32 s14)
+    Q = cario.load(f'{fix3.B}/z240.glb')[0]
+    for k in [k for k in Q if re.match(r'L\d_Zcl\d_', k)]: w = dict(Q[k]); w['P'] = (w['P'] * np.array([1, .97, .97], 'f4') + np.array([.078, 0, 0], 'f4')).astype('f4'); po.put(P, k, w)
 @fix
 def kenmeri(P, info, log):
     log.append(f'ниша номера числилась в переднем бампере (отрывалась бы с ним): {take(P, "b_paint1", (0, .3, .3, .55, -2.4, -2.1), "paint1", "mid", pan="u")}')
@@ -162,6 +165,9 @@ def s14(P, info, log):
     take(P, '_head', (.5, .65, .57, .70, 2.1, 2.2)); log.append(f'лампы наугад убраны: {undome(P)}, отражатели: {refl(P, .27, .80, .575, .70, 1.95, 2.3, r"_trim")}')
     proj(P, .569, .634, .036, 2.150); bulb(P, .418, .621, .016); far2(P, [((.418, .621, 2.215), (.1, .3, .95), .048)], 'head', 0)
     log.append(f'секция заднего хода вместо белой наклейки: {take(P, "[a-z]*_trim", (.16, .28, .76, .845, -2.15, -2.10), "brake", "mid", test=lambda q, c, p: q["col"][q["I"]].mean((1, 2)) > .2)}')
+    # колёсные гайки лежали вместе с диском тормоза: переезжают к спицам. Диски потом ставит brake.py (python tools/blender/brake.py r32 s14)
+    for k in [k for k in P if re.match(r'L\d_Zdc\d_disc', k)]:
+        q = P[k]; c, lo, hi = bb(q); m = (lo + hi) / 2; r = np.hypot(m[:, 1], m[:, 2]); g = (hi[:, 0] > lo[:, 0].min() + .06) & (r < .10) & (r > .03) & ((hi - lo).max(1) < .05) & (lo[:, 0] > .07); cut(P, k, g[c], 'metal', (.42, .42, .44), 'sp' + k[6])
 @fix
 def s15(P, info, log):
     log.append(f'стёклышки, висевшие за крышкой без антикрыла, убраны: {take(P, "_glass", (.88, .93, 1.0, 1.12, -2.46, -2.18))}')
