@@ -1060,8 +1060,16 @@ export class Hud {
       }
     N.sort((a, b) => a[0] - b[0]);
     const u = this.u,
-      put = this.tp || (this.tp = []);
+      put = this.tp || (this.tp = []),
+      // половина ширины надписи: имена разной длины расходятся по высоте, только если правда налезают
+      half = (c, z) => Math.max(3, (c.nm || c.name || '').length * (c.isNet ? 0.52 : 0.43)) * u * z;
     let m = 0;
+    if (this.L.a > 0 && this.L.c) {
+      put[0] = this.L.x;
+      put[1] = this.L.y - this.L.sy - 1.5 * u;
+      put[2] = half(this.L.c, 1.1);
+      m = 1;
+    }
     for (let i = 0; i < 5; i++) {
       const q = N[i],
         T = this.tg[i];
@@ -1080,9 +1088,12 @@ export class Hud {
         Y = this.py,
         z = Math.round(cl(15 / this.pw, c.isNet ? 0.84 : 0.5, 1) * 25) / 25;
       let y = Y;
-      for (let j = 0; j < m; j++) if (Math.abs(put[j * 2] - X) < 6 * u && Math.abs(put[j * 2 + 1] - y) < 2.1 * u) y = put[j * 2 + 1] - 2.2 * u;
-      put[m * 2] = X;
-      put[m * 2 + 1] = y;
+      const hw = half(c, z),
+        hh = (c.isNet ? 3.1 : 2.5) * u;
+      for (let n = 0; n < 2; n++) for (let j = 0; j < m; j++) if (Math.abs(put[j * 3] - X) < hw + put[j * 3 + 2] && Math.abs(put[j * 3 + 1] - y) < hh) y = put[j * 3 + 1] - hh - 0.1 * u;
+      put[m * 3] = X;
+      put[m * 3 + 1] = y;
+      put[m * 3 + 2] = hw;
       m++;
       const dy = y - Y;
       // на другого соперника метка садится сразу, у того же отходит плавно
