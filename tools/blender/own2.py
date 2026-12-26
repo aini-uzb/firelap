@@ -495,6 +495,26 @@ WHEEL = dict(m4=lambda P: [vent(P)] + [cap(P, a, cario.load(f'{HERE}/out/base2/b
     etron=lambda P: [brake(P, a) for a in (0, 1)], a45=lambda P: [brake(P, 0, cal=14), brake(P, 1, cal=166, deg=30)], r8=lambda P: [lip(P, a, INFO['rr'][a]) for a in (0, 1)],
     sl65=lambda P: [nuts(P), brake(P, 0, R=.215, x=-.02, cal=180), brake(P, 1, R=.215, x=-.02, cal=0, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)], ghost=lambda P: [hub_rr(P, 0), hub_rr(P, 1), brake(P, 0, holes=0, cal=180), brake(P, 1, holes=0, cal=180, deg=28)] + [lip(P, a, INFO['rr'][a]) for a in (0, 1)])
 
+LOOSE = dict(m4=[('Z_trim', (.81, 1.16, -2.31), (.84, 1.23, -2.16), 'Zw_trim')], delta=[('Z_inner', (.49, 1.24, -1.39), (.58, 1.38, -1.28), 'Zw_trim')], sl65=[('Zt_trim', (0, .78, -2.37), (.74, .90, -2.07), 'big')])
+
+
+def loose(P, L):
+    """куски заводского крыла, забытые на кузове: уходят вместе с крылом, когда ставят другой спойлер"""
+    n = 0
+    for name, lo, hi, new in L:
+        for k in [k for k in P if re.match(r'L\d_' + name + '$', k)]:
+            t = tris(P[k]); X = np.stack([abs(t[:, :, 0]), t[:, :, 1], t[:, :, 2]], 2); m = (X >= np.array(lo)).all((1, 2)) & (X <= np.array(hi)).all((1, 2))
+            if new == 'big': l = np.asarray(pieces(P[k])[1] if isinstance(pieces(P[k]), tuple) else pieces(P[k])); m &= np.isin(l, [i for i in np.unique(l) if np.ptp(t[l == i][:, :, 0]) > 1.2])
+            if not m.any(): continue
+            n += int(m.sum()); b = sub(P[k], m); q = sub(P[k], ~m); P.pop(k)
+            if q is not None: P[k] = q
+            if new == 'big': continue
+            j = k[:3] + new
+            if j in P and ('col' in P[j]) != ('col' in b): b = dict(b); b.pop('col') if 'col' in b else b.update(col=np.tile(P[j]['col'][:1], (len(b['P']), 1)))
+            P[j] = cario.join(P[j], b) if j in P else b
+    return 'остатки крыла: %d граней' % n
+
+
 WALL = ('b1m', 'm6', 'm8', 'etron', 'sl65', 'ghost', 'delta')
 
 
@@ -502,7 +522,7 @@ def main(ids):
     for i in ids:
         src = f'{HERE}/out/base2/{i}.glb'; dst = cario.path(i); os.makedirs(os.path.dirname(src), exist_ok=True)
         if not os.path.exists(src): shutil.copyfile(dst, src)
-        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
+        P, info, im = cario.load(src); n0 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}; INFO.clear(); INFO.update(info); r = CAR[i](P); r = r if isinstance(r, list) else [r]; r += WHEEL[i](P) if i in WHEEL else []; r += [glass(P, MIR[i])] if i in MIR else []; r += ['невидимых граней бампера убрано %d' % prune(P, '_Zb_(inner|trim)$')] if i in LEAN else []; r.append('кромка арок +%d' % (arch2.rim(P, INFO, **(dict(inn=.0, deep=.03) if i == 'e30' else {})) if i != 'r8' else arch2.rim(P, INFO, only=(0, 1)) + arch2.rim(P, INFO, only=(2, 3), near=-.03, inn=.045))); r += [loose(P, LOOSE[i])] if i in LOOSE else []; r += ['стенки арок +%d' % arch2.wall(P, INFO)] if i in WALL else []; r += ['накладки арок +%d' % wing(P, INFO)] if i == 'r8' else []; r.append('дыр %d/%d' % tuple(sew(P, (0, 1.2, .35, 1.6, -2.8, 2.8), lod=l, per=.10) for l in ('L0', 'L1'))); info = dict(INFO)
         if os.path.exists(dst): os.remove(dst)
         cario.save(i, P, info, im); n1 = {l: sum(len(q['I']) for k, q in P.items() if k.startswith(l) and '_Zk' not in k) for l in ('L0', 'L1', 'L2')}
         write(); print(i, ' '.join(f'{l} {n0[l]}->{n1[l]}' for l in n0), f'{os.path.getsize(src) >> 10}->{os.path.getsize(dst) >> 10} КБ;', '; '.join(str(x) for x in r if x), flush=True)
