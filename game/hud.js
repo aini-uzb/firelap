@@ -589,7 +589,7 @@ export class Hud {
       this.arrange(a);
     }
     const X0 = this.cx + this.kick.x * u,
-      Y0 = this.cy + Math.min(this.kick.y, 0.5) * this.uc,
+      Y0 = this.cy + Math.min(this.kick.y, 0.2) * this.uc,
       A = this.al,
       emp = P.emp > 0 && !calm ? 0.45 + 0.55 * +(Math.sin(this.fr * 1.7) * Math.sin(this.fr * 0.61) > -0.2) : 1,
       tilt = 0.3;
