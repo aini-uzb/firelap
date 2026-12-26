@@ -3,7 +3,7 @@ python tools/blender/bulb.py код [код…]      (правит game/assets/c
 {"disc": 1,                      убрать плоские диски-заглушки (материал head, 60 граней)
  "cut": [["head", x0,x1,y0,y1,z0,z1], …],     убрать куски материала, целиком лежащие в коробке (правая сторона, левая так же)
  "put": [["proj", x, y, z, r, наклон вверх°, поворот наружу°], …]}   x y z середина передней кромки (z null: сама сядет на то, что видно за колпаком), r внешний радиус, метры
-виды: proj линзовый модуль (рамка, кольцо, выпуклая линза); refl отражатель чашей с лампой; ring светящееся кольцо; glass круглое стекло поверх; tail круглый фонарь (красная чаша и лампа); far то же, но только у соперника и вдали"""
+виды: proj линзовый модуль (рамка, кольцо, выпуклая линза); refl отражатель чашей с лампой; ring светящееся кольцо; glass круглое стекло поверх; tail круглый фонарь (красная чаша и лампа); far то же, но только у соперника и вдали; cup тёмное дно в середине кольца"""
 import json, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cario
 from cario import sub, pieces
@@ -18,6 +18,7 @@ K = {
     'ring': [('head', None, 1, [(1.0, -.02), (.985, .05), (.94, .07), (.895, .05), (.88, -.02)])],
     'glass': [('lens', None, 1, [(1.0, 0), (.80, .09), (.52, .16), (.26, .19), (0, .20)])],
     'far': [('brake', None, 1, [(1.0, 0), (.70, .05), (.35, .075), (0, .08)])], # круглый фонарь соперника и дальней ступени: рисунок ложится сюда
+    'cup': [('gloss', (.012, .012, .014), 1, [(1.0, 0), (.7, -.12), (.35, -.18), (0, -.2)])], # тёмное дно в середине кольца фонаря
     'tail': [('gloss', (.012, .012, .014), 0, [(1.03, -.3), (1.03, .02), (.97, .05), (.94, 0)]), ('brake', None, 1, [(.95, 0), (.80, -.10), (.55, -.17), (.28, -.20), (0, -.21)])],
 }
 SEG = {'L0': 30, 'L1': 12, 'L2': 8}
@@ -93,12 +94,12 @@ def bulb(P, info, d):
             if d.get('disc') and mt == 'head' and n <= 60 and abs((hi - lo)[0] - (hi - lo)[1]) < .006 and (hi - lo)[2] < .03 and (hi - lo)[0] > .05 and lo[2] > .8: return True
             return any(c[0] == mt and (lo >= np.array(c[1::2]) - 1e-4).all() and (hi <= np.array(c[2::2]) + 1e-4).all() for c in d.get('cut', []))
         a = wipe(P, l, 0, was) if old else 0; b = wipe(P, l, 0, drop); n = 0
-        if put is None: put = [[k, x, y, z if z is not None else seat(P, x, y, r, k + ('-' if k in ('tail', 'far') else ''))[0], r, *g] for k, x, y, z, r, *g in d.get('put', [])]
+        if put is None: put = [[k, x, y, z if z is not None else seat(P, x, y, r, k + ('-' if k in ('tail', 'far', 'cup') else ''))[0], r, *g] for k, x, y, z, r, *g in d.get('put', [])]
         for kind, x, y, z, r, *ang in put:
             up, ou = (ang + [0, 0])[:2]
             for mt, col, sm, pr in parts(kind, l):
                 V, N, T = lathe(pr, SEG[l], sm); V = turn(V * r, up, ou); N = turn(N, up, ou)
-                if kind in ('tail', 'far') or z < 0: V = V * [1, 1, -1]; N = N * [1, 1, -1]; T = T[:, ::-1]
+                if kind in ('tail', 'far', 'cup') or z < 0: V = V * [1, 1, -1]; N = N * [1, 1, -1]; T = T[:, ::-1]
                 V = V + [x, y, z]; m = np.array([-1, 1, 1])
                 add(P, f'{l}_Z_{mt}', V, N, T, col); n += 2 * add(P, f'{l}_Z_{mt}', V * m, N * m, T[:, ::-1], col)
         log.append(f'{l}: прежних -{a}, заглушек -{b}, новых +{n}')

@@ -68,8 +68,8 @@
     if (L.includes('warn')) {
       const c = g.riv[0]; g.P.place(1500, 1); g.P.dmg = 0.3; g.P.nos = 1; g.P.arm = [0, 14, 13]; g.P.vx = Math.sin(g.P.yaw) * 60; g.P.vz = Math.cos(g.P.yaw) * 60; c.place(1440, 1); c.v = 60; c.wr = null; c.arm = [1]; c.fcd = 0; g.P.ghost = 0; g.P.sh = 0;
       g.AR.fire(c, 0); for (let i = 0; i < 90 && !g.HU.wt?.length; i++) g.advance(1 / 60);
-      const M = $('msg'), was = M.innerHTML; M.innerHTML = 'Сначала пройди обучение<small> соперник получил твою комету</small>'; M.style.opacity = 1; $('toast').innerHTML = '<b>Последний герой</b><span>Задание выполнено. Открыта краска: Матовый чёрный</span>'; $('toast').classList.add('on');
-      await w(120); await cap('warn'); cut('ракета'); M.innerHTML = was; $('toast').classList.remove('on'); run(4);
+      g.HU.clear(); g.HU.note('соперник получил твою комету', 'g'); g.HU.say('Последний герой', 'Задание выполнено. Открыта краска: Матовый чёрный', 4); for (let i = 0; i < 24; i++) g.advance(1 / 60);
+      await w(120); await cap('warn'); cut('ракета'); g.HU.clear(); run(4);
     }
     if (L.includes('dead')) { g.P.ghost = 0; g.P.wr = null; g.crashMe(0, 0, 0, 'Константин', 6); await w(650); await cap('dead'); cut('гибель'); run(5); }
     if (L.includes('kill')) {

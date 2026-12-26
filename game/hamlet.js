@@ -80,11 +80,23 @@ function plan(c) {
       }
       return [lo, hi];
     },
+    // стены двух домов входят друг в друга: длинные дома на повороте кругами не проверить
+    into = (p, a, b, q) => {
+      const s = Math.sin(q.ry - p.ry),
+        c = Math.cos(q.ry - p.ry),
+        out = (r, w, l, W, L) => {
+          const x = q.x - p.x,
+            z = q.z - p.z;
+          return Math.abs(x * Math.cos(r) - z * Math.sin(r)) > w + W * Math.abs(c) + L * Math.abs(s) || Math.abs(x * Math.sin(r) + z * Math.cos(r)) > l + W * Math.abs(s) + L * Math.abs(c);
+        };
+      return !out(p.ry, a, b, q.a, q.b) && !out(q.ry, q.a, q.b, a, b);
+    },
     // поставить: a, b половины по осям дома, m сколько перепада терпим
     put = (t, p, a, b, o = {}) => {
       const r = Math.hypot(a, b);
       if (!o.free && dAt(p.x, p.z) < Math.abs(p.d) - b - 2) return null; // там уже другая ветка дороги
       if (S.some(q => Math.hypot(q.x - p.x, q.z - p.z) < Math.max(r, q.r) + Math.min(r, q.r) * 0.62 + (o.gap ?? 1))) return null;
+      if (trk.land.own && S.some(q => q.t != '-' && into(p, a, b, q))) return null;
       const [lo, hi] = foot(p.x, p.z, p.ry, a, b);
       if (hi - lo > (o.m ?? 3.2) || lo < SEA + 0.8) return null;
       const e = { t, x: p.x, z: p.z, y: hi + 0.12, ry: p.ry, a, b, r, deep: hi - lo + 1.6, o };

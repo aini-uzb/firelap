@@ -11,6 +11,7 @@ const H = 1 / 30, // шаг предсказания, с
   NEAR = 1, // то, что лежит на дороге, тревожит только в последнюю секунду
   LIM = 4, // не больше стольких полётов за кадр, остальные в следующем
   cl = (x, a, b) => (x < a ? a : x > b ? b : x);
+const wrap = a => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 export const LOOK = N * H;
 
 export class Warn {
@@ -181,7 +182,7 @@ export class Warn {
     return o.pa ?? 12;
   }
   // полёт снаряда вперёд: через сколько секунд ударит в тебя, или 0
-  shot(p, cars) {
+  shot(p, cars, n = N, i0 = 0) {
     const A = this.A,
       me = this.ghost(this.P),
       own = p.c && this.ghost(p.c),
@@ -195,7 +196,7 @@ export class Warn {
       nets = this.nets(p);
     this.cr = null;
     this.ph = p.hp;
-    for (let i = 1; i <= N; i++) {
+    for (let i = 1 + i0; i <= n; i++) {
       for (const o of L) this.put(o, i);
       if (T_) this.put(T_, i);
       if (nets) (q.o[0] = q.x), (q.o[1] = q.y), (q.o[2] = q.z);
@@ -204,6 +205,23 @@ export class Warn {
       if (r) return r === me.c ? i * H : 0;
     }
     return 0;
+  }
+  // ствол горит, снаряд вылетит через q.t секунд: примеряем этот выстрел
+  soon(q, cars) {
+    const i = Math.max(0, Math.round(q.t / H)),
+      o = this.ghost(q.c),
+      m = q.tg && this.ghost(q.tg);
+    this.put(o, i);
+    if (m) this.put(m, i);
+    const p = this.A.shell(o.c, q.k, m?.c, q.back, 0, q.ct?.er || 0);
+    if (q.o) {
+      Object.assign(p, q.o);
+      p.h += q.o.dh;
+      p.y += 0.4;
+    }
+    p.c = q.c;
+    p.tg = q.tg;
+    return this.shot(p, cars, N, i);
   }
   // чужие для снаряда p целые сетки, до которых он может долететь
   nets(p) {
@@ -269,7 +287,7 @@ export class Warn {
       fr = (c.x - this.P.x) * Math.sin(this.P.yaw) + (c.z - this.P.z) * Math.cos(this.P.yaw) > 0,
       n = Math.min(fr ? 24 : 54, Math.floor(c.com / H));
     if (this.apart(c, this.P, 2)) return 0;
-    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return i * H;
+    for (let i = 1; i <= n; i++) if ((a[i].x - b[i].x) ** 2 + (a[i].z - b[i].z) ** 2 < 33) return Math.max(i * H, (c.comW || 0) - this.A.t);
     return 0;
   }
   wave(w) {
@@ -284,6 +302,34 @@ export class Warn {
       const r = t < 0 ? 0 : w.R * Math.min(1, 1 - Math.pow(1 - Math.min(1, t / 0.42), 2.4)),
         o = w.bk ? r : 0;
       if (Math.hypot(a[i].x - b[i].x + s * o, a[i].z - b[i].z + k * o) < r) return i * H;
+    }
+    return 0;
+  }
+  // луч ведёт цель только в узком секторе и жжёт тактами: ищем первый такт, на котором ты окажешься на линии. Сетка между вами
+  // примет столько тактов, сколько в ней нитей
+  ray(b) {
+    const A = this.A,
+      P = this.P,
+      a = this.ghost(P).L,
+      o = this.ghost(b.c).L,
+      hd = f => Math.atan2(f.tx, f.tz),
+      y0 = b.c.yaw + (b.back ? Math.PI : 0) - hd(o[0].f),
+      off = A.aim(b.c, b.back, 140, 0.26) === P ? null : wrap(b.h - y0 - hd(o[0].f)),
+      f0 = (P.x - b.x) * Math.sin(b.h) + (P.z - b.z) * Math.cos(b.h);
+    if (Math.abs(A.hk.y(P) + 0.7 - b.y - (b.sl || 0) * f0) > 2.8) return 0;
+    let net = A.net1(b, Math.max(1, f0), 0)[0]?.hp || 0;
+    for (let t = Math.max(0.02, -b.t, b.tk || 0); t < 1.5 && b.t + t < b.L; t += 0.2) {
+      const i = Math.min(N, Math.round(t / H)),
+        x = a[i].x - o[i].x,
+        z = a[i].z - o[i].z,
+        D = Math.hypot(x, z),
+        g = Math.atan2(x, z),
+        y = y0 + hd(o[i].f),
+        h = y + (off ?? cl(wrap(g + (b.er || 0) / Math.max(10, D) - y), -0.26, 0.26)),
+        f = D * Math.cos(g - h) - (b.back ? 0.3 : 2.4);
+      if (f < 0 || f > b.wl + 1 || Math.abs(D * Math.sin(g - h)) > 2.3) continue;
+      if (net-- > 0) continue;
+      return t;
     }
     return 0;
   }
@@ -312,7 +358,7 @@ export class Warn {
     }
     let left = LIM;
     // j угроза, как считать, номер способности. Ответ живёт до следующей проверки, время до удара тикает
-    const see = (j, k, x, z, f, now) => {
+    const see = (j, k, x, z, f, now, sure = 1) => {
       let w = W.get(j);
       if (!w) W.set(j, (w = { t: 0, n: 0, m: 0, on: 0, a: 9 }));
       w.see = this.at;
@@ -331,7 +377,7 @@ export class Warn {
           w.t = r;
           w.m = 0;
           w.n++;
-          if (w.n > 1 || r < 0.4) w.on = 1; // два ответа подряд: точно в тебя
+          if (w.n > sure || r < (sure > 1 ? 0.25 : 0.4)) w.on = 1; // два ответа подряд: точно в тебя
         } else {
           w.n = 0;
           w.m++;
@@ -345,30 +391,18 @@ export class Warn {
       if (p.c === P || !reach(p.x, p.z, (Math.max(p.v, p.fr ? 520 : 0) + v) * N * H)) continue;
       // не по тебе и летит прочь: не заденет
       if (p.tg !== P && (P.x - p.x) * Math.sin(p.h) + (P.z - p.z) * Math.cos(p.h) < -4 && !p.fr) continue;
-      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars));
+      see(p.qj || p, p.vk ?? p.k, p.x, p.z, () => this.shot(p, cars, p.tg === P ? N : 27), 0, p.tg === P ? 1 : 2); // летит в другого и заденет тебя по дороге: дальше секунды не угадать
     }
     // ствол уже горит, снаряд вылетит через миг
     for (const q of A.q)
-      if (q.soon && q.tg === P && !q.c.wr) {
-        const D = Math.hypot(P.x - q.c.x, P.z - q.c.z);
-        see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : Math.max(0, q.t) + Math.max(0.03, (D - 5) / 115)), 1);
-      }
+      if (q.soon && !q.c.wr) see(q, q.o?.vk ?? q.k, q.c.x, q.c.z, () => (q.c.emp > 0 || this.apart(q.c, P, 2.6) ? 0 : this.soon(q, cars)));
     for (const d of A.drg) if (d.c !== P && d.hp > 0 && !d.end && !d.did.has(P) && reach(d.x, d.z, 420)) see(d, 15, d.x, d.z, () => this.dragon(d, cars));
     for (const c of cars) if (c !== P && c.com > 0 && !c.wr && !c.out && !c.hid && !c.comD?.has(P) && reach(c.x, c.z, 200)) see(c, 12, c.x, c.z, () => this.comet(c), 1);
     this.shield(out); // сетка за спиной погасит первых: о них молчим
     // луч: пока накаляется, уже держит на прицеле. Сетка между вами примет столько тактов, сколько в ней нитей
     for (const b of A.beams)
       if (b.c !== P && !b.c.wr && b.x != null && reach(b.c.x, b.c.z, 150))
-        see(b, 13, b.c.x, b.c.z, () => {
-          const s = Math.sin(b.h),
-            k = Math.cos(b.h),
-            x = P.x - b.x,
-            z = P.z - b.z,
-            f = x * s + z * k,
-            net = A.net1(b, Math.max(1, f), 0)[0],
-            t = Math.max(0.02, -b.t, b.tk) + (net ? net.hp * 0.2 : 0);
-          return f > 0 && f < b.wl + 1 && b.t + t < b.L && Math.abs(x * k - z * s) < 2.6 && Math.abs(hk.y(P) + 0.7 - b.y - (b.sl || 0) * f) < 2.8 ? t : 0;
-        }, 1);
+        see(b, 13, b.c.x, b.c.z, () => this.ray(b), 1);
     for (const w of A.waves) if (w.c !== P && !w.did.has(P) && !w.c.wr && w.t < 0.44) see(w, 6, w.c.x, w.c.z, () => this.wave(w), 1);
     const y = P.alt || 0,
       R = 30 + v * NEAR;
@@ -388,7 +422,7 @@ export class Warn {
         }), 1);
     }
     for (const z of A.zones)
-      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - this.up(z)) < 4.5) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r, z.t < 0 ? 1.6 : NEAR), 1);
+      if (z.c !== P && !z.did.has(P) && reach(z.x, z.z, R + 60) && Math.abs(y - this.up(z)) < 4.5) see(z, 7, z.x, z.z, () => this.spot((q, t) => z.t + t > 0 && z.t + t < z.L - 0.4 && Math.hypot(q.x - z.x, q.z - z.z) < z.r - Math.min(1.5, t * 2), z.t < 0 ? 1.6 : NEAR), 1);
     for (const w of A.walls)
       if (!(w.c === P && w.own > 0) && !w.did.has(P) && w.hp > 0 && w.L >= 1e9 && reach(w.x, w.z, R) && Math.abs(y - this.up(w)) < 2.6)
         see(w, 14, w.x, w.z, () => this.spot((q, t) => w.t + t > 0.25 && Math.abs((q.x - w.x) * w.tx + (q.z - w.z) * w.tz) < 2.4 && Math.abs((q.x - w.x) * w.tz - (q.z - w.z) * w.tx) < w.w + 0.7 && !(P.com > t)), 1);
@@ -403,7 +437,7 @@ export class Warn {
         g = z.to || { x: f.x + f.tz * z.d1, z: f.z - f.tx * z.d1, s, y: groundY(f, z.d1) };
         t0 = z.t0 - z.t;
       }
-      if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2, z.on ? NEAR : 1.6), 1);
+      if (reach(g.x, g.z, R + 20) && Math.abs(y - this.up(g)) < 5) see(z, 8, z.x, z.z, () => this.spot((q, t) => t > t0 && (z.on ? z.t : -t0) + t < z.L && Math.hypot(q.x - g.x, q.z - g.z) < 4.2 - Math.min(1, t * 1.5), z.on ? NEAR : 1.6), 1);
     }
     for (const b of hk.belts?.() || []) {
       if (b.hit || P.br || (P.alt || 0) > 0.5) continue;

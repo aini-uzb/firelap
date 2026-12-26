@@ -315,7 +315,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (k < 3) tg = tg === undefined ? this.tgt(c, k, back) : tg;
     let z = null;
     // стреляет в тебя в упор: ствол сначала загорается, и только через четверть секунды вылет. Иначе предупредить не успеть
-    const soon = k < 3 && !c.me && tg?.me && Math.hypot(tg.x - c.x, tg.z - c.z) < 48 ? 0.26 : 0;
+    const me = this.hk.cars()[0],
+      soon = k < 3 && !c.me && this.inWay(c, me, tg) ? cl(0.26 - (Math.hypot(me.x - c.x, me.z - c.z) - 48) * 0.006, 0, 0.26) : 0; // полсекунды на ответ есть всегда
     const ct = this.cast(c, () => {
       if (k == 0 && !c.me) for (let i = 0; i < 3; i++) this.wait({ t: soon + i * 0.13, c, k, tg, back, soon });
       else if (soon) this.wait({ t: soon, c, k, tg, back, soon, vol: 1 });
@@ -352,6 +353,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
   }
   // вылетит чуть позже, а номер получает сразу: порядок не зависит от частоты кадров
   wait(q) {
+    if (q.soon) this.err(q.c); // точный ли выстрел, решено до вспышки у ствола: о промахе датчик не кричит
     this.q.push(this.tag(q));
   }
   key(o) {
@@ -386,7 +388,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         else this.ct.L = L;
       }
       const m = c.me || vis ? null : L.find(o => o.me),
-        soon = m && Math.hypot(m.x - c.x, m.z - c.z) < 60 ? 0.3 : 0; // в упор: сначала предупреждение, как у очереди
+        soon = m ? cl(0.3 - (Math.hypot(m.x - c.x, m.z - c.z) - 60) * 0.006, 0, 0.3) : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
         this.wait({
           t: soon + i * 0.07,
@@ -441,6 +443,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     }
     if (k == 12) {
       c.com = c.me ? 4 : 3.4;
+      c.comW = this.t + (c.me || c.isNet ? 0 : 0.35); // разгорается: тебя соперник сносит не раньше
       c.comT = null;
       if (c.me) {
         const v = Math.sin(c.yaw) * c.vx + Math.cos(c.yaw) * c.vz,
@@ -881,6 +884,16 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     return [o.x + o.tz * d, o.z - o.tx * d];
   }
   launch(c, k, tg, back, vis = 0) {
+    const p = this.shell(c, k, tg, back, vis);
+    if (this.qj) {
+      p.qj = this.qj;
+      this.qj = null;
+    }
+    this.shots.push(this.tag(p, 0));
+    return p;
+  }
+  // снаряд у ствола. er0 задан: это примерка датчика, выстрела ещё нет, промах уже известен
+  shell(c, k, tg, back, vis, er0) {
     let h = c.yaw + (back ? Math.PI : 0);
     if (c.me && tg) {
       const D_ = DM[k],
@@ -900,7 +913,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       if (d < 230) h += cl(wrap(Math.atan2(dx + ((tg.vx || 0) - c.vx) * t, dz + ((tg.vz || 0) - c.vz) * t) - h), -0.4, 0.4);
     }
     // промах виден сразу: ствол смотрит мимо
-    const er = vis ? 0 : this.err(c);
+    const er = er0 ?? (vis ? 0 : this.err(c)),
+      rnd = er0 == null ? () => this.R() : () => 0.5;
     if (er && tg) h += cl(er / Math.max(10, Math.hypot(tg.x - c.x, tg.z - c.z)), -0.5, 0.5);
     // профи и легенды пускают в тебя снаряд, который сам идёт по дороге: дальше решает SURE, щит и рывок в занос
     const ace = !c.me && !vis && lv > 1 && tg?.me;
@@ -922,21 +936,16 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         l: c.me || vis || ace || (lv > 0 && k == 2 && tg) ? (k == 2 && tg ? 30 : D.life * 1.75) : D.life * (lv > 0 ? 1.4 : 1),
         fr: ace || (k == 2 && tg && (c.me || vis || lv > 0)) ? 1 : 0,
         back,
-        win: c.me ? this.R() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : !er,
-        mz: er ? Math.sign(er) : this.R() < 0.5 ? -1 : 1,
+        win: c.me ? rnd() < (Math.hypot(tg ? tg.x - c.x : 0, tg ? tg.z - c.z : 0) < 55 ? 0.98 : 0.94) : vis ? true : !er,
+        mz: er ? Math.sign(er) : rnd() < 0.5 ? -1 : 1,
         er,
         tr: [],
-        ph: this.R() * 9,
+        ph: rnd() * 9,
         vis,
         hp: k == 1 ? HP.core : HP.shot,
         rx: new Map(),
       };
     if (c.dmK) p_.dm = c.dmK; // у полиции очереди слабее: её много
-    if (this.qj) {
-      p_.qj = this.qj;
-      this.qj = null;
-    }
-    this.shots.push(this.tag(p_, 0));
     return p_;
   }
   // цель соперника: профи видят дальше и охотнее бьют по тебе, если ты едешь впереди. back: смотрит назад
@@ -953,6 +962,19 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     if (k == 0 && Math.abs(wrap(Math.atan2(m.x - c.x, m.z - c.z) - c.yaw - (back ? Math.PI : 0))) > 0.3 + 8 / Math.max(g, 8)) return t;
     if (!t) return m;
     return g * [1, 0.55, 0.3, 0.12][lv] < Math.hypot(t.x - c.x, t.z - c.z) ? m : t;
+  }
+  // c стреляет в o и заденет m: это он сам или он на линии выстрела, перед целью или сразу за ней
+  inWay(c, m, o) {
+    if (!m?.me || m.wr || !o) return false;
+    if (o === m) return true;
+    const t = Math.min(0.6, Math.hypot(o.x - c.x, o.z - c.z) / 160), // снаряд ведёт с упреждением
+      x = o.x - c.x + ((o.vx || 0) - c.vx) * t,
+      z = o.z - c.z + ((o.vz || 0) - c.vz) * t,
+      D = Math.hypot(x, z) || 1,
+      a = m.x - c.x,
+      b = m.z - c.z,
+      f = (a * x + b * z) / D;
+    return f > 0 && f < 60 && Math.abs(a * z - b * x) / D < 6;
   }
   // ты ближе стольких метров
   nearMe(c, D) {
@@ -1332,7 +1354,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         const dx = o.x - c.x,
           dz = o.z - c.z,
           D = Math.hypot(dx, dz);
-        if (D < 5.8 && Math.abs(hk.y(o) - hk.y(c)) < 2) {
+        if (D < 5.8 && Math.abs(hk.y(o) - hk.y(c)) < 2 && !(o.me && this.t < c.comW)) {
           c.comD.add(o);
           if (o.sh > 0) {
             this.blockd(o, 12, o.x, hk.y(o) + 0.7, o.z);
@@ -1823,19 +1845,31 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     hk.hit(o, 1, d.c, { x: o.x - Math.sin(d.h) * 1.6, y: hk.y(o) + 0.7, z: o.z - Math.cos(d.h) * 1.6, h: d.h, k: 1, vk: 15, dm: 0.62 });
   }
   // машина наехала на мину или поймала её на лету
-  step4(m, c) {
+  step4(m, c, far) {
     const hk = this.hk;
-    if (m.dead || c.wr || c.out || c.hid || c.ghost > 0) return;
+    if (m.dead || (!far && (c.wr || c.out || c.hid || c.ghost > 0))) return;
     m.dead = 1;
+    if (c.me) hk.sprung?.(this.key(m));
     this.boomFx(m.x, m.y + 0.4, m.z, 4, 1.3);
     hk.mine(m);
     if (c.sh > 0) this.blockd(c, 4, m.x, m.y + 0.5, m.z);
     else hk.hit(c, 4, m.c, { x: m.x, y: m.y + 0.2, z: m.z, h: c.yaw, k: 4 });
   }
+  // весть друга: он въехал в мину или сетку с этим именем. Сами за него не решаем: у нас он виден с опозданием на долю секунды,
+  // и ловушка то пропадала бы зря, то оставалась висеть только на одном экране
+  sprung(k, c) {
+    if (!this.on || !k || !c) return;
+    const f = o => this.key(o) === k,
+      m = this.mines.find(f),
+      w = this.walls.find(f);
+    if (m) this.step4(m, c, 1);
+    else if (w) this.trap(w, c, 1);
+  }
   // машина в сетке: одна ловушка на любое число оставшихся нитей
-  trap(w, o) {
+  trap(w, o, far) {
     const hk = this.hk;
-    if (!(w.hp > 0) || w.did.has(o) || o.wr || o.out || o.hid || o.ghost > 0) return;
+    if (!(w.hp > 0) || w.did.has(o) || (!far && (o.wr || o.out || o.hid || o.ghost > 0))) return;
+    if (o.me) hk.sprung?.(this.key(w));
     w.did.add(o);
     w.hp = 0;
     w.L = w.t + 0.55; // поймала: обвисает и пропадает
@@ -1918,7 +1952,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         }
       if (w.t < NETON) continue;
       for (const o of cars) {
-        if ((o === w.c && w.own > 0) || !free(o) || o.ghost > 0 || w.did.has(o) || w.L < FOREVER || Math.abs(hk.y(o) - w.y) > 2.6) continue;
+        if ((room && o.isNet) || (o === w.c && w.own > 0) || !free(o) || o.ghost > 0 || w.did.has(o) || w.L < FOREVER || Math.abs(hk.y(o) - w.y) > 2.6) continue;
         // откуда приехала за шаг. Прыжок сквозь пространство (возврат на трассу, рывок во времени) не путь
         const q = o.was,
           far = q && Math.hypot(o.x - q[0], o.z - q[1]) > (Math.abs(o.speed || 0) + 30) * dt + 1.5,
@@ -1977,7 +2011,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       for (let i = 1; i <= n && !who; i++) {
         const [x, y, z] = i == n ? [m.x, m.y, m.z] : posAt(m, i / n);
         for (const c of cars) {
-          if (!free(c) || c.ghost > 0 || (c === m.c && m.own > 0)) continue;
+          if ((room && c.isNet) || !free(c) || c.ghost > 0 || (c === m.c && m.own > 0)) continue;
           const dx = c.x - x,
             dz = c.z - z,
             fx = Math.sin(c.yaw),
@@ -2093,6 +2127,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
     const T_ = this.T;
     return T_.gy ? T_.gy(x, z) + (T_.plat ? T_.plat(x, z) : 0) : groundY(frame(T_, s, F), d);
   }
+  // промах состоялся: снаряд прошёл рядом с машиной c и догорает
+  lost(p, c) {
+    p.tg = null;
+    p.l = Math.min(p.l, 0.55);
+    p.gs = new Set(p.gs).add(c.cid);
+  }
   boomFx(x, y, z, k, n = 1, c = null) {
     this.hk.pop?.(x, y, z, k, n, c);
   }
@@ -2144,10 +2184,13 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         p.z = f.z - f.tx * q;
         p.s = f.s;
         p.h = Math.atan2(f.tx, f.tz) + (p.back ? Math.PI : 0);
-      } else if (!p.win && d < 13 && !cov) {
+      } else if (!p.win && d < 13 && !cov && (!p.er || (tg.x - p.x) * Math.sin(p.h) + (tg.z - p.z) * Math.cos(p.h) < 3)) {
         p.fr = 0;
-        p.tg = null;
-        p.l = 0.55;
+        if (p.er) this.lost(p, tg);
+        else {
+          p.tg = null;
+          p.l = 0.55;
+        }
       }
     }
     if (p.fr && !rail && tg) {
@@ -2170,13 +2213,12 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       ax = tg.x + (tg.vx || 0) * tt;
       az = tg.z + (tg.vz || 0) * tt;
       if (p.er) {
-        // промах соперника: ведёт мимо борта и у самой цели теряет её
-        ax += (dz / d) * p.er;
-        az -= (dx / d) * p.er;
-        if (d < 15) {
-          p.tg = null;
-          p.l = Math.min(p.l, 0.55);
-        }
+        // промах соперника: ведёт мимо борта, поравнялся и потерял. В эту машину он уже не попадёт
+        const s = Math.sin(p.h),
+          k = Math.cos(p.h);
+        ax += (d < 15 ? k : dz / d) * p.er;
+        az -= (d < 15 ? s : dx / d) * p.er;
+        if (d < 15 && dx * s + dz * k < 2) this.lost(p, tg);
       }
       if (!p.ov && (d > 70 || blk || ((p.bq || p.to) && d > 40))) {
         const w = wy_ || this.way(p, 26, tg, F);

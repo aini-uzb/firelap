@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fx, LITE, LOW, RICH, RAINU, rainU, CSH, cshU } from './gfx.js';
 import { groundU, wallU } from './tex.js';
 import { PAVEG, ASPHR, ROADF, ROADN, BD2, WALKG, WALKF, WALKN, LANDG, LANDF, LANDN } from './pave.js';
-import { HALF, frame, groundY, noise, rng, clamp, lerp, sstep, rampH, lump } from './sim.js';
+import { HALF, frame, groundY, noise, rng, clamp, lerp, sstep, rampH, lump, locate } from './sim.js';
 import { HW, SW, RH, SEA, SEAX } from './grid.js';
 import { forest } from './world.js';
 import { fan } from './man.js';
@@ -14,6 +14,7 @@ import { quarters, landMask } from './quarter.js';
 import { fences, vary, LUMP } from './fence.js';
 import { planter, board, bitMat } from './bits.js';
 import { RM } from './facade.js';
+import { shopLight, SHOPG } from './shoplight.js';
 import { SK } from './street_map.js';
 import { SU, ASPH, PUDL, SEAG, BUMP, TRAIL, fenceMat, FCOL, hedgeMat, leafMat, tuftMat, tuftGeo } from './surf.js';
 const CX = -550,
@@ -188,6 +189,12 @@ export async function buildCity(trk, A, Q) {
     boards = [],
     HS = houses({
       A, Q, S, add, cells, hAt, lump, red: roofs.red, boards,
+      uDl: uL.uDl,
+      // метр дороги и отступ от её середины; в тоннеле и под домом уличных фонарей нет
+      onRoad: (x, z) => {
+        const l = locate(trk, x, z, G.loc(x, z).i * trk.ds);
+        return Math.abs(l.d) > 90 || trk.inTun?.(l.s) || G.inGal(l.s, 4) ? null : { ...l, tx: trk.tx[l.i], tz: trk.tz[l.i] };
+      },
       // не заходит ли точка туда, где ездят: на повороте прямая стена ближе к дороге, чем её середина
       off: (x, z) => {
         const e = G.loc(x, z);
@@ -220,6 +227,7 @@ export async function buildCity(trk, A, Q) {
       const e = [RQ() * 3, 24 + RQ() * 22, 24 + RQ() * 22, 16 + RQ() * 34 + (RQ() < 0.14 ? 64 * RQ() : 0), (RQ() * 4) | 0];
       if (!RICH) building(x, z, ...e, { far: 1, base: 3 }); // в полном режиме за трассой настоящие кварталы: quarter.js
     }
+  const uSh = RICH ? { tSh: { value: shopLight(trk, HS.glow, (x, z) => G.loc(x, z).i) }, uShL: { value: trk.L } } : {};
   await pause();
   // ---------- дорога: лента вдоль маршрута, разметка считается по длине и ширине
   const rb = (rows, cols, f, flip) => {
@@ -271,7 +279,7 @@ export async function buildCity(trk, A, Q) {
   const mRoad = fx(
     new T.MeshStandardMaterial({ roughness: 0.9, metalness: 0, normalMap: LOW || RICH ? null : A.asphaltN, normalScale: new T.Vector2(0.8, 0.8) }),
     {
-      u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt } }), tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS },
+      u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt } }), tN: U.noiseT, tR: { value: A.roadD }, ...uL, ...uRa, ...uCS, ...uSh },
       key: RICH ? 'croadR' : 'croad11',
       v: [
         ['#include <common>', '#include <common>\nattribute vec3 aK;attribute vec2 aL;varying vec3 vW,vR;varying vec2 vL;'],
@@ -282,7 +290,7 @@ export async function buildCity(trk, A, Q) {
         (RICH ? 'uniform sampler2D tN;' : 'uniform sampler2D tA,tN;') + 'varying vec3 vW,vR;varying vec2 vL;float rRg=.9,rRf=0.,rPu=0.,rFi=0.;vec2 rQ=vec2(0.);vec3 rE=vec3(0.);float ln(float x,float c,float w){return 1.-smoothstep(w,w+max(fwidth(x)*1.1,.012),abs(x-c));}' +
         HASH +
         RAINU +
-        (RICH ? BUMP + PAVEG + BD2 + ASPHR : ASPH) +
+        (RICH ? BUMP + PAVEG + BD2 + SHOPG + ASPHR : ASPH) +
         NEO +
         LAMP +
         (LOW ? '' : CSH) +
@@ -326,7 +334,7 @@ export async function buildCity(trk, A, Q) {
     },
   );
   const mWalk = fx(new T.MeshStandardMaterial({ roughness: 0.85 }), {
-    u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tG: { value: A.grass } }), tN: U.noiseT, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS },
+    u: { ...(RICH ? groundU({}) : { tA: { value: A.asphalt }, tG: { value: A.grass } }), tN: U.noiseT, uTr: SU.uTr, uTo: SU.uTo, uBr: SU.uBr, uBt: SU.uBt, uBc: SU.uBc, uTm: U.time, ...uL, ...uRa, ...uCS, ...uSh },
     key: RICH ? 'cwalkR' : 'cwalk10',
     v: [
       ['#include <common>', '#include <common>\nattribute vec3 aK;varying vec3 vR,vW;'],
@@ -344,7 +352,7 @@ export async function buildCity(trk, A, Q) {
       (LOW ? '' : CSH) +
       'uniform vec4 uRdT;' +
       LAMPS +
-      (RICH ? WALKG : 'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}'),
+      (RICH ? WALKG + SHOPG : 'vec3 lawn(vec2 P,vec3 n,vec3 n2){vec3 g1=texture2D(tG,P*.43).rgb,g2=texture2D(tG,P*.053).rgb;vec3 c=mix(g1,g2,.40)*(.62+.42*n2.g);float y=dot(c,vec3(.4,.5,.1));c=mix(vec3(y),c,.52)*vec3(1.04,.90,.66)*.80;c=mix(c,c*vec3(1.20,1.03,.80),smoothstep(.48,.72,n.g*.6+n2.b*.5));return c;}'),
     f: [
       [
         '#include <color_fragment>',
@@ -556,10 +564,10 @@ export async function buildCity(trk, A, Q) {
         'float shore(vec2 p){float z=p.y,a=-1548.+18.*sin(z/210.)-90.*smoothstep(-900.,-1050.,z)-p.x,b=mix(62.,175.,smoothstep(-1050.,-1380.,p.x))-abs(z+620.-26.*sin(p.x/190.));return max(a,b)-2.;}',
       f: [
         ['#include <color_fragment>', '{float ds=length(vViewPosition);diffuseColor.rgb=seaC(vP.xz,shore(vP.xz),uTime,uRn.y,vec3(.004,.030,.044),vec3(.030,.105,.110),ds);}'],
-        ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.09,.20,uRn.y),.9,wFo);'],
+        ['#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.09,.20,uRn.y)+.17*smoothstep(50.,600.,length(vViewPosition)),.9,wFo);'],
         [
           '#include <normal_fragment_maps>',
-          '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz,uTime,ds,1.+.8*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.25;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
+          '{float ds=length(vViewPosition);vec3 a=seaN(vP.xz,uTime,ds,.44+.6*uRn.y);if(uRn.y>0.&&ds<50.){vec2 q_=rip(vP.xz,ds*.004);a+=vec3(q_.x,0.,q_.y)*.25;}normal=normalize(normal+(viewMatrix*vec4(a,0.)).xyz);}',
         ],
         ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=mix(-1.,1.,wFo);'],
       ],
@@ -1079,11 +1087,32 @@ export async function buildCity(trk, A, Q) {
       S.userData.halo = ho;
     }
     const at_ = new Map(lampP.map((m, i) => [m, i])),
-      dl = uL.uDl.value;
-    let dn = 0;
-    const dim = (k, off) => {
-      if (off) dl[dn++ % 6] = k;
-      else for (let i = 0; i < 6; i++) if (dl[i] === k) dl[i] = 1e6;
+      dl = uL.uDl.value,
+      dead = new Set(), // сбитые фонари: сколько угодно, а шейдер дороги знает шесть ближайших к камере
+      dim = (k, off) => {
+        if (off) dead.add(k);
+        else dead.delete(k);
+        lampT = 0;
+      },
+      byK = new Map(lampP.map(m => [m.k, V(5.6, 9.7, 0).applyMatrix4(m)]));
+    let lampT = 0;
+    // восемь ближайших горящих фонарей для света в воздухе (Post.air) и шесть ближайших погасших для пятен на дороге
+    S.userData.lamps = cam => {
+      const k0 = U.rdP.value.w / 40,
+        A = U.lA.value;
+      if (--lampT <= 0) {
+        lampT = 12;
+        const L = [...dead].sort((a, b) => Math.abs(a - k0) - Math.abs(b - k0));
+        for (let i = 0; i < 6; i++) dl[i] = L[i] ?? 1e6;
+      }
+      U.lK = 1;
+      const q0 = Math.round(k0);
+      for (let i = 0; i < 8; i++) {
+        const q = q0 + (i & 1 ? (i + 1) >> 1 : -(i >> 1)), // 0, 1, -1, 2, -2, 3, -3, 4
+          p = dead.has(q) ? null : byK.get(q);
+        if (p) A[i].set(p.x - cam.x, p.y - cam.y, p.z - cam.z, 1);
+        else A[i].w = 0;
+      }
     };
     for (const p of posts) {
       const i = at_.get(p.m);
@@ -2952,6 +2981,7 @@ export async function buildCity(trk, A, Q) {
     easy = 0; // не хватает скорости: без пучков травы и веток изгороди
   const update = (cam, dx, dz) => {
     upd(cam, dx, dz);
+    S.userData.lamps?.(cam);
     if (tk++ % 10 == 0) for (const [o, x, z, f, soft] of cells) o.visible = !(soft && easy) && Math.hypot(x - cam.x, z - cam.z) < f * farK + 90;
     const t = U.time.value,
       n = U.night.value;

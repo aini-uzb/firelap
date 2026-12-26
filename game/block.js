@@ -41,7 +41,8 @@ K.GLC = 3 + 1 / 16; // стекло жилого окна: за ним тёмн�
 K.XBR = 1 + 6 / 16; // косая решётка
 const S16 = 65535;
 class Buf {
-  constructor() {
+  constructor(road) {
+    this.S = road ? new Uint16Array(512 * 4) : null; // место у дороги: метр, отступ, куда она идёт, высота над землёй (0: фонарей нет)
     this.n = 0;
     this.q = 0;
     this.c = 512;
@@ -59,6 +60,7 @@ class Buf {
       ['N', 4],
       ['C', 4],
       ['V', 2],
+      ...(this.S ? [['S', 4]] : []),
     ]) {
       const a = new this[f].constructor(this.c * w);
       a.set(this[f]);
@@ -91,8 +93,9 @@ const pic = k => {
   return r;
 };
 export class Block {
-  constructor(size = 130) {
+  constructor(size = 130, onRoad = null) {
     this.size = size;
+    this.onRoad = onRoad;
     this.M = new Map();
     this.set(0, 0, 0, 0);
     this.tris = 0;
@@ -105,13 +108,18 @@ export class Block {
     this.s = Math.sin(ry);
     this.c = Math.cos(ry);
     this.k = key || Math.floor(x / this.size) + ',' + Math.floor(z / this.size);
+    // где это место у дороги: по нему шейдер считает свет фонарей (LAMPB). onRoad даёт город в полном режиме
+    if (this.onRoad) {
+      const l = (x || z) && this.onRoad(x, z); // (0, 0): точки уже в мировых осях, у такой сетки своего места нет
+      this.rd = l && Math.abs(l.d) < 70 ? [l.s, l.d, l.tx, l.tz, (Math.round((Math.atan2(l.tx, l.tz) / 6.283185 + 1) * 65535) % 65535)] : null;
+    }
     this.lod(0);
     return this;
   }
   lod(l) {
     const k = this.k + ':' + l;
     this.b = this.M.get(k);
-    if (!this.b) this.M.set(k, (this.b = new Buf()));
+    if (!this.b) this.M.set(k, (this.b = new Buf(!!this.onRoad)));
     return this;
   }
   _v(b, x, y, z, nx, ny, nz, c, m, u, v) {
@@ -129,6 +137,15 @@ export class Block {
     b.C[n * 4 + 3] = m * 16 + 8;
     b.V[n * 2] = u;
     b.V[n * 2 + 1] = v;
+    const r = this.rd;
+    if (b.S && r) {
+      const X = k * x + s * z,
+        Z = k * z - s * x;
+      b.S[n * 4] = Math.max(0, r[0] + X * r[2] + Z * r[3]) * 4;
+      b.S[n * 4 + 1] = Math.max(0, Math.min(160, r[1] + X * r[3] - Z * r[2] + 80)) * 400;
+      b.S[n * 4 + 2] = r[4];
+      b.S[n * 4 + 3] = 1 + Math.max(0, Math.min(600, y + 4)) * 100;
+    }
   }
   // четырёхугольник против часовой стрелки: a, b, c, d по три числа; p: картинка
   quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col, m = 0, p = null, flip = 0) {
@@ -329,6 +346,7 @@ export class Block {
         // несколько кусков в одной сетке: номера точек сдвигаются
         const n = P.reduce((a, b) => a + b.n, 0),
           q = P.reduce((a, b) => a + b.I.length, 0),
+          S = P[0].S && new Uint16Array(n * 4),
           A = [new Float32Array(n * 3), new Int8Array(n * 4), new Uint8Array(n * 4), new Uint16Array(n * 2)],
           I = wide || n > 65535 ? new Uint32Array(q) : new Uint16Array(q),
           R = [];
@@ -336,6 +354,7 @@ export class Block {
           i = 0;
         for (const b of P) {
           ['P', 'N', 'C', 'V'].forEach((f, k) => A[k].set(b[f].subarray(0, b.n * [3, 4, 4, 2][k]), v * [3, 4, 4, 2][k]));
+          if (S) S.set(b.S.subarray(0, b.n * 4), v * 4);
           const s = i,
             J = b.I;
           for (let k = 0; k < J.length; k++) I[i++] = J[k] + v;
@@ -347,6 +366,7 @@ export class Block {
         }
         const g = new T.BufferGeometry();
         ['position', 'normal', 'color', 'uv'].forEach((k, j) => g.setAttribute(k, new T.BufferAttribute(A[j], [3, 4, 4, 2][j], j > 0)));
+        if (S) g.setAttribute('aSd', new T.BufferAttribute(S, 4));
         g.setIndex(new T.BufferAttribute(I, 1));
         this.tris += q / 3;
         this.meshes++;
@@ -415,20 +435,24 @@ float grille(int b,vec2 q,vec2 uv,vec2 p){float v=uv.y,pv=max(fwidth(v),1e-4),a=
  else{vec2 c=vec2(q.x+q.y,q.x-q.y)*.7071;a=max(a,max(rep(c.x,.16,.008,d),rep(c.y,.16,.008,d)));}
  return a;}
 `;
+// свет фонарей на балконах, карнизах и козырьках: та же лампа, что на стене (facade.js, LAMPW). vSd: метр дороги, отступ, высота над землёй, vTg: куда идёт дорога
+const LAMPB = `if(vTg.z>.5&&uNight>.05){float h=9.4-vSd.z,k=floor(vSd.x/40.+.5),s=0.;vec3 N=vec3(vBn.x*vTg.x+vBn.z*vTg.y,vBn.x*vTg.y-vBn.z*vTg.x,vBn.y);if(abs(vSd.y)<48.&&h>-3.)for(int i=-1;i<=1;i++){float q=k+float(i),d0=1.;for(int j=0;j<6;j++)d0*=step(.5,abs(q-uDl[j]));
+        vec3 L=vec3(q*40.-vSd.x,(mod(q,2.)<.5?7.4:-7.4)-vSd.y,h);float r2=dot(L,L),ir=inversesqrt(r2);s+=d0*max(dot(N,L)*ir,0.)*smoothstep(-.04,.42,h*ir)/r2;}
+        bE+=c*vec3(1.,.70,.40)*uNight*s*125.;wl=.42;}`;
 // lamps: 1 в городе, где ночью низ освещён фонарями, 0 в лесу
-export function blockMat(A, lamps = 1, rich = 0) {
+export function blockMat(A, lamps = 1, rich = 0, uDl = null) {
   const m = fx(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0}), {
-    key: rich ? 'blockR' : 'block3',
-    u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps } },
-    vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;',
-    v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;']],
-    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + BUMP + (rich ? CLADR + GRID + 'float bA=1.;vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
+    key: uDl ? 'blockS' : rich ? 'blockR' : 'block3',
+    u: { ...(rich ? wallU({}) : {}), tN: U.noiseT, tSt: { value: A.street }, uNight: U.night, uLm: { value: lamps }, ...(uDl ? { uDl } : {}) },
+    vp: 'varying vec3 vB;varying vec2 vBu;varying vec3 vBn;' + (uDl ? 'attribute vec4 aSd;varying vec3 vSd;flat varying vec3 vTg;' : ''),
+    v: [['#include <begin_vertex>', '#include <begin_vertex>\nvB=(modelMatrix*vec4(position,1.)).xyz;vBu=uv;vBn=normal;' + (uDl ? 'vSd=vec3(aSd.x*.25,aSd.y*.0025-80.,(aSd.w-1.)*.01-4.);{float a_=aSd.z*9.58752e-5;vTg=vec3(sin(a_),cos(a_),aSd.w);}' : '')]],
+    fp: 'uniform sampler2D tN,tSt;uniform float uNight,uLm;varying vec3 vB,vBn;varying vec2 vBu;vec3 bE=vec3(0.);float bR=.8,bM=0.,bH=0.;' + (uDl ? 'uniform float uDl[6];varying vec3 vSd;flat varying vec3 vTg;' : '') + BUMP + (rich ? CLADR + GRID + 'float bA=1.;vec3 bT=vec3(1.,0.,0.),bB=vec3(0.,1.,0.);' : ''),
     f: [
       [
         '#include <color_fragment>',
         `{vec3 c=vColor.rgb*vColor.rgb;int k=int(vColor.a*15.94);vec3 an=abs(vBn);float D=length(vViewPosition);
        ${rich ? `if(k==1&&(int(vColor.a*255.+.5)&15)>8){vec2 q=vec2(dot(vB.xz,normalize(vec2(-vBn.z,vBn.x)+1e-4)),vB.y);bA=grille(int(vColor.a*255.+.5)&15,q,vBu,max(fwidth(q),1e-4));if(bA<.06)discard;c*=.8+.4*texture2D(tN,q*.21).g;bR=.5;bM=.35;}
-       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;}
+       else ` : ''}if(k==6){vec4 t=texture2D(tSt,vBu);c=t.rgb*c;bE=t.rgb*t.rgb*t.a*t.a*(.10+3.4*uNight)*vec3(1.,.97,.92)+t.rgb*t.a*uNight*.35;bR=.45;${rich ? 'bE+=c*uNight*.75*vec3(1.,.90,.74);' : ''}}
        else if(k==4){bE=c*(.03+6.*uNight);c=mix(c,vec3(.42),.7);bR=.3;}
        else if(k==13){bE=c*(.10+1.7*uNight)*(.8+.35*sin(vB.y*40.));bR=.8;}
        else if(k==5){bE=c*(.9+4.6*uNight);bR=.4;}
@@ -447,7 +471,7 @@ export function blockMat(A, lamps = 1, rich = 0) {
         else if(k==14){vec3 w=pow(an,vec3(4.));w/=w.x+w.y+w.z;vec3 g=texture2D(tN,vB.zy*.17).rgb*w.x+texture2D(tN,vB.xz*.17).rgb*w.y+texture2D(tN,vB.xy*.17).rgb*w.z;vec3 g2=texture2D(tN,vB.zy*vec2(.5,.9)).rgb*w.x+texture2D(tN,vB.xz*.5).rgb*w.y+texture2D(tN,vB.xy*vec2(.5,.9)).rgb*w.z;g2=mix(vec3(.5),g2,1.-.7*smoothstep(20.,90.,D));c*=(.50+.62*g.g)*(.70+.5*g2.r);c*=mix(1.,.62,smoothstep(.52,.62,g2.b)*.8);{float ly=vB.y*1.15+g.r*1.6+(vB.x+vB.z)*.05,ls=fract(ly),fa=1.-smoothstep(25.,90.,D);c*=mix(.95,.80+.34*smoothstep(.0,.55,ls),fa);bH=.10*ls*(1.-w.y);}c=mix(c,vec3(.055,.085,.022)*(.6+g2.g),smoothstep(.45,.85,vBn.y+(g.r-.5)*.9)*.85);bH=(bH*.5+g.g*.05)*(1.-smoothstep(5.,26.,D));bR=.95;}
         else if(k==10){vec2 e=abs(fract(vB.xz/vec2(1.05,7.))-.5);c*=.72+.4*n.g+.25*texture2D(tN,vB.xz*.7).r-.15;c*=1.-.25*step(.485,e.x)*step(D,60.);c=mix(c,c*.62,smoothstep(.55,.75,texture2D(tN,vB.xz*.021).b));bR=.93;}
        }
-       c*=1.-.25*uNight;bE+=c*vec3(1.,.70,.40)*uNight*uLm*.55*exp(-max(vB.y-3.,0.)/7.);diffuseColor.rgb=c;${rich ? 'diffuseColor.a=bA;' : ''}}`,
+       c*=1.-.25*uNight;${uDl ? 'float wl=1.;' + LAMPB : ''}bE+=c*vec3(1.,.70,.40)*uNight*uLm*${uDl ? 'wl*' : ''}.55*exp(-max(vB.y-3.,0.)/7.);diffuseColor.rgb=c;${rich ? 'diffuseColor.a=bA;' : ''}}`,
       ],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor=bR;'],
       ['#include <metalnessmap_fragment>', 'float metalnessFactor=bM;'],

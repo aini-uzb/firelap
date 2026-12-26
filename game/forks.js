@@ -337,8 +337,9 @@ export function forkStep(c, dt, go, cars, t, frame) {
     if (g >= q.F.len || g < -500) q = c.fk = null;
     else if (c.hunt && (g < 0 || Math.abs(midAt(T, q.F, c.s)) < q.F.w)) {
       // полиция сворачивает туда же, куда ты
-      const m = cars.find(e => e.me);
-      q.on = !!m && forkAt(T, m.s) == q.F && !!lane(T, m.s, m.d);
+      const m = cars.find(e => e.me),
+        in_ = q.on || g < 0 || Math.abs(c.d - midAt(T, q.F, c.s)) < q.F.w; // сам ещё не на её полотне: ограда второй дороги не должна переставить вбок
+      q.on = in_ && !!m && forkAt(T, m.s) == q.F && !!lane(T, m.s, m.d);
     } else if (q.on && g > 0) {
       const o = midAt(T, q.F, c.s);
       // вытолкнули на главную, пока остров не начался: остаётся на ней

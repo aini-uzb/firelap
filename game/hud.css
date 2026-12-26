@@ -90,6 +90,8 @@ body:is(.dead, .kc) #hud { transition: none; }
 /* ---------- имена и здоровье над соперниками */
 .vz-tag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 0.25rem; transform-origin: 50% 100%; will-change: transform; }
 .vz-tag span { font: italic 800 1.35rem/1.1 var(--c); white-space: nowrap; max-width: 17rem; overflow: hidden; text-overflow: ellipsis; padding: 0 0.6rem; text-shadow: var(--sh); }
+/* друг из комнаты: крупнее остальных, под именем голубая линия */
+.vz-tag.fr span { max-width: none; font-size: 1.65rem; padding: 0 0.7rem 0.34rem; background: linear-gradient(90deg, transparent, #3cc6ff 25%, #fff 50%, #3cc6ff 75%, transparent) 0 100% / 100% 0.2rem no-repeat; font-variant-numeric: tabular-nums; }
 .vz-tag u { position: relative; display: block; width: 5.2rem; height: 0.45rem; background: rgba(10, 7, 26, 0.6); transform: skewX(-20deg); overflow: hidden; -webkit-mask: repeating-linear-gradient(90deg, #000 0 0.94rem, transparent 0.94rem 1.06rem); mask: repeating-linear-gradient(90deg, #000 0 0.94rem, transparent 0.94rem 1.06rem); }
 .vz-tag :is(s, i) { position: absolute; inset: 0; transform-origin: 0 50%; }
 .vz-tag s { background: #ff5a64; transition: transform 0.3s 0.22s var(--go); }
@@ -103,8 +105,6 @@ body:is(.dead, .kc) #hud { transition: none; }
 .vz-tap { position: absolute; left: 0; top: 0; pointer-events: auto; }
 .vz-tap em { position: absolute; right: -1.2rem; top: -1.4rem; width: 4.4rem; height: 4.4rem; display: grid; place-items: center; font: 800 2.4rem/1 var(--c); }
 
-/* друг в гонке: имя тем же почерком, под ним голубая линия */
-#names#names .rt { padding: 0 0.7rem 0.6rem; font: italic 800 1.65rem/1.1 var(--c); color: #fff; background: linear-gradient(90deg, transparent, #3cc6ff 25%, #fff 50%, #3cc6ff 75%, transparent) 0 100% / 100% 0.24rem no-repeat; border: 0; border-radius: 0; box-shadow: none; text-shadow: var(--sh); font-variant-numeric: tabular-nums; }
 
 /* ---------- сообщения. Посередине сверху одна строка без плашки: мягкая тень и светящаяся линия, цвет линии говорит, хорошо это или плохо.
    Подсказка дороги стоит там же и видна, только когда сообщения нет. Справа под временем одна или две мелкие. Порядок: RANK в hud.js */

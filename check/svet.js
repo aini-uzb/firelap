@@ -1,0 +1,70 @@
+// Картинка мира одинаковыми кадрами: «до» и «после» из одной точки, город и открытые карты за одну загрузку.
+// args: "приставка;кадры через запятую (без них весь набор карты);h приборы видны;код перед съёмкой". Кадр: имя!время суток!погода!место!камера[!вбок!вверх!вперёд]
+// Пятое слово аргумента: имена проб из VARS через +, каждая снимается с того же места после обычного кадра (имя_проба)
+// Место: район:доля, метр дороги, T0 и T1 въезд и выезд тоннеля со сдвигом (T1-40). Камеры: h погоня с машинами, остальные как в env.js (l e+ e- n+ n- u+ u- f)
+(async () => {
+  const g = __g, [p, list, hud, pre, vars] = (window.__args || 'sv').split(';'), out = [], cv = document.getElementById('gl');
+  localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1');
+  document.querySelectorAll('#how').forEach(e => (e.hidden = true));
+  window.__noin = 1; window.__auto = 0.9;
+  const raf = window.requestAnimationFrame, rnd = Math.random; let sd = 1;
+  window.requestAnimationFrame = () => 0;
+  await new Promise(q => setTimeout(q, 120));
+  g.PF.start(0, 0); g.PF.step = () => {}; if (!hud && g.HU?.gl) g.HU.gl.draw = () => {};
+  const S = document.createElement('canvas'), x = S.getContext('2d'); S.width = cv.width; S.height = cv.height;
+  S.style.cssText = 'position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;background:#111'; document.body.append(S);
+  const T = g.trk, G = T.gr, city = !!T.free, L = T.L, W = i => ((i % T.N) + T.N) % T.N, map = g.OPT.map | 0;
+  const SETS = {
+    0: 'A1!0!0!down:.4!h,A2!0!0!old:.3!e+,A3!0!0!sea:.6!f,A4!0!0!tech:.25!e+,A5!0!0!hwy:.4!h,A6!0!0!neon:.62!n-,E1!0!0!T1-60!h,B1!3!0!down:.4!h,B2!3!0!neon:.3!h,C1!2!1!neon:.3!h,C2!2!1!down:.55!e+,C3!2!1!down:.55!h,E2!2!1!T1-50!h,D1!0!2!down:.4!h,D2!0!2!hwy:.4!h,D3!0!1!old:.35!h',
+    1: 'A1!0!0!300!h,A2!0!0!4560!h,A3!0!0!9100!h,A4!0!0!13060!u+,B1!1!0!6050!h,C1!2!1!4560!h,D1!0!2!4560!h',
+    2: 'A1!0!0!420!h,A2!0!0!9330!h,A3!0!0!15100!h,A4!0!0!420!u+,B1!1!0!2220!h,C1!2!1!15100!h,D1!0!2!9330!h',
+    3: 'A1!0!0!900!h,A2!0!0!3400!h,A3!0!0!14540!h,A4!0!0!3400!u+,B1!1!0!18100!h,C1!2!1!900!h',
+  };
+  const tun = city ? [G.TA, G.TB] : T.tunnels?.[0] ? [T.tunnels[0].a, T.tunnels[0].b] : [0, 300];
+  const pos = q => { const m = /^T([01])([+-]\d+)?$/.exec(q); if (m) return tun[+m[1]] + +(m[2] || 0); if (!isNaN(q)) return +q; const [k, u] = q.split(':'); let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * +u) % L; };
+  const fr = s => { const i = W(Math.round(s / T.ds)); return { x: T.x[i], z: T.z[i], y: T.y[i], tx: T.tx[i], tz: T.tz[i] }; };
+  const pt = (s, d, h) => { const f = fr(s); return [f.x + f.tz * d, f.y + h, f.z - f.tx * d]; };
+  const cam = (s, k) => {
+    const c = k[0], e = k[1] == '-' ? -1 : 1, V = { l: [pt(s, 1.5, 1.6), pt(s + 60, 0, 5), 62], e: [pt(s, e * 2, 1.7), pt(s + 13, e * 20, 5.6), 62], n: [pt(s, e * 11.4, 1.65), pt(s + 5, e * 18, 1.9), 60], u: [pt(s, -e * 6, 30), pt(s + 60, e * 26, 12), 60], f: [pt(s, 0, 46), pt(s + 300, 0, 24), 50] }[c];
+    g.cam.up.set(0, 1, 0); g.cam.position.set(...V[0]); g.cam.lookAt(...V[1]); g.cam.fov = V[2]; g.cam.updateProjectionMatrix(); g.cam.updateMatrixWorld(true);
+    if (!city) { const m = g.cam.matrixWorld.elements; g.W.update(g.cam.position, -m[8], -m[10]); }
+  };
+  if (pre) { try { (0, eval)(pre); } catch (e) { out.push('код: ' + e.message); } }
+  // пробы: правят таблицы и числа готового кадра на месте, потом возвращают как было
+  const SKJ = await import('./sky.js'), TODM = SKJ.TOD, sky = t => { g.SK.set(t, 1, 0); g.SK.flush(); g.scene.environment = g.SK.env.texture; };
+  const tab = (t, o) => (T0, w) => { if (T0 != t || w) return null; const b = {}; for (const k in o) { b[k] = TODM[t][k]; TODM[t][k] = o[k]; } const go = () => { g.todSet(); sky(t); for (let i = 0; i < 6; i++) g.draw(); }; go(); return () => { Object.assign(TODM[t], b); go(); }; };
+  // то же для дождя: числа берутся множителями от готовых
+  const wet = (t, w, k, o) => (T0, W0) => { if (T0 != t || W0 != w) return null; const D = SKJ.todOf(t, w), b = { ...D }; for (const q in k) D[q] = D[q].map(v => v * k[q]); Object.assign(D, o); const go = () => { g.todSet(); g.SK.set(t, 1, w); g.SK.flush(); g.scene.environment = g.SK.env.texture; for (let i = 0; i < 6; i++) g.draw(); }; go(); return () => { Object.assign(D, b); go(); }; };
+  const VARS = {
+    r1: wet(0, 2, { z: 1.2, m: 1.2, h: 1.28, s: 1.28, sun: 1.4, am: 1.3, bm: 1.3 }, { key: -2.85, ei: [2.2, 1.8] }),
+    n1: tab(0, { vib: [1.1, 1.14, 0.3, 0.34], z: [0.07, 0.185, 0.46], m: [0.19, 0.38, 0.71], h: [0.5, 0.66, 0.85], et: [1.02, 1, 0.98], grc: [0.97, 1.0, 1.05], grh: [1.05, 1.0, 0.93] }),
+    n2: tab(0, { vib: [1.0, 1.1, 0.3, 0.34], z: [0.075, 0.19, 0.45], m: [0.21, 0.39, 0.69], h: [0.55, 0.68, 0.84], et: [0.96, 1, 1.05], grc: [0.92, 0.99, 1.1], grh: [1.07, 1.01, 0.91], li: 8.4, ei: [1.45, 1.0], fog: [0.00075, 0.0006], vl: 0.8 }),
+  };
+  let was = '';
+  for (const q of (list || SETS[map]).split(',')) {
+    const [n, tod, wet, at, k] = q.split('!'), P = g.P, s = pos(at), key = tod + wet;
+    if (key != was) {
+      was = key;
+      g.setCur(null); g.OPT.mode = 0; g.OPT.laps = 3; g.OPT.tod = +tod; g.OPT.wet = +wet; g.pickCar(0); g.start(); g.setCur(null); g.todSet(); g.SK?.flush?.();
+      for (let i = 0; i < 300; i++) g.advance(1 / 60);
+    }
+    sd = 7 + ((s * 10) | 0) * 31; Math.random = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+    const h = k == 'h', v = h ? 44 : 2;
+    P.wr = null; P.dmg = 0; P.ghost = 0; P.place(s, h ? 0 : -3 * (k[1] == '-' ? -1 : 1)); P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.arm = [];
+    g.riv.forEach((c, i) => { c.wr = null; c.dmg = 0; c.sh = 0; c.ghost = 0; c.place(s + (h ? [13, 24, 38, 55, -16, 80, 105][i % 7] + (i > 6 ? 300 : 0) : 900 + i * 40), [3, -2.8, 1.5, -2, 3, 2, -1][i % 7]); c.v = h ? 44 : 0; c.arm = []; c.fcd = 99; });
+    g.cc.init = 0; g.post.first = true;
+    for (let i = 0; i < 44; i++) { g.advance(1 / 60); if (h || i > 38) g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); }
+    if (!h) { g.pv.root.visible = false; for (let i = 0; i < 24; i++) { cam(s, k); g.post.first = true; g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); } cam(s, k); }
+    g.r.info.reset(); g.draw(); x.drawImage(cv, 0, 0); await snap(`check/shots/${p}_${map}_${n}.jpg`);
+    if (/^E|^D1/.test(n) && g.RN?.hi) out.push('крыша ' + n + ' ' + [P.x, P.z, P.y ?? 0, g.RN.hi(P.x, P.z)].map(v => (+v).toFixed(1)));
+    out.push(`${n} ${at} ${k}: ${g.r.info.render.calls} вызовов, ${Math.round(g.r.info.render.triangles / 1000)}т`);
+    for (const v of vars ? vars.split('+') : []) {
+      const back = VARS[v]?.(+tod, +wet); if (!back) continue;
+      for (let i = 0; i < 40; i++) { if (!h) { cam(s, k); } g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); }
+      x.drawImage(cv, 0, 0); await snap(`check/shots/${p}_${map}_${n}_${v}.jpg`); back();
+    }
+    Math.random = rnd;
+  }
+  S.remove(); window.requestAnimationFrame = raf;
+  return { ok: true, out, сборка: Math.round(window.__tw), экран: cv.width + 'x' + cv.height, тоннель: tun };
+})();
