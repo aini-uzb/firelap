@@ -350,16 +350,19 @@ def diffs(B, want):
         while len(h_) > 1 and (h_[-1][0] - h_[-2][0]) * (q[1] - h_[-2][1]) - (h_[-1][1] - h_[-2][1]) * (q[0] - h_[-2][0]) <= 0: h_.pop()
         h_.append(q)
     y = np.interp(-zz, *np.array(h_).T); y = np.minimum(y, smo(y, 6)); y = np.maximum(y - .0015, .094); prof = lambda z: np.interp(-z, -zz, y); ye = y[-1]
-    def tray(out=.0): # сверху закрыт до самого кузова: щели между поддоном и бампером нет
-        S = []
-        for x in np.linspace(-w, w, 57):
-            U_ = lambda z: min([v for v in (B.under(x + d, z) for d in (0, .008, -.008)) if v is not None] or [None], key=lambda v: 9 if v is None else v); yu = U_(zb + .034); ok = yu is not None and yu < ye + .045; yu = yu + .0003 if ok else ye + .004; mid = []
-            for d in (.009, .018, .026): v = U_(zb + d); mid.append((x, max(min(L(ye + .003, yu, d / .034), (v if v is not None else 9) - .0010), prof(zb + d) - .0012), zb + d))
-            r = [(x, v - .0095, z) for z, v in zip(zz, y)]; e = zb - out; S.append([*r, (x, ye - .004, e), (x, ye + .001, e - .001), (x, ye + .001, e + .004), *mid, (x, yu, zb + .034), (x, min(yu, prof(zb + .037)) - .0012, zb + .037), *[(x, v - .0015, z) for z, v in [q for q in list(zip(zz, y))[::-1] if q[0] > zb + .050]]])
-            if ok and abs(x) < w * .95 and abs((B.under(x, zb + .034) or 9) - yu) < .0015: mount([(x, yu, zb + .034)])
+    def tray(out=.0): # сверху закрыт до самого кузова: щели между поддоном и бампером нет. Под насадками выхлопа в кромке вырез
+        S = []; n_ = int((zz > zb + .050).sum()); cut = getattr(B, 'notch', None); X_ = [(x, zb) for x in np.linspace(-w, w, 57)]
+        if cut: X_ = cut(X_, lambda z: float(prof(z)), za, zb, w)
+        for x, z1 in X_:
+            zz_ = np.linspace(za, z1, 16) if z1 != zb else zz; y_ = prof(zz_) if z1 != zb else y; ye_ = y_[-1]
+            U_ = lambda z: min([v for v in (B.under(x + d, z) for d in (0, .008, -.008)) if v is not None] or [None], key=lambda v: 9 if v is None else v); yu = U_(z1 + .034); ok = yu is not None and yu < ye_ + .045; yu = yu + .0003 if ok else ye_ + .004; mid = []
+            for d in (.009, .018, .026): v = U_(z1 + d); mid.append((x, max(min(L(ye_ + .003, yu, d / .034), (v if v is not None else 9) - .0010), prof(z1 + d) - .0012), z1 + d))
+            r = [(x, v - .0095, z) for z, v in zip(zz_, y_)]; e = z1 - (out if z1 == zb else 0); S.append([*r, (x, ye_ - .004, e), (x, ye_ + .001, e - .001), (x, ye_ + .001, e + .004), *mid, (x, yu, z1 + .034), (x, min(yu, prof(z1 + .037)) - .0012, z1 + .037), *[(x, v - .0015, z) for z, v in ([q for q in list(zip(zz, y))[::-1] if q[0] > zb + .050] if z1 == zb else list(zip(np.linspace(za, z1 + .045, n_), prof(np.linspace(za, z1 + .045, n_))))[::-1])]])
+            if ok and abs(x) < w * .95 and abs((B.under(x, z1 + .034) or 9) - yu) < .0015: mount([(x, yu, z1 + .034)])
         return loft(S, sm=24)
     def fins(xs, dep, out, t=.009, up=.0):
         g = []
+        if getattr(B, 'spread', None): xs = B.spread(xs, max(.080, ye - dep) - .006, ye + up + .004, w) # рёбра расступаются перед насадками выхлопа
         for x in xs:
             zs = np.linspace(za - .10, zb - .002, 13); top = [(z, prof(z) - .006) for z in zs]; yb_ = lambda r: max(.080, L(prof(za - .10) - .012, prof(zb) - dep, r)); g.append(slab(rounded([*top, (zb - out * .55, ye + up), (zb - out, ye - .012 + up), (zb - out - .012, max(.082, ye - dep * .55)), (zb - out * .55, yb_(1.)), (L(za, zb, .55), max(.080, prof(L(za, zb, .55)) - dep * .80)), (za - .10, prof(za - .10) - .010)], .010, 3), x, t, .002))
         return g

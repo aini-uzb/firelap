@@ -215,7 +215,7 @@ def low(B, R, want, o, log):
     """губа, пороги, диффузор, капот, крыша: обычные варианты и фирменный. Высокая машина на время опускается на dy"""
     F = R.get('low', {}); dy = R.get('dy', 0); no = set(R.get('no', []))
     if dy: B.build(dy)
-    Lo.conf(B); t = lambda f: (lambda k: k == f)
+    Lo.tips(B, dy); Lo.conf(B); t = lambda f: (lambda k: k == f)
     def go(n, f):
         if n in no: return
         try:

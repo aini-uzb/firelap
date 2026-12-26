@@ -23,6 +23,50 @@ class Low:
     def __init__(s, B): s.B = B; s.c = B.c; s.i = B.i; s.cfg = dict(floor=.30); z, y = B.dh; m = ~np.isnan(y); zz = np.linspace(z[0], z[-1], 160); s.A = np.c_[zz * 0, np.interp(zz, z[m], K.smo(y[m], 3)), zz]
     def pts(s): return s.A
     def under(s, x, z): return s.B.un(x, z)
+    def spread(s, xs, y0, y1, w): return spread(s.B, xs, y0, y1, w)
+    def notch(s, X, prof, za, zb, w): return notch(s.B, X, prof, za, zb, w)
+def tips(B, dy=0.):
+    """где по ширине стоят насадки выхлопа всех вариантов: нижняя и верхняя точка на каждые 4 мм. Берутся из уже собранного файла, поэтому ex собирают раньше df"""
+    X = np.arange(-1.1, 1.1, .004); lo = np.full(len(X), 9.); hi = np.full(len(X), -9.); zf = np.full(len(X), -9.); f = f'{HERE}/out/kit/{B.i}.npz'; B.tip = (X, lo, hi, zf)
+    if not os.path.exists(f): return
+    for k, q in glbio.load_npz(f).items():
+        if not re.match(r'L0_Zkex[1-6]_', k): continue
+        T = q['P'][q['I'].astype(int)]; a, b = T[:, :, 0].min(1), T[:, :, 0].max(1); z1 = T[:, :, 2].max(1); y0, y1 = T[:, :, 1].min(1) - dy, T[:, :, 1].max(1) - dy; i0 = np.clip(((a + 1.1) / .004).astype(int), 0, len(X) - 1); i1 = np.clip(((b + 1.1) / .004).astype(int) + 1, 0, len(X) - 1)
+        for u, v, s, t, z in zip(i0, i1, y0, y1, z1): lo[u:v + 1] = np.minimum(lo[u:v + 1], s); hi[u:v + 1] = np.maximum(hi[u:v + 1], t); zf[u:v + 1] = np.maximum(zf[u:v + 1], z)
+def busy(B, x, y0, y1, r=.013):
+    X, lo, hi, _ = B.tip; m = np.abs(X - x) < r; return bool(((lo[m] < y1) & (hi[m] > y0)).any())
+def notch(B, L_, prof, za, zb, w, r=.010):
+    """вырезы в кромке поддона под насадки: столбцы (x, где кончается поддон)"""
+    if getattr(B, 'tip', None) is None: return L_
+    X, lo, hi, zf = B.tip; C = []
+    for x, l, h, f in zip(X, lo, hi, zf):
+        if h < 0 or f < zb: C.append(False); continue
+        v = [prof(z) for z in np.linspace(zb - .03, min(f, za), 6)]; C.append(l < max(v) + .006 and h > min(v) - .016)
+    C = np.array(C); B.cuts = o = []; k = 0
+    if not C.any(): return L_
+    C = np.convolve(C, np.ones(2 * int(r / .004) + 1), 'same') > 0
+    while k < len(C):
+        if not C[k]: k += 1; continue
+        v = k
+        while v < len(C) - 1 and C[v + 1]: v += 1
+        a, b, f = X[k], X[v], zf[k:v + 1].max(); k = v + 1
+        if a < w - .012 and b > -w + .012: o.append((max(a, -w), min(b, w), float(min(f + .012, za - .10, B.hub[2][1] + 9))))
+    R = [q for q in L_ if not any(a - .004 < q[0] < b + .004 for a, b, _ in o)]
+    for a, b, f in o:
+        if a > -w + .001: R.append((a - .0015, zb))
+        R += [(x, f) for x in np.linspace(a, b, max(2, int((b - a) / .02) + 1))]
+        if b < w - .001: R.append((b + .0015, zb))
+    return sorted(R)
+def spread(B, xs, y0, y1, w, gap=.042):
+    """рёбра диффузора не заходят на трубы: ребро отъезжает до свободного места, а если рядом уже есть ребро, убирается"""
+    if getattr(B, 'tip', None) is None: return xs
+    o = [x for x in xs if not busy(B, x, y0, y1)]
+    for x in xs:
+        if x in o: continue
+        for d in np.arange(.004, .20, .004):
+            q = [v for v in (x - np.sign(x or 1) * d, x + np.sign(x or 1) * d) if abs(v) <= w - .006 and not busy(B, v, y0, y1) and all(abs(v - u) > gap for u in o)]
+            if q: o.append(q[0]); break
+    return o
 def diffs(B, want): return K.diffs(Low(B), want)
 
 def fence(q, N, O_, yt, u0, u1, h, t=.0075, lean=0.):
@@ -105,13 +149,17 @@ def diff(B, s):
     if B.pipe and B.pipe < .27 and B.pipe > .06: return None
     P = np.concatenate([q['P'] for q in d.values()]); zb = c['z'][1]; y = P[np.abs(P[:, 2] - zb) < .02]; ye = float(np.median(y[:, 1])) if len(y) else .2; low = float(P[:, 1].min()); g = []; gl = []
     if s.get('end'): # широкие торцы по краям поддона
-        for sg in SG: g.append(slab(rounded([(zb + .30, ye - .010), (zb - .01, ye + .012), (zb - s['end'], ye + .012), (zb - s['end'] - .015, max(.085, low)), (zb + .16, max(.085, low))], .012, 3), sg * (w + .004), .009, .002))
-    if s.get('boat'): g.append(loft([[(-x, ye - .004, z), (x, ye - .004, z), (x * .7, ye - h, z), (-x * .7, ye - h, z)] for z, x, h in ((zb + .30, .05, .012), (zb + .10, .10, .045), (zb - .055, .085, .055), (zb - .06, .080, .050))], sm=25))
-    if s.get('wing'): # крылышко под бампером между рёбрами
+        for sg in SG:
+            if getattr(B, 'tip', None) is None or not busy(B, sg * (w + .004), max(.085, low) - .006, ye + .016): g.append(slab(rounded([(zb + .30, ye - .010), (zb - .01, ye + .012), (zb - s['end'], ye + .012), (zb - s['end'] - .015, max(.085, low)), (zb + .16, max(.085, low))], .012, 3), sg * (w + .004), .009, .002))
+    if s.get('boat') and not (getattr(B, 'tip', None) and any(busy(B, x, ye - .070, ye) for x in (-.08, -.04, 0, .04, .08))): g.append(loft([[(-x, ye - .004, z), (x, ye - .004, z), (x * .7, ye - h, z), (-x * .7, ye - h, z)] for z, x, h in ((zb + .30, .05, .012), (zb + .10, .10, .045), (zb - .055, .085, .055), (zb - .06, .080, .050))], sm=25))
+    if s.get('wing') and not (getattr(B, 'tip', None) and any(busy(B, x, ye - .075, ye - .030) for x in np.linspace(-w * .9, w * .9, 60))): # крылышко под бампером между рёбрами
         W_ = w * .90; f = lambda x: (ye - .052, zb + .035, .085, .28, .09, .10); g.append(K.wing(-W_, W_, f, 21))
     o = {k: v for k, v in d.items()}; o['k'] = merge([o['k'], *g]) if 'k' in o else merge(g)
     if s.get('pin'): # цветная черта по кромке
-        xs = np.linspace(-w * .96, w * .96, 25); o['accent'] = red(loft([[(x, ye - .0015 + h, zb + z) for z, h in ((.003, -.003), (.003, .0035), (-.0022, .0035), (-.0022, -.003))] for x in xs], sm=30), s['pin'] if isinstance(s['pin'], list) else (.42, .012, .010))
+        g_ = []; U = [-w * .96, *[v for a, b_, _ in getattr(B, 'cuts', []) for v in (a - .006, b_ + .006)], w * .96]
+        for a, b_ in zip(U[::2], U[1::2]):
+            if b_ - a > .05: g_.append(loft([[(x, ye - .0015 + h, zb + z) for z, h in ((.003, -.003), (.003, .0035), (-.0022, .0035), (-.0022, -.003))] for x in np.linspace(a, b_, max(4, int((b_ - a) / .04)))], sm=30))
+        if g_: o['accent'] = red(merge(g_), s['pin'] if isinstance(s['pin'], list) else (.42, .012, .010))
     return o
 
 # ---------- капот и крыша: места ищутся по карте высот, деталь ложится только на ровную краску
