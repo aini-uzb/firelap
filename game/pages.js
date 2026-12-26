@@ -4,13 +4,8 @@ import { TASKS, CAREER, MODES } from './modes.js';
 import { armBook } from './book.js';
 import { dial } from './glow.js';
 
-// карты: номер в сохранении, имя, о чём, номер снимка (SHOTS в menu.js)
-export const MAPS = [
-  { id: 0, n: 'Город', s: 'Проспекты, набережная, крыши и дома насквозь', k: 22 },
-  { id: 1, n: 'Лес', s: 'Деревня, озеро, ущелье и каменный мост', k: 23 },
-  { id: 2, n: 'Побережье', s: 'Море, пальмы, серпантин и тоннели в скалах', k: 24 },
-  { id: 3, n: 'Каньон', s: 'Красные скалы, кактусы и городок старателей', k: 25 },
-];
+import { TRACKS, trackOf, km, drawTrack } from './tracks.js';
+export const MAPS = TRACKS; // прежнее имя каталога
 const n0 = v => Math.round(v || 0).toLocaleString('ru'),
   tm = v => {
     const m = Math.floor(v / 60),
@@ -115,9 +110,9 @@ export function initPages(g, K) {
       row('Погоня', 'Сколько попыток сберёг из трёх', m.hunt, q => n0(q.v)),
     );
     tab2.replaceChildren(...L);
-    const s = K.shot(MAPS[recM].k, 'x-place'),
+    const s = K.shot(trackOf(recM).k, 'x-place'),
       s2 = g.stat();
-    s.append(el('b', '', MAPS[recM].n));
+    s.append(el('b', '', trackOf(recM).n));
     side.replaceChildren(
       s,
       seg(MAPS.map(q => [q.id, q.n]), recM, v => {
@@ -135,50 +130,70 @@ export function initPages(g, K) {
     side.querySelector('.x-seg').style.margin = '1.4rem 0 1rem';
   };
 
-  // ---------- трасса: карта и условия свободного заезда
+  // ---------- трасса: слева карты, справа условия заезда. Карточка только выбирает: сцена сменится вместе со стартом
   const W = grid('map'),
-    set = el('div', 'x-pane x-set');
-  let sel = OPT.map | 0;
-  const posters = MAPS.map(m => {
-    const b = el('button', 'x-mapc');
-    const t = el('div', 'x-mt');
-    t.append(el('b', '', m.n), el('span', '', m.s));
-    b.append(K.shot(m.k), t);
-    if (m.id == OPT.map) {
-      const c = el('canvas', 'x-map');
-      c.width = c.height = 480;
-      g.map(c);
-      b.append(c);
-    }
-    return b;
-  });
-  const wrap = el('div', 'x-maps');
-  W.append(wrap, set);
+    set = el('div', 'x-pane x-set x-cond'),
+    lef = el('div', 'x-mleft'),
+    wrap = el('div', 'x-maps'),
+    bar = el('div', 'x-mbar');
+  let sel = trackOf(OPT.dmap).id,
+    flt = 'all',
+    list = [];
+  lef.append(bar, wrap);
+  W.append(lef, set);
   const Dmap = new Pick(wrap, {
     grid: 1,
     on: i => {
-      sel = i;
-      A.map();
+      sel = list[i].id;
+      OPT.dmap = sel;
+      g.save();
+      info();
     },
-    act: () => document.getElementById('xgo').click(),
   });
-  Dmap.set(posters, sel);
-  const row = (t, k, L) =>
-    group(
-      t,
-      seg(L, OPT[k], v => {
-        OPT[k] = v;
-        g.save();
-        g.apply(k);
-        const i = [...set.querySelectorAll('button')].indexOf(document.activeElement);
-        A.map();
-        if (i >= 0) set.querySelectorAll('button')[i]?.focus({ preventScroll: true });
-      }),
-    );
+  const card = m => {
+    const b = el('button', 'x-mapc'),
+      t = el('div', 'x-mt'),
+      c = el('canvas', 'x-map'),
+      lap = g.drv.recs(m.id).lap;
+    t.append(el('b', '', m.n), el('span', '', m.s), el('span', 'x-mk', km(m) + (lap ? ', лучший круг ' + tm(lap.v) : '')));
+    c.width = c.height = 340;
+    drawTrack(c, m);
+    b.append(K.shot(m.k), t, c);
+    b.dataset.id = m.id;
+    return b;
+  };
+  const lay = () => {
+    const kinds = new Set(TRACKS.map(m => m.kind)),
+      many4 = TRACKS.length > 4;
+    list = TRACKS.filter(m => flt == 'all' || m.kind == flt);
+    wrap.classList.toggle('many', list.length > 4);
+    Dmap.set(list.map(card), Math.max(0, list.findIndex(m => m.id == sel)));
+    // пока карт четыре, выбирать нечем: видно все сразу
+    bar.hidden = !many4;
+    if (many4)
+      bar.replaceChildren(
+        ...(kinds.size > 1
+          ? [
+              seg([['all', 'Все'], ['full', 'Полные'], ['short', 'Короткие']], flt, v => {
+                flt = v;
+                lay();
+                info();
+                bar.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+              }),
+            ]
+          : []),
+        key('Случайная', () => {
+          const L = list.filter(m => m.id != sel),
+            m = L[Math.floor(Math.random() * L.length)];
+          if (m) Dmap.go(list.indexOf(m));
+        }, 'sm'),
+      );
+  };
   // выбранная карта оживает: на её карточке крутится ролик этой карты
   let vid = null;
   const live = on => {
-    const b = on ? posters[sel]?.querySelector('.x-shot') : null;
+    const m = trackOf(sel),
+      b = on ? wrap.querySelector(`[data-id="${sel}"] .x-shot`) : null;
     if (vid && vid.parentNode === b) return;
     if (vid) {
       const v = vid;
@@ -188,40 +203,52 @@ export function initPages(g, K) {
       v.load();
       v.remove();
     }
-    if (!b || calm) return;
+    if (!b || calm || m.kind != 'full') return;
     const v = (vid = el('video', 'x-live'));
-    Object.assign(v, { muted: true, loop: true, playsInline: true, src: 'assets/film/map' + MAPS[sel].id + '.webm' });
+    Object.assign(v, { muted: true, loop: true, playsInline: true, src: 'assets/film/map' + m.id + '.webm' });
     v.onplaying = () => v.classList.add('on');
+    v.onerror = () => v.remove();
     b.append(v);
     v.play().catch(() => {});
   };
-  A.map = () => {
+  const row = (t, k, L) =>
+    group(
+      t,
+      seg(L, OPT[k], v => {
+        OPT[k] = v;
+        g.save();
+        g.apply(k);
+        const i = [...set.querySelectorAll('button')].indexOf(document.activeElement);
+        info();
+        if (i >= 0) set.querySelectorAll('button')[i]?.focus({ preventScroll: true });
+      }),
+    ),
+    YN = [[1, 'Есть'], [0, 'Нет']];
+  const info = () => {
     live(1);
     set.replaceChildren(
-      el('h3', '', 'Условия'),
+      el('h3', '', 'Соперники'),
+      row('Сколько их', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),
+      row('Как они ездят', 'lvl', [[0, 'Новички'], [1, 'Гонщики'], [2, 'Профи'], [3, 'Легенды']]),
+      el('h3', '', 'Дорога'),
+      row('Круги', 'laps', [[1, '1'], [2, '2'], [3, '3'], [5, '5']]),
+      row('Гражданские машины', 'tr', [[0, 'Нет'], [1, 'Мало'], [2, 'Средне'], [3, 'Много']]),
+      row('Заграждения', 'obs', YN),
+      row('Оружие', 'arm', YN),
+      row('Нитро на дороге', 'pk', [[0, 'Нет'], [1, 'Обычно'], [2, 'Много']]),
       row('Время суток', 'tod', [[0, 'День'], [1, 'Закат'], [3, 'Сумерки'], [2, 'Ночь']]),
       row('Погода', 'wet', [[3, 'Любая'], [0, 'Сухо'], [1, 'Дождь'], [2, 'Ливень']]),
-      row('Круги', 'laps', [[1, '1'], [2, '2'], [3, '3'], [5, '5']]),
-      row('Соперников', 'rv', [[1, '1'], [3, '3'], [5, '5'], [7, '7']]),
-      row('Как они ездят', 'lvl', [[0, 'Новички'], [1, 'Гонщики'], [2, 'Профи'], [3, 'Легенды']]),
-      row('Нитро на дороге', 'pk', [[0, 'Нет'], [1, 'Обычно'], [2, 'Много']]),
-      el('p', 'x-text', 'Это для свободных заездов. В карьере у каждой ступени свои условия'),
+      el('h3', '', 'Картинка'),
+      row('Детализация', 'q', [[0, 'Низкая'], [1, 'Средняя'], [2, 'Высокая'], [3, 'Ультра']]),
     );
-    const m = MODES[OPT.mode] || MODES[0];
-    if (sel == OPT.map) K.main(m.id == 'race' ? 'Гонка' : m.n, true, '');
-    else
-      K.main('Поехали: ' + MAPS[sel].n, true, 'Игра загрузит карту заново, это до минуты', () => {
-        OPT.map = MAPS[sel].id;
-        g.save();
-        location.reload();
-      });
+    K.start(trackOf(sel).id == OPT.map ? '' : 'Поехали: ' + trackOf(sel).n);
   };
-  A.mapBack = () => {
-    // ушли, не переехав: в следующий раз выбрана та карта, что загружена
-    live(0);
-    sel = OPT.map | 0;
-    Dmap.go(sel, 1, 1);
+  A.map = () => {
+    if (sel != OPT.dmap || !list.length) (sel = trackOf(OPT.dmap).id), (flt = 'all'), lay();
+    info();
   };
+  A.mapBack = () => live(0);
+  lay();
 
   // ---------- испытания дня
   const Y = grid('day'),
