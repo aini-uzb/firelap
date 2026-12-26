@@ -4,8 +4,8 @@ python tools/blender/duct.py код [код…]   записи tools/blender/duc
 box по модулю x и по высоте; r половина самого широкого проёма; side f нос, r корма; zmin не глубже этого места по длине; poly: проём точнее рамки, точки (x, y); lip: t считается от передней кромки губы, а не от краёв проёма
 {"drop":"f_inner","box":[x0,x1,y0,y1,z0,z1]} убрать грани с серединой в коробке (часть имени после Z; rmin только дальше этого радиуса от оси колеса); {"plate":[x0,x1,y0,y1,z],"side":"r","to":"inner"} чёрная стенка в глубине: закрывает просвет (bow выгиб по x², tilt наклон по высоте)
 {"move":"_mirror","box":[x0,x1,y0,y1,z0,z1],"by":[x,y,z]} сдвинуть отдельные куски, целиком лежащие в коробке (x наружу), метры
-{"arch":[z,R], "a":[0,180], "t":0.012, "w":0.06} загнутая внутрь крашеная кромка арки: всё, что глубже края крыла на t, чёрное (зубцы пропадают); z, R ось и радиус колеса, a углы от носа через верх
-{"mat":"b_gloss","box":[x0,x1,y0,y1,z0,z1],"to":"carbon"} другой материал граням с серединой в коробке; {"zone":"w","of":"_tex","box":[…]} куски граней в другую зону (w: снимаются вместе с заводским крылом); {"slide":"khd1","dz":0.1} деталь на капоте или крышке едет вдоль машины и садится по высоте краски; {"patch":"_paint1","box":[…]} заделать рваные дыры в ровной стенке, глядящей к середине машины: плоскость по её граням, заплатка на 1,5 мм за ней и не шире наружной краски; {"lift":"_inner","box":[…],"y":0.24} точки в коробке не ниже этой высоты (подкрылок не торчит из-под бампера); {"flat":"u_inner"} плоские нормали: у гнутого листа пропадают ложные блики"""
+{"arch":[z,R], "a":[0,180], "t":0.012, "w":0.06} загнутая внутрь крашеная кромка арки: всё, что глубже края крыла на t, чёрное (зубцы пропадают; k 6 для крупных граней); z, R ось и радиус колеса, a углы от носа через верх
+{"mat":"b_gloss","box":[x0,x1,y0,y1,z0,z1],"to":"carbon"} другой материал граням с серединой в коробке; {"zone":"w","of":"_tex","box":[…]} куски граней в другую зону (w: снимаются вместе с заводским крылом); {"slide":"khd1","dz":0.1} деталь на капоте или крышке едет вдоль машины и садится по высоте краски; {"patch":"_paint1","box":[…]} заделать рваные дыры в ровной стенке, глядящей к середине машины: плоскость по её граням, заплатка на 1,5 мм за ней и не шире наружной краски; {"copy":["ksl1","ksl6"],"dz":0.07} деталь мастерской заново из соседней, вытянутая вперёд; {"sink":"r"} чёрные заглушки (зона f) не торчат наружу: их точки уходят на 12 мм за поверхность кузова (r корма, f нос, 1 обе стороны); {"face":"_paint1|_glass","box":[…]} вывернутые грани, которые видно сбоку, развернуть лицом наружу (остальное чинит flip.py); {"fill":"_glass","box":[…],"poly":[[z,y],…],"bad":"_inner"} дыра сбоку закрывается той же поверхностью по высоте соседних граней (bad: только там, где видно этот материал; cut: старые рваные грани внутри poly сначала вырезать, fit: ровная поверхность по 3 или 6 членам, like: глубина по другой детали); {"lift":"_inner","box":[…],"y":0.24} точки в коробке не ниже этой высоты (подкрылок не торчит из-под бампера); {"flat":"u_inner"} плоские нормали: у гнутого листа пропадают ложные блики"""
 import json, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cario
 from cario import sub, pieces
@@ -120,6 +120,63 @@ def duct(P, L):
                 T = np.concatenate([np.stack([g(i, j), g(i + 1, j), g(i, j + 1)], 1), np.stack([g(i + 1, j), g(i + 1, j + 1), g(i, j + 1)], 1)]); V = np.stack([X * s, y, z], -1).reshape(-1, 3); u, r = np.unique(T, return_inverse=True); T = r.reshape(-1, 3); T = T if s > 0 else T[:, ::-1]; V = V[u]; N = np.array([-s, K[0] * s, K[1] * s]) / np.sqrt(1 + K[0] ** 2 + K[1] ** 2)
                 f = np.cross(V[T[:1, 1]] - V[T[:1, 0]], V[T[:1, 2]] - V[T[:1, 0]])[0]; T = T if f @ N > 0 else T[:, ::-1]; n += add(P, 'L0_Z' + o['patch'], V, np.tile(N, (len(V), 1)), T, o.get('col'))
             log.append(f'заплатка {o["patch"]} {n} гр'); continue
+        if 'copy' in o:
+            a, b = o['copy']; y0, z0, z1 = o.get('dy', 0), *o.get('z', [1.7, 2.3])
+            for k in [k for k in P if re.match(r'L\d_Z' + b + '_', k)]: del P[k]
+            for k in [k for k in P if re.match(r'L\d_Z' + a + '_', k)]: q = {x: v.copy() for x, v in P[k].items()}; w = np.clip((q['P'][:, 2] - z0) / (z1 - z0), 0, 1); w = w * w * (3 - 2 * w); q['P'][:, 2] += o['dz'] * w; q['P'][:, 1] += y0; P[k.replace('_Z' + a + '_', '_Z' + b + '_')] = q
+            log.append(f'{b} из {a}'); continue
+        if 'sink' in o:
+            n = 0; e = .005; b = o.get('box', [0, 1.2, 0, 1.2, -9, 9])
+            for l in ('L0', 'L1', 'L2'):
+                pk = [k for k in P if re.match(l + r'_Z[a-z]?_inner$', k) and k[4:5] == 'f']; bk = [k for k in P if re.match(l + r'_Z(?!k|sp|ty|dc|cl|in|f_)', k) and not re.search('_(glass|lens|lensr|lenso|inner)$', k)]
+                if not pk or not bk: continue
+                for sg in [-1] if o['sink'] == 'r' else [1] if o['sink'] == 'f' else [1, -1]:
+                    H = cario.raster(P, bk, sg=sg, x0=-1.15, x1=1.15, y0=0., y1=1.3, d=e, near=.5)[0]; ok = H > -5; M = nd.minimum_filter(np.where(ok, H, 9.), 7); M = np.where(ok, M, 9.)
+                    for k in pk:
+                        v = P[k]['P'].copy(); i = np.clip(((v[:, 1]) / e).astype(int), 0, M.shape[0] - 1); j = np.clip(((v[:, 0] + 1.15) / e).astype(int), 0, M.shape[1] - 1); lim = M[i, j] - .012; z = v[:, 2] * sg; a = np.abs(v[:, 0]); m = (z > lim) & (z < lim + o.get('max', .35)) & (z > .9) & (a > b[0]) & (a < b[1]) & (v[:, 1] > b[2]) & (v[:, 1] < b[3]) & (v[:, 2] > b[4]) & (v[:, 2] < b[5])
+                        if m.any(): v[m, 2] = (lim[m] * sg).astype('f4'); P[k] = {**P[k], 'P': v}; n += int(m.sum())
+            log.append(f'заглушки спрятаны за кузов {n} точек'); continue
+        if 'face' in o:
+            b = o['box']; n = 0
+            for l in o.get('lod', ['L0', 'L1']):
+                for k in [k for k in P if re.match(l + r'_Z.*(' + o['face'] + ')$', k)]:
+                    for s in (1, -1):
+                        q = P[k]; t = q['P'][q['I']] * np.array([s, 1, 1]); c = t.mean(1); m = ((c > np.array(b[::2])) & (c < np.array(b[1::2]))).all(1)
+                        if not m.any(): continue
+                        F = cario.raster({k: dict(P=q['P'], I=q['I'][m])}, [k], ax=(2, 1, 0), sg=s, x0=b[4], x1=b[5], y0=b[2], y1=b[3], d=.002, near=b[0])[2]; g = np.nonzero(m)[0][np.unique(F[F >= 0])]; f = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); g = g[f[g, 0] * s < -.05 * np.linalg.norm(f[g], axis=1)]
+                        if not len(g): continue
+                        z = np.zeros(len(t), bool); z[g] = 1; a = sub(q, z); w = sub(q, ~z); w = dict(w) if w is not None else None; a = dict(a); a['I'] = a['I'][:, ::-1].copy(); v = a['P']; f = np.zeros(v.shape); T = a['I']; r = np.cross(v[T[:, 1]] - v[T[:, 0]], v[T[:, 2]] - v[T[:, 0]]); np.add.at(f, T.reshape(-1), np.repeat(r, 3, 0)); a['N'] = np.where(((a['N'] * f).sum(1) < 0)[:, None], -a['N'], a['N']).astype(a['N'].dtype)
+                        n += len(g); P[k] = a if w is None else {x: np.concatenate([w[x], a[x] + (len(w['P']) if x == 'I' else 0)]) for x in w}
+            log.append(f'лицом наружу {o["face"]} {n} гр'); continue
+        if 'fill' in o:
+            b = o['box']; n = 0; e = o.get('e', .004); pl = o.get('poly') or [(b[4], b[2]), (b[5], b[2]), (b[5], b[3]), (b[4], b[3])]
+            for l in o.get('lod', ['L0']):
+                for s in (1, -1):
+                    def dep(ks, all=0):
+                        Q = {}
+                        for k in ks:
+                            t = P[k]['P'][P[k]['I']] * np.array([s, 1, 1]); m = ((t[:, :, 0].max(1) > b[0]) if all else (t[:, :, 0].min(1) > b[0]) & (t[:, :, 0].max(1) < b[1])) & (t[:, :, 1].max(1) > b[2]) & (t[:, :, 1].min(1) < b[3]) & (t[:, :, 2].max(1) > b[4]) & (t[:, :, 2].min(1) < b[5])
+                            if m.any(): Q[k] = dict(P=P[k]['P'], I=P[k]['I'][m])
+                        return cario.raster(Q, list(Q), ax=(2, 1, 0), sg=s, x0=b[4], x1=b[5], y0=b[2], y1=b[3], d=e, near=b[0]) + (list(Q),)
+                    k = l + '_Z' + o['fill']
+                    if k not in P: continue
+                    if o.get('cut'):
+                        v = P[k]['P'].astype('f8'); c = np.where((v[:, 0] * s > b[0]) & (v[:, 0] * s < b[1]), inside(v[:, 2], v[:, 1], pl), -9.); A, B = cut(P[k], c)
+                        if A is not None and B is not None: P[k] = A
+                    H = dep([l + '_Z' + o.get('like', o['fill'])])[0]; have = H > -5; h, w = H.shape; y, z = np.mgrid[0:h, 0:w]; reg = inside(b[4] + (z + .5) * e, b[2] + (y + .5) * e, pl) > 0
+                    if 'bad' in o: D, W, _, nm = dep([k for k in P if k.startswith(l + '_Z') and not re.match(r'L._Z(k|sp|ty|dc|cl)', k)], 1); bad = np.array([bool(re.search(o['bad'], k)) for k in nm] + [True]); hole = nd.binary_dilation(bad[W] & reg, iterations=1)
+                    else: hole = reg if o.get('cut') else nd.binary_dilation(~have & reg, iterations=1)
+                    if not hole.any() or not have.any(): continue
+                    Z = H[tuple(nd.distance_transform_edt(~have, return_distances=False, return_indices=True))]; S = Z
+                    rp = np.clip(nd.distance_transform_edt(~have) * e / .04, 0, 1) if o.get('fit') else np.ones(H.shape)
+                    if o.get('fit'): y, z = np.mgrid[0:h, 0:w] * e; F = np.stack([np.ones_like(y), y, z, y * z, z * z, y * y][:o['fit']], -1); K = np.linalg.lstsq(F[have], H[have], rcond=None)[0]; Z = S = F @ K; have = np.ones_like(have)
+                    for _ in range(0 if o.get('fit') else 150): S = np.where(have, Z, nd.gaussian_filter(S, 2, mode='nearest'))
+                    S = S - o.get('t', .0015) * rp
+                    if 'bad' in o: S = np.where(bad[W] & (W >= 0), np.maximum(S, D + .004), S)
+                    y, z = np.mgrid[0:h + 1, 0:w + 1]; X = nd.map_coordinates(nd.gaussian_filter(S, 1), [y - .5, z - .5], order=1, mode='nearest'); gy, gz = np.gradient(X, e); N = np.stack([np.ones_like(X) * s, -gy, -gz], -1); N /= np.linalg.norm(N, axis=2, keepdims=True); i, j = np.nonzero(hole); g = lambda a, c: a * (w + 1) + c
+                    T = np.concatenate([np.stack([g(i, j), g(i + 1, j), g(i, j + 1)], 1), np.stack([g(i + 1, j), g(i + 1, j + 1), g(i, j + 1)], 1)]); V = np.stack([X * s, b[2] + y * e, b[4] + z * e], -1).reshape(-1, 3); u, r = np.unique(T, return_inverse=True); T = r.reshape(-1, 3); V = V[u]; N = N.reshape(-1, 3)[u]
+                    f = np.cross(V[T[:1, 1]] - V[T[:1, 0]], V[T[:1, 2]] - V[T[:1, 0]])[0]; T = T if f[0] * s > 0 else T[:, ::-1]; n += add(P, k, V, N, T, o.get('col'))
+            log.append(f'закрыто {o["fill"]} {n} гр'); continue
         if 'lift' in o:
             b = o['box']; n = 0
             for k in [k for k in P if re.match(r'L[012]_Z(' + o['lift'] + ')$', k)]:
@@ -154,7 +211,7 @@ def duct(P, L):
             for k in [k for k in P if re.match(r'L[012]_Z[a-z]?_(' + '|'.join(ms) + ')$', k)]:
                 def F(v):
                     dz, dy, X = v[:, 2] - z0, v[:, 1] - R, np.abs(v[:, 0]); th = np.arctan2(dy, dz); th = np.where(th < -np.pi / 2, th + 2 * np.pi, th); r = np.hypot(dz, dy); xo = np.where(v[:, 0] > 0, np.interp(th, TH, XO[1]), np.interp(th, TH, XO[-1]))
-                    return np.minimum(xo - X - t, .5 * np.minimum.reduce([R + w - r, (th - a0) * R, (a1 - th) * R, X - xm]))
+                    return np.minimum(xo - X - t, o.get('k', .5) * np.minimum.reduce([R + w - r, (th - a0) * R, (a1 - th) * R, X - xm]))
                 q = P[k]; T = q['I']; p = q['P'][T]; near = ((np.abs(p[:, :, 0])).max(1) > xm) & (np.hypot(p[:, :, 2] - z0, p[:, :, 1] - R).min(1) < R + w + .02)
                 if not near.any(): continue
                 A, B = cut(q, np.where(np.isin(np.arange(len(q['P'])), np.unique(T[near])), F(q['P'].astype('f8')), -1.))
