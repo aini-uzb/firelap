@@ -54,7 +54,7 @@ for (let k = S0; k < S0 + N; k++) {
           say(g.name + ' ставит ' + key + ' ' + v);
           g.nset(key, v);
         } else if (x < 0.62) say(B.name + ' вышел'), B.N.quit();
-        else if (x < 0.74) say(B.name + ' входит'), B.N.busy || B.N.R || B.N.join(code);
+        else if (x < 0.74) say(B.name + ' входит'), B.N.busy || B.N.R || B.N.auto || B.N.join(code);
         else if (x < 0.88) {
           const late = R() < 0.5 ? 0 : R() * 6000;
           say(B.name + ' теряет связь, заметят через ' + (late | 0));
@@ -64,7 +64,7 @@ for (let k = S0; k < S0 + N; k++) {
           // закрыл игру и открыл заново
           const i = G.indexOf(B);
           say(B.name + ' закрыл игру и открыл заново');
-          B.kill();
+          R() < 0.5 ? B.again() : B.kill();
           G[i] = player(B.name);
           G[i].N.join(code);
         }
@@ -75,7 +75,7 @@ for (let k = S0; k < S0 + N; k++) {
       for (const g of G) g.N.R && g.N.ready(0);
       await wait(1500); // гонка, на которую уже согласились, успевает начаться
       for (const g of G) g.menu();
-      await till(() => G.every(g => !g.N.busy), 60);
+      await till(() => G.every(g => !g.N.job), 100);
       for (let i = 0; i < 4 && G.some(g => !g.N.R); i++) {
         await wait(7000); // прежнее место освободилось
         await Promise.all(G.slice(1).map(g => g.N.R || g.N.join(code)));

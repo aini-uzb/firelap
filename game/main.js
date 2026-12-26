@@ -398,10 +398,20 @@ r.domElement.addEventListener('webglcontextlost', e => {
     sessionStorage.setItem('pk_gl', Date.now());
     if (Date.now() - t < 6e4) return;
     store.set('stat', STAT);
-    if (NET.code) sessionStorage.setItem(NET.host ? 'pk_host' : 'pk_join', NET.code);
   } catch {}
-  setTimeout(() => location.reload(), 400);
+  setTimeout(() => (again(), location.reload()), 400);
 });
+// игра перезапускается, а комната остаётся: после загрузки каждый возвращается в неё сам, и друзьям уходит не «закрыл комнату», а «сейчас вернётся»
+function again() {
+  if (!NET.code || window.__frozen) return;
+  try {
+    if (sessionStorage.getItem('pk_go')) return; // едем в свой заезд на другую карту
+    sessionStorage.setItem(NET.host ? 'pk_host' : 'pk_join', NET.code);
+    window.__again = 1;
+  } catch {}
+}
+// другая графика и загруженное сохранение перезапускают игру из настроек
+window.navigation?.addEventListener('navigate', e => e.navigationType == 'reload' && window.ready && again());
 
 // ---------- загрузка с честным прогрессом
 const TOTAL = 56e6;
@@ -2112,11 +2122,9 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       NET.R.presence({ set: { ...nset(), by: nBy, map: v } }).catch(() => {});
       hint('Меняем карту у всех. Комната останется');
       return void setTimeout(() => {
-        try {
-          sessionStorage.setItem('pk_host', NET.code);
-        } catch {}
         OPT.map = v;
         save();
+        again();
         location.reload();
       }, 1200);
     }
@@ -2148,14 +2156,12 @@ const NET = new Net({
     if (n) n.v.root.visible = false;
     f.lb?.remove();
   },
-  remap(m, code) {
+  remap(m) {
     // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
     if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
-    try {
-      sessionStorage.setItem('pk_join', code);
-    } catch {}
     OPT.map = m;
     save();
+    again();
     location.reload();
   },
   start(o) {

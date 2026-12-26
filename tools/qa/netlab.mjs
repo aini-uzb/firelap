@@ -178,6 +178,11 @@ export function player(name, o = {}) {
     if (late) await wait(late);
     for (const c of L) c.other.emit('iceStateChanged', 'failed');
   };
+  // игра перезапускается и скоро вернётся: другая карта, другая графика
+  G.again = () => {
+    win.__again = 1;
+    G.kill();
+  };
   // закрыли окно игры
   G.kill = () => {
     clearInterval(iv);
