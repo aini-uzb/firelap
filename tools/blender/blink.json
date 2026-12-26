@@ -3960,5 +3960,69 @@
    -2.1
   ],
   "unf": 1
+ },
+ "delor": {
+  "file": "DeLorean DMC-12",
+  "wb": 2.413,
+  "mat": {
+   "Interior": "trim",
+   "Brushed_Metal": "paint1",
+   "Cromado": "chrome",
+   "Glass01": "glass",
+   "Vidro*": "lens",
+   "RearLight": "head",
+   "RearLightRed": "brake",
+   "RearLightOrange": "signal",
+   "RearLightWhite": "lens",
+   "SideLight": "signal",
+   "LightSide2": "lens",
+   "Placa*": "x"
+  },
+  "eng": "нет",
+  "name": "DeLorean DMC-12",
+  "brand": "DeLorean",
+  "kind": "Классика",
+  "sub": "Та самая, с проводами и реактором на крыше. Разгонись до ста сорока и держись",
+  "st": [
+   72,
+   70,
+   66,
+   74,
+   70
+  ],
+  "ph": {
+   "power": 1.16,
+   "aero": 1.0,
+   "drag": 1.02,
+   "gripK": 1.0,
+   "off": 0.92,
+   "turnK": 0.78,
+   "driftK": 1.08,
+   "driftA": 1.04,
+   "tough": 1.0,
+   "ram": 1.02
+  },
+  "snd": "v6t",
+  "pr": 30000,
+  "pl": "В 088 БН",
+  "cols": [
+   10987431,
+   13421772,
+   1513499,
+   2050614,
+   9310228
+  ],
+  "by": [
+   "Delorean (highpoly)",
+   "Cristianolop",
+   "CC BY 4.0",
+   "https://sketchfab.com/3d-models/18ecd0636aaa4373a903b76f9050c291"
+  ],
+  "col": 10987431,
+  "rem": 0.014,
+  "plate": 0.675,
+  "ps": 0.62,
+  "pp": -2.194,
+  "unf": 1
  }
 }
