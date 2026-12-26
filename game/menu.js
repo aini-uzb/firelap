@@ -702,6 +702,7 @@ export function initMenu(g) {
         ['Время', cap(TOD[s.tod])],
         ['Соперники', cap(LVL[s.lvl])],
         ...(s.laps && m.laps ? [['Круги', s.laps]] : []),
+        ...(s.tight ? [['После 8 ворот', 'Времени меньше']] : []),
       ]),
       goals(m.goal, n),
     );

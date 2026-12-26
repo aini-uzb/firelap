@@ -84,7 +84,8 @@ export const BRS = [
 ];
 // map: 1 город, иначе имя открытой карты из lands.js
 export function buildTrack(map = 'les') {
-  const D = LANDS[map] || null;
+  const name = map,
+    D = LANDS[map] || null;
   if (D) map = 0;
   CITY = map;
   HALF = D ? D.half : HW;
@@ -387,6 +388,17 @@ export function buildTrack(map = 'les') {
         d = safe(i, a, 9.5) ? a : safe(i, -a, 9.5) ? -a : null;
       if (d != null) T.ramps.push({ i, s: i * ds, d, w: 2.5, L: 9.5, h: 1.05 + 0.12 * (n % 3), t: 0, sg: 0 });
     }
+  // эти кольца короче старых карт, и обычные трамплины занимают все места. Каждый третий там трюковой: бочка, бочка, сальто
+  if (/^(tash|fan|salt)$/.test(name))
+    T.ramps.forEach((r, q) => {
+      if (q % 3 != 1) return;
+      const flip = q % 9 == 7,
+        D = flip ? 3.0 : HALF - 1.75,
+        a = q % 2 ? 1 : -1,
+        Lr = flip ? 8.5 : 10,
+        sd = safe(r.i, a * D, Lr) ? a : safe(r.i, -a * D, Lr) ? -a : 0;
+      if (sd) Object.assign(r, flip ? { d: sd * D, w: 1.9, L: 8.5, h: 1.45, t: 2 } : { d: sd * D, w: 1.55, L: 10, h: 1.02, t: 1, sg: sd });
+    });
   {
     let n = 0;
     for (let i = 70; i < N - 90; i++)
@@ -1866,7 +1878,7 @@ export class Rival {
         } else if (this.held == 5) {
           // «на вылет» в карьере: трое слабых держатся сразу за тобой и давят. Едешь чисто, вылетают они; ошибся, вылетаешь ты
           const q = sstep(-50, -6, -pg);
-          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * 0.93, cap * 0.5), q));
+          cap = Math.min(cap, lerp(cap, Math.max(this.pace_ * (me.wr ? 0.35 : lerp(0.93, 0.55, sstep(-10, 60, -pg))), Math.min(cap, 95) * 0.3), q)); // после твоей аварии они ждут: одна ошибка ещё не вылет, две подряд уже да
           this.hold_ = q > 0.25 ? 1 : 0;
         } else if (this.held && pg < -20 && this.dist < (this.near ? Math.max((this.end || 1e9) * 0.7, (this.end || 1e9) - 2400) : (this.end || 1e9) * 0.7)) {
           const Q = this.held, // 1 охотник, 2 едет за победой, 3 гонщик
