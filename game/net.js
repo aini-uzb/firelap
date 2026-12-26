@@ -23,6 +23,21 @@ export class Net {
     this.kn = 0;
     this.err = '';
     this.busy = false;
+    this.wipe();
+  }
+  // всё, что относится к одной комнате. Очереди тоже: иначе в новой комнате старые попадания, сломанное и просьбы повторились бы
+  wipe() {
+    this.R = null;
+    this.F = [];
+    this.hp = null;
+    this.rdy = 0;
+    this.go = 0;
+    this.on = false;
+    this.host = false;
+    this.code = '';
+    this.kq = this.aq = this.zq = this.cq = this.eq = this.xq = this.jq = this.mine = null;
+    this.ss = null; // какие условия гонки уже видели
+    this.sv = 0; // которые они по счёту
   }
   async open() {
     if (this.room) return true;
@@ -31,13 +46,13 @@ export class Net {
     this.room = await Promise.race([cl.use('room'), new Promise(q => setTimeout(() => q(null), 20000))]).catch(() => null);
     return !!this.room;
   }
-  async enter(code) {
-    const R = await this.room.join('duel-' + code);
+  async enter(code, as) {
+    const R = await this.room.join('duel-' + code, as);
     this.R = R;
     this.code = code;
     this.off = R.onPeers(
       () => this.peers(),
-      () => this.drop('Связь с комнатой пропала'),
+      w => this.drop(w),
     );
     await R.presence({ v: 2, ...this.cb.me() });
     return R;
@@ -54,6 +69,24 @@ export class Net {
   // keep: код, который надо сохранить: комната переезжает на другую карту, друзья придут по нему же
   async create(keep) {
     return this.run(async () => {
+      if (this.room.sure) {
+        // хозяин сам держит адрес комнаты: выйдет любой гость, и комната останется. После смены карты прежний адрес освобождается не сразу
+        for (let i = 0; i < (keep ? 12 : 6); i++) {
+          const c = keep || String((1000 + Math.random() * 9000) | 0);
+          try {
+            await this.enter(c, 'host');
+          } catch (e) {
+            if (!e.busy) throw e;
+            if (keep) await this.wait(1000);
+            continue;
+          }
+          this.host = true;
+          this.ss = this.same(this.cb.set());
+          await this.R.presence({ h: 1, g: [], set: this.sets() });
+          return;
+        }
+        if (!keep) throw { message: 'Не вышло создать комнату. Попробуй ещё раз' };
+      }
       for (let i = 0; i < 6; i++) {
         const c = keep && i < 5 ? keep : String((1000 + Math.random() * 9000) | 0);
         await this.enter(c);
@@ -69,7 +102,8 @@ export class Net {
           continue;
         }
         this.host = true;
-        await this.R.presence({ h: 1, g: [], set: this.cb.set() });
+        this.ss = this.same(this.cb.set());
+        await this.R.presence({ h: 1, g: [], set: this.sets() });
         return;
       }
       throw { message: 'Не вышло создать комнату. Попробуй ещё раз' };
@@ -83,9 +117,13 @@ export class Net {
       return;
     }
     return this.run(async () => {
+      const t0 = now();
       let h = null;
       for (const end = now() + sec * 1000; ; ) {
-        if (!this.R) await this.enter(code).catch(e => { if (sec < 7) throw e; });
+        if (!this.R)
+          await this.enter(code, 'guest').catch(e => {
+            if (sec < 7) throw e.none ? { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' } : e;
+          });
         for (let i = 0; i < 30 && !h && this.R; i++) {
           await this.wait(200);
           h = this.others().find(p => p.presence.h);
@@ -98,23 +136,25 @@ export class Net {
         throw { message: 'Комнаты с кодом ' + code + ' нет. Проверь код и что друг не закрыл игру' };
       }
       let ok = 0;
-      for (let i = 0; i < 20 && !ok; i++) {
+      // после обрыва хозяин ещё несколько секунд держит за тобой прежнее место: возвращаясь (sec больше 7), ждём, пока оно освободится
+      for (let i = 0; (i < 20 || (sec > 7 && now() < t0 + sec * 1000)) && !ok && this.R; i++) {
         const g = this.others().find(p => p.peer == h.peer)?.presence.g;
         if (Array.isArray(g)) {
           if (g.includes(this.me()?.peer)) ok = 1;
-          else if (g.length >= MAXF) break;
+          else if (g.length >= MAXF && sec < 7) break;
         }
         if (!ok) await this.wait(200);
       }
       if (!ok) {
+        const n = this.R;
         await this.quit();
-        throw { message: 'В этой комнате уже четверо' };
+        throw { message: n ? 'В этой комнате уже четверо' : 'Связь с комнатой пропала' };
       }
       this.host = false;
       this.hp = h.peer;
       this.peers();
       const m = h.presence.set?.map;
-      if (m != null && m != this.cb.map()) this.cb.remap(m | 0, code);
+      if (m != null && m != this.cb.map() && !this.cb.racing()) this.cb.remap(m | 0, code);
     });
   }
   async run(f) {
@@ -129,44 +169,42 @@ export class Net {
     } catch (e) {
       const m = e?.message || '',
         c = e?.code;
-      this.err = c == 'not_granted' || c == 'not_permitted' ? 'Нет доступа к комнатам' : c ? 'Связь не ответила. Попробуй ещё раз' : m;
       if (this.R) await this.quit();
+      this.err = c == 'not_granted' || c == 'not_permitted' ? 'Нет доступа к комнатам' : c ? 'Связь не ответила. Попробуй ещё раз' : m;
     }
     this.busy = false;
     this.cb.ui();
   }
   async quit() {
-    const R = this.R;
-    this.R = null;
+    const R = this.R,
+      F = this.F;
     this.off?.();
-    for (const f of this.F) this.cb.left(f);
-    this.F = [];
-    this.hp = null;
-    this.rdy = 0;
-    this.go = 0;
-    this.on = false;
-    this.host = false;
-    this.code = '';
+    this.wipe();
+    for (const f of F) this.cb.left(f, 'me');
     try {
       await R?.leave();
     } catch {}
   }
-  drop(t) {
+  // w: 'bye' хозяин закрыл комнату сам, иначе соединение оборвалось: гость пробует вернуться тем же кодом
+  drop(w) {
     if (!this.R) return;
-    this.err = t;
-    const was = this.on;
-    const F = this.F;
-    this.R = null;
-    this.F = [];
-    this.hp = null;
-    this.on = false;
-    this.host = false;
-    this.code = '';
+    const was = this.on,
+      F = this.F,
+      code = this.code,
+      back = w != 'bye' && this.hp && !this.busy && this.room.sure;
+    this.err = w == 'bye' ? 'Хозяин закрыл комнату' : 'Связь с комнатой пропала';
+    this.off?.();
+    this.wipe();
     for (const f of F) {
       if (was) this.cb.gone(f);
-      this.cb.left(f);
+      this.cb.left(f, back ? 'cut' : w);
     }
     this.cb.ui();
+    if (back)
+      this.join(code, 25).then(() => {
+        if (this.err) this.err = 'Связь с комнатой пропала';
+        this.cb.ui();
+      });
   }
   // кто в комнате: список ведёт хозяин, остальные ему верят
   peers() {
@@ -234,6 +272,7 @@ export class Net {
     if (this.mine && p.set && f.p == this.hp) for (const k in this.mine) if (p.set[k] === this.mine[k][0]) delete this.mine[k];
     // хозяин сменил карту: едем за ним, комната остаётся
     if (!this.host && f.p == this.hp && !this.busy && !this.cb.racing() && p.set?.map != null && p.set.map != this.cb.map()) return this.cb.remap(p.set.map | 0, this.code);
+    if (!this.host && f.p == this.hp && p.set) this.seen(p.set);
     this.cb.pay?.(f, p);
     {
       const m = p.m;
@@ -355,9 +394,17 @@ export class Net {
       for (const [k, v] of N) this.cb.edited?.(f, k, v);
     } else if (f.es == null) f.es = 0;
     // друг ушёл в меню посреди гонки: его машина не стоит столбом посреди дороги
-    if (p.pl === 1) f.pl = 1;
+    if (p.pl === 1) {
+      f.pl = 1;
+      // его компьютер долго готовил старт: машину уже убрали с дороги, а он всё-таки поехал
+      if (f.no == 2 && this.on && this.cb.racing()) {
+        f.no = 0;
+        this.cb.back?.(f);
+      }
+    }
     else if (f.pl && this.on && this.cb.racing()) {
       f.pl = 0;
+      f.no = 1;
       this.cb.gone(f);
     }
     const g = p.go;
@@ -375,17 +422,52 @@ export class Net {
   get friend() {
     return this.F[0]?.p || null;
   }
+  // условия гонки с их порядковым номером. Кто и какая погода выпала, условий не меняет
+  sets() {
+    return { ...this.cb.set(), v: this.sv };
+  }
+  same(s) {
+    const { by, wx, v, ...q } = s;
+    return JSON.stringify(q);
+  }
+  // хозяин поменял условия: показываем всем, «Готов» каждый нажимает заново, иначе уехал бы не на то, на что соглашался
+  share() {
+    if (!this.host || !this.R) return;
+    const k = this.same(this.cb.set());
+    if (this.ss == k) return;
+    const was = this.rdy;
+    this.ss = k;
+    this.sv++;
+    this.rdy = 0;
+    this.R.presence({ set: this.sets(), r: 0 }).catch(() => {});
+    if (was) this.cb.changed?.(this.cb.set().by);
+  }
+  // гость увидел условия хозяина
+  seen(s) {
+    const k = this.same(s),
+      was = this.ss;
+    this.ss = k;
+    this.sv = num(s.v);
+    if (was == null || was == k || !this.rdy) return;
+    this.rdy = 0;
+    this.R?.presence({ r: 0 }).catch(() => {});
+    this.cb.changed?.(txt(s.by));
+  }
   ready(v = 1) {
     this.rdy = v;
-    this.R?.presence({ r: v }).catch(() => {});
+    this.R?.presence({ r: v, rv: this.sv }).catch(() => {});
     this.check();
     this.cb.ui();
   }
+  // согласен ли друг ехать на нынешних условиях. Прежняя версия игры номера не присылает
+  fit(f) {
+    return !!f.fp?.r && (f.fp.rv == null || f.fp.rv === this.sv);
+  }
   check() {
-    if (!this.host || !this.rdy || !this.F.length || this.F.some(f => !f.fp?.r) || (this.on && this.cb.racing())) return;
+    if (!this.host || !this.rdy || !this.F.length || this.F.some(f => !this.fit(f)) || (this.on && this.cb.racing())) return;
     const at = now() + 900,
       n = this.go + 1;
-    this.R.presence({ go: { n, at }, set: this.cb.set() }).catch(() => {});
+    this.R.presence({ go: { n, at }, set: this.sets() }).catch(() => {});
     this.launch(n, at);
   }
   launch(n, at) {
@@ -397,6 +479,7 @@ export class Net {
     for (const f of this.F) {
       f.ks = num(f.fp?.k?.[0]);
       f.pl = 0; // в этой гонке его машины ещё не видели
+      f.no = 0;
     }
     this.R.presence({ r: 0, fin: null }).catch(() => {});
     const h = this.F.find(f => f.p == this.hp);
@@ -473,14 +556,21 @@ export class Net {
     const t = now(),
       o = {};
     for (const f of this.F.slice())
-      if (f.lost && t - f.lost > 5000) {
+      if (f.lost && t - f.lost > (this.room?.sure ? 300 : 5000)) {
         if (!this.host && f.p == this.hp) {
-          this.drop('Хозяин закрыл комнату');
+          this.drop('bye');
           return;
         }
         this.remove(f);
       }
     if (racing && this.on) {
+      // снял «Готов» в последний миг или завис: гонка идёт, а его машины на старте нет
+      if (this.since() > 4)
+        for (const f of this.F)
+          if (!f.pl && !f.no) {
+            f.no = 2;
+            this.cb.gone(f);
+          }
       const w = P.wr,
         a = v => +v.toFixed(3),
         b = v => +v.toFixed(2);

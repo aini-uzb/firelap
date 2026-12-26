@@ -9,6 +9,7 @@
 //        --lazy             грузиться как у игрока (меню раньше остального), а не дожидаться всего
 //        --bootprof=имя     чем занят процессор во время загрузки, check/имя.prof.txt
 //        --slow=3           проверка на слабом процессоре: страница считает во столько раз медленнее, в __long копятся остановки длиннее 50 мс [когда, сколько]
+//        --peer=9123        проверка комнаты через свой сервер связи на этом компьютере (check/peerserver.mjs), без интернета
 //        --front            показать окно проверки на экране (нужно для замера скорости); без ключа части проверки идут за краем экрана
 // В своём скрипте: await snap('check/shots/a.png') сохраняет снимок окна прямо по ходу
 const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
@@ -21,6 +22,7 @@ const val = k => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length
 const isCheck = has('check') || !!val('js'), OUT = (val('out') || '').replace(/[^\w-]/g, '');
 let set = {};
 try { set = JSON.parse(fs.readFileSync(path.join(__dirname, 'settings.json'), 'utf8')); } catch {}
+if (isCheck && +val('peer')) set.peer = { host: '127.0.0.1', port: +val('peer'), path: '/', secure: false, config: { iceServers: [] } };
 
 // сохранение игрока лежит отдельно от игры; проверка его не трогает
 app.setPath('userData', isCheck && OUT ? path.join(app.getPath('temp'), 'polnyy-krug-check', OUT) : path.join(app.getPath('appData'), 'Polnyy krug' + (isCheck ? ' check' : has('second') ? ' 2' : '')));
@@ -67,7 +69,7 @@ function start() {
   const full = !isCheck && !has('window') && !has('second') && set.fullscreen !== false;
   const area = screen.getPrimaryDisplay().workAreaSize, [sw, sh] = (val('size') || '1280x720').split('x').map(Number);
   win = new BrowserWindow({
-    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
+    width: val('size') ? sw : Math.min(1280, area.width), height: val('size') ? sh : Math.min(720, area.height), useContentSize: true, ...(isCheck ? {} : { minWidth: 960, minHeight: 540 }), show: !HIDE, fullscreen: full, ...(HIDE ? { x: -6000, y: 0, skipTaskbar: true, focusable: false } : {}), backgroundColor: '#150a2e', title: 'FIRELAP RACING',
     icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });

@@ -15,7 +15,7 @@ import { locate } from './sim.js';
 import { WIT, soulOf } from './brain.js'; // голова соперников: линия, манёвры, характеры боссов
 import { beside, forkAt, forkTy, lane, midAt, onFork, put, split } from './forks.js';
 import { LANDN, LANDS } from './lands.js';
-import { trackOf } from './tracks.js';
+import { TRACKS, trackOf } from './tracks.js';
 import { Arms, ARMS } from './arms.js';
 import { Police, HUNT } from './police.js'; // погоня: общий план экипажей, шипы, коробка
 import { markURL } from './tile.js';
@@ -61,8 +61,10 @@ import { initBook } from './book.js';
 import { Faces } from './faces.js';
 import { KB as KY } from './keys.js';
 import { nicks } from './names.js';
+import { heal } from './saves.js'; // починка испорченного сохранения
 const $ = i => document.getElementById(i),
   fmt = t => (t == null || !isFinite(t) ? '--' : ((t = Math.round(t * 1e3) / 1e3), ((t / 60) | 0) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(3).replace('.', ',')));
+heal(); // до первого чтения: битая запись не должна мешать игре открыться
 const store = {
   get(k, d) {
     try {
@@ -2079,7 +2081,7 @@ const SET_KIT = !Q.lo; // на слабых компьютерах соперн�
 const myName = () => store.get('nick', '');
 // настройки гонки в комнате: меняет хозяин, друзья видят сразу
 const NDEF = { laps: 3, tod: 3, wet: 3, arm: 1, pk: 1, dmg: 2, dn: 0, tr: 1, obs: 1 },
-  NCAN = { map: LANDN.flatMap((q, i) => (!i || q ? [i] : [])), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
+  NCAN = { map: TRACKS.filter(t => t.net !== 0).map(t => t.id), laps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], tod: [0, 1, 2, 3], wet: [0, 1, 2, 3], arm: [0, 1], pk: [0, 1, 2], dmg: [0, 1, 2, 3], dn: [0, 1], tr: [0, 1, 2, 3], obs: [0, 1] };
 let nBy = ''; // кто менял последним
 const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
   // менять может любой в комнате: у гостя это просьба хозяину, он ставит и рассылает всем
@@ -2111,7 +2113,7 @@ const nset = () => ({ ...NDEF, ...store.get('nset', {}) }),
       save();
       if (st == 'menu') wetSet();
     }
-    if (NET.host) NET.R?.presence({ set: { map: OPT.map, ...nset(), by: nBy } }).catch(() => {});
+    NET.share();
     netUI();
   };
 const NET = new Net({
@@ -2120,19 +2122,22 @@ const NET = new Net({
   map: () => OPT.map,
   racing: () => st == 'race' || st == 'grid',
   ui: () => netUI(),
+  // условия поменяли, когда ты уже нажал «Готов»
+  changed: by => (snd.UIS.leave(), hint((by && by != myName() ? by + ' поменял условия' : 'Условия поменялись') + '. Нажми «Готов» ещё раз')),
   pay: (f, p) => PAY?.seen(f, p),
   joined(f) {
     snd.UIS.join();
   },
-  left(f) {
+  left(f, w) {
+    PAY?.left(f, w);
     snd.UIS.leave();
     const n = NV[f.slot];
     if (n) n.v.root.visible = false;
     f.lb?.remove();
   },
   remap(m, code) {
-    // у хозяина игра новее и карты с таким номером у нас нет: не зацикливаемся на перезагрузке, а говорим как есть
-    if (m && !LANDN[m]) return void (NET.quit(), hint('У друга новее версия игры: этой карты у тебя нет. Обнови игру', 6), netUI());
+    // такой карты здесь нет: у друга игра новее. Перезапуск ничего не даст, вышло бы по кругу
+    if (!NCAN.map.includes(m)) return void NET.quit().then(() => ((NET.err = 'У друга другая версия игры. Обновите обе'), netUI()));
     try {
       sessionStorage.setItem('pk_join', code);
     } catch {}
@@ -2166,6 +2171,19 @@ const NET = new Net({
     if (!$('how').hidden) TUT.close();
     if (!$('book').hidden) BOOK.close();
     $('acc').hidden = true;
+    if (!$('ask').hidden) MENU.askClose();
+    FILM?.stop();
+    if (UI2.ph.on) UI2.photo(0);
+    // пока ждал друзей, начал свой заезд: тот отменяется, а кнопка старта снова свободна
+    MENU.flow.done();
+    MENU.reset();
+    // примерка без покупки в гонку не едет: ни деталь, ни машина
+    SHOP?.drop();
+    WANT = null;
+    if (!hasCar(OPT.car)) {
+      pickCar([OPT.last, 0, ...CARS.keys()].find(i => CARS[i] && !CARS[i].off && hasCar(i) && GAR.here(i)) ?? 0);
+      save();
+    }
     document.activeElement?.blur?.();
     snd.start();
     SC?.reveal(CUR.n, CUR.t);
@@ -2217,6 +2235,13 @@ const NET = new Net({
       c.out = 1;
       msg(NET.name(f) + ' вышел', riv.some(q => !q.out) ? '' : 'Можешь доехать один', 3);
     }
+  },
+  back(f) {
+    const c = f.car;
+    if (!c || !c.out || st == 'menu') return;
+    c.out = c.hid = 0;
+    views[c.vi + 1].root.visible = true;
+    msg(NET.name(f) + ' на трассе', '', 2);
   },
 });
 // машина друга своя в каждом месте комнаты: кузов и цвет как у него
@@ -3245,9 +3270,17 @@ for (const [i, k] of [
 }
 $('tC').onclick = nextCam;
 $('tP').onclick = () => pause();
-let gpB = {};
+let gpB = {},
+  gpN = 0, // пауза снята: кнопка, которой её сняли, ещё зажата и второй раз не считается
+  gpT = -1e9; // когда последний раз управляли геймпадом
 function input() {
-  const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+  const g = KY.gamepad();
+  // геймпад пропал посреди заезда: зажатое отпущено, а если играли на нём, игра ждёт на паузе
+  if (!g && gpB.on) {
+    gpB = {};
+    xOn = false;
+    if (performance.now() - gpT < 8000 && !paused && !CUR?.net && !window.__auto) pause();
+  }
   const k = a => (KY.held(a, key) ? 1 : 0);
   let s = (k('lf') || tb.l ? 1 : 0) - (k('rt') || tb.r ? 1 : 0),
     th = k('gas') || tb.g ? 1 : 0,
@@ -3256,6 +3289,8 @@ function input() {
     ns = k('nos') || tb.n ? 1 : 0;
   I.fast = 0;
   if (g) {
+    gpB.on = true;
+    if (g.buttons.some(b => b.pressed) || Math.abs(g.axes[0] || 0) > 0.3) gpT = performance.now();
     const x = g.axes[0] || 0;
     if (Math.abs(x) > 0.08) {
       s = -Math.sign(x) * Math.pow((Math.abs(x) - 0.08) / 0.92, 1.5);
@@ -3269,7 +3304,7 @@ function input() {
     ns = ns || v('nos') > 0.4 ? 1 : 0;
     const ed = (a, f, up) => {
       const b = v(a) > 0.4;
-      if (b && !gpB[a]) f();
+      if (b && !gpB[a] && !gpN) f();
       else if (!b && gpB[a]) up?.();
       gpB[a] = b;
     };
@@ -3279,6 +3314,7 @@ function input() {
       ed('back', xDown, xUp);
     }
     if ((st == 'race' || st == 'grid') && !KY.wait) ed('pause', () => pause());
+    gpN = 0;
   }
   if (st == 'grid' && !CUR?.auto) {
     if (th > 0.4 && !(I.t0 > 0.4)) RUN.gs = cd;
@@ -5824,7 +5860,7 @@ let shake = 0,
 function rumble(a, b, ms) {
   if (!OPT.vib) return;
   try {
-    const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected);
+    const g = KY.gamepad();
     g?.vibrationActuator
       ?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(a, 0, 1), weakMagnitude: clamp(b, 0, 1) })
       ?.catch?.(() => {});
@@ -5849,7 +5885,8 @@ function endRace() {
   if (M.id == 'race') {
     s = p == 1 ? 3 : p == R.length ? 0 : p == 2 ? 2 : p == 3 ? 1 : 0; // последнему звёзд нет, даже если соперник один
     if (p == 1) stat('win', 1);
-  } else {
+  } else if (CUR?.net) s = netStars(p, R.length);
+  else {
     const c = riv[0],
       d = (c.fin ?? tRace + etaOf(c)) - P.fin;
     s = d > 3 ? 3 : d > 0 ? 2 : d > -3 ? 1 : 0;
@@ -5938,12 +5975,59 @@ function payout() {
   if (rest) fin.pay.length && fin.pay[0][1] + rest > 0 ? (fin.pay[0][1] += rest) : (fin.pay = [['За заезд', c]]);
   pay(-c);
 }
-function board() {
-  if (CUR?.net) {
+// в комнате звёзды за место среди живых людей
+const netStars = (p, n) => (p == 1 ? 3 : p == 2 && n > 2 ? 2 : 1),
+  netTitle = () => {
     const R = ranking(),
       p = R.indexOf(P) + 1;
-    fin.t = p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый';
-    fin.s = p == 1 ? 3 : p == 2 && R.length > 2 ? 2 : 1;
+    return [p == 1 ? 'Победа' : R.length > 2 ? p + '-е место' : R[0].name + ' первый', netStars(p, R.length)];
+  };
+// строки таблицы заезда: место, имя, подпись, время
+function boardRows() {
+  const R = ranking(),
+    t0 = R[0].fin ?? tRace;
+  let tp = t0;
+  return R.map((c, i) => {
+    const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))), // кто ещё едет: примерное время, порядок всегда сходится с местами
+      f = c.net; // машина друга: пока не доехал, время не выдумываем
+    return {
+      L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : f && f.fp?.r && NET.F.includes(f) ? 'готов' : '', f && c.fin == null ? 'ещё едет' : c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t)],
+      me: c === P,
+    };
+  });
+}
+// итоги в комнате живые: кто доехал позже, получает своё настоящее время, и таблица у всех одна и та же
+let nbK = '',
+  nbT = 0;
+function netBoard(dt) {
+  if ((nbT -= dt) > 0 || $('over').hidden) return;
+  nbT = 0.25;
+  const L = boardRows(),
+    [t] = netTitle(),
+    a = $('again'),
+    k = JSON.stringify([L, t, NET.F.length, NET.rdy]);
+  if (k == nbK) return;
+  nbK = k;
+  fin.t = t;
+  $('over').querySelector('.x-name').textContent = t;
+  $('over').querySelector('.x-res')?.replaceChildren(...SC.rows(L));
+  if (!a) return;
+  a.disabled = !NET.F.length;
+  a.querySelector('.x-t').textContent = !NET.F.length ? 'Друзья вышли' : NET.rdy ? 'Ждём остальных' : 'Ещё раз';
+}
+function board() {
+  if (CUR?.net) {
+    const [t, n] = netTitle(),
+      d = (n - fin.s) * 260; // пока шли последние секунды, место уточнилось: деньги тоже
+    fin.t = t;
+    if (d) {
+      fin.s = n;
+      fin.c += d;
+      if (fin.pay[0]) fin.pay[0][1] += d;
+      pay(-d);
+    }
+    nbK = '';
+    nbT = 0;
   }
   const T_ = [],
     pod = [],
@@ -5955,16 +6039,11 @@ function board() {
   tm.id = 'tomenu';
   if (fin.rows) fin.rows.forEach(q => T_.push({ L: q }));
   else {
-    const R = ranking(),
-      t0 = R[0].fin ?? tRace;
-    let tp = t0;
-    R.forEach((c, i) => {
-      const t = (tp = Math.max(tp, c.fin ?? Math.max(tRace, t0) + Math.max(0.2, etaOf(c)))), // кто ещё едет: примерное время, порядок всегда сходится с местами
-        g_ = c.dnf ? 'не доехал' : i ? '+' + Math.max(0, t - t0).toFixed(3).replace('.', ',') : fmt(t);
-      // первые трое стоят на ступенях со своими машинами, остальные строками ниже
-      if (i < 3 && R.length > 3) pod.push({ n: i + 1, name: c.name, t: g_, me: c === P, pic: FCS.pic(c) });
-      else T_.push({ L: [i + 1, c.name, c === P && bestR ? 'лучший круг ' + fmt(bestR) : '', g_], me: c === P });
-    });
+    // первые трое стоят на ступенях со своими машинами, остальные строками ниже. В комнате все строками: таблица там живая (netBoard)
+    const L = boardRows(),
+      R = ranking();
+    if (!CUR?.net && L.length > 3) pod.push(...L.splice(0, 3).map((r, i) => ({ n: i + 1, name: r.L[1], t: r.L[3], me: r.me, pic: FCS.pic(R[i]) })));
+    T_.push(...L);
     if (bestR && pod.some(q => q.me)) T_.push({ L: ['Твой лучший круг', fmt(bestR)] });
   }
   SC.board({
@@ -6005,14 +6084,8 @@ function board() {
   $('hud').hidden = true;
   $('again').onclick = () => {
     if (CUR?.net) {
-      if (!NET.friend) {
-        // приборы на итогах спрятаны, поэтому говорит сама кнопка
-        $('again').querySelector('.x-t').textContent = 'Друзья вышли';
-        return;
-      }
-      NET.ready();
-      $('again').querySelector('.x-t').textContent = 'Ждём остальных';
-      return;
+      if (NET.friend) NET.ready();
+      return netBoard(9);
     }
     again_();
   };
@@ -6085,6 +6158,7 @@ function pause() {
   if (!paused) {
     o.hidden = true;
     last = performance.now();
+    gpN = 1;
     return;
   }
   const b = node_('div', 'x-glass'),
@@ -7590,6 +7664,7 @@ function advance(dt) {
     guide();
     driftFx(dt);
     if (st == 'finish' && overT > 0 && (overT -= dt) <= 0) board();
+    else if (st == 'finish' && overT <= 0 && CUR?.net) netBoard(dt);
   }
   const rx = cam.matrixWorld.elements;
   {

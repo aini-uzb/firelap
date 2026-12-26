@@ -6,6 +6,7 @@ import { el, rub, stars, calm, cl } from './glass.js';
 import { icon, svg } from './icons.js';
 import { anchor } from './parts.js';
 import { Ring } from './ring.js';
+import { KB } from './keys.js';
 
 const PI = Math.PI,
   mix = (a, b, k) => a + (b - a) * k,
@@ -195,7 +196,8 @@ export function initScene(g) {
   }
   function cover(fn, a = '', b = '', hold = 430) {
     if (skip()) return fn();
-    if (cov) return;
+    // шторка занята: второе нажатие лишнее, а вот перезапуск (hold больше 5 с: другая карта, другой игрок) обязан случиться
+    if (cov) return void (hold > 5e3 && setTimeout(() => cover(fn, a, b, hold), 150));
     cov = 1;
     const [pl, cn] = face0(a, b);
     UIS.whoosh(0.7);
@@ -348,7 +350,8 @@ export function initScene(g) {
   function launch(fn, a, b) {
     if (S?.k == 'go') return S.skip();
     if (skip()) return fn();
-    if (cov) return;
+    // только что вышли в меню, шторка ещё уходит: старт ждёт её, а не теряется, иначе кнопка «Гонка» больше не нажалась бы
+    if (cov) return void setTimeout(() => launch(fn, a, b), 60);
     const P = g.P,
       c = g.cam,
       p0 = c.position.clone(),
@@ -688,6 +691,12 @@ export function initScene(g) {
 
   // ---------- итоги: звёзды и деньги начисляются по одному
   // o: title, kind, stars, pay [[название, сумма]], sum, notes [строки], table [[...]], me, pod [первые трое], head, btn [кнопки], gifts
+  const rows1 = T =>
+    T.map(r => {
+      const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
+      r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
+      return d;
+    });
   function board(o) {
     const box = el('div', 'x-glass'),
       l = el('div', 'x-wing l'),
@@ -706,11 +715,7 @@ export function initScene(g) {
     pay.append(...rows);
     pn.append(st, pay, sum, ...o.notes.map(t => el('p', 'x-text', t)));
     l.append(el('h2', 'x-name', o.title), pn, ...o.btn);
-    const TR = o.table.map(r => {
-      const d = el('div', r.me ? 'me' : r.L.length == 2 ? 'kv' : '');
-      r.L.forEach((x, i) => d.append(el(i == 1 ? 'b' : 'span', '', x)));
-      return d;
-    });
+    const TR = rows1(o.table);
     const PD = (o.pod || []).map(q => {
       const d = el('div', 'p' + q.n + (q.me ? ' me' : ''));
       d.append(...(q.pic ? [q.pic] : []), el('b', '', q.n), el('span', '', q.name), el('small', '', q.t));
@@ -872,6 +877,7 @@ export function initScene(g) {
     finish,
     drive,
     board,
+    rows: rows1,
     gift,
     bind: q => (MENU = q),
     get on() {
@@ -975,7 +981,7 @@ export function initScene(g) {
   );
   let ga = 0;
   setInterval(() => {
-    const p = [...(navigator.getGamepads?.() || [])].find(x => x && x.connected),
+    const p = KB.gamepad(),
       a = !!p?.buttons.some((b, i) => b.pressed && (S?.k == 'boot' || i == 0));
     if (a && !ga && (S || gE)) hit(1);
     ga = a;
