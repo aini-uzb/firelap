@@ -2,8 +2,21 @@
 // args: "приставка;кадры через запятую (без них весь набор карты);h приборы видны;код перед съёмкой". Кадр: имя!время суток!погода!место!камера[!вбок!вверх!вперёд]
 // Пятое слово аргумента: имена проб из VARS через +, каждая снимается с того же места после обычного кадра (имя_проба)
 // Место: район:доля, метр дороги, T0 и T1 въезд и выезд тоннеля со сдвигом (T1-40). Камеры: h погоня с машинами, остальные как в env.js (l e+ e- n+ n- u+ u- f)
+// Седьмое слово: несколько карт за один запуск, «карта@качество=кадры» через * (качество можно не писать): 10@3=A!2!1!1500!h,B!2!0!3500!h*11=... Восьмое пишет сам: когда начали. После 220 секунд новую карту не открывает
+// Место F0:0.5 это середина второй дороги развилки 0
 (async () => {
-  const g = __g, [p, list, hud, pre, vars, qu] = (window.__args || 'sv').split(';'), out = [], cv = document.getElementById('gl');
+  const g = __g, [p, list0, hud, pre, vars, qu, plan, t0 = Math.round(performance.timeOrigin)] = (window.__args || 'sv').split(';'), out = [], PL_ = plan ? plan.split('*') : [], left = () => 295e3 - (Date.now() - t0);
+  let list = list0;
+  if (plan) {
+    const [mq, l] = PL_[0].split('='), [m, ql = ''] = mq.split('@'); list = l;
+    if ((g.OPT.map | 0) != +m || (ql && g.OPT.q != +ql)) {
+      if (ql) localStorage.setItem('pk_opt2', JSON.stringify({ ...JSON.parse(localStorage.getItem('pk_opt2') || '{}'), q: +ql }));
+      setTimeout(() => (location.search = '?check&map=' + m), 80);
+      return { next: [p, '', hud, pre, vars, qu, plan, t0].join(';') };
+    }
+    out.push(...JSON.parse(localStorage.getItem('svet_out') || '[]'), 'карта ' + m);
+  }
+  const cv = document.getElementById('gl');
   // шестое слово: качество 0..3, игра перезагружается с ним и продолжает
   if (qu && g.OPT.q != +qu) { localStorage.setItem('pk_opt2', JSON.stringify({ ...JSON.parse(localStorage.getItem('pk_opt2') || '{}'), q: +qu })); setTimeout(() => location.reload(), 80); return { next: window.__args }; }
   localStorage.setItem('pk_tut1', '1'); localStorage.setItem('pk_tutd', '1');
@@ -23,7 +36,8 @@
     3: 'A1!0!0!900!h,A2!0!0!3400!h,A3!0!0!14540!h,A4!0!0!3400!u+,B1!1!0!18100!h,C1!2!1!900!h',
   };
   const tun = city ? [G.TA, G.TB] : T.tunnels?.[0] ? [T.tunnels[0].a, T.tunnels[0].b] : [0, 300];
-  const pos = q => { const m = /^T([01])([+-]\d+)?$/.exec(q); if (m) return tun[+m[1]] + +(m[2] || 0); if (!isNaN(q)) return +q; const [k, u] = q.split(':'); let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * +u) % L; };
+  let dq = 0;
+  const pos = q => { dq = 0; if (/^F\d/.test(q)) { const [k, u] = q.slice(1).split(':'), F = T.forks[+k], s = (F.s0 + F.len * +u) % L; dq = F.C[W(Math.round(s / T.ds))]; return s; } const m = /^T([01])([+-]\d+)?$/.exec(q); if (m) return tun[+m[1]] + +(m[2] || 0); if (!isNaN(q)) return +q; const [k, u] = q.split(':'); let a = G.zs0(k), b = G.zs1(k); if (b < a) b += L; return (a + (b - a) * +u) % L; };
   const fr = s => { const i = W(Math.round(s / T.ds)); return { x: T.x[i], z: T.z[i], y: T.y[i], tx: T.tx[i], tz: T.tz[i] }; };
   const pt = (s, d, h) => { const f = fr(s); return [f.x + f.tz * d, f.y + h, f.z - f.tx * d]; };
   const cam = (s, k) => {
@@ -53,9 +67,10 @@
       for (let i = 0; i < 300; i++) g.advance(1 / 60);
     }
     sd = 7 + ((s * 10) | 0) * 31; Math.random = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+    if (plan && left() < 25e3) { out.push(n + ' не успел'); break; }
     const h = k == 'h', v = h ? 44 : 2;
-    P.wr = null; P.dmg = 0; P.ghost = 0; P.place(s, h ? 0 : -3 * (k[1] == '-' ? -1 : 1)); P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.arm = [];
-    g.riv.forEach((c, i) => { c.wr = null; c.dmg = 0; c.sh = 0; c.ghost = 0; c.place(s + (h ? [13, 24, 38, 55, -16, 80, 105][i % 7] + (i > 6 ? 300 : 0) : 900 + i * 40), [3, -2.8, 1.5, -2, 3, 2, -1][i % 7]); c.v = h ? 44 : 0; c.arm = []; c.fcd = 99; });
+    P.wr = null; P.dmg = 0; P.ghost = 0; P.place(s, h ? dq : -3 * (k[1] == '-' ? -1 : 1)); P.vx = Math.sin(P.yaw) * v; P.vz = Math.cos(P.yaw) * v; P.arm = [];
+    g.riv.forEach((c, i) => { c.wr = null; c.dmg = 0; c.sh = 0; c.ghost = 0; c.place(s + (h ? [13, 24, 38, 55, -16, 80, 105][i % 7] + (i > 6 ? 300 : 0) : 900 + i * 40), dq * (i % 7 != 1) + [3, -2.8, 1.5, -2, 3, 2, -1][i % 7]); c.v = h ? 44 : 0; c.arm = []; c.fcd = 99; });
     g.cc.init = 0; g.post.first = true;
     for (let i = 0; i < 44; i++) { g.advance(1 / 60); if (h || i > 38) g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); }
     if (!h) { g.pv.root.visible = false; for (let i = 0; i < 24; i++) { cam(s, k); g.post.first = true; g.draw(); if (i % 8 == 7) await new Promise(q => setTimeout(q, 0)); } cam(s, k); }
@@ -70,5 +85,10 @@
     Math.random = rnd;
   }
   S.remove(); window.requestAnimationFrame = raf;
+  if (plan) {
+    out.push('осталось ' + Math.round(left() / 1e3) + ' с');
+    if (PL_.length > 1 && left() > 75e3) { localStorage.setItem('svet_out', JSON.stringify(out)); const [m, ql = ''] = PL_[1].split('=')[0].split('@'); if (ql) localStorage.setItem('pk_opt2', JSON.stringify({ ...JSON.parse(localStorage.getItem('pk_opt2') || '{}'), q: +ql })); setTimeout(() => (location.search = '?check&map=' + m), 80); return { next: [p, '', hud, pre, vars, qu, PL_.slice(1).join('*'), t0].join(';') }; }
+    localStorage.removeItem('svet_out');
+  }
   return { ok: true, out, сборка: Math.round(window.__tw), экран: cv.width + 'x' + cv.height, тоннель: tun };
 })();
