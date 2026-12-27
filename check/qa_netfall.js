@@ -11,7 +11,7 @@
   else { await w(500); for (let i = 0; i < 40 && !N.F.length; i++) { await N.join(code); await w(1000); } }
   if (!(await till(() => N.F.length, 110))) { bad('друга нет: ' + N.err); return end(); }
   tell({ qa: 1 }); await see(1); await w(500); await race('первая'); await w(1500);
-  if (who == 'host') { const rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { k == 'pk_in' || rm.call(this, k); }; RTCDataChannel.prototype.send = () => {}; window.__frozen = 1; window.__bye = 1; setTimeout(() => location.reload(), 300); return { ...end(), next: 'host2;' + code }; }
+  if (who == 'host') { const rm = Storage.prototype.removeItem; Storage.prototype.removeItem = function (k) { k == 'pk_in' || rm.call(this, k); }; addEventListener('pagehide', e => e.stopImmediatePropagation(), true); /* вылет: прощания нет. Подмена send не годится: peerjs держит свою копию в каждом канале */ window.__frozen = 1; window.__bye = 1; setTimeout(() => location.reload(), 300); return { ...end(), next: 'host2;' + code }; }
   yes('хозяин пропал', await till(() => !N.F.length, 40)); is('ждём его сами', [N.err, N.auto], ['Связь пропала, возвращаю в комнату', 1]); is('своя гонка не прервалась', g.st, 'race');
   yes('хозяин вернулся, комната та же', await till(() => N.F.length && !N.job, 100), N.err); is('без ошибки', [N.code, N.err], [code, '']); dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); await w(300); $('tomenu')?.click(); await w(2500); is('вышли в меню, комната цела', [g.st, N.code, N.F.length], ['menu', code, 1]);
   tell({ qa: 3 }); await see(3); await w(500); await race('после вылета'); await w(2000); await snap('check/shots/qnf_guest.png'); return end();
