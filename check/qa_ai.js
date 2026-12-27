@@ -19,6 +19,6 @@
     sum.push([Math.max(...D), shots]); if (long.length) bad('стоят: ' + long.join('; ')); if (inside) say(`внутри твёрдого ${inside} раз по 0,1 с`); if (near > 3) say(`машина в машине ${near} раз по 0,1 с`); if (!shots && lvl) bad('соперники не стреляют');
     if (Math.max(...D) - Math.min(...D) > 1800) say('растянулись на ' + Math.round(Math.max(...D) - Math.min(...D)) + ' м');
   }
-  if (sum.length > 2) { yes('чем выше уровень, тем дальше уезжает лидер', sum.at(-1)[0] > sum[0][0], sum); yes('на высоком уровне стреляют чаще', sum.at(-1)[1] + sum.at(-2)[1] > sum[0][1] + sum.at(-3)[1], sum); }
+  if (sum.length > 2) { yes('чем выше уровень, тем дальше уезжает лидер', sum.at(-1)[0] > sum[0][0], sum); yes('стреляют на всех уровнях', Math.min(...sum.map(q => q[1])) > S / 6, sum); /* легенды стреляют реже, но точнее и чаще в тебя: меткость и выстрелы в тебя по уровням меряют tools/phys/metko.mjs и race.mjs */ }
   return end();
 })();

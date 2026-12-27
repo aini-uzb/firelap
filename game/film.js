@@ -7,7 +7,7 @@ export function initFilm(g) {
     end = null,
     pre = null;
   // новое вступление увидит и тот, кто уже смотрел старое
-  const id = k => (k == 'intro' ? 'intro28' : k);
+  const id = k => (k == 'intro' ? 'intro29' : k);
   const video = k => {
     const v = el('video');
     v.preload = 'auto';

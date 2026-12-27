@@ -11,7 +11,7 @@ export const TRACKS = [
   { id: 3, n: 'Красный каньон', sn: 'Каньон', s: 'Красные скалы, кактусы и городок старателей', k: 25, tip: 'Длинные прямые. Держи защиту на открытых местах' },
 ]
   .map((t, i) => ({ kind: 'full', film: 1, ...t, ...DATA[i] }))
-  .concat(NEWTRACKS.filter(t => t.ready).map(t => ({ ...t, k: t.shot }))); // новая трасса появляется в меню, когда проверена (tools/tracks_new.mjs)
+  .concat(NEWTRACKS.filter(t => t.ready).map(t => ({ ...t, k: t.shot, film: t.kind == 'full' ? 1 : 0 }))); // ролик есть у каждой большой карты (assets/film/map<номер>.webm). Новая трасса появляется в меню, когда проверена (tools/tracks_new.mjs)
 
 // карта по номеру; пропала из игры: города хватит всегда
 export const trackOf = id => TRACKS.find(t => t.id == id) || TRACKS[0];

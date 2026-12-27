@@ -24,7 +24,7 @@ for k, L in F.items():
     if only and k not in only: continue
     A = [FF, '-y', '-v', 'error']
     for m, q, a, t in L: A += ['-i', os.path.join(S, f'{m}_{q}.ivf')]
-    g = ''.join(f'[{i}:v]' + (f'trim={a}:{a + t},' if t else '') + f'setpts=PTS-STARTPTS,fps=60,format=yuv420p[v{i}];' for i, (m, q, a, t) in enumerate(L))
+    g = ''.join(f'[{i}:v]' + (f'trim={a}:{a + t},' if t else '') + f'setpts=PTS-STARTPTS,fps=60,scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=1920:1080,setsar=1,format=yuv420p[v{i}];' for i, (m, q, a, t) in enumerate(L))
     g += ''.join(f'[v{i}]' for i in range(len(L))) + f'concat=n={len(L)}:v=1:a=0,fade=in:0:14[o]'
     tmp = os.path.join(S, k + '.mkv'); out = os.path.join(O, k + '.webm')
     subprocess.run(A + ['-filter_complex', g, '-map', '[o]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '10', tmp], check=True)

@@ -35,6 +35,7 @@
       R.forEach((c, i) => { const [s, d] = list[i] || [-420 - i * 60, -2]; c.wr = null; c.out = c.hid = 0; c.dmg = c.sh = c.ghost = c.emp = c.fan = c.com = 0; c.place(flat + s, d); c.v = v; c.arm = []; c.fcd = 99; });
       g.cc.init = 0; run(0.25);
     };
+    A.err = () => 0; // промах соперника по жребию (SURE) встречам снарядов мешает
     const hush = () => { for (const e of A.items) e.off = 9; R.forEach(c => { c.fcd = 99; c.pkC = 99; if (!c.keep) c.arm = []; }); g.PL.cars.length = 0; for (const p of A.shots) if (p.win == null) p.win = true; /* каждый двенадцатый выстрел легенды нарочно мимо: здесь случай не нужен */ };
     const go = async (s, f, shots = []) => { for (let i = 0; i < Math.round(s * 60); i++) { hush(); g.advance(1 / 60); if (film) g.draw(); const n = shots.findIndex(q => !q.ok && (typeof q.at == 'function' ? q.at() : i >= q.at * 60)); if (film && n >= 0) { shots[n].ok = 1; await snap(`check/shots/${px}_${shots[n].n}.jpg`); } if (f?.(i)) break; } };
     const key = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true }));

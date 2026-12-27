@@ -4119,11 +4119,12 @@ function impact(e) {
       [-s * (3.5 + rv * 0.22), (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 4],
       big,
     );
+    HU?.kill(P, c, null);
+    if (st == 'finish') return; // после финиша ни денег, ни счёта, как в killOf
     RUN.kill++;
     stat('kill', 1);
     stat('rkill', RUN.kill, 1);
     if (e.top) stat('stomp', 1);
-    HU?.kill(P, c, null);
     hitMark(c, 1);
     c.rj = 1;
     P.nos = Math.min(1, P.nos + 0.3);
