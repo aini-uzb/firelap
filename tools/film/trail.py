@@ -1,6 +1,6 @@
 """Вступление: режет кадры check/trail.js под музыку (140 ударов в минуту), ставит рывки, вспышки, слова, голос и звук → game/assets/film/intro.webm.
   python -X utf8 tools/film/trail.py путь_к_ffmpeg [sound только звук поверх готовой картинки | fast черновик 960x540 в check/film/draft.mp4]
-До этого снять: rm check/film/t_* check/film/s_*;  "s0|filmsnd.js"  "t0@0|trail.js|city" "t1@1|trail.js|les" "t2@2|trail.js|sea" "t3@3|trail.js|red", окно 1920x1080.
+До этого обязательно rm check/film/t_* check/film/s_* (съёмка дописывает в конец файла, иначе в ролик попадёт прежняя), потом снять:  "s0|filmsnd.js"  "t0@0|trail.js|city" "t1@1|trail.js|les" "t2@2|trail.js|sea" "t3@3|trail.js|red", окно 1920x1080.
 Нужны numpy, scipy, opencv, Pillow, fontTools."""
 import json, os, subprocess, sys
 import cv2, numpy as np

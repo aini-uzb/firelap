@@ -7,7 +7,7 @@ FF = sys.argv[1]; only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
 # план: (карта, номер, с какой секунды, сколько секунд; 0 весь)
 F = {
     'map0': [('city', q, 0, 0) for q in range(5)], 'map1': [('les', q, 0, 0) for q in range(5)], 'map2': [('sea', q, 0, 0) for q in range(6)], 'map3': [('red', q, 0, 0) for q in range(5)],
-    **{f'map{m}': [(k, q, 0, 0) for q in range(5)] for m, k in ((10, 'tash'), (11, 'fan'), (12, 'dry'), (13, 'salt'))},
+    **{f'map{m}': [(k, q, 0, 0) for q in range(5) if (k, q) != ('fan', 2)] for m, k in ((10, 'tash'), (11, 'fan'), (12, 'dry'), (13, 'salt'))},
     'intro': [('city', 1, 0.3, 1.5), ('sea', 0, 0.8, 1.7), ('red', 1, 0.4, 1.3), ('les', 2, 0.6, 1.7), ('city', 3, 0.4, 1.7), ('red', 0, 0.8, 1.8), ('sea', 3, 0.7, 1.5), ('les', 4, 0.6, 1.7), ('red', 3, 0.5, 1.5), ('sea', 1, 0.8, 1.6), ('city', 0, 0.8, 1.7), ('les', 3, 0.4, 1.5), ('red', 2, 0.8, 1.6), ('sea', 4, 0.6, 2.4)],
 }
 def sound(out, d):
