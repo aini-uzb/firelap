@@ -13,7 +13,9 @@ for (const map of [].concat(A.map ?? 0)) {
       const near = (k, q) => { let b = null; for (const [j, a] of W) if ((q && j === q) || (!q && a.k == k && (a.live || R.t - a.t1 < 0.25))) if (!b || a.t1 > b.t1) b = a; return b; };
       const ev = (c, k, q) => { if (c !== P) return; const a = near(k, W.has(q?.qj) ? q.qj : W.has(q) ? q : null); hits.push({ k, t: R.t, lead: a ? R.t - a.t0 : 0, a, er: q?.er, g: q?.ct }); if (a) a.hit = R.t; };
       hk.hit = function (c, k, by, p) { ev(c, p?.vk ?? k, p); return h0.hit.call(this, c, k, by, p); };
-      hk.wave = function (c, by, ...a) { ev(c, 6); return h0.wave.call(this, c, by, ...a); };
+      let hz = null; // воронка схлопнулась: толчок от неё это удар воронки, а не Волны
+      hk.holeEnd = function (z) { hz = z; h0.holeEnd.call(this, z); hz = null; };
+      hk.wave = function (c, by, ...a) { hz ? ev(c, 8, hz) : ev(c, 6); return h0.wave.call(this, c, by, ...a); };
       hk.holeHit = function (c, z) { ev(c, 8, z); return h0.holeHit.call(this, c, z); };
       hk.block = function (c, k, ...a) { if (c === P) ev(c, k); return h0.block.call(this, c, k, ...a); };
       R.start({ sec: 90, arm: 1, tr: 1, pace: 0.97, ...A, map: undefined, lvl: lv, seed });
