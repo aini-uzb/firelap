@@ -388,7 +388,10 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
         if (this.ct.L) L.splice(0, 9, ...this.ct.L.filter(Boolean));
         else this.ct.L = L;
       }
-      const m = c.me || vis ? null : L.find(o => o.me),
+      // в упор предупреждает и ракета, что летит в другого, если ты у неё на пути
+      const me = this.hk.cars()[0],
+        way = o => o === me || this.inWay(c, me, o),
+        m = !c.me && !vis && me?.me && L.some(way) ? me : null,
         soon = m ? cl(0.3 - (Math.hypot(m.x - c.x, m.z - c.z) - 60) * 0.006, 0, 0.3) : 0; // в упор: сначала предупреждение, как у очереди
       for (let i = 0; i < 6; i++)
         this.wait({
@@ -398,7 +401,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
           tg: L.length ? L[i % L.length] : null,
           back,
           vis,
-          soon: L.length && L[i % L.length] === m ? soon : 0,
+          soon: m && way(L[i % L.length]) ? soon : 0,
           o: {
             vk: 11,
             hm: 1.7,
@@ -587,8 +590,8 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       c.shH = 0;
       if (back === 1) this.waves.push(this.tag({ c, bk: 1, t: 0, L: 0.55, R: 8, x: c.x, z: c.z, y, did: new Set([c]) }));
     } else if (k == 6)
-      // соперник рядом с тобой (и ты рядом с другом в комнате) сначала накачивает вал: иначе предупредить не успеть. Волна против летящего снаряда бьёт сразу
-      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: ((c.me || vis || c.net) && !this.hk.room?.()) || !this.nearMe(c, 34) || this.shots.some(p => p.tg === c && p.c !== c && Math.hypot(p.x - c.x, p.z - c.z) < 45) ? 0 : -0.26, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
+      // соперник рядом с тобой (и ты рядом с другом в комнате) сначала накачивает вал: иначе предупредить не успеть. Волна против летящего снаряда почти без разгона
+      this.waves.push(this.tag({ c, bk: back ? 1 : 0, t: ((c.me || vis || c.net) && !this.hk.room?.()) || !this.nearMe(c, 34) || this.shots.some(p => p.tg === c && p.c !== c && Math.hypot(p.x - c.x, p.z - c.z) < 45) ? (c.me || !this.nearMe(c, 34) ? 0 : -0.14) : -0.26, L: back ? 0.75 : 0.62, R: back ? 21 : 23, x: c.x, z: c.z, y, did: new Set([c]) }));
     else if (k == 4) {
       const f = back ? -1 : 1,
         v0 = Math.max(0, c.vx * sx + c.vz * sz);
@@ -978,7 +981,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       a = m.x - c.x,
       b = m.z - c.z,
       f = (a * x + b * z) / D;
-    return f > 0 && f < 60 && Math.abs(a * z - b * x) / D < 6;
+    return f > -4 && f < 60 && Math.abs(a * z - b * x) / D < 6; // борт о борт тоже: ракета рождается почти у тебя
   }
   // ты ближе стольких метров
   nearMe(c, D) {
@@ -1113,7 +1116,7 @@ void main(){if(ez(gl_FragCoord.xy*rs)<vz-O.w*.4)discard;float id=floor(k.w+.02),
       }
       j = D < 30 ? has(5) : -1;
       if (j < 0 && D < 26) j = has(9);
-      if (j < 0 && D < 15) j = has(6);
+      if (j < 0 && D < (this.nearMe(c, 34) ? 36 : 15)) j = has(6); // рядом с тобой валу нужен миг на разгон
       if (j >= 0) {
         p.rx.set(c, false);
         this.fire(c, 0, null, j);
