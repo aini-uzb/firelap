@@ -1599,7 +1599,7 @@ export class Vfx {
   // место среза трубы i в мире
   pipe(c, i) {
     const V = this.hk.vOf(c),
-      G = V.g,
+      G = V.tip(),
       m = V.body.matrixWorld.elements,
       x = G.pipes[i % G.pipes.length],
       z = G.pz - 0.03;
@@ -1611,7 +1611,7 @@ export class Vfx {
       s = Math.sin(c.yaw),
       k = Math.cos(c.yaw),
       y = this.hk.yOf(c),
-      n = this.hk.vOf(c).g.pipes.length,
+      n = this.hk.vOf(c).tip().pipes.length,
       [Q, W] = NC[two ? 2 : 1],
       C = mul(Q, 0.9),
       [X, Y, Z] = [0, 1, 2].map(j => (this.pipe(c, 0)[j] + this.pipe(c, n > 2 ? n / 2 : n - 1)[j]) / 2),

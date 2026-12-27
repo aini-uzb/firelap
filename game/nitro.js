@@ -342,7 +342,7 @@ void main(){vec2 p=gl_FragCoord.xy*rs;float Z=ez(p);vec3 w=wp(p,Z),l=w-A.xyz;l=v
     this.trails(c, V, N, D, m, dt, me);
   }
   pipes(c, V, N, D, m, t) {
-    const G = V.g,
+    const G = V.tip(),
       P = V.fp,
       nb = V.nb,
       nv = V.nv,

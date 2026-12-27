@@ -1059,6 +1059,7 @@ function rayHit(L, o, d) {
   return hit;
 }
 // рисунки мастерской для краски кузова: шум и сами полосы. Один текст на краску и на второй цвет двухцветных машин
+const TIP6 = { kenmeri: { pipes: [0.525], py: 0.393, pz: -2.78 }, capri: { pipes: [1.06, -1.06], py: 0.105, pz: -0.02 } }; // замер по моделям выхлопа
 export class CarView {
   constructor(gltf, A, lod, paint, kind = 0, liv = null, suit = 0x262b31, num = null, sp = null) {
     const M = mats(A),
@@ -2633,6 +2634,10 @@ export class CarView {
       });
     this.uB.value.copy(this.body.matrixWorld).invert();
     if (first) this.prev.copy(this.root.matrixWorld);
+  }
+  // откуда выходит огонь: у двух машин срез своего выхлопа далеко от штатного
+  tip() {
+    return (!this.lod && this.worn?.ex == 6 && TIP6[this.cfg.id]) || this.g;
   }
   // неон: два цвета, режим (0 ровный, 1 волна, 2 дыхание), яркость
   neon(a, b = a, md = 0, k = 1) {

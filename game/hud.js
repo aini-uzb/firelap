@@ -1016,7 +1016,9 @@ export class Hud {
       }
     }
     if (L.fl < 0.3) L.sp = 0;
-    show(this.lf, L.a > 0 && !!L.c); // цель отпущена: её имя сразу у обычной метки, двух имён у одной машины не бывает
+    // имя цели не ложится на список мест и другие приборы (взгляд назад при крупном размере): уголки остаются
+    const ny = L.y - L.sy - 1.5 * u - 1.4 * u;
+    show(this.lf, L.a > 0 && !!L.c && !this.busy(L.x, ny) && !this.busy(L.x - 3.2 * u, ny)); // цель отпущена: её имя сразу у обычной метки, двух имён у одной машины не бывает
     prop(this.lf, 'opacity', (L.a * (L.ok || !vis || L.c?.isNet ? 1 : 0.4)).toFixed(2));
     if (L.a > 0) this.lf.style.transform = `translate(${L.x.toFixed(1)}px,${(L.y - L.sy - 1.5 * u).toFixed(1)}px) translate(-50%,-100%)`;
   }
@@ -1151,7 +1153,7 @@ export class Hud {
     const u = this.u,
       { W, H } = this;
     const sx = this.sx;
-    if (y < 31 * u && x < 35 * u + sx) return true;
+    if (y < 38.5 * u && x < 37 * u + sx) return true; // список мест до самого низа
     if (y < 20 * u && x > W - 38 * u - sx) return true;
     if (y < 12.5 * u && Math.abs(x - W / 2) < 30 * u) return true;
     if (y > H - 26 * u && (x < 26 * u + sx || x > W - 30 * u - sx)) return true;
