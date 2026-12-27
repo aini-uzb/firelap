@@ -2,6 +2,7 @@
   python tools/film/make.py путь_к_ffmpeg [map0,map1,map2,map3,intro | sound заново озвучить вступление]
 Снять планы: rm check/film/*; потом film.js на каждой карте (setmap.js), окно 1920x1080:  "m0|film.js|city" "m1|film.js|les" "m2|film.js|sea" "m3|film.js|red" """
 import os, subprocess, sys
+# SPEED=4 в окружении: сжатие втрое быстрее, картинка чуть проще
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); S = os.path.join(R, 'check', 'film'); O = os.path.join(R, 'game', 'assets', 'film'); os.makedirs(O, exist_ok=True)
 FF = sys.argv[1]; only = sys.argv[2].split(',') if len(sys.argv) > 2 else None
 # план: (карта, номер, с какой секунды, сколько секунд; 0 весь)
@@ -31,6 +32,6 @@ for k, L in F.items():
     V = ['-vf', f'fade=out:st={d - 0.5:.2f}:d=0.5' if k == 'intro' else 'null', '-c:v', 'libvpx-vp9', '-b:v', '7M', '-maxrate', '11M', '-bufsize', '14M', '-crf', '31', '-g', '120', '-row-mt', '1', '-tile-columns', '2', '-frame-parallel', '1', '-an']
     log = os.path.join(S, k)
     subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass:v', '1', '-passlogfile:v', log, '-speed', '4', '-f', 'null', '-'], check=True)
-    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass:v', '2', '-passlogfile:v', log, '-speed', '2', out], check=True)
+    subprocess.run([FF, '-y', '-v', 'error', '-i', tmp, *V, '-pass:v', '2', '-passlogfile:v', log, '-speed', os.environ.get('SPEED', '2'), out], check=True)
     if k == 'intro': sound(out, d)
     os.remove(tmp); print(k, f'{d:.1f} с, {os.path.getsize(out) / 1e6:.1f} МБ')

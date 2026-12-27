@@ -60,7 +60,7 @@
   }
   if (args[0] == 'shop') {
     window.__auto = 0.9; for (const c of g.UX.LIVE) { const i = g.CARS.indexOf(c), b = st('cars'); g.UX.pick(i); await w(60); go(7); run(1); say(`${c.name}: счёт машин ${st('cars')}`); } is('Коллекционер: шесть машин', [st('cars'), done('Коллекционер')], [6, true]);
-    dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); $('tomenu').click(); await w(60); g.CASH = 3000; const u0 = st('ups'); g.tabTo('shop'); g.SHOP.pick('up'); await w(60); for (let i = 0; i < 6; i++) { g.SHOP.deck.go(i, 1); $('xgo').click(); await w(20); } is('Тюнер: шесть улучшений', [st('ups') - u0, done('Тюнер')], [6, true]); say('осталось денег ' + g.CASH);
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' })); $('tomenu').click(); await w(60); g.CASH = 3000; const u0 = st('ups'); g.tabTo('shop'); g.SHOP.pick('up'); await w(60); for (let i = 0; i < 6; i++) { g.SHOP.deck.go(i, 1); $('xgo').click(); await w(20); document.querySelector('#ask .x-key.main')?.click(); await w(20); } is('Тюнер: шесть улучшений', [st('ups') - u0, done('Тюнер')], [6, true]); say('осталось денег ' + g.CASH);
   }
   if (args[0] == 'once') {
     // счётчик и награда: задание выполняется ровно раз, краски открываются по порядку
